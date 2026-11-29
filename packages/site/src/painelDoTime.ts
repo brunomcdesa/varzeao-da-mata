@@ -225,7 +225,7 @@ export function abaContratacoes(p: PainelDoTime, agora = Date.now()): Html {
  * Para quem tem Vínculo e é de outro Time: as vagas por Posição e o pedido para jogar aqui; para
  * quem decide noutro Time, Convidar e propor Troca casada com o Elenco deste.
  */
-export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPainel: PainelDoTime | null, elenco: JogadorPublico[], filas: Partial<Record<Posicao, number>>, tecnico: string | null, limite: Record<Posicao, number>, fechado: 'COPA' | 'SUPERCOPA' | null = null): Html {
+export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPainel: PainelDoTime | null, elenco: JogadorPublico[], filas: Partial<Record<Posicao, number>>, tecnico: string | null, limite: Record<Posicao, number>, fechado: 'COPA' | 'SUPERCOPA' | null = null, meuElenco: readonly JogadorPublico[] = []): Html {
   // Copa em andamento (ADR-0088): ninguém troca de Time; os pedidos voltam depois da Final da Copa.
   if (fechado && (eu || (meuPainel && meuPainel.pedidos !== undefined))) {
     const texto = fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: pedidos, Convites e Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: pedidos, Convites e Trocas casadas começam quando ela terminar.';
@@ -254,6 +254,23 @@ export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPai
           : ''}
       </section>`
     : html``;
+  // Troca casada de quem decide (ADR-0111): um Jogador deste Time por um do seu, da mesma Posição.
+  // Cada opção já é um par válido, agrupado pelo Jogador deste Time.
+  const nome = (x: JogadorPublico) => x.apelido ?? `@${x.username}`;
+  const pares = elenco
+    .map((x) => ({ deles: x, meus: meuElenco.filter((m) => m.posicao === x.posicao) }))
+    .filter((g) => g.meus.length > 0);
+  const trocar = decide && pares.length
+    ? html`<form class="escolha-t2" data-tipo="TROCA_PROPOR">
+          <label>Troca casada<select name="valor">${pares.map(
+            (g) => html`<optgroup label="${nome(g.deles)} (${NOME_DA_POSICAO[g.deles.posicao]}, OVR ${g.deles.ovr})">${g.meus.map(
+              (m) => html`<option value="${m.id}:${g.deles.id}">${nome(g.deles)} por ${nome(m)} (OVR ${m.ovr})</option>`,
+            )}</optgroup>`,
+          )}</select></label>
+          <p class="legenda">Para Posição cheia: um por um, da mesma Posição. Os dois Jogadores precisam ter Vínculo e aceitar; o outro Time pode recusar até o prazo.</p>
+          <p><button type="submit" class="botao secundario">Propor Troca casada</button></p>${estado()}
+        </form>`
+    : html``;
   const convidar = decide
     ? html`<section class="placa jogar-aqui">
         <h2 class="secao">Trazer ${doTime(time)} <small>para ${oTime(meuPainel!.time)}</small></h2>
@@ -262,6 +279,7 @@ export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPai
           <p class="legenda">Só chega para quem tem Vínculo. Até 3 Convites abertos, cada um vale 24h.</p>
           <p><button type="submit" class="botao">Convidar</button></p>${estado()}
         </form>
+        ${trocar}
       </section>`
     : html``;
   return html`${pedir}${convidar}`;
@@ -315,7 +333,8 @@ export function valorDoPainel(form: HTMLFormElement): string | string[] | null {
     const a = String(dados.get('alvo') ?? '');
     return m && a ? `${m}:${a}` : '';
   }
-  if (tipo === 'TROCA_PROPOR') return `${form.dataset.eu}:${String(dados.get('valor') ?? '')}`;
+  // Do Jogador: ele mesmo (data-eu) e o escolhido; de quem decide: o par já vem no valor.
+  if (tipo === 'TROCA_PROPOR') return form.dataset.eu ? `${form.dataset.eu}:${String(dados.get('valor') ?? '')}` : String(dados.get('valor') ?? '');
   const v = dados.get('valor');
   return v ? String(v) : null;
 }
