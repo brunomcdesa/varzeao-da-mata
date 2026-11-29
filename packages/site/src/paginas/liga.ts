@@ -1,7 +1,7 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
-import { FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
-import { avisoDaPreTemporada, diaLongo, jogadores, liga, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
-import { bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
+import { FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
+import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
 import { blocoDoPlano, planoDaCapitania, valorDoFormulario, type Capitania } from '../planoDoTime.js';
 import { chaveDaCopa, chaveamento } from './chave.js';
@@ -180,6 +180,19 @@ function linhaDoElenco(j: JogadorPublico, inscritosAte: string | null = null, pr
   </a></li>`;
 }
 
+/**
+ * O Técnico no Elenco (ADR-0122): posição TEC, boneco de agasalho e link para a página dele. Não
+ * entra na contagem do Elenco nem na escalação provável.
+ */
+function linhaDoTecnico(t: TimeId, tecnico: { id: string; username: string; apelido: string | null }, itens: ItensEquipados | null | undefined): ReturnType<typeof html> {
+  return html`<li><a href="#/jogador/${tecnico.id}" class="elenco-linha linha-tecnico">
+    ${bonecoDoTecnicoImg(t, tecnico.username, itens, 2)}
+    <span class="quem">${tecnico.apelido || `@${tecnico.username}`}</span>
+    <span class="dado">Técnico</span>
+    <span class="ovr pos-tec" title="Técnico">TEC</span>
+  </a></li>`;
+}
+
 /** Ícone do Instagram em traço, na cor do texto. */
 function iconeInstagram(): ReturnType<typeof html> {
   return html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`;
@@ -191,7 +204,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
     main.innerHTML = html`<p class="placa vazio">Esse Time não existe. <a href="#/times">Ver os Times</a>.</p>`.s;
     return;
   }
-  const [l, js] = await Promise.all([liga(), jogadores()]);
+  const [l, js, tecs] = await Promise.all([liga(), jogadores(), tecnicos()]);
   const id = IDENTIDADE[t];
   // Perfil do Time (ADR-0100): o Instagram que os Jogadores criaram e a Liga reconheceu.
   const perfil = l.times.find((x) => x.id === t)?.instagram ?? null;
@@ -256,7 +269,10 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
           id: 'elenco',
           rotulo: `Elenco (${elenco.length})`,
           conteudo: html`<section aria-labelledby="titulo-elenco">
-        <h2 id="titulo-elenco" class="secao">Elenco <small>${elenco.length} inscritos · ordenado por OVR</small></h2>
+        <h2 id="titulo-elenco" class="secao">Elenco <small>${elenco.length} inscritos${tecnicoDoTime ? ' + Técnico' : ''} · ordenado por OVR</small></h2>
+        ${tecnicoDoTime
+          ? html`<div class="grupo-posicao"><h3>Técnico</h3><ul class="elenco">${linhaDoTecnico(t, tecnicoDoTime, tecs.find((x) => x.id === tecnicoDoTime.id)?.itens)}</ul></div>`
+          : ''}
         ${elenco.length
           ? POSICOES_EM_ORDEM.map((pos) => {
               const da = elenco.filter((j) => j.posicao === pos);

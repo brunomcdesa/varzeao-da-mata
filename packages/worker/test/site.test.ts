@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { TIMES, type JogadorPublico, type LigaPublica, type PartidaPublica } from '@liga/shared';
+import { TIMES, type JogadorPublico, type LigaPublica, type PartidaPublica, type TecnicoPublico } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
@@ -7,6 +7,7 @@ import { rodarPartida } from '../src/partida.js';
 import { fecharRodada } from '../src/resumo.js';
 import { DURACAO_AO_VIVO_MS, exportarSite } from '../src/site.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
+import { aprovarTecnico } from '../src/tecnico.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -45,11 +46,40 @@ async function exportar(agora: Date) {
   return {
     liga: arquivos.get('liga.json') as LigaPublica,
     jogadores: arquivos.get('jogadores.json') as JogadorPublico[],
+    tecnicos: arquivos.get('tecnicos.json') as TecnicoPublico[],
     partida: (id: number) => arquivos.get(`partidas/${id}.json`) as PartidaPublica | undefined,
   };
 }
 
 describe('dados públicos do site', () => {
+  it('Técnicos saem do jogadores.json e vão para o tecnicos.json, com boneco e Carreira (ADR-0122)', async () => {
+    const depois = new Date(partidas.at(-1)!.apito.getTime() + DURACAO_AO_VIVO_MS + minuto);
+    const antes = (await exportar(depois)).jogadores.find((j) => j.username === 'onc-ata')!;
+    expect(antes.jogos).toBe(1);
+    await banco.query(`UPDATE jogador_todos SET itens = $2 WHERE username = $1`, ['onc-ata', JSON.stringify({ BONE: 'BONE_DO_TIME' })]);
+    const quando = new Date(depois.getTime() + minuto);
+    await aprovarTecnico(banco, { username: 'onc-ata', time: 'ONC', agora: quando, naJanela: true });
+    await aprovarTecnico(banco, { username: 'seu.tonho', time: 'TAT', agora: quando, naJanela: true });
+    const { liga, jogadores, tecnicos } = await exportar(new Date(quando.getTime() + minuto));
+    // jogadores.json continua só de quem joga.
+    expect(jogadores.some((j) => j.username === 'onc-ata' || j.username === 'seu.tonho')).toBe(false);
+    expect(tecnicos.map((t) => [t.username, t.time])).toEqual([
+      ['onc-ata', 'ONC'],
+      ['seu.tonho', 'TAT'],
+    ]);
+    const onc = tecnicos[0]!;
+    expect(onc.id).toBe(liga.times.find((t) => t.id === 'ONC')!.tecnico!.id);
+    expect(onc.tecnicoDesde).toBe(quando.toISOString());
+    // A Carreira de quando jogava e os Itens (o boneco da beira do campo).
+    expect(onc.jogos).toBe(1);
+    expect(onc.historico).toHaveLength(1);
+    expect(onc.itens).toEqual({ BONE: 'BONE_DO_TIME' });
+    expect(onc).not.toHaveProperty('capitao');
+    expect(onc).not.toHaveProperty('cartoes');
+    // Quem nunca jogou também aparece, sem números.
+    expect(tecnicos[1]!.jogos).toBe(0);
+  });
+
   it('o Perfil do Time oficial vai para o site; Time sem perfil não ganha o campo (ADR-0100)', async () => {
     await definirPerfilDoTime(banco, 'TAM', '@tamanduaofc', { gravar: true });
     const { liga } = await exportar(new Date('2026-11-07T12:00:00Z'));

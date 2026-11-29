@@ -60,14 +60,14 @@ export async function cargoDe(b: Banco, jogadorId: string): Promise<TecnicoAtivo
   return r ? tecnicoDoTime(b, r.time_id) : null;
 }
 
-/** Todos os Técnicos ativos (para o site e os Avisos). */
-export async function tecnicosAtivos(b: Banco): Promise<TecnicoAtivo[]> {
+/** Todos os Técnicos ativos (para o site e os Avisos), com quando o dono aprovou (ou, sem a data, quando pediram). */
+export async function tecnicosAtivos(b: Banco): Promise<(TecnicoAtivo & { desde: string })[]> {
   return (
-    await b.query<{ id: number; jogador_id: string; username: string; apelido: string | null; time_id: TimeId }>(
-      `SELECT t.id, t.jogador_id::text AS jogador_id, j.username, j.apelido, t.time_id FROM tecnico t JOIN jogador_todos j ON j.id = t.jogador_id
+    await b.query<{ id: number; jogador_id: string; username: string; apelido: string | null; time_id: TimeId; desde: Date | string }>(
+      `SELECT t.id, t.jogador_id::text AS jogador_id, j.username, j.apelido, t.time_id, coalesce(t.aprovado_em, t.pedido_em) AS desde FROM tecnico t JOIN jogador_todos j ON j.id = t.jogador_id
        WHERE t.status = 'ATIVO' ORDER BY t.time_id`,
     )
-  ).rows.map((r) => ({ id: Number(r.id), jogadorId: r.jogador_id, username: r.username, apelido: r.apelido, time: r.time_id }));
+  ).rows.map((r) => ({ id: Number(r.id), jogadorId: r.jogador_id, username: r.username, apelido: r.apelido, time: r.time_id, desde: new Date(r.desde).toISOString() }));
 }
 
 /**

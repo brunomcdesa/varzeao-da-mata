@@ -1,7 +1,7 @@
 /** Jogadores: busca e ranking, o Card de cada um e a comparação lado a lado. */
-import { temMoedas, DESTAQUE_DA_POSICAO, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, doTime } from '@liga/shared';
-import { jogadores, liga, timesAtivos } from '../dados.js';
-import { bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
+import { temMoedas, DESTAQUE_DA_POSICAO, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, doTime } from '@liga/shared';
+import { jogadores, liga, tecnicos, timesAtivos } from '../dados.js';
+import { bonecoDoTecnicoImg, bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
 import type { Pagina } from './tipos.js';
 import { abas } from '../abas.js';
 import { blocoDoDono, enviarEscolhaDoVinculo, jogadorVinculado, ligarMeuPersonagem } from '../meuPersonagem.js';
@@ -32,15 +32,15 @@ function valor(j: JogadorPublico, c: Criterio, p: Periodo): number | null {
 }
 
 /** Filtros guardados só nesta aba, para voltar do Card sem perder a busca. */
-const filtros = { busca: '', time: '' as TimeId | '', posicao: '' as Posicao | '', criterio: 'ovr' as Criterio, periodo: 'temporada' as Periodo, marcados: [] as string[] };
+const filtros = { busca: '', time: '' as TimeId | '', posicao: '' as Posicao | 'TEC' | '', criterio: 'ovr' as Criterio, periodo: 'temporada' as Periodo, marcados: [] as string[] };
 
 export const paginaJogadores: Pagina = async (main) => {
-  const [todos, l] = await Promise.all([jogadores(), liga()]);
-  main.innerHTML = html`<h1 class="titulo-pagina">Jogadores <small>${todos.length} inscritos</small></h1>
+  const [todos, l, tecs] = await Promise.all([jogadores(), liga(), tecnicos()]);
+  main.innerHTML = html`<h1 class="titulo-pagina">Jogadores <small>${todos.length} inscritos${tecs.length ? ` · ${tecs.length} Técnico${tecs.length === 1 ? '' : 's'}` : ''}</small></h1>
     <form class="filtros" role="search">
       <label class="busca"><span class="sr">Buscar pelo @</span><input type="search" name="busca" placeholder="Buscar @" autocomplete="off" value="${filtros.busca}" /></label>
       <label><span>Time</span><select name="time"><option value="">Todos</option>${timesAtivos(l).map((t) => html`<option value="${t}" ${filtros.time === t ? 'selected' : ''}>${curto(t)}</option>`)}</select></label>
-      <label><span>Posição</span><select name="posicao"><option value="">Todas</option>${POSICOES_EM_ORDEM.map((p) => html`<option value="${p}" ${filtros.posicao === p ? 'selected' : ''}>${NOME_DA_POSICAO[p]}</option>`)}</select></label>
+      <label><span>Posição</span><select name="posicao"><option value="">Todas</option>${POSICOES_EM_ORDEM.map((p) => html`<option value="${p}" ${filtros.posicao === p ? 'selected' : ''}>${NOME_DA_POSICAO[p]}</option>`)}${tecs.length ? html`<option value="TEC" ${filtros.posicao === 'TEC' ? 'selected' : ''}>Técnico</option>` : ''}</select></label>
       <label><span>Período</span><select name="periodo"><option value="temporada" ${filtros.periodo === 'temporada' ? 'selected' : ''}>Esta Temporada</option><option value="carreira" ${filtros.periodo === 'carreira' ? 'selected' : ''}>Carreira</option></select></label>
       <label><span>Ordenar por</span><select name="criterio">${(Object.keys(CRITERIOS) as Criterio[]).map((c) => html`<option value="${c}" ${filtros.criterio === c ? 'selected' : ''}>${CRITERIOS[c]}</option>`)}</select></label>
     </form>
@@ -60,11 +60,14 @@ export const paginaJogadores: Pagina = async (main) => {
   function desenhar(): void {
     const termo = filtros.busca.trim().replace(/^@/, '').toLowerCase();
     const c = filtros.criterio;
+    const passa = (j: JogadorPublico) => (!termo || j.username.toLowerCase().includes(termo) || (j.apelido ?? '').toLowerCase().includes(termo)) && (!filtros.time || j.time === filtros.time);
     const lista = todos
-      .filter((j) => (!termo || j.username.toLowerCase().includes(termo) || (j.apelido ?? '').toLowerCase().includes(termo)) && (!filtros.time || j.time === filtros.time) && (!filtros.posicao || j.posicao === filtros.posicao))
+      .filter((j) => passa(j) && (!filtros.posicao || j.posicao === filtros.posicao))
       .sort((a, b) => (valor(b, c, filtros.periodo) ?? -1) - (valor(a, c, filtros.periodo) ?? -1) || b.ovr - a.ovr || a.username.localeCompare(b.username));
     const e = (j: JogadorPublico) => (filtros.periodo === 'temporada' ? j.nestaTemporada : j);
-    nada.hidden = lista.length > 0;
+    // Técnicos (ADR-0122): no fim de qualquer ordem, sem OVR nem números (não jogam).
+    const tecnicosNaLista = !filtros.posicao || filtros.posicao === 'TEC' ? tecs.filter(passa).sort((a, b) => a.username.localeCompare(b.username)) : [];
+    nada.hidden = lista.length + tecnicosNaLista.length > 0;
     const extra = main.querySelector<HTMLElement>('[data-extra]')!;
     extra.textContent = ['ovr', 'jogos', 'gols', 'assistencias', 'notaMedia'].includes(c) ? '' : CRITERIOS[c];
     corpo.innerHTML = lista
@@ -82,7 +85,17 @@ export const paginaJogadores: Pagina = async (main) => {
           ${!['ovr', 'jogos', 'gols', 'assistencias', 'notaMedia'].includes(c) ? html`<td class="ordem extra-col">${valor(j, c, filtros.periodo) ?? '–'}</td>` : html`<td class="extra-col"></td>`}
         </tr>`.s,
       )
-      .join('');
+      .join('') +
+      tecnicosNaLista
+        .map(
+          (t) => html`<tr class="linha-tecnico">
+          <td></td>
+          <td class="num">–</td>
+          <th scope="row"><a class="jogador-celula" href="#/jogador/${t.id}">${bonecoDoTecnicoImg(t.time, t.username, t.itens, 2)}<span><span class="arroba">${nomeVisivel(t)}</span>${t.apelido ? html`<small class="sub-arroba">@${t.username}</small>` : ''}<small>${escudoImg(t.time, 0.75)} ${curto(t.time)} · TEC</small></span></a></th>
+          <td class="ovr">–</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="extra-col"></td>
+        </tr>`.s,
+        )
+        .join('');
     atualizarBarra();
   }
   function atualizarBarra(): void {
@@ -97,7 +110,7 @@ export const paginaJogadores: Pagina = async (main) => {
     const d = new FormData(form);
     filtros.busca = String(d.get('busca') ?? '');
     filtros.time = String(d.get('time') ?? '') as TimeId | '';
-    filtros.posicao = String(d.get('posicao') ?? '') as Posicao | '';
+    filtros.posicao = String(d.get('posicao') ?? '') as Posicao | 'TEC' | '';
     filtros.criterio = String(d.get('criterio') ?? 'ovr') as Criterio;
     filtros.periodo = String(d.get('periodo') ?? 'temporada') as Periodo;
     desenhar();
@@ -197,6 +210,26 @@ export function card(j: JogadorPublico, o: { pequeno?: boolean } = {}): Html {
   </div>`;
 }
 
+/**
+ * O Card do Técnico (ADR-0122): no lugar do OVR, TEC; o boneco de agasalho do Time com os Itens
+ * da Loja do Técnico; sem Habilidades (ele não joga).
+ */
+function cardDoTecnico(t: TimeId, tecnico: { username: string; apelido: string | null }, tp: TecnicoPublico | null): Html {
+  const id = IDENTIDADE[t];
+  return html`<div class="card card-tecnico" style="--cor:${id.primaria};--cor2:${id.secundaria};--sobre:${tintaSobre(id.primaria)}">
+    <div class="card-topo">
+      <span class="card-ovr">TEC</span>
+      <span class="card-pos">Técnico</span>
+      ${escudoImg(t, 1.5, 'card-escudo')}
+    </div>
+    <div class="card-boneco">${bonecoDoTecnicoImg(t, tecnico.username, tp?.itens, 9)}</div>
+    <p class="card-nome">${tecnico.apelido || `@${tecnico.username}`}</p>
+    ${tecnico.apelido ? html`<p class="card-arroba">@${tecnico.username}</p>` : ''}
+    <p class="card-time">Técnico ${doTime(t)}</p>
+    ${tp && medalhas(tp).length ? html`<p class="card-titulos">${medalhas(tp).map(([rotulo, n]) => html`<span class="titulo">${rotulo}${n > 1 ? ` ×${n}` : ''}</span>`)}</p>` : ''}
+  </div>`;
+}
+
 /** OVR ao longo dos jogos (um ou dois Jogadores), em SVG. */
 function graficoOvr(series: { j: JogadorPublico; cor: string; tracejado?: boolean }[]): Html {
   const w = 560;
@@ -248,22 +281,33 @@ function avisoDosCartoes(j: JogadorPublico): ReturnType<typeof html> | '' {
 }
 
 export const paginaJogador: Pagina = async (main, [id]) => {
-  const [todos, l] = await Promise.all([jogadores(), liga()]);
+  const [todos, l, tecs] = await Promise.all([jogadores(), liga(), tecnicos()]);
   const j = todos.find((x) => x.id === id);
   if (!j) {
     // Técnico (ADR-0111): fora do Elenco, a página dele leva ao Time que ele cuida.
     const cuida = l.times.find((x) => x.tecnico?.id === id);
     if (cuida?.tecnico) {
       const nome = cuida.tecnico.apelido ?? `@${cuida.tecnico.username}`;
-      main.innerHTML = html`<article class="pagina-jogador"><section class="placa">
-        <h1 class="secao">${nome} <small>Técnico ${doTime(cuida.id)}</small></h1>
-        <p>O Técnico cuida do Time: Formação, Postura, titulares fixados, Pedidos e Convites.</p>
+      // ADR-0122: o boneco de agasalho e a Carreira de quando jogava (se jogou).
+      const tp = tecs.find((x) => x.id === id) ?? null;
+      const desde = tp ? new Date(tp.tecnicoDesde).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }) : null;
+      main.innerHTML = html`<article class="pagina-jogador pagina-tecnico">
+        ${cardDoTecnico(cuida.id, cuida.tecnico, tp)}
+        <div class="jogador-detalhes">
+        <h1 class="sr">${nome}, Técnico ${doTime(cuida.id)}</h1>
+        <p class="ranking-frase">Técnico ${doTime(cuida.id)}${desde ? ` desde ${desde}` : ''}</p>
+        <p>O Técnico cuida do Time: Formação, Postura, titulares fixados, Pedidos e Convites. Ele não joga: fica na beira do campo.</p>
         <p><a class="botao" href="#/time/${cuida.id}">Abrir o Time</a></p>
+        ${tp ? salaDeTrofeus(tp) : ''}
+        ${tp?.jogos
+          ? html`<section aria-labelledby="titulo-quando-jogava"><h2 id="titulo-quando-jogava" class="secao">Quando jogava <small>${NOME_DA_POSICAO[tp.posicao]} · OVR ${tp.ovr}</small></h2>${numeros(tp, tp)}</section>`
+          : ''}
         ${jogadorVinculado() === id
           ? html`<details class="dobra"><summary>Deixar o cargo</summary><p>O Time volta a ser decidido pelo Capitão. Você pode voltar a jogar na Janela da próxima temporada.</p>
               <p><button type="button" class="botao secundario" data-acao="SAIR_DO_CARGO">Deixar o cargo de Técnico</button></p><p class="estado-escolha" role="status" aria-live="polite"></p></details>`
           : ''}
-      </section></article>`.s;
+        </div>
+      </article>`.s;
       const b = main.querySelector<HTMLButtonElement>('[data-acao="SAIR_DO_CARGO"]');
       b?.addEventListener('click', () => {
         b.disabled = true;
