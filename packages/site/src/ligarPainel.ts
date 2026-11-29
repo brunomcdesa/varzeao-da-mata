@@ -29,7 +29,7 @@ async function enviar(alvo: HTMLElement, tipo: TipoDeEscolha | 'JOGAR_AQUI', val
 }
 
 /** Formulários e botões com `data-tipo` / `data-acao` dentro de `raiz`. */
-function ligarAcoes(raiz: HTMLElement, depois: () => void): void {
+export function ligarAcoes(raiz: HTMLElement, depois: () => void): void {
   for (const form of raiz.querySelectorAll<HTMLFormElement>('form.escolha-t2[data-tipo]')) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -48,7 +48,7 @@ function ligarAcoes(raiz: HTMLElement, depois: () => void): void {
  * Página do Time (T3). `lugarDoPlano`: o `[data-plano]` da aba Escalação; `antesDasAbas`: onde
  * entra o "Jogar no Time" para quem é de outro Time.
  */
-export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaPublica; elenco: JogadorPublico[]; todos: JogadorPublico[]; aoMudarFormacao: (f: string | null) => void }): void {
+export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaPublica; elenco: JogadorPublico[]; todos: JogadorPublico[]; aoMudarPlano: (formacao: string | null, fixados: readonly string[]) => void }): void {
   const pagina = main.querySelector('.pagina-time');
   let mostrado = '';
   const desenhar = (r: { jogadorId: string; painel: PainelDoTime | null; mercado: MercadoDoJogador | null } | null) => {
@@ -65,7 +65,8 @@ export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaP
       lugar.innerHTML = doTime && p ? blocoDoPlanoT3(p).s : '';
       if (doTime) ligarAcoes(lugar, () => void painelDoVinculo(true).then(desenhar));
     }
-    if (doTime && p) o.aoMudarFormacao(p.plano?.formacao ?? null);
+    // Quem foi fixado no jogo anterior entra só pelo rodízio (ADR-0111): não conta como fixado.
+    if (doTime && p) o.aoMudarPlano(p.plano?.formacao ?? null, (p.plano?.fixados ?? []).filter((id) => !(p.plano?.descanso ?? []).includes(id)));
     const grupo = main.querySelector<HTMLElement>('.subabas[data-subabas="time"]');
     grupo?.querySelector('[data-aba="contratacoes"]')?.remove();
     grupo?.querySelector('[data-painel="contratacoes"]')?.remove();

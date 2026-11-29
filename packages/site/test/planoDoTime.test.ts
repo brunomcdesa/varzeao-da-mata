@@ -20,6 +20,13 @@ describe('escalação provável na Formação (ADR-0086)', () => {
     expect(escalacaoProvavel(elenco).map((l) => l.posicao)).toEqual(['GOL', 'ZAG', 'ZAG', 'MEI', 'MEI', 'ATA', 'ATA']);
   });
 
+  it('titular fixado pelo Técnico entra na frente do rodízio (ADR-0111)', () => {
+    // a1 jogou menos e entraria; com a2 fixado no 2-3-1 (uma vaga de atacante), entra o a2.
+    const comJogos = elenco.map((x) => (x.id === 'a2' ? { ...x, jogos: 5 } : x));
+    expect(escalacaoProvavel(comJogos, null, '2-3-1').find((l) => l.posicao === 'ATA')!.jogador!.id).toBe('a1');
+    expect(escalacaoProvavel(comJogos, null, '2-3-1', ['a2']).find((l) => l.posicao === 'ATA')!.jogador!.id).toBe('a2');
+  });
+
   it('no 2-3-1, entram os três meias e um atacante', () => {
     const p = escalacaoProvavel(elenco, null, '2-3-1');
     expect(p.map((l) => l.jogador?.id)).toEqual(['g', 'z1', 'z2', 'm1', 'm2', 'm3', 'a1']);

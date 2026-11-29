@@ -174,6 +174,24 @@ describe('Vínculo pela DM (ADR-0013)', () => {
     expect(pedidos).toEqual([{ tipo: 'ESCOLHA', jogadorId: '7', escolha: { tipo: 'FORMACAO', valor: '3-2-1' } }]);
   });
 
+  it('aceitar Convite, Pedido ou Troca casada na hora dispara a coleta (o site republica); recusar e o Plano não', async () => {
+    const t = montar([]);
+    const sessao = 'g'.repeat(43);
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessao)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    await t.AGENDA.put(`vinculo/sessao/${h}`, JSON.stringify({ jogadorId: '7', username: 'Fulano_10', vinculadoEm: agora.toISOString() }));
+    const disparos: string[] = [];
+    const disparar = async (job: string) => (disparos.push(job), true);
+    const aplicar = async () => ({ resultado: 'SALVO', mensagem: 'Pronto.' });
+    const escolher = (tipo: string, valor?: string) =>
+      rotasDoVinculo(new Request('https://borda/escolha', { method: 'POST', body: JSON.stringify({ sessao, tipo, valor }) }), t.env, agora, async () => ({}) as never, disparar, aplicar);
+    expect(await (await escolher('CONVITE', 'ACEITAR:3'))!.json()).toMatchObject({ disparou: true });
+    expect(await (await escolher('TROCA', 'ACEITAR:4'))!.json()).toMatchObject({ disparou: true });
+    expect(await (await escolher('PEDIDO', 'ACEITAR:5'))!.json()).toMatchObject({ disparou: true });
+    expect(await (await escolher('CONVITE', 'RECUSAR:3'))!.json()).toMatchObject({ disparou: false });
+    expect(await (await escolher('FORMACAO', '3-2-1'))!.json()).toMatchObject({ disparou: false });
+    expect(disparos).toEqual(['coletar', 'coletar', 'coletar']);
+  });
+
   it('os Batedores vão como lista de ids (ADR-0091), até 5, só com dígitos', async () => {
     const t = montar([]);
     const sessao = 'e'.repeat(43);

@@ -19,6 +19,7 @@ import {
   responderTroca,
   tecnicoDoTime,
 } from '../src/tecnico.js';
+import { painelDoTime } from '../src/painel.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -394,5 +395,28 @@ describe('Pedidos para ser Técnico no Painel do Dono (ADR-0121)', () => {
     expect(await janelaDoTecnico(banco, PRE)).toBe(true);
     expect(await janelaDoTecnico(banco, new Date(corte.getTime() - 1000))).toBe(true);
     expect(await janelaDoTecnico(banco, corte)).toBe(false);
+  });
+});
+
+describe('Meu Time: Jogadores disponíveis (ADR-0123)', () => {
+  it('quem decide vê os de outros Times com Vínculo, por OVR; quem não decide não vê', async () => {
+    await comentar('ana', 'ENTRO Capivara atacante');
+    await comentar('beto', 'ENTRO Tatu atacante');
+    await comentar('caio', 'ENTRO Lobo meia');
+    await comentar('dani', 'ENTRO Onça atacante');
+    const [ana, beto, caio, dani] = await Promise.all(['ana', 'beto', 'caio', 'dani'].map(idDe));
+    await banco.query(`UPDATE jogador_todos SET ovr = 70 WHERE id = $1`, [caio]);
+    const a = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const vinculos = new Set([a.jogadorId, ana!, caio!, dani!]);
+    const p = (await painelDoTime(banco, a.jogadorId, PRE, vinculos))!;
+    // O beto (sem Vínculo) e a dani (do próprio Time) ficam de fora; o caio (OVR 70) vem primeiro.
+    expect(p.disponiveis!.map((x) => x.id)).toEqual([caio, ana]);
+    expect(p.vinculadosDeFora).toEqual(expect.arrayContaining([ana, caio]));
+    expect(p.vinculadosDeFora).not.toContain(beto);
+    expect(p.elenco.find((x) => x.id === dani)?.vinculo).toBe(true);
+    // A dani é Jogadora da Onça e não decide: não recebe a lista.
+    const dela = (await painelDoTime(banco, dani!, PRE, vinculos))!;
+    expect(dela.disponiveis).toBeUndefined();
+    expect(dela.vinculadosDeFora).toBeUndefined();
   });
 });

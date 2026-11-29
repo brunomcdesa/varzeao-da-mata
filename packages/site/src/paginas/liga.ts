@@ -221,11 +221,11 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
   const inscritosAte = inscritosAteNoProximoJogo(l.calendario, t);
   const novatos = elenco.filter((j) => foraDoMataMata(j, inscritosAte));
   // Com o Plano do Capitão (ADR-0086), a escalação provável sai na Formação escolhida.
-  const provavel = (formacao: Formacao | null) =>
+  const provavel = (formacao: Formacao | null, fixados: readonly string[] = []) =>
     html`<h2 class="secao">Escalação provável <small>${inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${formacao}` : ''}</small></h2>
       ${campinho(
         // Sem Formação escolhida, a T2 em diante escala no 2-2-2 com fora de posição, como a Escalação (ADR-0044).
-        escalacaoProvavel(elenco, inscritosAte, formacao ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null)).map((x) => ({
+        escalacaoProvavel(elenco, inscritosAte, formacao ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null), fixados).map((x) => ({
           posicao: x.posicao,
           time: t,
           username: x.jogador?.username ?? null,
@@ -304,9 +304,10 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
       l,
       elenco,
       todos: js,
-      aoMudarFormacao: (f) => {
+      // O Plano do Time (só para quem é dele): Formação e titulares fixados mudam a escalação provável.
+      aoMudarPlano: (f, fixados) => {
         const prov = main.querySelector<HTMLElement>('[data-provavel]');
-        if (prov && f) prov.innerHTML = provavel(f as Formacao).s;
+        if (prov && (f || fixados.length)) prov.innerHTML = provavel(f as Formacao | null, fixados).s;
       },
     });
     return;
