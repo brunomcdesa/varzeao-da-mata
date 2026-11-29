@@ -298,6 +298,16 @@ export interface JogadorPublico {
   treino?: HabilidadeId | null;
 }
 
+/**
+ * Técnico no site (ADR-0122): fora do Elenco, mas com boneco, posição TEC no Elenco do Time e
+ * linha na listagem de Jogadores. Vem em tecnicos.json, separado do jogadores.json (que é só de
+ * quem joga), com a Carreira de quando jogava. `time` é o Time que ele treina.
+ */
+export interface TecnicoPublico extends JogadorPublico {
+  /** Quando virou Técnico do Time (a aprovação do dono). */
+  tecnicoDesde: string;
+}
+
 export interface EscalacaoPublica {
   time: TimeId;
   /** `capitao`: faixa de Capitão nesta Partida (só na T2, ADR-0020). */

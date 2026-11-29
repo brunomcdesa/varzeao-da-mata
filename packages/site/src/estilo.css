@@ -5255,6 +5255,13 @@ body.com-folha .abas-app {
 .ser-tecnico > summary {
   font-weight: 600;
 }
+/* Técnico no Elenco, na listagem e no Card (ADR-0122): TEC no lugar do OVR. */
+.elenco-linha .pos-tec {
+  font: 400 1rem/1 var(--display);
+}
+.card-tecnico .card-ovr {
+  font-size: 2.6rem;
+}
 
 /* Grito da Temporada (ADR-0112): as 3 opções do Time. */
 .escolha-t2.grito .opcao-grito { display: flex; gap: 8px; align-items: center; padding: 8px 10px; margin: 6px 0; border: 2px solid var(--tabua-escura, #6b4a2b); background: #fff8e6; cursor: pointer; }

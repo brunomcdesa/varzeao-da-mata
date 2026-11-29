@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
+import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -314,10 +314,14 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     rodadasPorTemporada.set(base.temporada_id, lista);
   }
 
-  // ---- jogadores
+  // ---- jogadores (e os Técnicos ativos, ADR-0122: a Carreira deles se monta igual; saem no fim
+  // para o tecnicos.json, porque o jogadores.json é só de quem joga)
+  const idsDosTecnicos = new Set([...tecnicos.values()].map((t) => t.jogadorId));
   const jogadores = (
     await banco.query<{ id: string; username: string; time_id: TimeId; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; inscrito_em: string | Date; visual: Aparencia | string | null; numero: number | null; itens: ItensEquipados | string | null; apelido: string | null; apelido_em: string | Date | null; especializacao: Especializacao | null; treino: HabilidadeId | null }>(
-      `SELECT id::text AS id, username, time_id, posicao, ovr, habilidades, inscrito_em, visual, numero, itens, apelido, apelido_em, especializacao, treino FROM jogador WHERE NOT banido ORDER BY id`,
+      `SELECT id::text AS id, username, time_id, posicao, ovr, habilidades, inscrito_em, visual, numero, itens, apelido, apelido_em, especializacao, treino FROM jogador_todos
+        WHERE NOT banido AND (papel = 'JOGADOR' OR id = ANY($1::bigint[])) ORDER BY id`,
+      [[...idsDosTecnicos]],
     )
   ).rows;
   // Só a Transferência da Temporada conta: a troca da Janela não gasta (ADR-0022, ADR-0096).
@@ -472,6 +476,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // Cartões (ADR-0116): Suspenso ou Pendurado para o próximo jogo do Time, no Elenco e na Carreira.
   if (comRegrasT2 && temporada) {
     for (const j of porJogador.values()) {
+      if (idsDosTecnicos.has(j.id)) continue;
       // A conta é a da competição do próximo jogo do Time (Copa ou Séries); sem próximo, a do último.
       const doTime = partidas.filter((p) => p.mandante_id === j.time || p.visitante_id === j.time);
       const proximo = doTime.find((p) => !encerrada(p));
@@ -758,7 +763,17 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ativa,
   };
   arquivos.set('liga.json', liga);
-  arquivos.set('jogadores.json', [...porJogador.values()]);
+  arquivos.set('jogadores.json', [...porJogador.values()].filter((j) => !idsDosTecnicos.has(j.id)));
+  // Técnicos (ADR-0122): o boneco, o Time que treinam e a Carreira de quando jogavam.
+  arquivos.set(
+    'tecnicos.json',
+    [...tecnicos.values()].flatMap((t): TecnicoPublico[] => {
+      const j = porJogador.get(t.jogadorId);
+      if (!j) return [];
+      const { capitao: _c, cartoes: _k, ...resto } = j;
+      return [{ ...resto, time: t.time, tecnicoDesde: t.desde }];
+    }),
+  );
 
   const elencos = await tamanhoDosElencos(banco);
   // Grito da Temporada (ADR-0112): opção de cada Time em cada Temporada.
