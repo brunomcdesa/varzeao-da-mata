@@ -74,7 +74,7 @@ export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaP
     if (doTime && p?.pedidos !== undefined) {
       const conteudo = abaContratacoes(p).s;
       if (grupo) {
-        const n = (p.pedidos?.length ?? 0) + (p.trocas?.length ?? 0);
+        const n = (p.pedidos?.length ?? 0) + (p.trocas?.length ?? 0) + (p.saidas?.length ?? 0);
         grupo.querySelector('.subabas-barra [data-aba="escalacao"]')?.insertAdjacentHTML(
           'afterend',
           html`<button type="button" role="tab" aria-selected="false" tabindex="-1" data-aba="contratacoes" id="aba-time-contratacoes" aria-controls="painel-time-contratacoes">Contratações${n ? ` (${n})` : ''}</button>`.s,

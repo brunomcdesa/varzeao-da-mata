@@ -15,17 +15,16 @@ Troca casada (o formulário nem existia para ele; corrigido à parte).
 - **Meu Time** (`#/meu-time`): a página de quem decide pelo Time, o Técnico ou o Capitão sem
   Técnico. No menu Mais do App, o Técnico vê "Meu Time" no lugar de "Meu Jogador"; o Capitão
   que decide vê os dois.
-- **Jogadores disponíveis:** de outros Times da Temporada, com Vínculo e sem a troca que vale agora
-  já usada (a da Janela, na Janela; a da Temporada, depois), ordenados por OVR, com filtro de
+- **Jogadores disponíveis:** de outros Times da Temporada, sem a troca que vale agora já usada
+  (a da Janela, na Janela; a da Temporada, depois), ordenados por OVR, com filtro de
   Posição. Na linha:
   - Posição com vaga no Time: **Convidar** (até 3 Convites abertos);
-  - Posição cheia: **Troca casada**, escolhendo quem do Time vai em troca, só entre os que têm
-    Vínculo (os dois precisam aceitar pelo site);
+  - Posição cheia: **Troca casada**, escolhendo quem do Time vai em troca;
   - durante a Copa e antes do fim da Supercopa, só a lista, com o aviso.
 - **Contratações** na mesma página: vagas, Pedidos, Convites, Trocas casadas e Fila.
-- **Vínculo à vista:** na página de outro Time, o Convidar marca "tem Vínculo", "já usou a troca" ou
-  "sem Vínculo", com quem tem Vínculo primeiro; a Troca casada só oferece os pares que podem
-  acontecer.
+- **Vínculo à vista:** na página de outro Time, o Convidar marca "já usou a troca" e "sem Vínculo";
+  a Troca casada só oferece os pares que podem acontecer. Desde o ADR-0124, quem não tem Vínculo
+  também entra nos disponíveis (marcado) e é trazido sem precisar aceitar.
 - O painel do Vínculo (borda → worker) ganha, só para quem decide, `disponiveis` e
   `vinculadosDeFora`. Quem decide passa a saber quem tem Vínculo nos outros Times; o Plano e a
   Marcação continuam segredo do Time.

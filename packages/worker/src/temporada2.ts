@@ -34,7 +34,7 @@ import { registrarPalpite } from './carteira.js';
 import { comprarItem, equiparItem, tirarItem } from './loja.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { chamarPresenca, decidirEscanteio, decidirMarcacao, decidirPlano, escolherGrito, planosDaPartida } from './planoDoTime.js';
-import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderTroca, tecnicoDoTime } from './tecnico.js';
+import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderConviteDaOrigem, responderTroca, tecnicoDoTime } from './tecnico.js';
 import type { Agenda } from './nuvem.js';
 
 /** A Partida segue as regras da T2? (pela Temporada dela) */
@@ -309,6 +309,8 @@ export type Escolha =
   /** "<jogador A>:<jogador B>". */
   | { tipo: 'TROCA_PROPOR'; valor: string }
   | { tipo: 'TROCA'; valor: string }
+  /** A trava do Time de origem (ADR-0124): "ACEITAR:<convite>" libera, "RECUSAR:<convite>" segura. */
+  | { tipo: 'CONVITE_ORIGEM'; valor: string }
   /** Pedir para pendurar as chuteiras e treinar este Time. */
   | { tipo: 'SER_TECNICO'; valor: string }
   | { tipo: 'SAIR_DO_CARGO' }
@@ -457,7 +459,7 @@ async function escolhaDoTecnico(
   comVinculo: () => Promise<ReadonlySet<string>>,
   numero: number,
 ): Promise<ResultadoDaEscolha | null> {
-  const novas = ['FIXADOS', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'SAIR_DO_CARGO', 'ESCANTEIO', 'MARCACAO', 'GRITO', 'CHAMADA'];
+  const novas = ['FIXADOS', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'CONVITE_ORIGEM', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'SAIR_DO_CARGO', 'ESCANTEIO', 'MARCACAO', 'GRITO', 'CHAMADA'];
   const cargo = await cargoDe(b, pessoaId);
   if (!cargo && !novas.includes(e.tipo)) return null;
   if (!temRegrasT3(numero)) return { ok: false, mensagem: 'Isso chega na Temporada 3.' };
@@ -483,6 +485,10 @@ async function escolhaDoTecnico(
     case 'CONVITE': {
       const d = decisao(v);
       return d ? responderConvite(b, pessoaId, d.id, d.aceitar, agora) : { ok: false, mensagem: 'Convite não entendido.' };
+    }
+    case 'CONVITE_ORIGEM': {
+      const d = decisao(v);
+      return d ? responderConviteDaOrigem(b, { pessoaId, conviteId: d.id, liberar: d.aceitar, agora, comVinculo: await comVinculo() }) : { ok: false, mensagem: 'Convite não entendido.' };
     }
     case 'TROCA_PROPOR': {
       const [a, bb] = String(v ?? '').split(':');

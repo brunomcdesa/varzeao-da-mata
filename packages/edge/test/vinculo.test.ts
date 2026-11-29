@@ -187,9 +187,11 @@ describe('Vínculo pela DM (ADR-0013)', () => {
     expect(await (await escolher('CONVITE', 'ACEITAR:3'))!.json()).toMatchObject({ disparou: true });
     expect(await (await escolher('TROCA', 'ACEITAR:4'))!.json()).toMatchObject({ disparou: true });
     expect(await (await escolher('PEDIDO', 'ACEITAR:5'))!.json()).toMatchObject({ disparou: true });
+    expect(await (await escolher('CONVITE_ORIGEM', 'ACEITAR:6'))!.json()).toMatchObject({ disparou: true });
+    expect(await (await escolher('CONVITE_ORIGEM', 'RECUSAR:6'))!.json()).toMatchObject({ disparou: false });
     expect(await (await escolher('CONVITE', 'RECUSAR:3'))!.json()).toMatchObject({ disparou: false });
     expect(await (await escolher('FORMACAO', '3-2-1'))!.json()).toMatchObject({ disparou: false });
-    expect(disparos).toEqual(['coletar', 'coletar', 'coletar']);
+    expect(disparos).toEqual(['coletar', 'coletar', 'coletar', 'coletar']);
   });
 
   it('os Batedores vão como lista de ids (ADR-0091), até 5, só com dígitos', async () => {
