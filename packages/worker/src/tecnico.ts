@@ -179,7 +179,99 @@ export async function aprovarTecnico(
   } else {
     await b.query(`INSERT INTO tecnico (jogador_id, time_id, status, pedido_em, aprovado_em, decidiu_em) VALUES ($1, $2, 'ATIVO', $3, $3, $3)`, [jogadorId, o.time, iso(o.agora)]);
   }
+  // Um Técnico por Time: os outros pedidos para este Time caem, com aviso (ADR-0121).
+  const outros = (
+    await b.query<{ id: number }>(`SELECT id FROM tecnico WHERE time_id = $1 AND status = 'PEDIDO' AND jogador_id <> $2`, [o.time, jogadorId])
+  ).rows;
+  for (const x of outros) await recusarPedidoDeTecnico(b, Number(x.id), o.agora, 'TIME_COM_TECNICO');
   return { jogadorId, novo, pendurou };
+}
+
+/** Pedido para ser Técnico esperando a aprovação do dono (feito pelo site). */
+export interface PedidoDeTecnico {
+  id: number;
+  jogadorId: string;
+  username: string;
+  apelido: string | null;
+  /** Time em que joga hoje (null para quem já está fora do Elenco). */
+  timeAtual: TimeId | null;
+  time: TimeId;
+  pedidoEm: string;
+  /** O primeiro pedido de cada Time é o que vale (ADR-0111). */
+  primeiroDoTime: boolean;
+  /** O Time já ganhou Técnico depois do pedido (aprovar dá erro). */
+  timeTemTecnico: boolean;
+}
+
+/** Os pedidos abertos para ser Técnico, por Time e em ordem de chegada (Painel do Dono, ADR-0121). */
+export async function pedidosDeTecnico(b: Banco): Promise<PedidoDeTecnico[]> {
+  const linhas = (
+    await b.query<{ id: number; jogador_id: string; username: string; apelido: string | null; papel: string; time_atual: TimeId; time_id: TimeId; pedido_em: Date | string; primeiro: boolean; tem_tecnico: boolean }>(
+      `SELECT t.id, t.jogador_id::text AS jogador_id, j.username, j.apelido, j.papel, j.time_id AS time_atual, t.time_id, t.pedido_em,
+              row_number() OVER (PARTITION BY t.time_id ORDER BY t.pedido_em, t.id) = 1 AS primeiro,
+              EXISTS (SELECT 1 FROM tecnico a WHERE a.time_id = t.time_id AND a.status = 'ATIVO') AS tem_tecnico
+         FROM tecnico t JOIN jogador_todos j ON j.id = t.jogador_id
+        WHERE t.status = 'PEDIDO'
+        ORDER BY t.time_id, t.pedido_em, t.id`,
+    )
+  ).rows;
+  return linhas.map((l) => ({
+    id: Number(l.id),
+    jogadorId: l.jogador_id,
+    username: l.username,
+    apelido: l.apelido,
+    timeAtual: l.papel === 'JOGADOR' ? l.time_atual : null,
+    time: l.time_id,
+    pedidoEm: new Date(l.pedido_em).toISOString(),
+    primeiroDoTime: l.primeiro,
+    timeTemTecnico: l.tem_tecnico,
+  }));
+}
+
+/**
+ * Recusa um pedido para ser Técnico (o dono, pelo Painel, ou a aprovação de outro para o mesmo
+ * Time). O Jogador segue jogando e recebe o Aviso. Devolve null se o pedido não estava aberto.
+ */
+export async function recusarPedidoDeTecnico(
+  b: Banco,
+  pedidoId: number,
+  agora: Date,
+  motivo: 'RECUSADO_PELA_LIGA' | 'TIME_COM_TECNICO' = 'RECUSADO_PELA_LIGA',
+): Promise<{ jogadorId: string; time: TimeId } | null> {
+  const r = (
+    await b.query<{ jogador_id: string; time_id: TimeId }>(
+      `UPDATE tecnico SET status = 'RECUSADO', saiu_em = $2, motivo = $3 WHERE id = $1 AND status = 'PEDIDO' RETURNING jogador_id::text AS jogador_id, time_id`,
+      [pedidoId, iso(agora), motivo],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const porque = motivo === 'TIME_COM_TECNICO' ? `${maiusculaInicial(oTimeCurto(r.time_id))} já tem Técnico` : 'A Liga não aprovou o pedido';
+  await avisarPessoas(b, [r.jogador_id], {
+    tipo: 'TECNICO',
+    titulo: 'Pedido para ser Técnico',
+    corpo: `${porque}. Você segue jogando normalmente.`,
+    url: `#/jogador/${r.jogador_id}`,
+  });
+  return { jogadorId: r.jogador_id, time: r.time_id };
+}
+
+const maiusculaInicial = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const oTimeCurto = (t: TimeId) => `${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t].curto}`;
+
+/**
+ * A Janela do Técnico (ADR-0111): só nela quem já é Técnico muda de Time. Vale na Pré-temporada
+ * e até o Corte do primeiro jogo da Temporada; com Supercopa (ADR-0118), só depois que ela termina.
+ */
+export async function janelaDoTecnico(b: Banco, agora: Date): Promise<boolean> {
+  const t = (
+    await b.query<{ id: number; status: string; primeiro: Date | string | null }>(
+      `SELECT t.id, t.status, (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND p.copa_etapa IS DISTINCT FROM 'SUPERCOPA') AS primeiro
+         FROM temporada t WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY t.status = 'EM_ANDAMENTO' DESC, t.numero LIMIT 1`,
+    )
+  ).rows[0];
+  if (!t) return false;
+  if (await antesDoFimDaSupercopa(b, t.id, agora)) return false;
+  return t.primeiro ? agora.getTime() < new Date(t.primeiro).getTime() - CORTE_MS : t.status === 'PRE_TEMPORADA';
 }
 
 /**

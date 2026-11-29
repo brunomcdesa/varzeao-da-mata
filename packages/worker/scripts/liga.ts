@@ -38,9 +38,8 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CORTE_MINUTOS, FALA_DO_TIME, IDENTIDADE, TIMES, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, TIMES, type Posicao, type TimeId } from '@liga/shared';
 import { trocasFechadasAgora } from '../src/coletar.js';
-import { antesDoFimDaSupercopa } from '../src/supercopa.js';
 import { criarRng } from '@liga/sim';
 import {
   conectar,
@@ -77,6 +76,7 @@ import {
   Instagram,
   tabela,
   aprovarTecnico,
+  janelaDoTecnico,
   tecnicoDoTime,
   deixarCargo,
   citacoes,
@@ -484,12 +484,8 @@ async function main(): Promise<void> {
           if (args.gravar) await banco.transacao((b) => deixarCargo(b, atual.id, 'TIRADO', new Date()));
           break;
         }
-        const t = (await banco.query<{ id: number; status: string; primeiro: Date | string | null }>(
-          `SELECT t.id, t.status, (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND p.copa_etapa IS DISTINCT FROM 'SUPERCOPA') AS primeiro
-             FROM temporada t WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY t.status = 'EM_ANDAMENTO' DESC, t.numero LIMIT 1`,
-        )).rows[0];
         // Com Supercopa (ADR-0118), a Janela só abre quando ela termina.
-        const naJanela = !!t && !(await antesDoFimDaSupercopa(banco, t.id, new Date())) && (t.primeiro ? Date.now() < new Date(t.primeiro).getTime() - CORTE_MINUTOS * 60_000 : t.status === 'PRE_TEMPORADA');
+        const naJanela = await janelaDoTecnico(banco, new Date());
         const token = (await tokenGuardado(banco))?.token ?? process.env.IG_ACCESS_TOKEN;
         const ig = process.env.IG_USER_ID && token ? new Instagram({ userId: process.env.IG_USER_ID, token }) : null;
         const ultima = ig ? await ig.ultimaMensagemDe(usuario).catch(() => null) : null;

@@ -3,6 +3,13 @@
 name = "varzeao-edge"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
+# O site chama a borda pelo endereço *.workers.dev (LIGA_EDGE_URL): ele continua ligado mesmo com
+# o domínio do Painel do Dono abaixo.
+workers_dev = true
+
+# Painel do Dono (ADR-0121): admin.varzeaodamata.com.br, com o Cloudflare Access na frente.
+# O token do deploy (CF_WORKERS_TOKEN) precisa de "Zona → Workers Routes → Editar" nessa zona.
+routes = [{ pattern = "admin.varzeaodamata.com.br", custom_domain = true }]
 
 [triggers]
 crons = ["* * * * *"]
@@ -12,6 +19,10 @@ crons = ["* * * * *"]
 IG_USER_ID = "17841428347535513"
 # Repositório cujos workflows a borda dispara (o token vai como segredo GH_DISPARO_TOKEN).
 GH_REPOSITORIO = "brunomcdesa/varzeao-da-mata"
+# Cloudflare Access do Painel do Dono (ADR-0121, docs/implantacao.md). Não são segredos: o domínio
+# da equipe no Zero Trust e a "Application Audience (AUD) Tag" do app. Vazios, o /admin fica fora do ar.
+ACCESS_EQUIPE = ""
+ACCESS_AUD = ""
 
 [[kv_namespaces]]
 binding = "AGENDA"
