@@ -53,11 +53,11 @@ export type EscolhaDaT2 =
   | { tipo: 'COMPRA' | 'EQUIPAR' | 'TIRAR'; valor: string }
   /** Técnico e Interesse (ADR-0111) e Capitão em campo (ADR-0112). */
   | { tipo: 'FIXADOS' | 'ESCANTEIO'; valor: string[] }
-  | { tipo: 'PEDIDO' | 'CONVIDAR' | 'CONVITE' | 'TROCA_PROPOR' | 'TROCA' | 'SER_TECNICO' | 'MARCACAO' | 'GRITO'; valor: string }
+  | { tipo: 'PEDIDO' | 'CONVIDAR' | 'CONVITE' | 'CONVITE_ORIGEM' | 'TROCA_PROPOR' | 'TROCA' | 'SER_TECNICO' | 'MARCACAO' | 'GRITO'; valor: string }
   | { tipo: 'SAIR_DO_CARGO' | 'CHAMADA' };
 const TIPOS_DE_ESCOLHA = [
   'ESPECIALIZACAO', 'TREINO', 'CANTO', 'PRESENCA', 'POSTURA', 'FORMACAO', 'BATEDORES', 'PALPITE', 'COMPRA', 'EQUIPAR', 'TIRAR',
-  'FIXADOS', 'ESCANTEIO', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'MARCACAO', 'GRITO', 'SAIR_DO_CARGO', 'CHAMADA',
+  'FIXADOS', 'ESCANTEIO', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'CONVITE_ORIGEM', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'MARCACAO', 'GRITO', 'SAIR_DO_CARGO', 'CHAMADA',
 ] as const;
 /** Escolhas que são listas de ids (até quantos) e escolhas sem valor. */
 const LISTAS: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], number>> = { BATEDORES: 5, FIXADOS: 3, ESCANTEIO: 2 };
@@ -69,12 +69,13 @@ const SEM_VALOR = new Set(['PRESENCA', 'SAIR_DO_CARGO', 'CHAMADA']);
  */
 export function escolhaMudaOSite(escolha: { tipo: string; valor?: unknown }): boolean {
   if (escolha.tipo === 'CHAMADA' || escolha.tipo === 'SAIR_DO_CARGO') return true;
-  return ['PEDIDO', 'CONVITE', 'TROCA'].includes(escolha.tipo) && String(escolha.valor ?? '').startsWith('ACEITAR');
+  return ['PEDIDO', 'CONVITE', 'CONVITE_ORIGEM', 'TROCA'].includes(escolha.tipo) && String(escolha.valor ?? '').startsWith('ACEITAR');
 }
 /** O formato de cada escolha nova (a regra de verdade fica no worker). */
 const FORMATO: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], RegExp>> = {
   PEDIDO: /^(ACEITAR|RECUSAR):\d{1,12}$/,
   CONVITE: /^(ACEITAR|RECUSAR):\d{1,12}$/,
+  CONVITE_ORIGEM: /^(ACEITAR|RECUSAR):\d{1,12}$/,
   TROCA: /^(ACEITAR|RECUSAR):\d{1,12}$/,
   CONVIDAR: /^\d{1,12}$/,
   TROCA_PROPOR: /^\d{1,12}:\d{1,12}$/,

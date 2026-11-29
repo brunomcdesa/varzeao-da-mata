@@ -16,6 +16,7 @@ import {
   recusarPedidoDeTecnico,
   resolverPrazos,
   responderConvite,
+  responderConviteDaOrigem,
   responderTroca,
   tecnicoDoTime,
 } from '../src/tecnico.js';
@@ -184,15 +185,74 @@ describe('Fila de espera, Convite e Troca casada (ADR-0111)', () => {
     expect(await timeDe('gabi')).toBe('ONC');
   });
 
-  it('Convite aceito: o Jogador troca na hora; só para quem tem Vínculo, até 3 abertos', async () => {
+  it('Convite aceito: o Jogador troca na hora', async () => {
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
     await comentar('nina', 'ENTRO Capivara meia');
     const nina = await idDe('nina');
-    expect(await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: PRE, comVinculo: new Set() })).toMatchObject({ ok: false });
     expect(await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: PRE, comVinculo: new Set([nina]) })).toMatchObject({ ok: true });
     const c = (await banco.query<{ id: number }>(`SELECT id FROM convite WHERE status = 'ABERTO'`)).rows[0]!;
     expect(await responderConvite(banco, nina, c.id, true, new Date('2026-11-28T13:00:00Z'))).toMatchObject({ ok: true });
     expect(await timeDe('nina')).toBe('ONC');
+  });
+
+  it('Convite para quem não tem Vínculo vale como aceito no fim do prazo (ADR-0124)', async () => {
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    await comentar('nina', 'ENTRO Capivara meia');
+    await comentar('rui', 'ENTRO Tatu meia');
+    const [nina, rui] = [await idDe('nina'), await idDe('rui')];
+    const r = await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: PRE, comVinculo: new Set() });
+    expect(r).toMatchObject({ ok: true });
+    expect(r.mensagem).toMatch(/não tem Vínculo/);
+    // O rui também é convidado, mas vincula e recusa: fica onde está.
+    await convidar(banco, { autorId: tec.jogadorId, jogadorId: rui, agora: PRE, comVinculo: new Set() });
+    const doRui = (await banco.query<{ id: number }>(`SELECT id FROM convite WHERE jogador_id = $1`, [rui])).rows[0]!;
+    expect(await responderConvite(banco, rui, doRui.id, false, PRE)).toMatchObject({ ok: true });
+    // Antes do prazo, nada muda.
+    await resolverPrazos(banco, new Date(PRE.getTime() + 60_000));
+    expect(await timeDe('nina')).toBe('CAP');
+    await resolverPrazos(banco, new Date('2026-11-29T13:00:00Z'));
+    expect(await timeDe('nina')).toBe('ONC');
+    expect(await timeDe('rui')).toBe('TAT');
+    expect((await banco.query<{ status: string }>(`SELECT status FROM convite WHERE jogador_id = $1`, [nina])).rows[0]!.status).toBe('ACEITO');
+  });
+
+  it('a trava: o Time de origem segura (o Convite cai) ou libera (vai na hora); só quem decide lá (ADR-0124)', async () => {
+    const onca = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const capivara = await aprovarTecnico(banco, { username: 'dona.cida', time: 'CAP', agora: PRE, naJanela: true });
+    await comentar('nina', 'ENTRO Capivara meia');
+    await comentar('lia', 'ENTRO Capivara meia');
+    const [nina, lia] = [await idDe('nina'), await idDe('lia')];
+    const v = new Set([onca.jogadorId, capivara.jogadorId]);
+    await convidar(banco, { autorId: onca.jogadorId, jogadorId: nina, agora: PRE, comVinculo: v });
+    await convidar(banco, { autorId: onca.jogadorId, jogadorId: lia, agora: PRE, comVinculo: v });
+    const id = async (j: string) => (await banco.query<{ id: number }>(`SELECT id FROM convite WHERE jogador_id = $1`, [j])).rows[0]!.id;
+    // O painel da Capivara mostra os dois em "Querem levar".
+    const p = (await painelDoTime(banco, capivara.jogadorId, PRE, v))!;
+    expect(p.saidas!.map((x) => [x.jogador.id, x.para])).toEqual(expect.arrayContaining([[nina, 'ONC'], [lia, 'ONC']]));
+    // Quem não decide pela Capivara não responde.
+    expect(await responderConviteDaOrigem(banco, { pessoaId: onca.jogadorId, conviteId: await id(nina), liberar: true, agora: PRE, comVinculo: v })).toMatchObject({ ok: false });
+    // Segura a nina: o Convite cai e ela fica, nem no prazo vai.
+    expect(await responderConviteDaOrigem(banco, { pessoaId: capivara.jogadorId, conviteId: await id(nina), liberar: false, agora: PRE, comVinculo: v })).toMatchObject({ ok: true });
+    // Libera a lia: vai na hora.
+    expect(await responderConviteDaOrigem(banco, { pessoaId: capivara.jogadorId, conviteId: await id(lia), liberar: true, agora: PRE, comVinculo: v })).toMatchObject({ ok: true });
+    expect(await timeDe('lia')).toBe('ONC');
+    await resolverPrazos(banco, new Date('2026-11-29T13:00:00Z'));
+    expect(await timeDe('nina')).toBe('CAP');
+  });
+
+  it('Troca casada com quem não tem Vínculo: o aceite dele já conta, e no prazo ela acontece (ADR-0124)', async () => {
+    for (let k = 0; k < 4; k++) await comentar(`onc${k}`, 'ENTRO Onça atacante');
+    for (let k = 0; k < 4; k++) await comentar(`tat${k}`, 'ENTRO Tatu atacante');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const [a, b] = [await idDe('onc0'), await idDe('tat0')];
+    // Ninguém além do Técnico tem Vínculo.
+    const v = new Set([tec.jogadorId]);
+    const r = await proporTroca(banco, { autorId: tec.jogadorId, jogadorA: a, jogadorB: b, agora: PRE, comVinculo: v, trocaUsada: async () => false });
+    expect(r).toMatchObject({ ok: true });
+    expect(r.mensagem).toMatch(/não têm Vínculo/);
+    await resolverPrazos(banco, new Date('2026-11-29T13:00:00Z'));
+    expect(await timeDe('onc0')).toBe('TAT');
+    expect(await timeDe('tat0')).toBe('ONC');
   });
 
   it('Troca casada: com os dois Jogadores de acordo e os Times em silêncio, acontece no prazo', async () => {
@@ -399,7 +459,7 @@ describe('Pedidos para ser Técnico no Painel do Dono (ADR-0121)', () => {
 });
 
 describe('Meu Time: Jogadores disponíveis (ADR-0123)', () => {
-  it('quem decide vê os de outros Times com Vínculo, por OVR; quem não decide não vê', async () => {
+  it('quem decide vê os de outros Times, por OVR, marcando o Vínculo; quem não decide não vê', async () => {
     await comentar('ana', 'ENTRO Capivara atacante');
     await comentar('beto', 'ENTRO Tatu atacante');
     await comentar('caio', 'ENTRO Lobo meia');
@@ -409,8 +469,11 @@ describe('Meu Time: Jogadores disponíveis (ADR-0123)', () => {
     const a = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
     const vinculos = new Set([a.jogadorId, ana!, caio!, dani!]);
     const p = (await painelDoTime(banco, a.jogadorId, PRE, vinculos))!;
-    // O beto (sem Vínculo) e a dani (do próprio Time) ficam de fora; o caio (OVR 70) vem primeiro.
-    expect(p.disponiveis!.map((x) => x.id)).toEqual([caio, ana]);
+    // A dani (do próprio Time) fica de fora; o caio (OVR 70) vem primeiro; o beto vem sem Vínculo.
+    expect(p.disponiveis![0]!.id).toBe(caio);
+    expect(new Set(p.disponiveis!.map((x) => x.id))).toEqual(new Set([caio, ana, beto]));
+    expect(p.disponiveis!.find((x) => x.id === beto)!.vinculo).toBe(false);
+    expect(p.disponiveis!.find((x) => x.id === ana)!.vinculo).toBe(true);
     expect(p.vinculadosDeFora).toEqual(expect.arrayContaining([ana, caio]));
     expect(p.vinculadosDeFora).not.toContain(beto);
     expect(p.elenco.find((x) => x.id === dani)?.vinculo).toBe(true);
