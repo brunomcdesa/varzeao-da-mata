@@ -486,11 +486,8 @@ async function escolhaDoTecnico(
     }
     case 'TROCA_PROPOR': {
       const [a, bb] = String(v ?? '').split(':');
-      const usada = async (id: string) =>
-        (await b.query(`SELECT 1 FROM transferencia x JOIN temporada t ON t.id = x.temporada_id WHERE x.jogador_id::text = $1 AND t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') AND NOT x.gratis AND x.janela = $2`, [
-          id,
-          await naJanela(b, agora),
-        ])).rows.length > 0;
+      const usadas = await trocasUsadas(b, agora);
+      const usada = async (id: string) => usadas.has(id);
       return proporTroca(b, { autorId: pessoaId, jogadorA: a ?? '', jogadorB: bb ?? '', agora, comVinculo: await comVinculo(), trocaUsada: usada });
     }
     case 'TROCA': {
@@ -531,6 +528,23 @@ async function escolhaDoTecnico(
  * A Janela de Transferências está aberta agora (Pré-temporada até o Corte do primeiro jogo, sem
  * contar a Supercopa; com Supercopa, só depois que ela termina, ADR-0118)?
  */
+/**
+ * Quem já usou a troca que vale agora: a da Janela, na Janela; a da Temporada, depois dela. A
+ * troca de graça para um Time da Expansão (ADR-0093) não conta.
+ */
+export async function trocasUsadas(b: Banco, agora: Date): Promise<Set<string>> {
+  const janela = await naJanela(b, agora);
+  return new Set(
+    (
+      await b.query<{ id: string }>(
+        `SELECT DISTINCT x.jogador_id::text AS id FROM transferencia x JOIN temporada t ON t.id = x.temporada_id
+          WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') AND NOT x.gratis AND x.janela = $1`,
+        [janela],
+      )
+    ).rows.map((r) => r.id),
+  );
+}
+
 async function naJanela(b: Banco, agora: Date): Promise<boolean> {
   const t = (
     await b.query<{ id: number; status: string; primeiro: Date | string | null }>(

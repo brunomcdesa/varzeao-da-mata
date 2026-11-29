@@ -9,7 +9,8 @@ import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO } from './coletar.js';
 import { fixadosNoJogoAnterior, planosDaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
-import { capitaoDaPartida, proximaPartidaDoTime } from './temporada2.js';
+import { seriesAtivas } from './series.js';
+import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
 
 export interface PessoaNoPainel {
   id: string;
@@ -46,6 +47,13 @@ export interface PainelDoTime {
   convites?: { id: number; jogador: PessoaNoPainel; expira: string }[];
   trocas?: { id: number; a: PessoaNoPainel; b: PessoaNoPainel; aceiteA: boolean; aceiteB: boolean; timeA: boolean | null; timeB: boolean | null; expira: string; euDecido: boolean }[];
   fila?: { posicao: Posicao; lista: { username: string; time: TimeId | null; ovr: number | null }[] }[];
+  /**
+   * Só para quem decide (ADR-0123): quem dá para trazer agora, por OVR. De outros Times da
+   * Temporada, com Vínculo (só assim recebe Convite ou aceita Troca casada) e sem a troca usada.
+   */
+  disponiveis?: (PessoaNoPainel & { time: TimeId })[];
+  /** Só para quem decide: quem dos outros Times tem Vínculo (para marcar no Convidar). */
+  vinculadosDeFora?: string[];
   grito?: number | null;
 }
 
@@ -148,6 +156,12 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
     ).rows;
     const convidados = new Map((await pessoas(b, `id::text = ANY($1)`, [convites.map((x) => x.jogador_id)])).map((x) => [x.id, x]));
     painel.convites = convites.flatMap((x) => (convidados.get(x.jogador_id) ? [{ id: Number(x.id), jogador: convidados.get(x.jogador_id)!, expira: new Date(x.expira_em).toISOString() }] : []));
+    const { series } = await seriesAtivas(b);
+    const outros = [...series.A, ...series.B].filter((x) => x !== time);
+    const usadas = await trocasUsadas(b, agora);
+    const deFora = (await pessoas(b, `time_id = ANY($1) AND papel = 'JOGADOR' AND NOT banido ORDER BY ovr DESC, username`, [outros])).filter((x) => comVinculo.has(x.id));
+    painel.vinculadosDeFora = deFora.map((x) => x.id);
+    painel.disponiveis = deFora.filter((x) => !usadas.has(x.id)).map((x) => ({ ...x, vinculo: true }));
     painel.fila = (['GOL', 'ZAG', 'MEI', 'ATA'] as const)
       .map((pos) => ({ posicao: pos, lista: filas.filter((f) => f.posicao === pos).map((f) => ({ username: f.username, time: f.time_id, ovr: f.ovr })) }))
       .filter((f) => f.lista.length);

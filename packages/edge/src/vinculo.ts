@@ -62,6 +62,15 @@ const TIPOS_DE_ESCOLHA = [
 /** Escolhas que são listas de ids (até quantos) e escolhas sem valor. */
 const LISTAS: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], number>> = { BATEDORES: 5, FIXADOS: 3, ESCANTEIO: 2 };
 const SEM_VALOR = new Set(['PRESENCA', 'SAIR_DO_CARGO', 'CHAMADA']);
+/**
+ * Escolhas que, aceitas na hora, mudam alguém de Time ou de cargo (Pedido, Convite, Troca casada,
+ * chamada da Fila, deixar de ser Técnico): a coleta é disparada já, para o site republicar em 1 a
+ * 2 minutos, e não só na coleta programada.
+ */
+export function escolhaMudaOSite(escolha: { tipo: string; valor?: unknown }): boolean {
+  if (escolha.tipo === 'CHAMADA' || escolha.tipo === 'SAIR_DO_CARGO') return true;
+  return ['PEDIDO', 'CONVITE', 'TROCA'].includes(escolha.tipo) && String(escolha.valor ?? '').startsWith('ACEITAR');
+}
 /** O formato de cada escolha nova (a regra de verdade fica no worker). */
 const FORMATO: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], RegExp>> = {
   PEDIDO: /^(ACEITAR|RECUSAR):\d{1,12}$/,
@@ -421,7 +430,8 @@ export async function rotasDoVinculo(
     const registro = feito ? { ...base, resultado: feito.resultado, mensagem: feito.mensagem, processadoEm: agora.toISOString() } : base;
     await env.AGENDA.put(`escolha-site/${s.jogadorId}/${tipo}`, JSON.stringify(registro), { expirationTtl: 7 * 86400 });
     if (!feito) await marcarPendencia(env.AGENDA, 'escolhas', agora);
-    const disparou = feito ? false : await disparar('coletar').catch(() => false);
+    const republicar = !feito || (feito.resultado === 'SALVO' && escolhaMudaOSite(escolha));
+    const disparou = republicar ? await disparar('coletar').catch(() => false) : false;
     return json({ ok: true, pedido: registro, disparou });
   }
 

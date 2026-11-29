@@ -66,7 +66,7 @@ const ABAS: { aba: AbaDoApp; href: string; rotulo: string }[] = [
 
 let navegacoesInternas = 0;
 
-export function prepararNavegacaoApp(opcoes: { meuJogador: () => string | null }): void {
+export function prepararNavegacaoApp(opcoes: { meuJogador: () => string | null; papel?: () => 'TECNICO' | 'DECIDE' | null }): void {
   const barra = document.querySelector<HTMLElement>('[data-abas-app]');
   const folha = document.querySelector<HTMLElement>('[data-folha-mais]');
   if (!barra || !folha) return;
@@ -92,11 +92,13 @@ export function prepararNavegacaoApp(opcoes: { meuJogador: () => string | null }
   };
   const abrir = () => {
     const meu = opcoes.meuJogador();
+    const papel = opcoes.papel?.() ?? null;
     folha.innerHTML = html`<div class="folha-fundo" data-fechar></div>
       <div class="folha" role="dialog" aria-modal="true" aria-label="Mais">
         <span class="folha-alca" aria-hidden="true"></span>
         <ul class="folha-lista">
-          ${meu ? html`<li><a href="#/jogador/${meu}"><b>Meu Jogador</b><small>O Card do seu Jogador vinculado</small></a></li>` : ''}
+          ${meu && papel ? html`<li><a href="#/meu-time"><b>Meu Time</b><small>Jogadores disponíveis, Convites e Trocas casadas</small></a></li>` : ''}
+          ${meu && papel !== 'TECNICO' ? html`<li><a href="#/jogador/${meu}"><b>Meu Jogador</b><small>O Card do seu Jogador vinculado</small></a></li>` : ''}
           ${ITENS_DO_MAIS.map((i) => html`<li><a href="${i.href}" data-secao="${i.secao}"><b>${i.rotulo}</b><small>${i.dica}</small></a></li>`)}
         </ul>
       </div>`.s;
