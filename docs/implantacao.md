@@ -235,3 +235,17 @@ Para a Liga conseguir mandar DM pela API (Link de Vínculo, confirmação do ví
 1. Invente um token de verificação e guarde na borda: `pnpm --filter @liga/edge exec wrangler secret put IG_WEBHOOK_TOKEN`. Guarde também a chave secreta do app: `wrangler secret put IG_APP_SECRET` (Configurações do app → Básico). Não mande em chat.
 2. No painel do app da Meta, em Webhooks, objeto Instagram, cadastre a URL `<borda>/webhook/instagram` com o mesmo token e assine o campo `messages`.
 3. Rode o workflow **webhook-mensagens**. Ele inscreve a conta e mostra os campos inscritos.
+
+## Painel do Dono (ADR-0121)
+
+O Painel fica em `https://admin.varzeaodamata.com.br`, servido pela borda, com o Cloudflare Access na frente. Sem os passos abaixo, `/admin` responde 404 e nada mais muda.
+
+1. **Token do deploy:** o `CF_WORKERS_TOKEN` precisa de **Zona → Workers Routes → Editar** na zona `varzeaodamata.com.br`. O modelo *Edit Cloudflare Workers* já traz essa permissão; confira só se, em *Recursos da zona*, a zona `varzeaodamata.com.br` (ou todas as zonas) está incluída. Se não estiver, edite o token em **Gerenciar conta → Tokens de API da conta** (o valor continua o mesmo; não precisa trocar o secret). Sem essa permissão, o deploy da borda falha ao criar o domínio, e o worker que já está no ar continua funcionando.
+2. **Zero Trust:** no painel da Cloudflare, abra *Zero Trust*. Na primeira vez, escolha o nome da equipe (por exemplo `varzeao`, que vira `varzeao.cloudflareaccess.com`) e o plano Free.
+3. **Login:** em *Settings → Authentication*, deixe o **One-time PIN** ligado. É o login pelo código no e-mail.
+4. **App:** em *Access → Applications → Add an application → Self-hosted*:
+   - nome `Painel do Dono`, domínio `admin.varzeaodamata.com.br` (caminho vazio);
+   - política **Allow** com *Include → Emails* = o seu e-mail. Para incluir mais alguém depois, basta somar o e-mail aqui;
+   - salve e copie a **Application Audience (AUD) Tag**, na aba *Overview* do app.
+5. **Borda:** no `packages/edge/wrangler.toml`, preencha `ACCESS_EQUIPE` (por exemplo `varzeao.cloudflareaccess.com`) e `ACCESS_AUD` (a tag). Nenhum dos dois é segredo. O deploy sai pelo workflow **borda** no push.
+6. **Conferir:** abra `https://admin.varzeaodamata.com.br`. Ele pede o e-mail, manda o código e mostra o Painel. Depois abra `<borda>.workers.dev/admin`: tem que dar 404.

@@ -8,9 +8,12 @@ import {
   conferirInatividade,
   convidar,
   decidirPedido,
+  janelaDoTecnico,
+  pedidosDeTecnico,
   pedirParaSerTecnico,
   proporTroca,
   quemDecide,
+  recusarPedidoDeTecnico,
   resolverPrazos,
   responderConvite,
   responderTroca,
@@ -329,5 +332,67 @@ describe('Plano do Time com Técnico (ADRs 0111 e 0112)', () => {
     expect(await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: PRE, comVinculo: new Set([nina]) })).toMatchObject({ ok: true });
     expect(await tomarAvisosPessoais(banco)).toEqual([]);
     expect(houveAvisoPessoal()).toBe(false);
+  });
+});
+
+describe('Pedidos para ser Técnico no Painel do Dono (ADR-0121)', () => {
+  const ligarAvisos = (id: string) =>
+    banco.query(`INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times, jogador_id) VALUES ($1, 'B', 'A', '{}', $2)`, [`https://push.exemplo.com/${id}`, id]);
+  const avisosDe = async (id: string) =>
+    (await banco.query<{ tipo: string; corpo: string }>(`SELECT tipo, corpo FROM aviso_pessoal WHERE jogador_id = $1 ORDER BY id`, [id])).rows;
+
+  it('lista os pedidos por Time, em ordem de chegada, marcando o primeiro de cada Time', async () => {
+    await comentar('bruninho', 'ENTRO Tatu atacante');
+    await comentar('zeca', 'ENTRO Capivara meia');
+    await comentar('dudu', 'ENTRO Onça goleiro');
+    await pedirParaSerTecnico(banco, await idDe('zeca'), 'TAT', new Date('2026-11-28T12:05:00Z'));
+    await pedirParaSerTecnico(banco, await idDe('bruninho'), 'TAT', new Date('2026-11-28T12:01:00Z'));
+    await pedirParaSerTecnico(banco, await idDe('dudu'), 'ONC', new Date('2026-11-28T12:03:00Z'));
+    const pedidos = await pedidosDeTecnico(banco);
+    expect(pedidos.map((p) => [p.time, p.username, p.primeiroDoTime, p.timeAtual])).toEqual([
+      ['ONC', 'dudu', true, 'ONC'],
+      ['TAT', 'bruninho', true, 'TAT'],
+      ['TAT', 'zeca', false, 'CAP'],
+    ]);
+    expect(pedidos[1]!.pedidoEm).toBe('2026-11-28T12:01:00.000Z');
+    expect(pedidos.every((p) => !p.timeTemTecnico)).toBe(true);
+  });
+
+  it('recusar tira o pedido da lista, o Jogador segue jogando e recebe o Aviso', async () => {
+    await comentar('bruninho', 'ENTRO Tatu atacante');
+    const id = await idDe('bruninho');
+    await ligarAvisos(id);
+    await pedirParaSerTecnico(banco, id, 'TAT', PRE);
+    const [p] = await pedidosDeTecnico(banco);
+    expect(await recusarPedidoDeTecnico(banco, p!.id, PRE)).toEqual({ jogadorId: id, time: 'TAT' });
+    expect(await pedidosDeTecnico(banco)).toEqual([]);
+    expect(await timeDe('bruninho')).toBe('TAT');
+    expect(await avisosDe(id)).toEqual([{ tipo: 'TECNICO', corpo: 'A Liga não aprovou o pedido. Você segue jogando normalmente.' }]);
+    // Recusar de novo não faz nada; e ele pode pedir outra vez.
+    expect(await recusarPedidoDeTecnico(banco, p!.id, PRE)).toBeNull();
+    expect(await pedirParaSerTecnico(banco, id, 'TAT', PRE)).toMatchObject({ ok: true });
+  });
+
+  it('aprovar um Técnico derruba os outros pedidos para o mesmo Time', async () => {
+    await comentar('bruninho', 'ENTRO Tatu atacante');
+    await comentar('zeca', 'ENTRO Capivara meia');
+    await comentar('dudu', 'ENTRO Onça goleiro');
+    const zeca = await idDe('zeca');
+    await ligarAvisos(zeca);
+    await pedirParaSerTecnico(banco, await idDe('bruninho'), 'TAT', PRE);
+    await pedirParaSerTecnico(banco, zeca, 'TAT', PRE);
+    await pedirParaSerTecnico(banco, await idDe('dudu'), 'ONC', PRE);
+    await aprovarTecnico(banco, { username: 'bruninho', time: 'TAT', agora: PRE, naJanela: true });
+    expect((await pedidosDeTecnico(banco)).map((p) => p.username)).toEqual(['dudu']);
+    expect(await timeDe('zeca')).toBe('CAP');
+    expect(await avisosDe(zeca)).toEqual([{ tipo: 'TECNICO', corpo: 'O Tatu já tem Técnico. Você segue jogando normalmente.' }]);
+  });
+
+  it('a Janela do Técnico vale na Pré-temporada até o Corte do primeiro jogo', async () => {
+    const primeiro = (await banco.query<{ apito: Date | string }>(`SELECT min(apito_inicial) AS apito FROM partida`)).rows[0]!.apito;
+    const corte = new Date(new Date(primeiro).getTime() - 30 * 60_000);
+    expect(await janelaDoTecnico(banco, PRE)).toBe(true);
+    expect(await janelaDoTecnico(banco, new Date(corte.getTime() - 1000))).toBe(true);
+    expect(await janelaDoTecnico(banco, corte)).toBe(false);
   });
 });
