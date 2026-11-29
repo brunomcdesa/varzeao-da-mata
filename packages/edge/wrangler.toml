@@ -21,8 +21,8 @@ IG_USER_ID = "17841428347535513"
 GH_REPOSITORIO = "brunomcdesa/varzeao-da-mata"
 # Cloudflare Access do Painel do Dono (ADR-0121, docs/implantacao.md). Não são segredos: o domínio
 # da equipe no Zero Trust e a "Application Audience (AUD) Tag" do app. Vazios, o /admin fica fora do ar.
-ACCESS_EQUIPE = ""
-ACCESS_AUD = ""
+ACCESS_EQUIPE = "varzeao"
+ACCESS_AUD = "6820ff38f916c9b54bf6537f62d5492f1423f61e92cc237527a11edaaaa17bd9"
 
 [[kv_namespaces]]
 binding = "AGENDA"
