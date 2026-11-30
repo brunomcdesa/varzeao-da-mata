@@ -24,7 +24,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Tom } from '../src/narracao.js';
-import { CotaDiariaEsgotada, MODELO_LITE, MODELO_PADRAO, VOZ_PADRAO, falarGemini, falarVariasGemini, paraFalar } from './gemini.js';
+import { CotaDiariaEsgotada, MODELO_PADRAO, VOZ_PADRAO, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
 
 export interface Locutor {
   /** WAV PCM 16 bits 48 kHz mono. */
@@ -156,17 +156,19 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
           return out as Uint8Array[];
         } catch (e) {
           if (!(e instanceof CotaDiariaEsgotada)) throw e;
-          // A cota é por modelo (100 pedidos/dia no Tier 1): antes da voz reserva, a mesma voz
-          // no modelo lite, que tem cota própria. O vídeo inteiro vai nele (não mistura).
-          if (modelo !== MODELO_LITE) {
-            console.warn(`\n  ⚠ ${e.message}. Tentando o modelo ${MODELO_LITE}.`);
+          // A cota é por modelo (100 pedidos/dia no Tier 1): antes da voz reserva, o próximo
+          // modelo (principal → lite → reserva, ADR-0133). O vídeo inteiro vai nele (não mistura).
+          const proximo = proximoModelo(modelo);
+          if (proximo) {
+            console.warn(`\n  ⚠ ${e.message}. Tentando o modelo ${proximo}.`);
             const anterior = process.env.GEMINI_TTS_MODELO;
-            process.env.GEMINI_TTS_MODELO = MODELO_LITE;
+            process.env.GEMINI_TTS_MODELO = proximo;
             try {
               return await criarLocutor(pastaCache, 'gemini', voz, jeito).falarTodas(falas, progresso, porPedido, opcoes);
             } catch (e2) {
+              if (e2 instanceof SemVoz) throw e2;
               if (!(e2 instanceof CotaDiariaEsgotada) && !/recusou/.test((e2 as Error).message)) throw e2;
-              console.warn(`  ⚠ O modelo lite também falhou: ${(e2 as Error).message.slice(0, 300)}`);
+              console.warn(`  ⚠ O modelo ${proximo} também falhou: ${(e2 as Error).message.slice(0, 300)}`);
             } finally {
               if (anterior === undefined) delete process.env.GEMINI_TTS_MODELO;
               else process.env.GEMINI_TTS_MODELO = anterior;
