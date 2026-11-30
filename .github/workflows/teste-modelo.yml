@@ -20,5 +20,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOZ: ${{ inputs.voz }}
         run: |
+          if [ "${{ inputs.modelos }}" = "amostras" ]; then pnpm --filter @liga/renderer exec tsx scripts/amostras-reserva.ts "$RUNNER_TEMP/amostras"; exit 0; fi
           if [ "${{ inputs.modelos }}" = "variacoes" ]; then pnpm --filter @liga/renderer exec tsx scripts/teste-modelo.ts; exit 0; fi
           for m in ${{ inputs.modelos }}; do echo "== $m"; MODELO=$m pnpm --filter @liga/renderer exec tsx scripts/cota.ts | head -c 600; echo; done
+      - if: inputs.modelos == 'amostras'
+        uses: actions/upload-artifact@v4
+        with:
+          name: amostras-reserva
+          path: ${{ runner.temp }}/amostras
