@@ -238,8 +238,17 @@ describe('jobs', () => {
     await expect(regravarPartida(ctx, id!)).rejects.toThrow(/Ao Vivo ainda não acabou/);
 
     agora = new Date('2026-11-07T22:00:00Z');
+    const urlAntiga = ig.containers[0]!.videoUrl;
+    let gravacoes = 0;
+    const gravarReels = ctx.gravarReels!;
+    ctx.gravarReels = async (d, saida) => {
+      gravacoes++;
+      await gravarReels(d, saida);
+    };
     await regravarPartida(ctx, id!);
+    expect(gravacoes).toBe(1);
     expect(ig.containers).toHaveLength(2);
+    expect(ig.containers[1]!.videoUrl).not.toBe(urlAntiga);
     const itens = await Promise.all((await agenda.listar('agenda/')).map((k) => agenda.ler<ItemDaAgenda>(k)));
     expect(itens).toHaveLength(1);
     expect(itens[0]).toMatchObject({ tipo: 'PARTIDA', ref: id, containerId: 'C2', publicarEm: '2026-11-07T22:00:00.000Z' });

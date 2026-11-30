@@ -536,9 +536,10 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
   try {
     const saida = join(pasta, 'reels.mp4');
     const craque = await craqueDaVez(c.banco, p);
-    const r = await rodarPartida(c.banco, p.id, { craque: craque?.id ?? null, vinculos: await jogadoresComVinculo(c.agenda), gravar: { gravador: c.gravarReels, saida } });
-    if (!r.video) throw new Error(`Partida ${partidaId}: o vídeo não foi gravado`);
-    const local = r.video.replace('file://', '');
+    // A Partida já passou de RENDERIZADA: o rodarPartida não grava de novo, então o gravador é chamado aqui.
+    const r = await rodarPartida(c.banco, p.id, { craque: craque?.id ?? null, vinculos: await jogadoresComVinculo(c.agenda) });
+    await c.gravarReels(r.dados, saida);
+    const local = saida;
     const nome = `videos/${randomUUID()}`;
     await c.armazenamento.enviar('publico', `${nome}.mp4`, new Uint8Array(await readFile(local)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
     const videoUrl = c.armazenamento.urlPublica(`${nome}.mp4`);
