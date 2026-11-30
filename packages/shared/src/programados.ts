@@ -52,7 +52,7 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t3-loja2', ref: 2014, publicarEm: '2026-12-06T13:00:00Z' },
   // Amistosos (ADR-0129): segunda 30/11, 20h de Brasília, véspera dos primeiros Amistosos (dia das
   // Quartas da Copa), depois do Resumo do dia (19h).
-  { id: 'amistosos', ref: 2018, publicarEm: '2026-12-01T12:00:00Z' },
+  { id: 'amistosos', ref: 2018, publicarEm: '2026-11-30T23:00:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */
