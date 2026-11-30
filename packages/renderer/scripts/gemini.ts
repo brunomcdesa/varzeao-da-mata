@@ -191,7 +191,7 @@ async function pedir(corpo: unknown, chave: string, descricao: string, modeloAnt
       try {
         return pcmPara48k(extrairAudioAntigo(json as RespostaAntiga));
       } catch (e) {
-        if (!(e instanceof SemAudio) || tentativa >= 3) throw e;
+        if (!(e instanceof SemAudio) || e.seguranca || tentativa >= 3) throw e;
         console.log(`  … ${e.message}; tentando de novo`);
         continue;
       }
@@ -224,11 +224,20 @@ export function extrairAudioAntigo(resposta: RespostaAntiga): Uint8Array {
   }
   const c = resposta.candidates?.[0];
   const texto = c?.content?.parts?.find((p) => p.text)?.text;
-  throw new SemAudio(`a resposta do Gemini (reserva) não trouxe áudio (${c?.finishReason ?? 'sem motivo'}${texto ? `: ${texto.slice(0, 120)}` : ''})`);
+  throw new SemAudio(`a resposta do Gemini (reserva) não trouxe áudio (${c?.finishReason ?? 'sem motivo'}${texto ? `: ${texto.slice(0, 120)}` : ''})`, c?.finishReason === 'SAFETY');
 }
 
-/** A API respondeu 200 sem áudio (às vezes o modelo devolve texto): vale tentar de novo. */
+/**
+ * A API respondeu 200 sem áudio. Às vezes o modelo devolve texto (vale tentar de novo); com
+ * SAFETY, o filtro barrou alguma fala do lote, e repetir o mesmo pedido não adianta.
+ */
 export class SemAudio extends Error {
+  constructor(
+    mensagem: string,
+    readonly seguranca = false,
+  ) {
+    super(mensagem);
+  }
 }
 
 /**
@@ -359,9 +368,23 @@ export async function falarVariasGemini(
   jeito?: string,
 ): Promise<Uint8Array[] | null> {
   const descricao = `um lote de ${falas.length} falas`;
-  const wav = modelo === MODELO_RESERVA
-    ? await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)
-    : await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, descricao);
+  let wav: Uint8Array;
+  try {
+    wav = modelo === MODELO_RESERVA
+      ? await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)
+      : await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, descricao);
+  } catch (e) {
+    if (!(e instanceof SemAudio)) throw e;
+    // Reserva sem áudio (ADR-0133): o lote é dividido ao meio; uma fala sozinha que o filtro
+    // barrou vira um silêncio do tamanho dela, para o jogo não parar por uma frase.
+    if (falas.length > 1) {
+      console.log(`  … ${e.message}; dividindo o lote`);
+      return null;
+    }
+    console.warn(`  ⚠ ${e.message}; a fala "${falas[0]!.texto}" fica em silêncio`);
+    const silencio = new Float32Array(Math.round(48000 * Math.max(0.6, falas[0]!.texto.length / 14)));
+    return [codificarWav(silencio, silencio)];
+  }
   if (falas.length === 1) {
     const { amostras } = lerWavMono(wav);
     const [unica] = dividirPorSilencio(amostras, 1)!;
