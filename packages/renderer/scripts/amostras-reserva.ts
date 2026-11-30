@@ -12,10 +12,16 @@ for (const n of NARRADORES) {
     { texto: 'O meia da Onça vai pela ponta, levanta na área... e a zaga do Leão afasta!', tom: 'animado' as const },
     { texto: n.gol.replace('{time}', 'da Onça'), tom: 'grito' as const },
   ];
-  const r = await falarVariasGemini(falas, process.env.GEMINI_API_KEY!, n.voz, MODELO_RESERVA, async (wav, motivo) => {
+  let r: Uint8Array[] | null | undefined;
+  try {
+    r = await falarVariasGemini(falas, process.env.GEMINI_API_KEY!, n.voz, MODELO_RESERVA, async (wav, motivo) => {
     writeFileSync(join(pasta, `${n.id}-falhou.wav`), wav);
     console.log(`${n.nome}: corte falhou (${motivo})`);
   }, n.jeito);
+  } catch (e) {
+    console.log(`${n.nome}: ${(e as Error).message}`);
+  }
+  if (r === undefined) continue;
   if (r) r.forEach((w, i) => writeFileSync(join(pasta, `${n.id}-${i + 1}.wav`), w));
   console.log(`${n.nome} (${vozReservaDe(n.voz)}): ${r ? 'ok, cortou em 3' : 'sem corte'}`);
 }

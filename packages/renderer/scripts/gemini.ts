@@ -187,7 +187,14 @@ async function pedir(corpo: unknown, chave: string, descricao: string, modeloAnt
     });
     if (resp.ok) {
       const json = await resp.json();
-      return modeloAntigo ? pcmPara48k(extrairAudioAntigo(json as RespostaAntiga)) : para48k(extrairAudio(json as RespostaGemini));
+      if (!modeloAntigo) return para48k(extrairAudio(json as RespostaGemini));
+      try {
+        return pcmPara48k(extrairAudioAntigo(json as RespostaAntiga));
+      } catch (e) {
+        if (!(e instanceof SemAudio) || tentativa >= 3) throw e;
+        console.log(`  … ${e.message}; tentando de novo`);
+        continue;
+      }
     }
     ultimoErro = `${resp.status} ${await resp.text()}`;
     if (resp.status !== 429 && resp.status < 500) break;
@@ -207,7 +214,7 @@ export function falarGemini(texto: string, tom: Tom, chave: string, voz: string,
 }
 
 interface RespostaAntiga {
-  candidates?: { content?: { parts?: { inlineData?: { data?: string } }[] } }[];
+  candidates?: { finishReason?: string; content?: { parts?: { inlineData?: { data?: string }; text?: string }[] } }[];
 }
 
 /** Tira o áudio PCM (base64) da resposta da API antiga: candidates[0].content.parts[].inlineData. */
@@ -215,7 +222,13 @@ export function extrairAudioAntigo(resposta: RespostaAntiga): Uint8Array {
   for (const parte of resposta.candidates?.[0]?.content?.parts ?? []) {
     if (parte.inlineData?.data) return Uint8Array.from(Buffer.from(parte.inlineData.data, 'base64'));
   }
-  throw new Error('a resposta do Gemini (reserva) não trouxe áudio');
+  const c = resposta.candidates?.[0];
+  const texto = c?.content?.parts?.find((p) => p.text)?.text;
+  throw new SemAudio(`a resposta do Gemini (reserva) não trouxe áudio (${c?.finishReason ?? 'sem motivo'}${texto ? `: ${texto.slice(0, 120)}` : ''})`);
+}
+
+/** A API respondeu 200 sem áudio (às vezes o modelo devolve texto): vale tentar de novo. */
+export class SemAudio extends Error {
 }
 
 /**
