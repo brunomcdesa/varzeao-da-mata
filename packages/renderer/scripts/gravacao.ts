@@ -1069,8 +1069,11 @@ async function gravarPrevia(pagina: import('playwright').Page, dir: string, fps:
   console.log(`Prévia: ${momentos.length} quadros em ${dir}`);
 }
 
-/** Stories do dia (ADR-0126): um JPEG 1080 × 1920 por Story, na ordem dada. */
-export async function exportarStoriesDoDia(dir: string, stories: readonly (StoryDoDia & { arquivo: string })[]): Promise<string[]> {
+/**
+ * Stories do dia (ADR-0126): um JPEG 1080 × 1920 por Story, na ordem dada. Com `comVideo`, cada
+ * um sai também em MP4 de 15 s com a música tema dos Reels (como os destaques, ADR-0110).
+ */
+export async function exportarStoriesDoDia(dir: string, stories: readonly (StoryDoDia & { arquivo: string })[], comVideo = false): Promise<string[]> {
   await mkdir(dir, { recursive: true });
   const tmp = await mkdtemp(join(tmpdir(), 'varzea-stories-'));
   const navegador = await chromium.launch();
@@ -1084,6 +1087,16 @@ export async function exportarStoriesDoDia(dir: string, stories: readonly (Story
       const saida = join(dir, arquivo);
       await writeFile(saida, Buffer.from(jpg, 'base64'));
       feitos.push(saida);
+      if (comVideo) {
+        const trilha = join(tmp, 'trilha.wav');
+        if (!existsSync(trilha)) {
+          const { esq, dir: direita } = trilhaDoStory();
+          await writeFile(trilha, codificarWav(esq, direita));
+        }
+        const mp4 = saida.replace(/\.jpg$/, '.mp4');
+        await storyEmVideo(saida, trilha, mp4);
+        feitos.push(mp4);
+      }
     }
     console.log(`Stories do dia: ${feitos.length} arquivos em ${dir}`);
     return feitos;
