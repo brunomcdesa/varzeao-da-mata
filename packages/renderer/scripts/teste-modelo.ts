@@ -4,19 +4,19 @@ const estilo = 'Narrador de futebol de várzea brasileiro, voz de rádio, animad
 const texto = 'Gooool da Onça! Que golaço do atacante!';
 const casos: { nome: string; corpo: unknown }[] = [];
 for (const modelo of ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts']) {
-  for (const voz of ['pt-br-storyteller-10', 'Charon']) {
+  for (const voz of ['pt-br-storyteller-10', 'Charon']) for (const mime of ['audio/mp3', 'audio/ogg_opus']) {
     casos.push({
-      nome: `${modelo} · ${voz} · sem anotação`,
+      nome: `${modelo} · ${voz} · ${mime} · sem anotação`,
       corpo: {
         model: modelo,
         input: [{ type: 'user_input', content: [{ type: 'text', text: `${estilo}: ${texto}` }] }],
-        response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: 24000 },
+        response_format: { type: 'audio', mime_type: mime, sample_rate: 24000 },
         generation_config: { speech_config: [{ voice: voz }] },
       },
     });
   }
 }
-for (const mime of ['audio/pcm', 'audio/l16', 'audio/mpeg']) {
+for (const mime of ['audio/mp3', 'audio/ogg_opus']) {
   casos.push({
     nome: `gemini-3.1-flash-tts-preview · pt-br-storyteller-10 · ${mime}`,
     corpo: {
