@@ -170,7 +170,8 @@ export async function aprovarTecnico(
       await b.query(`UPDATE pedido_transferencia SET status = 'CAIU', motivo = 'VIROU_TECNICO', decidido_em = $2 WHERE jogador_id = $1 AND status = 'ABERTO'`, [jogadorId, iso(o.agora)]);
       pendurou = true;
     }
-    await b.query(`UPDATE jogador_todos SET time_id = $2 WHERE id = $1`, [jogadorId, o.time]);
+    // O Técnico não veste camisa (ADR-0127): o número fica livre para o Elenco do Time.
+    await b.query(`UPDATE jogador_todos SET time_id = $2, numero = NULL WHERE id = $1`, [jogadorId, o.time]);
   }
   // O pedido pelo site (se houve) vira o cargo; senão, um cargo novo.
   const pedido = (await b.query<{ id: number }>(`SELECT id FROM tecnico WHERE jogador_id = $1 AND status = 'PEDIDO'`, [jogadorId])).rows[0];

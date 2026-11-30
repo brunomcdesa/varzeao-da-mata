@@ -185,6 +185,20 @@ describe('Fila de espera, Convite e Troca casada (ADR-0111)', () => {
     expect(await timeDe('gabi')).toBe('ONC');
   });
 
+  it('o Técnico não veste camisa: quem chega com o número dele entra com o número (ADR-0127)', async () => {
+    await comentar('tonho', 'ENTRO Onça atacante');
+    await banco.query(`UPDATE jogador_todos SET numero = 5 WHERE username = 'tonho'`);
+    const tec = await aprovarTecnico(banco, { username: 'tonho', time: 'ONC', agora: PRE, naJanela: true });
+    expect((await banco.query<{ numero: number | null }>(`SELECT numero FROM jogador_todos WHERE id = $1`, [tec.jogadorId])).rows[0]!.numero).toBeNull();
+    await comentar('nina', 'ENTRO Capivara meia');
+    const nina = await idDe('nina');
+    await banco.query(`UPDATE jogador_todos SET numero = 5 WHERE id = $1`, [nina]);
+    await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: PRE, comVinculo: new Set([nina]) });
+    const c = (await banco.query<{ id: number }>(`SELECT id FROM convite WHERE status = 'ABERTO'`)).rows[0]!;
+    expect(await responderConvite(banco, nina, c.id, true, new Date('2026-11-28T13:00:00Z'))).toMatchObject({ ok: true });
+    expect((await banco.query<{ time_id: string; numero: number }>(`SELECT time_id, numero FROM jogador WHERE id = $1`, [nina])).rows[0]).toEqual({ time_id: 'ONC', numero: 5 });
+  });
+
   it('Convite aceito: o Jogador troca na hora', async () => {
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
     await comentar('nina', 'ENTRO Capivara meia');

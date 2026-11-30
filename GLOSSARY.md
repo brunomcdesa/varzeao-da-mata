@@ -298,7 +298,7 @@ O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a 
 _Avoid_: treinador, professor, comandante
 
 **Pendurar as chuteiras**:
-Deixar de jogar para virar Técnico. O Jogador sai do Elenco quando o dono aprova, guarda o boneco, a Carreira, as Moedas e os Itens, e pode voltar a jogar na Janela seguinte (ADR-0111).
+Deixar de jogar para virar Técnico. O Jogador sai do Elenco quando o dono aprova, guarda o boneco, a Carreira, as Moedas e os Itens, e pode voltar a jogar na Janela seguinte (ADR-0111). O número da camisa fica livre: o Técnico não veste camisa (ADR-0127).
 _Avoid_: aposentar, parar
 
 **Titular fixado**:
