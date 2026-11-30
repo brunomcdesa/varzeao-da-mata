@@ -239,7 +239,7 @@ export async function partida(id: number, fresco = false): Promise<PartidaPublic
   return p;
 }
 
-export { formaDosTimes, rodadaAtual, situacaoAgora } from './calendario.js';
+export { ehDiaDaCopa as diaDaCopa, formaDosTimes, rodadaAtual, separaPorSerie, situacaoAgora } from './calendario.js';
 import { situacaoAgora } from './calendario.js';
 
 export function partidasDaRodada(l: LigaPublica, rodada: number): PartidaNoCalendario[] {

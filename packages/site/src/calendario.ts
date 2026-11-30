@@ -46,3 +46,14 @@ export function formaDosTimes(l: LigaPublica, n = 5, agora = Date.now()): Map<Ti
   }
   return forma;
 }
+
+/**
+ * Os jogos do dia aparecem separados por Série só fora da Copa (ADR-0128): na Copa os Times
+ * das duas Séries se cruzam numa chave só, então a lista é uma, por horário.
+ */
+export function separaPorSerie(l: Pick<LigaPublica, 'series'>, jogos: { copa?: unknown }[]): boolean {
+  return Boolean(l.series?.B.length) && !ehDiaDaCopa(jogos);
+}
+
+/** Os jogos do dia são da Copa? Nesse dia a Rodada não mostra a Tabela, só o link (ADR-0128). */
+export const ehDiaDaCopa = (jogos: { copa?: unknown }[]): boolean => jogos.some((p) => p.copa);

@@ -1,6 +1,6 @@
 /** Início: a Partida da vez (ao vivo ou a próxima), a Rodada, a votação do Craque e a tabela. */
 import { IDENTIDADE, duracaoAoVivoMs, nomeDaRodada, type LigaPublica, type PartidaNoCalendario, type Posicao, type Serie, type TimeId } from '@liga/shared';
-import { contagem, diaLongo, hora, liga, preTemporada, partida, partidasDaRodada, rodadaAtual, serieDaPartida, seriesDaLiga, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
+import { contagem, diaLongo, hora, liga, preTemporada, partida, partidasDaRodada, rodadaAtual, diaDaCopa, separaPorSerie, serieDaPartida, seriesDaLiga, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
 import { montarTimeline, transmitir } from '../transmissao.js';
 import { bonecoImg, curto, escudoImg, html, jogadorLink, nota, rotuloClassico, type Html } from '../ui.js';
 import { chamadaDeVoto, comoEntrar, linhaDePartida, perfil, tabelaDeClassificacao } from './comum.js';
@@ -36,9 +36,10 @@ function destaque(l: LigaPublica, p: PartidaNoCalendario | null): Html {
   const s = situacaoAgora(p);
   const classico = rotuloClassico(p.mandante, p.visitante);
   // Com Série B, há outra Partida no mesmo horário (ADR-0017): fica um atalho para ela.
-  const outra = temSeries(l) ? l.calendario.find((x) => x.id !== p.id && x.apito === p.apito) : undefined;
+  const comSeries = separaPorSerie(l, [p]);
+  const outra = comSeries ? l.calendario.find((x) => x.id !== p.id && x.apito === p.apito) : undefined;
   return html`<div class="destaque ${s === 'AO_VIVO' ? 'rolando' : ''}">
-    <p class="destaque-rotulo">${s === 'AO_VIVO' ? 'Rolando agora' : `Próximo jogo ${contagem(p.apito)}`}${temSeries(l) ? ` · Série ${serieDaPartida(p)}` : ''}</p>
+    <p class="destaque-rotulo">${s === 'AO_VIVO' ? 'Rolando agora' : `Próximo jogo ${contagem(p.apito)}`}${comSeries ? ` · Série ${serieDaPartida(p)}` : ''}</p>
     <div class="destaque-confronto">
       <a class="destaque-time" href="#/time/${p.mandante}">${escudoImg(p.mandante, 4)}<span>${curto(p.mandante)}</span></a>
       <span class="destaque-hora">${hora(p.apito)}</span>
@@ -199,7 +200,7 @@ export const inicio: Pagina = async (main) => {
         ${destaque(l, daVez)}
         <div class="painel-lado">
           ${jogos.length
-            ? temSeries(l)
+            ? separaPorSerie(l, jogos)
               ? seriesDaLiga(l).map((s: Serie) => {
                   const da = jogos.filter((p) => serieDaPartida(p) === s);
                   return da.length ? html`<h3 class="subsecao-serie"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h3><ul class="placas" aria-label="Jogos do dia da Série ${s}">${da.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>` : '';
@@ -207,7 +208,9 @@ export const inicio: Pagina = async (main) => {
               : html`<ul class="placas" aria-label="Jogos do dia">${jogos.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>`
             : ''}
           ${jogos.length && jogos[0]!.fase === 'MATA_MATA' ? html`<p class="tabela-link"><a href="#/jogos/${jogos[0]!.copa ? 'copa' : 'liga'}">Ver o chaveamento ${jogos[0]!.copa ? 'da Copa' : 'do Mata-mata'}</a></p>` : ''}
-          <section class="quadro-negro tabela-bloco" aria-labelledby="titulo-tabela">
+          ${diaDaCopa(jogos)
+            ? html`<p class="tabela-link"><a href="#/tabela">Tabela completa e critérios</a></p>`
+            : html`<section class="quadro-negro tabela-bloco" aria-labelledby="titulo-tabela">
             <h2 id="titulo-tabela">${preTemporada(l) ? `Tabela da Temporada ${l.temporada?.numero}` : 'Tabela'}</h2>
             ${temSeries(l)
               ? seriesDaLiga(l).map((s: Serie) => html`<h3 class="subsecao-serie"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h3>${tabelaDeClassificacao(tabelaDaSerie(l, s), { compacta: true, semLegenda: true, serie: s })}`)
@@ -215,7 +218,7 @@ export const inicio: Pagina = async (main) => {
                 ? l.grupos.map((g) => html`<h3 class="subsecao-serie">${g.nome}</h3>${tabelaDeClassificacao(g.tabela, { compacta: true, semLegenda: true, classificam: 2, porGrupo: true, caem: l.caem ?? 0 })}`)
                 : tabelaDeClassificacao(l.tabela, { compacta: true, semLegenda: true })}
             <p class="tabela-link"><a href="#/tabela">Tabela completa e critérios</a></p>
-          </section>
+          </section>`}
         </div>
       </div>
     </section>
