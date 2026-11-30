@@ -82,6 +82,26 @@ describe('Escalação', () => {
     expect(p5.nomes.mandante.slice(5)).toEqual(['@a1', '@a2']);
   });
 
+  it('Limite de Partidas Fora passa na frente da Presença: o goleiro antigo não fica 3 jogos fora (ADR-0131)', async () => {
+    const t2 = (await banco.query<{ id: number }>(`INSERT INTO temporada (numero, inicio) VALUES (2, '2026-11-07') RETURNING id`)).rows[0]!;
+    rodadaId = (await banco.query<{ id: number }>(`INSERT INTO rodada (temporada_id, numero, fase, data) VALUES ($1, 1, 'LIGA', '2026-11-07') RETURNING id`, [t2.id])).rows[0]!.id;
+    const t2hora = (h: number) => new Date(hora(h).getTime() + 24 * 3600_000);
+    await inscrever('antigo', 'ENTRO CAPIVARA GOL', hora(7));
+    await inscrever('novo', 'ENTRO CAPIVARA GOL', hora(7, 5));
+    await banco.query(`UPDATE jogador SET inscrito_em = $1 WHERE username = 'novo'`, [new Date(t2hora(10).getTime() + 10 * 60_000).toISOString()]);
+    // O antigo joga 3 sozinho; o novo chega depois, com 0 jogos.
+    for (const h of [8, 9, 10]) await escalarPartida(banco, await novaPartida('CAP', 'ONC', t2hora(h)));
+    const novo = (await banco.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE username = 'novo'`)).rows[0]!.id;
+    const goleiros: (string | null)[] = [];
+    for (const h of [11, 12, 13]) {
+      const p = await novaPartida('CAP', 'TAT', t2hora(h));
+      await banco.query(`INSERT INTO presenca (partida_id, jogador_id, confirmado_em) VALUES ($1, $2, $3)`, [p, novo, t2hora(h - 1).toISOString()]);
+      goleiros.push((await escalarPartida(banco, p)).nomes.mandante[0]!);
+    }
+    // O novo (com Presença e menos jogos) joga 2; no 3º o antigo volta pelo Limite (antes, ficava fora até o novo empatar em jogos).
+    expect(goleiros).toEqual(['@novo', '@novo', '@antigo']);
+  });
+
   it('Limite de Partidas Fora só conta Partidas depois da Inscrição', async () => {
     for (const a of ['a1', 'a2']) await inscrever(a, 'ENTRO CAPIVARA ATA', hora(9));
     await escalarPartida(banco, await novaPartida('CAP', 'ONC', hora(10)));

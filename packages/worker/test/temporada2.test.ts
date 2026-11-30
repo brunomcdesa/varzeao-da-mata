@@ -226,6 +226,14 @@ describe('Temporada 2 no worker', () => {
     expect(ordemDoRodizio(jogouMais, jogouMenos, '2', new Set(['1']))).toBeGreaterThan(0);
   });
 
+  it('Limite de Partidas Fora vem antes da Presença, logo depois do Craque (ADR-0131)', () => {
+    const base = { username: 'x', posicao: 'GOL' as const, ovr: 60, habilidades: { FIN: 60, PAS: 60, DRI: 60, DEF: 60, GOL: 60 }, ultimo: null, inscritoEm: new Date(0) };
+    const foraHa2 = { ...base, id: '1', jogos: 5 };
+    const confirmou = { ...base, id: '2', jogos: 0 };
+    expect(ordemDoRodizio(foraHa2, confirmou, null, new Set(['2']), new Set(['1']))).toBeLessThan(0);
+    expect(ordemDoRodizio(foraHa2, confirmou, '2', new Set(['2']), new Set(['1']))).toBeGreaterThan(0);
+  });
+
   it('o painel do site sabe se o Jogador já confirmou Presença no próximo jogo', async () => {
     const t2 = await novaT2();
     const quem = await inscrever('TAT', 'ATA', 'confirma_site', '2026-11-10T12:00:00Z');
