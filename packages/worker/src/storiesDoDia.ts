@@ -16,16 +16,17 @@ export function vagasLivres(elenco: Partial<Record<Posicao, number>>): Record<Po
 }
 
 /** Fase mostrada no Story: "Rodada 7", "Mata-mata" ou a etapa da Copa. */
-export function faseDoJogo(fase: string, rodada: number, copaEtapa: string | null): string {
+export function faseDoJogo(fase: string, rodada: number, copaEtapa: string | null, amistoso = false): string {
+  if (amistoso) return 'Amistoso';
   if (copaEtapa) return copaEtapa === 'SUPERCOPA' ? 'Supercopa' : `Copa · ${NOME_DA_ETAPA[copaEtapa] ?? copaEtapa}`;
   return fase === 'MATA_MATA' ? 'Mata-mata' : `Rodada ${rodada}`;
 }
 
 /** As Partidas do dia (horário de Brasília), na ordem do Apito Inicial. */
 export async function jogosDoDia(b: Banco, dia: string): Promise<JogoDoDia[]> {
-  const r = await b.query<{ mandante_id: TimeId; visitante_id: TimeId; hora: number; fase: string; numero: number; copa_etapa: string | null; temporada_id: number }>(
+  const r = await b.query<{ mandante_id: TimeId; visitante_id: TimeId; hora: number; fase: string; numero: number; copa_etapa: string | null; temporada_id: number; amistoso: boolean }>(
     `SELECT p.mandante_id, p.visitante_id, extract(hour FROM p.apito_inicial AT TIME ZONE 'America/Sao_Paulo')::int AS hora,
-            r.fase, r.numero, p.copa_etapa, r.temporada_id
+            r.fase, r.numero, p.copa_etapa, r.temporada_id, p.amistoso
        FROM partida p JOIN rodada r ON r.id = p.rodada_id
       WHERE (p.apito_inicial AT TIME ZONE 'America/Sao_Paulo')::date = $1::date
       ORDER BY p.apito_inicial, p.id`,
@@ -39,7 +40,7 @@ export async function jogosDoDia(b: Banco, dia: string): Promise<JogoDoDia[]> {
     visitante: p.visitante_id,
     grupo: p.copa_etapa || p.fase !== 'LIGA' ? null : grupoDe(p.mandante_id),
     classico: nomeDoClassico(p.mandante_id, p.visitante_id),
-    fase: faseDoJogo(p.fase, p.numero, p.copa_etapa),
+    fase: faseDoJogo(p.fase, p.numero, p.copa_etapa, p.amistoso),
   }));
 }
 
@@ -70,11 +71,15 @@ export function diaPorExtenso(dia: string): string {
 
 /** Todos os Stories do dia, já com o nome do arquivo. Sem jogo no dia, só as Vagas. */
 export async function storiesDoDia(b: Banco, dia: string): Promise<(StoryDoDia & { arquivo: string })[]> {
-  const jogos = await jogosDoDia(b, dia);
+  const todos = await jogosDoDia(b, dia);
+  // Amistosos (ADR-0129): arte própria, "Amistosos de hoje", depois da dos jogos oficiais.
+  const jogos = todos.filter((j) => j.fase !== 'Amistoso');
+  const amistosos = todos.filter((j) => j.fase === 'Amistoso');
   const fases = [...new Set(jogos.map((j) => j.fase))];
   const s: (StoryDoDia & { arquivo: string })[] = [];
   if (jogos.length) s.push({ arquivo: '1-jogos-de-hoje.jpg', tipo: 'JOGOS_DE_HOJE', dia: [diaPorExtenso(dia), ...(fases.length === 1 ? fases : [])].join(' · '), jogos });
-  jogos.forEach((j, i) =>
+  if (amistosos.length) s.push({ arquivo: '1-amistosos-de-hoje.jpg', tipo: 'JOGOS_DE_HOJE', titulo: 'Amistosos de hoje', dia: `${diaPorExtenso(dia)} · sem valer pontos`, jogos: amistosos });
+  [...jogos, ...amistosos].sort((x, y) => x.hora - y.hora).forEach((j, i) =>
     s.push({ arquivo: `2-${String(i + 1).padStart(2, '0')}-${j.hora}h-${j.mandante.toLowerCase()}-${j.visitante.toLowerCase()}.jpg`, tipo: 'PROXIMO_JOGO', quando: `HOJE · ${j.hora}h`, jogo: j }),
   );
   (await vagasDaLiga(b)).forEach((v, i) => s.push({ arquivo: `3-vagas-${i + 1}.jpg`, tipo: 'VAGAS', ...v }));

@@ -19,6 +19,8 @@ export interface DadosDoResumo {
   fase: 'LIGA' | 'MATA_MATA';
   /** `serie`: em Temporadas com Série B, de qual Série é o placar (ADR-0017). */
   placares: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: { mandante: number; visitante: number } | null; hora: number; serie?: Serie }[];
+  /** Amistosos do dia (ADR-0129): cartela própria depois dos placares da disputa. */
+  amistosos?: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: null; hora: number }[];
   /** Tabela da Série A (ou da Liga inteira, antes das Séries). */
   tabela: { time: TimeId; jogos: number; pontos: number; vitorias: number; saldo: number }[];
   /** Quantos Times da Série A caem no fim da Temporada (2 com Série B; 8 na T2, só com a A de 16, ADR-0062). */
@@ -89,7 +91,7 @@ export interface DadosDoResumo {
   estrelas?: Partial<Record<TimeId, Estrelas>>;
 }
 
-export type Cartela = 'ABERTURA' | 'PLACARES' | 'FINALISTAS' | 'CAMPEAO' | 'TABELA' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
+export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'FINALISTAS' | 'CAMPEAO' | 'TABELA' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
 
 /**
  * Segmento do Roteiro com a cartela que ele mostra (tipo 'ABERTURA' = trilha cheia na mixagem).
@@ -111,7 +113,7 @@ export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined): Pick<D
   };
 }
 
-const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
+const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
 const CORTE = 0.3;
 
 export class RoteiroResumo {
@@ -134,6 +136,8 @@ export class RoteiroResumo {
     else {
       if (dados.craqueDaRodada || dados.craqueDaRodadaB) cartelas.push('CRAQUE');
       if (dados.placares.length) cartelas.push('PLACARES');
+      // Amistosos (ADR-0129): uma cartela só, depois dos placares da disputa.
+      if (dados.amistosos?.length) cartelas.push('AMISTOSOS');
       if (dados.final?.length) cartelas.push('FINALISTAS');
       if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa) cartelas.push('CAMPEAO');
       if (dados.fase === 'LIGA') cartelas.push('TABELA');
@@ -280,10 +284,11 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         texto = `Valeu ${n === 1 ? 'a quem apoiou' : `aos ${n} apoiadores que bancaram`} o Varzeão nessa Temporada! Quer apoiar também? O link está na bio.`;
         break;
       }
+      case 'AMISTOSOS':
       case 'PLACARES':
         texto =
-          naSerie +
-          x.placares
+          (s.cartela === 'AMISTOSOS' ? 'Nos Amistosos do dia, sem valer pontos: ' : naSerie) +
+          (s.cartela === 'AMISTOSOS' ? d.amistosos ?? [] : x.placares)
             .map((p) => {
               const [a, b, ga, gb] = p.golsMandante >= p.golsVisitante ? [p.mandante, p.visitante, p.golsMandante, p.golsVisitante] : [p.visitante, p.mandante, p.golsVisitante, p.golsMandante];
               if (ga === gb) return p.penaltis ? `${curto(a)} e ${curto(b)} empataram, e a decisão foi nos pênaltis` : `${curto(a)} e ${curto(b)} empataram em ${ga} a ${gb}`;
@@ -489,12 +494,15 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       pin.ctx.globalAlpha = 1;
       break;
     }
+    case 'AMISTOSOS':
     case 'PLACARES': {
-      titulo('Placares');
+      const amistosos = q.segmento.cartela === 'AMISTOSOS';
+      titulo(amistosos ? 'Amistosos' : 'Placares');
+      const lista = amistosos ? (d.amistosos ?? []) : ds.placares;
       // Até 4 jogos, um por placa grande; com 8 (a Série A com 16 Times, ADR-0058), placas compactas.
-      const compacto = ds.placares.length > 4;
+      const compacto = lista.length > 4;
       const alto = compacto ? 44 : 86;
-      ds.placares.forEach((p, k) => {
+      lista.forEach((p, k) => {
         const a = aparece(k, compacto ? 0.22 : 0.35);
         if (a <= 0) return;
         const y = (compacto ? 90 : 92) + k * alto;

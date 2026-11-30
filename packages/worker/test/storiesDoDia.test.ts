@@ -28,6 +28,7 @@ describe('Stories do dia (ADR-0126)', () => {
     expect(faseDoJogo('LIGA', 7, null)).toBe('Rodada 7');
     expect(faseDoJogo('MATA_MATA', 8, null)).toBe('Mata-mata');
     expect(faseDoJogo('LIGA', 1, 'OITAVAS')).toBe('Copa · Oitavas');
+    expect(faseDoJogo('MATA_MATA', 102, null, true)).toBe('Amistoso');
     expect(diaPorExtenso('2026-11-30')).toBe('Segunda, 30/11');
   });
 

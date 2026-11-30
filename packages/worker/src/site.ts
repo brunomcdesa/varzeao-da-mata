@@ -46,6 +46,7 @@ interface LinhaPartida {
   vantagem_do_empate: 'mandante' | 'visitante' | null;
   serie: Serie;
   copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null;
+  amistoso: boolean;
 }
 
 /** Itens da Escalação (ADR-0101) para a página pública da Partida. */
@@ -82,8 +83,9 @@ interface LinhaEscalacao {
 }
 
 /** De qual conta é a Partida (Cartões, ADR-0088 e ADR-0118): da Série, da Copa ou da Supercopa. */
-type Competicao = 'SERIE' | 'COPA' | 'SUPERCOPA';
-const competicaoDe = (p: { copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null }): Competicao => (!p.copa_etapa ? 'SERIE' : p.copa_etapa === 'SUPERCOPA' ? 'SUPERCOPA' : 'COPA');
+type Competicao = 'SERIE' | 'COPA' | 'SUPERCOPA' | 'AMISTOSO';
+// Amistoso (ADR-0129): o cartão fica nele, como numa competição à parte.
+const competicaoDe = (p: { copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null; amistoso?: boolean }): Competicao => (p.amistoso ? 'AMISTOSO' : !p.copa_etapa ? 'SERIE' : p.copa_etapa === 'SUPERCOPA' ? 'SUPERCOPA' : 'COPA');
 
 export interface ExportacaoDoSite {
   /** Caminho relativo → conteúdo JSON. */
@@ -173,7 +175,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // Todas as Partidas de todas as Temporadas: a carreira dos Jogadores atravessa Temporadas.
   const todas = (
     await banco.query<LinhaPartida & { temporada_id: number; resumo_status: string }>(
-      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa
+      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa, p.amistoso
        FROM partida p JOIN rodada r ON r.id = p.rodada_id ORDER BY p.apito_inicial, p.serie`,
     )
   ).rows;
@@ -250,10 +252,11 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       classico: ehClassico(p.mandante_id, p.visitante_id),
       escalada: escalacoesDe.has(p.id),
       ...(p.vantagem_do_empate ? { vantagemDoEmpate: true } : {}),
-      ...(r && p.fase === 'MATA_MATA' && r.vencedor ? { classificado: r.times[r.vencedor] } : {}),
+      ...(r && p.fase === 'MATA_MATA' && r.vencedor && !p.amistoso ? { classificado: r.times[r.vencedor] } : {}),
       ...(r ? { placar: placarDe(r) } : {}),
       ...(temporada && comSeries(temporada.id) ? { serie: p.serie } : {}),
       ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' ? { copa: p.copa_etapa } : {}),
+      ...(p.amistoso ? { amistoso: true as const } : {}),
     };
   });
   const tabelaDa = (ps: LinhaPartida[], temporadaId: number, serie: Serie = 'A') =>
@@ -421,6 +424,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       if (d.jogadorId === null) continue;
       const j = porJogador.get(d.jogadorId);
       if (!j) continue;
+      // Amistoso (ADR-0129): linha própria na Carreira; o OVR do histórico segue valendo.
+      if (p.amistoso) {
+        somar((j.amistosos ??= estatisticasVazias()), d, r);
+        j.historico.push({
+          partidaId: p.id, temporada: numero, rodada: p.rodada, fase: p.fase, nota: d.nota, ovr: ovrNoHistorico(d, escalacoesDe.get(p.id) ?? []), habilidades: d.habilidadesDepois ?? habilidadesDe(d.posicao, d.ovrDepois, null), gols: d.gols,
+          rival: r.times[d.slot.lado === 'mandante' ? 'visitante' : 'mandante'], emCasa: d.slot.lado === 'mandante', pro: r.gols[d.slot.lado], contra: r.gols[d.slot.lado === 'mandante' ? 'visitante' : 'mandante'],
+          time: r.times[d.slot.lado], assistencias: d.assistencias, amistoso: true,
+        });
+        continue;
+      }
       somar(j, d, r);
       if (p.temporada_id === temporada?.id) {
         somar(j.nestaTemporada, d, r);
@@ -441,7 +454,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         ...(d.expulso ? { expulso: true } : {}),
       });
     }
-    if (r.classico && r.decisivo) {
+    if (r.classico && r.decisivo && !p.amistoso) {
       // Com Substituição, o lugar teve dois Jogadores: vale o Jogador do decisivo (ADR-0061).
       const id = r.decisivoJogadorId !== undefined ? r.decisivoJogadorId : r.desempenhos.find((d) => d.slot.lado === r.decisivo!.lado && d.slot.indice === r.decisivo!.indice)?.jogadorId;
       const j = id ? porJogador.get(id) : undefined;
@@ -478,7 +491,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     for (const j of porJogador.values()) {
       if (idsDosTecnicos.has(j.id)) continue;
       // A conta é a da competição do próximo jogo do Time (Copa ou Séries); sem próximo, a do último.
-      const doTime = partidas.filter((p) => p.mandante_id === j.time || p.visitante_id === j.time);
+      // Amistoso (ADR-0129): não cumpre nem dá Suspensão; vale o próximo jogo oficial.
+      const doTime = partidas.filter((p) => !p.amistoso && (p.mandante_id === j.time || p.visitante_id === j.time));
       const proximo = doTime.find((p) => !encerrada(p));
       const haProximo = !!proximo;
       const referencia = proximo ?? [...doTime].reverse().find((p) => encerrada(p));
@@ -491,8 +505,15 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   }
   const media = (ns: number[]) => (ns.length ? Math.round((ns.reduce((s, n) => s + n, 0) / ns.length) * 100) / 100 : null);
   for (const j of porJogador.values()) {
-    j.notaMedia = media(j.historico.map((h) => h.nota));
-    j.melhorNota = j.historico.length ? Math.max(...j.historico.map((h) => h.nota)) : null;
+    // Amistoso (ADR-0129): as notas dele ficam na linha própria.
+    const oficiais = j.historico.filter((h) => !h.amistoso).map((h) => h.nota);
+    j.notaMedia = media(oficiais);
+    j.melhorNota = oficiais.length ? Math.max(...oficiais) : null;
+    if (j.amistosos) {
+      const notasA = j.historico.filter((h) => h.amistoso).map((h) => h.nota);
+      j.amistosos.notaMedia = media(notasA);
+      j.amistosos.melhorNota = notasA.length ? Math.max(...notasA) : null;
+    }
     const notas = notasDaTemporada.get(j.id) ?? [];
     j.nestaTemporada.notaMedia = media(notas);
     j.nestaTemporada.melhorNota = notas.length ? Math.max(...notas) : null;
@@ -528,7 +549,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   for (const t of temporadas) {
     if (t.numero < TEMPORADA_DOS_DESTAQUES) continue;
     const series = comSeries(t.id);
-    const ps = todas.filter((p) => p.temporada_id === t.id && p.resultado && encerrada(p));
+    // Amistoso (ADR-0129): fora da Seleção.
+    const ps = todas.filter((p) => p.temporada_id === t.id && p.resultado && encerrada(p) && !p.amistoso);
     const dar = (tipo: 'SELECAO_RODADA' | 'SELECAO_TEMPORADA', destaques: Destaque[], desempenhos: ReturnType<typeof desempenhosDasPartidas>, rodada?: Pick<LinhaPartida, 'rodada' | 'fase'>) => {
       for (const d of destaques) {
         const j = porJogador.get(d.jogadorId);
@@ -557,7 +579,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       const r = resumido(id);
       return r ? { ...r, time: timeNaTemporada.get(`${t.id}:${id}`) ?? r.time } : null;
     };
-    const ps = todas.filter((p) => p.temporada_id === t.id);
+    // Amistoso (ADR-0129): fora da história da Temporada (Final, artilheiro, campeões).
+    const ps = todas.filter((p) => p.temporada_id === t.id && !p.amistoso);
     // A Final de cada Série (com duas Séries, as duas no mesmo dia: B às 16h, A às 18h).
     const desfecho = (serie: Serie) => {
       const final = ps.find((p) => etapaDa(p.fase, p.rodada) === 'FINAL' && p.serie === serie);
@@ -809,7 +832,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const linhas = escalacoesDe.get(p.id);
     // Cartões (ADR-0116): só nas Temporadas com Cartões (T2 em diante).
     const daCopa = competicaoDe(p);
-    const comCartoes = temRegrasT2(numeroDa.get(p.temporada_id) ?? 0) && daCopa !== 'SUPERCOPA';
+    const comCartoes = temRegrasT2(numeroDa.get(p.temporada_id) ?? 0) && daCopa !== 'SUPERCOPA' && daCopa !== 'AMISTOSO';
     const apitoDaP = apito(p).getTime();
     const pendurado = (e: LinhaEscalacao) => (comCartoes && e.jogador_id && estaPendurado(jogosNaTemporada(e.jogador_id, p.temporada_id, daCopa, apitoDaP)) ? { pendurado: true as const } : {});
     /** Quem cumpre Suspensão nesta Partida: saiu do jogo anterior do Time, já encerrado. */
@@ -857,6 +880,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       video: encerrada(p) && p.video_url?.startsWith('http') ? p.video_url : null,
       narracao: revelada(p) && p.narracao_url?.startsWith('http') ? p.narracao_url : null,
       ...(() => {
+        if (p.amistoso) return { amistoso: true as const };
         const mm = mataMataDaPartida({ fase: p.fase, rodada: p.rodada, temporada: temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0, serie: p.serie, comSeries: comSeries(p.temporada_id), copa: p.copa_etapa });
         return mm ? { mataMata: mm } : {};
       })(),

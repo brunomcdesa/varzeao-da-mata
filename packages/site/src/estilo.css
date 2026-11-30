@@ -2894,6 +2894,28 @@ a.jogo:hover {
   background: var(--madeira);
   box-shadow: inset 0 -2px 0 var(--madeira-escura);
 }
+/* Amistoso (ADR-0129): fora da disputa, em tom de giz. */
+.selo-serie.selo-amistoso {
+  color: var(--tinta);
+  background: var(--placa);
+  box-shadow: inset 0 -2px 0 var(--madeira-escura);
+}
+.subsecao-serie small {
+  margin-left: 6px;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+.etapa.amistoso {
+  font-style: italic;
+}
+.linha-amistosos {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+.linha-amistosos .selo-serie {
+  font-size: 0.95rem;
+  margin-right: 6px;
+}
 .subsecao-serie {
   margin: 14px 0 6px;
   font-size: 1rem;

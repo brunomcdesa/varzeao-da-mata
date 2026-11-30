@@ -24,6 +24,8 @@ export interface OpcoesVideo extends OpcoesDesenho {
   mataMata?: MataMataDaPartida | null;
   /** Grupo da Partida na Fase de Liga (T2 em diante), mostrado na capa. */
   grupo?: Grupo | null;
+  /** Amistoso (ADR-0129): selo na capa e na abertura. */
+  amistoso?: boolean;
 }
 
 /** Tudo que a página do vídeo precisa para gravar uma Partida (montado pelo worker a partir do banco). */
@@ -63,6 +65,8 @@ export interface PartidaParaVideo {
   briga?: BrigaPeloMataMata | null;
   /** Grupo da Partida (Fase de Liga com Grupos), para a capa. */
   grupo?: Grupo | null;
+  /** Amistoso (ADR-0129): selo e abertura "sem valer pontos". */
+  amistoso?: boolean;
 }
 
 export function desenharQuadroVideo(ctx: CanvasRenderingContext2D, roteiro: Roteiro, tVideo: number, o: OpcoesVideo): QuadroRoteiro {
@@ -436,8 +440,10 @@ export function linhaDaCapa(subtitulo: string | undefined): string | null {
 }
 
 /** Selos da capa: Clássico e, quando a Partida decide algo de verdade, o que ela vale. */
-export function selosDaCapa(r: ResultadoPartida, o: Pick<OpcoesVideo, 'mataMata' | 'briga'>): string[] {
+export function selosDaCapa(r: ResultadoPartida, o: Pick<OpcoesVideo, 'mataMata' | 'briga' | 'amistoso'>): string[] {
   const selos: string[] = [];
+  // Amistoso (ADR-0129): o selo vem primeiro; o Clássico segue na tela.
+  if (o.amistoso) selos.push('Amistoso');
   if (r.classico) selos.push('Clássico');
   const mm = o.mataMata;
   if (mm) selos.push(mm.etapa === 'FINAL' ? 'Vale o título' : mm.copa ? 'Mata-mata' : 'Vale a Final');

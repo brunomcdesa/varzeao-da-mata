@@ -29,7 +29,7 @@ async function ehFinal(banco: Banco, rodadaId: number): Promise<{ final: boolean
 
 /** As Séries que jogaram na Rodada (A, ou A e B). */
 async function seriesDaRodada(banco: Banco, rodadaId: number): Promise<Serie[]> {
-  const tem = new Set((await banco.query<{ serie: Serie }>(`SELECT DISTINCT serie FROM partida WHERE rodada_id = $1`, [rodadaId])).rows.map((r) => r.serie));
+  const tem = new Set((await banco.query<{ serie: Serie }>(`SELECT DISTINCT serie FROM partida WHERE rodada_id = $1 AND NOT amistoso`, [rodadaId])).rows.map((r) => r.serie));
   return SERIES.filter((x) => tem.has(x));
 }
 
@@ -47,7 +47,7 @@ export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void
       `INSERT INTO candidato (rodada_id, jogador_id, nota, serie)
        SELECT $1, e.jogador_id, max(e.nota), 'A'
        FROM escalacao e JOIN partida p ON p.id = e.partida_id
-       WHERE p.rodada_id = $1 AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
+       WHERE p.rodada_id = $1 AND NOT p.amistoso AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
        GROUP BY e.jogador_id
        ORDER BY max(e.nota) DESC, e.jogador_id
        LIMIT $2
@@ -63,7 +63,7 @@ export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void
         `INSERT INTO candidato (rodada_id, jogador_id, nota, serie)
          SELECT $1, e.jogador_id, round(avg(e.nota), 2), $5
          FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id
-         WHERE r.temporada_id = $2 AND p.serie = $5 AND p.copa_etapa IS NULL AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
+         WHERE r.temporada_id = $2 AND p.serie = $5 AND p.copa_etapa IS NULL AND NOT p.amistoso AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
          GROUP BY e.jogador_id
          HAVING count(*) >= $4
          ORDER BY avg(e.nota) DESC, count(*) DESC, e.jogador_id
@@ -76,7 +76,7 @@ export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void
         `INSERT INTO candidato (rodada_id, jogador_id, nota, serie)
          SELECT $1, e.jogador_id, max(e.nota), $3
          FROM escalacao e JOIN partida p ON p.id = e.partida_id
-         WHERE p.rodada_id = $1 AND p.serie = $3 AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
+         WHERE p.rodada_id = $1 AND p.serie = $3 AND NOT p.amistoso AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
          GROUP BY e.jogador_id
          ORDER BY max(e.nota) DESC, e.jogador_id
          LIMIT $2
@@ -114,13 +114,18 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   ).rows[0];
   if (!r) throw new Error(`Rodada ${rodadaId} não existe`);
 
-  const placares = (
-    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; gols_mandante: number; gols_visitante: number; penaltis: { placar: { mandante: number; visitante: number } } | null; apito_inicial: string | Date; serie: Serie }>(
-      `SELECT mandante_id, visitante_id, gols_mandante, gols_visitante, penaltis, apito_inicial, serie
+  const todosOsPlacares = (
+    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; gols_mandante: number; gols_visitante: number; penaltis: { placar: { mandante: number; visitante: number } } | null; apito_inicial: string | Date; serie: Serie; amistoso: boolean }>(
+      `SELECT mandante_id, visitante_id, gols_mandante, gols_visitante, penaltis, apito_inicial, serie, amistoso
        FROM partida WHERE rodada_id = $1 AND gols_mandante IS NOT NULL ORDER BY (copa_etapa IS NULL AND serie = 'B'), apito_inicial`,
       [rodadaId],
     )
-  ).rows.map((p) => ({
+  ).rows;
+  // Amistosos (ADR-0129): cartela própria, fora dos placares da disputa.
+  const amistosos = todosOsPlacares
+    .filter((p) => p.amistoso)
+    .map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, golsMandante: p.gols_mandante, golsVisitante: p.gols_visitante, penaltis: null, hora: horaBrasilia(new Date(p.apito_inicial)) }));
+  const placares = todosOsPlacares.filter((p) => !p.amistoso).map((p) => ({
     mandante: p.mandante_id,
     visitante: p.visitante_id,
     golsMandante: p.gols_mandante,
@@ -161,7 +166,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
               (SELECT coalesce(sum((d->>'gols')::int), 0) FROM partida p
                  CROSS JOIN LATERAL jsonb_array_elements(p.resultado->'desempenhos') d
                 WHERE (p.rodada_id = c.rodada_id OR ($2 AND p.rodada_id IN (SELECT id FROM rodada WHERE temporada_id = $3)))
-                  AND d->>'jogadorId' = j.id::text) AS gols
+                  AND NOT p.amistoso AND d->>'jogadorId' = j.id::text) AS gols
        FROM candidato c JOIN jogador_todos j ON j.id = c.jogador_id
        WHERE c.rodada_id = $1 ORDER BY c.numero NULLS LAST, c.nota DESC, j.id`,
       [rodadaId, etapaDa(r.fase, r.numero) === 'FINAL', r.temporada_id],
@@ -194,7 +199,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
       ? (
           await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; serie: Serie }>(
             `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.serie FROM partida p JOIN rodada f ON f.id = p.rodada_id
-             WHERE f.temporada_id = $1 AND f.fase = 'MATA_MATA' AND f.numero = ${SQL_RODADA_DA_FINAL('f')} ORDER BY p.serie, p.apito_inicial`,
+             WHERE f.temporada_id = $1 AND f.fase = 'MATA_MATA' AND f.numero = ${SQL_RODADA_DA_FINAL('f')} AND NOT p.amistoso ORDER BY p.serie, p.apito_inicial`,
             [r.temporada_id],
           )
         ).rows.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaBrasilia(new Date(p.apito_inicial)), ...(comSeries ? { serie: p.serie } : {}) }))
@@ -215,6 +220,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     ...(campeaoCopa ? { campeaoCopa } : {}),
     ...(campeaoSupercopa ? { campeaoSupercopa } : {}),
     ...(jogosDaFinal.length ? { final: jogosDaFinal } : {}),
+    ...(amistosos.length ? { amistosos } : {}),
     temporada: r.temporada,
     rodada: r.numero,
     fase: r.fase,
@@ -302,7 +308,7 @@ async function anuncioDoCraque(banco: Banco, temporadaId: number, numero: number
               (SELECT count(*) FROM voto_total v WHERE v.rodada_id = c.rodada_id AND v.jogador_id = c.jogador_id) AS votos,
               (SELECT coalesce(sum((d->>'gols')::int), 0) FROM partida p
                  CROSS JOIN LATERAL jsonb_array_elements(p.resultado->'desempenhos') d
-                WHERE p.rodada_id = c.rodada_id AND d->>'jogadorId' = j.id::text) AS gols
+                WHERE p.rodada_id = c.rodada_id AND NOT p.amistoso AND d->>'jogadorId' = j.id::text) AS gols
        FROM candidato c JOIN jogador_todos j ON j.id = c.jogador_id WHERE c.rodada_id = $1 AND c.jogador_id = $2`,
       [anterior.id, eleito.id],
     )

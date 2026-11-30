@@ -60,6 +60,8 @@ const { values: args } = parseArgs({
     briga: { type: 'boolean' },
     /** Última Rodada com Rebaixamento (ADR-0115): Grupo do Barro, Tamanduá × Sucuri brigando para não cair. */
     queda: { type: 'boolean' },
+    /** Prévia do Amistoso (ADR-0129): selo e abertura sem valer pontos. */
+    amistoso: { type: 'boolean' },
     /** Grupo da Partida (CHAO = Barro, COPA = Galho), mostrado na capa (ADR-0106). */
     grupo: { type: 'string' },
   },
@@ -128,6 +130,10 @@ async function main(): Promise<void> {
       ],
     };
     partida.subtitulo ??= 'Última Rodada, jogo das 14h';
+  }
+  if (args.amistoso) {
+    partida.amistoso = true;
+    partida.subtitulo = 'Amistoso, jogo das 15h';
   }
   if (args.queda) {
     const l = (time: TimeId, pontos: number, vitorias: number, saldo: number) => ({ time, pontos, vitorias, saldo, golsPro: 10 + saldo });

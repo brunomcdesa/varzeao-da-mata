@@ -14,7 +14,7 @@ export function desfechoDoMataMata(p: Pick<PartidaPublica, 'mataMata'>, r: { ven
 
 /** A Temporada está no Mata-mata (ADR-0057): já começou e falta a Final de alguma Série. */
 export function noMataMata(l: Pick<LigaPublica, 'calendario'>): boolean {
-  const mm = l.calendario.filter((p) => p.fase === 'MATA_MATA' && !p.copa);
+  const mm = l.calendario.filter((p) => p.fase === 'MATA_MATA' && !p.copa && !p.amistoso);
   if (!mm.length) return false;
   const serie = (p: (typeof mm)[number]) => p.serie ?? 'A';
   return [...new Set(mm.map(serie))].some((s) => !mm.some((p) => serie(p) === s && etapaDa(p.fase, p.rodada) === 'FINAL' && p.situacao === 'ENCERRADA'));

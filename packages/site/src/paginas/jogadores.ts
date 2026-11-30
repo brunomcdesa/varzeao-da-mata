@@ -348,6 +348,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
         </div>
         <div data-numeros="temporada">${numeros(j.nestaTemporada, j)}</div>
         <div data-numeros="carreira" hidden>${numeros(j, j)}</div>
+        ${j.amistosos ? html`<p class="legenda numeros-amistosos">Amistosos (fora dos números acima): ${j.amistosos.jogos} ${j.amistosos.jogos === 1 ? 'jogo' : 'jogos'}, ${j.amistosos.gols} ${j.amistosos.gols === 1 ? 'gol' : 'gols'}, ${j.amistosos.assistencias} ${j.amistosos.assistencias === 1 ? 'assistência' : 'assistências'}, nota média ${nota(j.amistosos.notaMedia)}</p>` : ''}
       </section>
       <form class="comparar-com">
         <label><span>Comparar com</span>
@@ -365,7 +366,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
               (h) => {
                 const res = h.pro > h.contra ? 'v' : h.pro < h.contra ? 'd' : 'e';
                 return html`<li><a href="#/partida/${h.partidaId}">
-                  <span class="hist-etapa">${nomeDaEtapa(h.fase, h.rodada)}${j.temporadas > 1 ? html`<small>T${h.temporada}</small>` : ''}</span>
+                  <span class="hist-etapa">${h.amistoso ? 'Amistoso' : nomeDaEtapa(h.fase, h.rodada)}${j.temporadas > 1 ? html`<small>T${h.temporada}</small>` : ''}</span>
                   <span class="hist-jogo">${h.emCasa ? 'em casa, contra' : 'fora, contra'} ${escudoImg(h.rival, 0.75)} ${curto(h.rival)}
                     <span class="hist-placar res-${res}">${h.pro}×${h.contra}</span></span>
                   <span class="hist-gols" title="Gols">${h.gols ? '●'.repeat(h.gols) : ''}</span>

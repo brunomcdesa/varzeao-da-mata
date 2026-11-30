@@ -43,6 +43,11 @@ export interface EntradaPartida {
      */
     escanteio?: Partial<Record<Lado, readonly string[]>>;
     marcacao?: Partial<Record<Lado, { marcador: string; alvo: string }>>;
+    /**
+     * Amistoso (ADR-0129, VERSAO_SIM_T3 23): o ganho das Habilidades cai pela metade e o Clássico
+     * não dobra as ações (o Clássico fica só na tela). A `fase` vem como LIGA: empate fica empatado.
+     */
+    amistoso?: boolean;
   };
 }
 

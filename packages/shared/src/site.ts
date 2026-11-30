@@ -61,6 +61,8 @@ export interface PartidaNoCalendario {
   serie?: Serie;
   /** Copa (ADR-0088): a etapa da Partida; sem o campo, não é da Copa. */
   copa?: import('./copa.js').EtapaDaCopa;
+  /** Amistoso (ADR-0129): fora da competição; bloco próprio na Rodada e opção em Jogos. */
+  amistoso?: true;
 }
 
 export interface RodadaPublica {
@@ -279,6 +281,8 @@ export interface JogadorPublico {
   reiDoClassico: number;
   temporadas: number;
   nestaTemporada: Estatisticas;
+  /** Amistosos (ADR-0129): linha separada na Carreira, fora dos números oficiais. Ausente sem Amistoso. */
+  amistosos?: Estatisticas;
   trofeus: Trofeu[];
   /** OVR depois de cada Partida já revelada, em ordem (todas as Temporadas). */
   historico: {
@@ -290,6 +294,8 @@ export interface JogadorPublico {
     /** Temporada 2 (ADR-0021): cartões. Ausentes nas Partidas da T1. */
     amarelos?: number;
     expulso?: boolean;
+    /** Amistoso (ADR-0129): o OVR conta, os números não. */
+    amistoso?: true;
   }[];
   /** Temporada 2 (ADR-0020): é o Capitão atual do Time. Ausente na T1 e para os outros. */
   capitao?: true;
@@ -354,6 +360,8 @@ export interface PartidaPublica {
   briga?: import('./briga.js').BrigaPeloMataMata;
   /** Só no arquivo privado (job partida): quando cada gol aparece no Ao Vivo, para os Avisos do App (ADR-0042). */
   momentos?: MomentosDoAoVivo;
+  /** Amistoso (ADR-0129): fora da competição; o Mata-mata e a Briga não se aplicam. */
+  amistoso?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;
   /** T3 (ADR-0089): a Partida aceita Palpite (até o Corte, pelo Vínculo). */

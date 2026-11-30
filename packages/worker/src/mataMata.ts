@@ -62,7 +62,7 @@ export async function campeao(banco: Banco, temporadaId: number, serie: Serie = 
   const r = (
     await banco.query<{ resultado: ResultadoPartida | null }>(
       `SELECT p.resultado FROM partida p JOIN rodada r ON r.id = p.rodada_id
-       WHERE r.temporada_id = $1 AND r.fase = 'MATA_MATA' AND r.numero = ${SQL_RODADA_DA_FINAL()} AND p.serie = $2`,
+       WHERE r.temporada_id = $1 AND r.fase = 'MATA_MATA' AND r.numero = ${SQL_RODADA_DA_FINAL()} AND p.serie = $2 AND NOT p.amistoso`,
       [temporadaId, serie],
     )
   ).rows[0];
@@ -132,7 +132,7 @@ export async function avancarMataMata(banco: Banco, temporadaId: number): Promis
       ).rows[0]!.id;
       for (const serie of series) {
         const jogos = (
-          await b.query<{ resultado: ResultadoPartida }>(`SELECT resultado FROM partida WHERE rodada_id = $1 AND serie = $2 ORDER BY apito_inicial`, [semis.id, serie])
+          await b.query<{ resultado: ResultadoPartida }>(`SELECT resultado FROM partida WHERE rodada_id = $1 AND serie = $2 AND NOT amistoso ORDER BY apito_inicial`, [semis.id, serie])
         ).rows.map((r) => r.resultado.times[r.resultado.vencedor!]);
         // Manda o jogo quem terminou a Fase de Liga mais bem colocado.
         const ordem = (await tabela(b, temporadaId, serie)).map((l) => l.time);

@@ -102,7 +102,15 @@ const semis: DadosDoResumo = {
   final: [{ mandante: 'ONC', visitante: 'CAP', hora: 18, ...(comSeries ? { serie: 'A' as Serie } : {}) }, ...(comSeries ? [{ mandante: 'JAC' as TimeId, visitante: 'SUC' as TimeId, hora: 18, serie: 'B' as Serie }] : [])],
 };
 
-const escolhidos = process.argv.includes('--fim') ? fim : process.argv.includes('--semis') ? semis : dados;
+// Com --amistosos (ADR-0129): o Resumo das Semifinais com a cartela dos Amistosos do dia.
+const comAmistosos: DadosDoResumo = {
+  ...semis,
+  amistosos: [
+    { mandante: 'TAM', visitante: 'ARA', golsMandante: 3, golsVisitante: 1, penaltis: null, hora: 11 },
+    { mandante: 'PRE', visitante: 'SAG', golsMandante: 1, golsVisitante: 1, penaltis: null, hora: 12 },
+  ],
+};
+const escolhidos = process.argv.includes('--fim') ? fim : process.argv.includes('--amistosos') ? comAmistosos : process.argv.includes('--semis') ? semis : dados;
 // Um quadro no fim de cada cartela (as do Resumo têm todas o mesmo tipo de segmento).
 const fimDasCartelas = new RoteiroResumo(escolhidos).segmentos.map((s) => Math.round((s.inicio + (s.fim - s.inicio) * 0.85) * 10) / 10);
 await gravarResumo(escolhidos, { saida: resolve(pasta, 'resumo.mp4'), previa: pasta, instantes: [2, ...fimDasCartelas] } /* t-002.0 = capa do Reels (CAPA_DO_RESUMO_MS) */);

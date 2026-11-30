@@ -67,7 +67,7 @@ async function completarLiga(l: LigaPublica): Promise<LigaPublica> {
     const pen = r.penaltis?.placar;
     const placar = { mandante: r.gols.mandante, visitante: r.gols.visitante, ...(pen ? { penaltis: { mandante: pen.mandante, visitante: pen.visitante } } : {}) };
     const novo: PartidaNoCalendario = { ...p, situacao: 'ENCERRADA', placar };
-    if (p.fase === 'MATA_MATA' && r.vencedor) novo.classificado = r.vencedor === 'mandante' ? p.mandante : p.visitante;
+    if (p.fase === 'MATA_MATA' && !p.amistoso && r.vencedor) novo.classificado = r.vencedor === 'mandante' ? p.mandante : p.visitante;
     calendario[calendario.indexOf(p)] = novo;
     if (p.fase !== 'LIGA') return;
     for (const [time, pro, contra] of [

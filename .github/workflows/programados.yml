@@ -23,6 +23,9 @@ on:
     # Domingo 06/12, Loja nova (ADR-0101) às 10h.
     - cron: '30 11 6 12 *'
     - cron: '0 12 6 12 *'
+    # Segunda 30/11, Amistosos (ADR-0129) às 20h: 90 e 60 min antes (UTC).
+    - cron: '30 21 30 11 *'
+    - cron: '0 22 30 11 *'
   # A borda (Cloudflare) dispara este workflow na hora certa com origem=borda; o cron acima
   # é a reserva, porque o do GitHub atrasa e às vezes pula.
   workflow_dispatch:

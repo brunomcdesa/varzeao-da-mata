@@ -31,6 +31,7 @@ import { Instagram, ErroInstagram } from './instagram.js';
 import { CHAVE_TOKEN, gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
 import { avancarMataMata, estrelasNoBanco, estruturaDaTemporada } from './mataMata.js';
 import { avancarCopaPendente } from './copa.js';
+import { criarAmistososPendentes } from './amistosos.js';
 import { fecharSupercopaPendente, haveraSupercopa, supercopaDaTemporada } from './supercopa.js';
 import { pagarRodada, pagarTitulos } from './moedas.js';
 import { rebalancear } from './rebalanceamento.js';
@@ -286,7 +287,7 @@ export function legendaDaPartida(d: DadosDoVideo, rodada: number): string {
     autores.length ? `Gols: ${[...new Set(autores)].join(', ')}` : '',
     'Replay e escalações no site (link na bio).',
     '',
-    `#varzeaodamata ${ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
+    `#varzeaodamata ${d.amistoso ? '#amistoso' : ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
   ];
   return linhas.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
@@ -434,6 +435,9 @@ export async function jobEscalar(c: ContextoDoJob, o: { janelaMin?: number; espe
   // Copa (ADR-0088): a etapa seguinte nasce assim que a anterior termina (Semifinais no mesmo dia das Quartas).
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') logDe(c)(`Copa: ${copa}.`);
+  // Amistosos (ADR-0129): o dia novo da Copa ou do Mata-mata ganha os seus.
+  const amistosos = await criarAmistososPendentes(c.banco, agoraDe(c));
+  if (amistosos) logDe(c)(`Amistosos: ${amistosos} criados.`);
   const supercopa = await c.banco.transacao((b) => fecharSupercopaPendente(b));
   if (supercopa) logDe(c)(`Supercopa: campeão ${supercopa}.`);
   const pendentes = await partidasPendentes(c.banco, agoraDe(c), o.janelaMin ?? 60);
@@ -921,6 +925,9 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   // Depois da 7ª Rodada cria as Semifinais; depois delas, a Final; depois dela, encerra.
   const passo = await avancarMataMata(c.banco, r.temporada_id);
   if (passo !== 'NADA') log(`Mata-mata: ${passo}.`);
+  // Amistosos (ADR-0129): depois de a Copa e o Mata-mata criarem o dia seguinte.
+  const amistosos = await criarAmistososPendentes(c.banco, agora);
+  if (amistosos) log(`Amistosos: ${amistosos} criados.`);
   if (passo === 'TEMPORADA_ENCERRADA') await c.banco.transacao((b) => pagarTitulos(b, r.temporada_id));
   const dados = await dadosDoResumo(c.banco, r.id);
   const dia = typeof r.data === 'string' ? r.data.slice(0, 10) : r.data.toISOString().slice(0, 10);

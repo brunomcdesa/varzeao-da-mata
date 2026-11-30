@@ -99,12 +99,14 @@ export interface ResultadoDoPlano {
  * Quem foi titular fixado no jogo anterior do Time (ADR-0111): fica um jogo sem poder ser fixado
  * (uma vez a cada 2 jogos, Liga e Copa na mesma conta). Nesse jogo, joga pela Presença normal.
  */
+/** Amistoso (ADR-0129): fixar nele não gasta a vez, e no Amistoso a vez não conta. */
 export async function fixadosNoJogoAnterior(b: Banco, time: TimeId, partidaId: number): Promise<Set<string>> {
   const r = await b.query<{ id: string }>(
-    `WITH esta AS (SELECT apito_inicial FROM partida WHERE id = $2),
+    `WITH esta AS (SELECT apito_inicial, amistoso FROM partida WHERE id = $2),
           anterior AS (
             SELECT p.id FROM partida p, esta
              WHERE (p.mandante_id = $1 OR p.visitante_id = $1) AND p.id <> $2 AND p.status <> 'PENDENTE' AND p.apito_inicial < esta.apito_inicial
+               AND NOT p.amistoso AND NOT esta.amistoso
              ORDER BY p.apito_inicial DESC LIMIT 1)
      SELECT e.jogador_id::text AS id FROM escalacao e JOIN anterior a ON a.id = e.partida_id WHERE e.time_id = $1 AND e.fixado`,
     [time, partidaId],

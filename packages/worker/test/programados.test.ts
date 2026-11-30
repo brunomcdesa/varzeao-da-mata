@@ -6,7 +6,7 @@ import { criarTemporada } from '../src/calendario.js';
 import { AgendaNaMemoria, PastaLocal, type ItemDaAgenda } from '../src/nuvem.js';
 import { jobProgramados, legendaDaAbertura, legendaDaAberturaT3, legendaDasNovidades, legendaDasNovidadesT3 } from '../src/programados.js';
 import { REELS_PROGRAMADOS } from '@liga/shared';
-import { dadosDoPerfilDoTime, legendaDaMudancaDeEndereco, legendaDoPerfilDoTime, legendaDoRebalanceamentoT2 } from '../src/programados.js';
+import { dadosDoPerfilDoTime, legendaDaMudancaDeEndereco, legendaDosAmistosos, legendaDoPerfilDoTime, legendaDoRebalanceamentoT2 } from '../src/programados.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
 import type { Instagram } from '../src/instagram.js';
 import { bancoDeTeste } from './banco-de-teste.js';
@@ -130,6 +130,17 @@ describe('Reels Programados (ADR-0051)', () => {
     expect(l).toContain('Reative os Avisos');
     expect(l).toContain('Abas embaixo');
     expect(l).not.toContain('pages.dev');
+  });
+
+  it('Amistosos (ADR-0129): segunda 30/11 às 20h, véspera dos primeiros; legenda com o que vale e o que não vale', () => {
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'amistosos')!;
+    expect(p.publicarEm).toBe('2026-11-30T23:00:00Z');
+    expect(new Set(REELS_PROGRAMADOS.map((x) => x.ref)).size).toBe(REELS_PROGRAMADOS.length);
+    const l = legendaDosAmistosos();
+    expect(l).toContain('Gol vale 2 Moedas'.replace('Gol', 'gol'));
+    expect(l).toContain('assistência 1');
+    expect(l).toContain('Não conta na Tabela');
+    expect(l).toContain('#amistoso');
   });
 
   it('Perfil do Time (ADR-0100): segunda 23/11 às 11h, logo depois de aprovado; perfis do banco na ordem em que viraram oficiais', async () => {

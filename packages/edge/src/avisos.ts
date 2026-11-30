@@ -45,8 +45,9 @@ export interface AvisoParaTimes extends AvisoNoCelular {
 
 const doTime = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t].curto}`;
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
+// Amistoso (ADR-0129): os mesmos Avisos, com "Amistoso" na frente.
 const confronto = (p: PartidaNoCalendario, placar?: Placar) =>
-  placar ? `${curto(p.mandante)} ${placar.mandante} × ${placar.visitante} ${curto(p.visitante)}` : `${curto(p.mandante)} × ${curto(p.visitante)}`;
+  `${p.amistoso ? 'Amistoso: ' : ''}${placar ? `${curto(p.mandante)} ${placar.mandante} × ${placar.visitante} ${curto(p.visitante)}` : `${curto(p.mandante)} × ${curto(p.visitante)}`}`;
 const horaLocal = (iso: string) => `${new Date(Date.parse(iso) - 3 * 3600_000).getUTCHours()}h`;
 const rotaDa = (p: PartidaNoCalendario) => `#/partida/${p.id}`;
 

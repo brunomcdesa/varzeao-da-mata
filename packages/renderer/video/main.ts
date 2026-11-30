@@ -39,6 +39,7 @@ import { RoteiroAgradecimentoT2, desenharQuadroAgradecimentoT2, type DadosDoAgra
 import { RoteiroRebalanceamentoT2, desenharQuadroRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from '../src/rebalanceamentoT2.js';
 import { RoteiroPerfilDoTime, desenharQuadroPerfilDoTime, type DadosDoPerfilDoTime } from '../src/perfilDoTime.js';
 import { RoteiroMudancaDeEndereco, desenharQuadroMudancaDeEndereco } from '../src/mudancaDeEndereco.js';
+import { RoteiroAmistosos, desenharQuadroAmistosos } from '../src/anuncioDosAmistosos.js';
 import { desenharStoryDoDia, type StoryDoDia } from '../src/storiesDoDia.js';
 import { desenharCapaDoDestaque, desenharStory, type CampeaoNoDestaque, type Destaque, type Story } from '../src/destaquesDoPerfil.js';
 import { Roteiro, Timeline, desenharCapa, desenharQuadroVideo, type OpcoesVideo, type PartidaParaVideo } from '../src/index.js';
@@ -74,6 +75,7 @@ let rebalanceamento: RoteiroRebalanceamentoT2 | null = null;
 let perfilDoTime: RoteiroPerfilDoTime | null = null;
 /** Quando preenchido, a página grava o Reels da Mudança de Endereço (ADR-0104). */
 let mudancaDeEndereco: RoteiroMudancaDeEndereco | null = null;
+let amistosos: RoteiroAmistosos | null = null;
 /** Quando preenchido, a página grava um Reels de Novidades da T2 (ADR-0063). */
 let novidades: RoteiroNovidades | null = null;
 const emojis: HTMLImageElement[] = [emojiGol, emojiFogo, emojiSusto, emojiPalmas].map((src) => Object.assign(new Image(), { src }));
@@ -107,6 +109,7 @@ async function prepararAnuncio(minimos: Record<number, { antes?: number }> = {},
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   anuncio = new RoteiroAnuncio(minimos);
   return { duracao: anuncio.duracao, totalQuadros: anuncio.totalQuadros(fps) };
 }
@@ -141,6 +144,7 @@ async function preparar(dados: PartidaParaVideo, quadrosPorSegundo = 30): Promis
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   definirAparencias(dados.aparencias ?? {});
   definirItens(dados.itensAtuais ?? {});
   definirEstrelas(dados.estrelas ?? {});
@@ -160,6 +164,7 @@ async function preparar(dados: PartidaParaVideo, quadrosPorSegundo = 30): Promis
     ...(dados.mataMata ? { mataMata: dados.mataMata } : {}),
     ...(dados.briga ? { briga: dados.briga } : {}),
     ...(dados.grupo ? { grupo: dados.grupo } : {}),
+    ...(dados.amistoso ? { amistoso: true } : {}),
   };
   return { duracao: roteiro.duracao, totalQuadros: roteiro.totalQuadros(fps) };
 }
@@ -182,6 +187,7 @@ async function prepararResumo(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   definirAparencias(dados.aparencias ?? {});
   definirItens(dados.itens ?? {});
   definirEstrelas(dados.estrelas ?? {});
@@ -206,6 +212,7 @@ async function prepararApresentacao(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   abertura = null;
   apresentacao = new RoteiroApresentacao(dados, minimos);
   return { duracao: apresentacao.duracao, totalQuadros: apresentacao.totalQuadros(fps) };
@@ -229,6 +236,7 @@ async function prepararAberturaDaTemporada(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   definirEstrelas(dados.estrelas ?? {});
   roteiro = null;
   abertura = new RoteiroAberturaDaTemporada(dados, minimos);
@@ -253,6 +261,7 @@ async function prepararExplicacao(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   explicacao = new RoteiroExplicacao(dados, minimos);
   return { duracao: explicacao.duracao, totalQuadros: explicacao.totalQuadros(fps) };
 }
@@ -275,6 +284,7 @@ async function prepararExplicacaoOvr(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   explicacaoOvr = new RoteiroExplicacaoOvr(dados, minimos);
   return { duracao: explicacaoOvr.duracao, totalQuadros: explicacaoOvr.totalQuadros(fps) };
 }
@@ -297,6 +307,7 @@ async function prepararAgradecimentoT1(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   agradecimentoT2 = null;
   agradecimento = new RoteiroAgradecimentoT1(dados, minimos);
   return { duracao: agradecimento.duracao, totalQuadros: agradecimento.totalQuadros(fps) };
@@ -322,6 +333,7 @@ async function prepararAgradecimentoT2(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   agradecimentoT2 = new RoteiroAgradecimentoT2(dados, minimos);
   return { duracao: agradecimentoT2.duracao, totalQuadros: agradecimentoT2.totalQuadros(fps) };
 }
@@ -345,6 +357,7 @@ async function prepararRebalanceamentoT2(
   agradecimentoT2 = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   rebalanceamento = new RoteiroRebalanceamentoT2(dados, minimos);
   return { duracao: rebalanceamento.duracao, totalQuadros: rebalanceamento.totalQuadros(fps) };
 }
@@ -369,6 +382,7 @@ async function prepararNovidades(
   rebalanceamento = null;
   perfilDoTime = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   novidades = new RoteiroNovidades(dados, minimos);
   return { duracao: novidades.duracao, totalQuadros: novidades.totalQuadros(fps) };
 }
@@ -392,6 +406,7 @@ async function prepararPerfilDoTime(
   agradecimentoT2 = null;
   rebalanceamento = null;
   mudancaDeEndereco = null;
+  amistosos = null;
   perfilDoTime = new RoteiroPerfilDoTime(dados, minimos);
   return { duracao: perfilDoTime.duracao, totalQuadros: perfilDoTime.totalQuadros(fps) };
 }
@@ -411,11 +426,21 @@ async function prepararMudancaDeEndereco(minimos: Record<number, { antes?: numbe
   agradecimentoT2 = null;
   rebalanceamento = null;
   perfilDoTime = null;
+  amistosos = null;
   mudancaDeEndereco = new RoteiroMudancaDeEndereco(minimos);
   return { duracao: mudancaDeEndereco.duracao, totalQuadros: mudancaDeEndereco.totalQuadros(fps) };
 }
 
+/** Reels dos Amistosos (ADR-0129). */
+async function prepararAmistosos(minimos: Record<number, { antes?: number }> = {}, quadrosPorSegundo = 30): Promise<{ duracao: number; totalQuadros: number }> {
+  await prepararMudancaDeEndereco({}, quadrosPorSegundo);
+  mudancaDeEndereco = null;
+  amistosos = new RoteiroAmistosos(minimos);
+  return { duracao: amistosos.duracao, totalQuadros: amistosos.totalQuadros(fps) };
+}
+
 function desenhar(n: number): void {
+  if (amistosos) return desenharQuadroAmistosos(ctx, amistosos, n / fps, { escudo });
   if (mudancaDeEndereco) return desenharQuadroMudancaDeEndereco(ctx, mudancaDeEndereco, n / fps, { escudo });
   if (perfilDoTime) return desenharQuadroPerfilDoTime(ctx, perfilDoTime, n / fps, { escudo });
   if (novidades) return desenharQuadroNovidades(ctx, novidades, n / fps, { escudo, emojis });
@@ -450,6 +475,7 @@ function capa(qualidade = 0.95): string {
 
 /** Segmentos do roteiro (para a prévia escolher quadros-chave). */
 function segmentos(): { tipo: string; inicio: number; fim: number; resolucao?: number }[] {
+  if (amistosos) return amistosos.segmentos.map((s) => ({ tipo: s.cartela, inicio: s.inicio, fim: s.fim }));
   if (mudancaDeEndereco) return mudancaDeEndereco.segmentos.map((s) => ({ tipo: s.cartela, inicio: s.inicio, fim: s.fim }));
   if (perfilDoTime) return perfilDoTime.segmentos.map((s) => ({ tipo: s.cartela, inicio: s.inicio, fim: s.fim }));
   if (novidades) return novidades.segmentos.map((s) => ({ tipo: s.cena.id, inicio: s.inicio, fim: s.fim }));
@@ -499,5 +525,5 @@ async function storyDoDia(story: StoryDoDia): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.95).slice('data:image/jpeg;base64,'.length);
 }
 
-const api: VarzeaApi = { preparar, prepararResumo, prepararApresentacao, prepararAberturaDaTemporada, prepararAnuncio, prepararExplicacao, prepararExplicacaoOvr, prepararAgradecimentoT1, prepararAgradecimentoT2, prepararRebalanceamentoT2, prepararNovidades, prepararPerfilDoTime, prepararMudancaDeEndereco, desenhar, capturar, capa, segmentos, escudoPng, capaDoDestaque, storyDoDestaque, storyDoDia, times: () => [...TIMES] };
+const api: VarzeaApi = { preparar, prepararResumo, prepararApresentacao, prepararAberturaDaTemporada, prepararAnuncio, prepararExplicacao, prepararExplicacaoOvr, prepararAgradecimentoT1, prepararAgradecimentoT2, prepararRebalanceamentoT2, prepararNovidades, prepararPerfilDoTime, prepararMudancaDeEndereco, prepararAmistosos, desenhar, capturar, capa, segmentos, escudoPng, capaDoDestaque, storyDoDestaque, storyDoDia, times: () => [...TIMES] };
 window.varzea = api;

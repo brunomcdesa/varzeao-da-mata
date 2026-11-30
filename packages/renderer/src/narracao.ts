@@ -82,6 +82,8 @@ export interface OpcoesNarracao {
   marcacoes?: Partial<Record<Lado, { marcador: number; alvo: number }>> | null;
   /** Cartões (ADR-0116): quem chegou pendurado. O Narrador avisa quando o cartão tira do próximo jogo. */
   suspensao?: SuspensaoNaPartida | null;
+  /** Amistoso (ADR-0129): a abertura diz que é Amistoso, sem valer pontos. */
+  amistoso?: boolean;
 }
 
 /** "Seu Tonho, técnico da Onça" ou "o técnico da Onça" (ADR-0111). */
@@ -171,7 +173,9 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   falas.push({
     id: 'abertura',
     texto: `${narrador.apresentacao} ${
-      o.mataMata
+      o.amistoso
+        ? aberturaDoAmistoso(classico, curto('mandante'), curto('visitante'), !!o.aoVivo)
+        : o.mataMata
         ? `${o.aoVivo ? '' : 'Melhores momentos! '}${aberturaDoMataMata(o.mataMata, r.times.mandante, r.times.visitante, r.seed)}`
         : classico
           ? `${o.aoVivo ? 'É o' : 'Melhores momentos do'} ${classico}! ${curto('mandante')} contra ${curto('visitante')}!`
@@ -625,6 +629,12 @@ const daSerie = (m: MataMataDaPartida) => (m.serie ? ` da Série ${m.serie}` : '
  * Abertura de uma Partida do Mata-mata (ADR-0048). A tela mostra "Semifinal" ou "Final" no
  * subtítulo da abertura; o Clássico, quando é, também aparece.
  */
+/** Abertura do Amistoso (ADR-0129): o que a tela mostra no selo, e que não vale pontos. */
+export function aberturaDoAmistoso(classico: string | null, mandante: string, visitante: string, aoVivo: boolean): string {
+  const jogo = classico ? `Amistoso com cara de ${classico}` : 'Amistoso no Varzeão da Mata';
+  return `${aoVivo ? 'Bola rolando! É' : 'Melhores momentos! É'} ${jogo}! ${mandante} contra ${visitante}, sem valer pontos!`;
+}
+
 export function aberturaDoMataMata(m: MataMataDaPartida, mandante: TimeId, visitante: TimeId, seed: number): string {
   const rng = criarRng(((seed >>> 0) ^ 0x27d4eb2f) >>> 0);
   const confronto = `${FALA_DO_TIME[mandante].curto} contra ${FALA_DO_TIME[visitante].curto}`;

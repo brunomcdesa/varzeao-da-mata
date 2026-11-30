@@ -67,7 +67,10 @@ function cartaoDaTemporada(t: TemporadaDaCarreira, atual: boolean, fundador?: Jo
           <div><dt>OVR</dt><dd>${t.ovrInicio} → ${t.ovrFim}${delta ? html` <small class="${delta > 0 ? 'sobe' : 'desce'}">${delta > 0 ? '▲' : '▼'}${Math.abs(delta)}</small>` : ''}</dd></div>
           ${t.amarelos || t.expulsoes ? html`<div><dt>Cartões</dt><dd>${t.amarelos ? html`<span class="mini-cartao amarelo" aria-label="amarelos"></span>${t.amarelos}` : ''} ${t.expulsoes ? html`<span class="mini-cartao vermelho" aria-label="vermelhos"></span>${t.expulsoes}` : ''}</dd></div>` : ''}
         </dl>`
-      : html`<p class="vazio-pequeno">Ainda não jogou nesta Temporada.</p>`}
+      : html`<p class="vazio-pequeno">${t.amistosos ? 'Ainda não jogou um jogo oficial nesta Temporada.' : 'Ainda não jogou nesta Temporada.'}</p>`}
+    ${t.amistosos
+      ? html`<p class="linha-amistosos"><span class="selo-serie selo-amistoso">Amistosos</span> ${t.amistosos.jogos} ${t.amistosos.jogos === 1 ? 'jogo' : 'jogos'} · ${t.amistosos.gols} ${t.amistosos.gols === 1 ? 'gol' : 'gols'} · ${t.amistosos.assistencias} assist. · nota ${nota(t.amistosos.notaMedia)}</p>`
+      : ''}
     ${fundador?.temporada === t.numero || (comSeloT1 && t.numero === 1)
       ? html`<p class="trofeus-carreira">${comSeloT1 && t.numero === 1 ? seloT1() : ''}${fundador?.temporada === t.numero ? seloFundador(fundador, true) : ''}</p>`
       : ''}

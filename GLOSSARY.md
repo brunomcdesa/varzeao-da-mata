@@ -200,6 +200,10 @@ _Avoid_: fase de grupos, classificatória, pontos corridos
 A parte final da Temporada, disputada em cada Série, com semifinais (1º × 4º e 2º × 3º) e final entre os 4 melhores da Fase de Liga. Na Série B, os dois finalistas ganham o Acesso. Empate vai para a Disputa de pênaltis. Só joga o Mata-mata quem já podia jogar o último jogo do Time na Fase de Liga; quem se inscreve depois entra no Elenco e estreia na próxima Temporada. ADR-0057.
 _Avoid_: playoffs, eliminatórias
 
+**Amistoso**:
+Partida fora da competição entre dois Times sem jogo oficial no dia, nos dias da Copa e do Mata-mata: quem já caiu da Copa, quem ficou fora do Mata-mata e, no dia da Final, quem perdeu a Semifinal. Se os dois rivais de um Clássico estão livres, o Amistoso é entre eles; os outros pares são sorteados, sem repetir o último adversário. Um por horário livre, nunca junto de jogo oficial. Vale metade para a Habilidade e metade das Moedas de gol e assistência, sem Salário a mais; não conta na Tabela, na Artilharia nem no Craque, e o cartão fica só nele. Empate fica empatado (ADR-0129).
+_Avoid_: jogo-treino, festival, rachão
+
 **Copa**:
 O Mata-mata com os 16 Times das duas Séries, a partir da T3, nos 3 últimos dias da Pré-temporada: Oitavas de Clássico, Quartas e Semifinais, Final. Jogo único, com Disputa de pênaltis no empate. Habilidade, Cartões e Moedas valem; a Suspensão da Copa só vale dentro dela (ADR-0088).
 _Avoid_: copinha, torneio, taça

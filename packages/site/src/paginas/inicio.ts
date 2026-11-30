@@ -20,7 +20,7 @@ function partidaDaVez(l: LigaPublica): PartidaNoCalendario | null {
 function destaque(l: LigaPublica, p: PartidaNoCalendario | null): Html {
   if (!p && l.campeao) {
     const t = l.campeao;
-    const final = l.calendario.find((x) => x.fase === 'MATA_MATA' && !x.copa && x.classificado === t && !x.vantagemDoEmpate) ?? l.calendario.at(-1)!;
+    const final = l.calendario.find((x) => x.fase === 'MATA_MATA' && !x.copa && !x.amistoso && x.classificado === t && !x.vantagemDoEmpate) ?? l.calendario.at(-1)!;
     const vice = final.mandante === t ? final.visitante : final.mandante;
     return html`<div class="destaque destaque-campeao">
       <p class="destaque-rotulo">Campeão da Temporada ${l.temporada?.numero ?? ''}</p>
@@ -36,10 +36,10 @@ function destaque(l: LigaPublica, p: PartidaNoCalendario | null): Html {
   const s = situacaoAgora(p);
   const classico = rotuloClassico(p.mandante, p.visitante);
   // Com Série B, há outra Partida no mesmo horário (ADR-0017): fica um atalho para ela.
-  const comSeries = separaPorSerie(l, [p]);
-  const outra = comSeries ? l.calendario.find((x) => x.id !== p.id && x.apito === p.apito) : undefined;
+  const comSeries = separaPorSerie(l, [p]) && !p.amistoso;
+  const outra = comSeries ? l.calendario.find((x) => x.id !== p.id && x.apito === p.apito && !x.amistoso) : undefined;
   return html`<div class="destaque ${s === 'AO_VIVO' ? 'rolando' : ''}">
-    <p class="destaque-rotulo">${s === 'AO_VIVO' ? 'Rolando agora' : `Próximo jogo ${contagem(p.apito)}`}${comSeries ? ` · Série ${serieDaPartida(p)}` : ''}</p>
+    <p class="destaque-rotulo">${s === 'AO_VIVO' ? 'Rolando agora' : `Próximo jogo ${contagem(p.apito)}`}${p.amistoso ? ' · Amistoso' : comSeries ? ` · Série ${serieDaPartida(p)}` : ''}</p>
     <div class="destaque-confronto">
       <a class="destaque-time" href="#/time/${p.mandante}">${escudoImg(p.mandante, 4)}<span>${curto(p.mandante)}</span></a>
       <span class="destaque-hora">${hora(p.apito)}</span>
@@ -184,7 +184,10 @@ export const inicio: Pagina = async (main) => {
   const l = await liga(true);
   const daVez = partidaDaVez(l);
   const n = rodadaAtual(l);
-  const jogos = n ? partidasDaRodada(l, n) : [];
+  const doDia = n ? partidasDaRodada(l, n) : [];
+  // Amistosos (ADR-0129): bloco próprio, abaixo dos jogos oficiais do dia.
+  const amistosos = doDia.filter((p) => p.amistoso);
+  const jogos = doDia.filter((p) => !p.amistoso);
   const titulo = jogos.length ? nomeDaRodada(jogos[0]!.fase, n!) : `Temporada ${l.temporada?.numero ?? ''}`;
   const novaTemporada = l.proximaTemporada;
   main.innerHTML = html`
@@ -206,6 +209,9 @@ export const inicio: Pagina = async (main) => {
                   return da.length ? html`<h3 class="subsecao-serie"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h3><ul class="placas" aria-label="Jogos do dia da Série ${s}">${da.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>` : '';
                 })
               : html`<ul class="placas" aria-label="Jogos do dia">${jogos.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>`
+            : ''}
+          ${amistosos.length
+            ? html`<h3 class="subsecao-serie"><span class="selo-serie selo-amistoso">Amistosos</span> <small>sem valer pontos</small></h3><ul class="placas" aria-label="Amistosos do dia">${amistosos.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>`
             : ''}
           ${jogos.length && jogos[0]!.fase === 'MATA_MATA' ? html`<p class="tabela-link"><a href="#/jogos/${jogos[0]!.copa ? 'copa' : 'liga'}">Ver o chaveamento ${jogos[0]!.copa ? 'da Copa' : 'do Mata-mata'}</a></p>` : ''}
           ${diaDaCopa(jogos)

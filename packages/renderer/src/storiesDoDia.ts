@@ -40,10 +40,10 @@ function rodape(pin: Pincel, txt: string, y = 392): void {
 }
 
 /** Lista dos jogos do dia, um por linha (até 8). */
-export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readonly JogoDoDia[], dia: string, o: OpcoesDestaque = {}): void {
+export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readonly JogoDoDia[], dia: string, o: OpcoesDestaque = {}, titulo = 'Jogos de hoje'): void {
   const pin = new Pincel(ctx);
   fundo(pin);
-  let y = topo(pin, 'Jogos de hoje', dia, o) + 2;
+  let y = topo(pin, titulo, dia, o) + 2;
   const passo = Math.min(40, Math.floor(236 / Math.max(1, jogos.length)));
   for (const j of jogos.slice(0, 8)) {
     const h = passo - 4;
@@ -124,12 +124,12 @@ export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, tim
 }
 
 export type StoryDoDia =
-  | { tipo: 'JOGOS_DE_HOJE'; dia: string; jogos: JogoDoDia[] }
+  | { tipo: 'JOGOS_DE_HOJE'; dia: string; jogos: JogoDoDia[]; /** Amistosos (ADR-0129): "Amistosos de hoje". */ titulo?: string }
   | { tipo: 'PROXIMO_JOGO'; quando: string; jogo: JogoDoDia }
   | { tipo: 'VAGAS'; rotulo: string; times: VagasDoTime[] };
 
 export function desenharStoryDoDia(ctx: CanvasRenderingContext2D, s: StoryDoDia, o: OpcoesDestaque = {}): void {
-  if (s.tipo === 'JOGOS_DE_HOJE') desenharJogosDeHoje(ctx, s.jogos, s.dia, o);
+  if (s.tipo === 'JOGOS_DE_HOJE') desenharJogosDeHoje(ctx, s.jogos, s.dia, o, s.titulo);
   else if (s.tipo === 'PROXIMO_JOGO') desenharProximoJogo(ctx, s.jogo, s.quando, o);
   else desenharVagas(ctx, s.rotulo, s.times.slice(0, 8), o);
 }

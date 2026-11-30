@@ -57,7 +57,7 @@ export async function tabela(banco: Banco, temporadaId: number, serie: Serie = '
     await banco.query<{ mandante: TimeId; visitante: TimeId; gm: number; gv: number }>(
       `SELECT p.mandante_id AS mandante, p.visitante_id AS visitante, p.gols_mandante AS gm, p.gols_visitante AS gv
        FROM partida p JOIN rodada r ON r.id = p.rodada_id
-       WHERE r.temporada_id = $1 AND r.fase = 'LIGA' AND p.serie = $2 AND p.gols_mandante IS NOT NULL`,
+       WHERE r.temporada_id = $1 AND r.fase = 'LIGA' AND p.serie = $2 AND NOT p.amistoso AND p.gols_mandante IS NOT NULL`,
       [temporadaId, serie],
     )
   ).rows;

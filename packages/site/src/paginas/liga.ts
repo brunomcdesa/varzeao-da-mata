@@ -65,12 +65,26 @@ export const paginaJogos: Pagina = async (main, params) => {
   const rodadas = [...new Set(l.calendario.filter((p) => p.fase === 'LIGA' && !p.copa).map((p) => p.rodada))];
   const daVez = rodadaAtual(l);
   const aba = abaDosJogos(l, params[0]);
+  const amistosos = l.calendario.filter((p) => p.amistoso);
   const competicao = aba
     ? html`<nav class="sub-abas" aria-label="Competição">
         <a href="#/jogos/liga" ${aba === 'LIGA' ? html`aria-current="page"` : ''}>Liga</a>
-        <a href="#/jogos/copa" ${aba === 'COPA' ? html`aria-current="page"` : ''}>Copa</a>
+        ${l.calendario.some((p) => p.copa) ? html`<a href="#/jogos/copa" ${aba === 'COPA' ? html`aria-current="page"` : ''}>Copa</a>` : ''}
+        ${amistosos.length ? html`<a href="#/jogos/amistosos" ${aba === 'AMISTOSOS' ? html`aria-current="page"` : ''}>Amistosos</a>` : ''}
       </nav>`
     : '';
+  if (aba === 'AMISTOSOS') {
+    // Amistosos (ADR-0129): por dia, do mais recente para o mais antigo.
+    const dias = [...new Set(amistosos.map((p) => p.apito.slice(0, 10)))].sort().reverse();
+    main.innerHTML = html`<h1 class="titulo-pagina">Jogos da Temporada ${l.temporada?.numero ?? ''}</h1>
+      ${competicao}
+      <p class="legenda">Nos dias da Copa e do Mata-mata, quem está sem jogo oficial faz Amistoso: vale para a Habilidade e dá Moedas, mas não conta na Tabela.</p>
+      ${dias.map((d) => {
+        const doDia = amistosos.filter((p) => p.apito.slice(0, 10) === d);
+        return html`<section class="rodada-bloco"><h2 class="secao">Amistosos <small>${diaLongo(doDia[0]!.apito)}</small></h2><ul class="lista-partidas">${doDia.map((p) => linhaDePartida(p))}</ul></section>`;
+      })}`.s;
+    return;
+  }
   if (aba === 'COPA') {
     main.innerHTML = html`<h1 class="titulo-pagina">Jogos da Temporada ${l.temporada?.numero ?? ''}</h1>
       ${preTemporada(l) ? html`<p class="placa aviso-temporada">${avisoDaPreTemporada(l)}</p>` : ''}
@@ -105,7 +119,7 @@ export const paginaJogos: Pagina = async (main, params) => {
             }),
           ],
           // Depois da Fase de Liga, o Mata-mata é o que importa; antes, a Rodada da vez.
-          rodadas.includes(daVez ?? -1) ? `r${daVez}` : l.calendario.some((p) => p.fase === 'MATA_MATA' && !p.copa) ? 'chave' : `r${rodadas[0]}`,
+          rodadas.includes(daVez ?? -1) ? `r${daVez}` : l.calendario.some((p) => p.fase === 'MATA_MATA' && !p.copa && !p.amistoso) ? 'chave' : `r${rodadas[0]}`,
         )}</div>`
       : html`<p class="placa vazio">A Temporada ainda não tem jogos marcados.</p>`}`.s;
   // No computador, a página desce até a Rodada da vez (no celular, ela é a subaba aberta).

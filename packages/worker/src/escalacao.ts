@@ -377,8 +377,8 @@ export async function fimDaInscricaoNoMataMata(b: Banco, temporadaId: number, ti
 export async function escalarPartida(banco: Banco, partidaId: number, o: { craque?: string | null; vinculos?: ReadonlySet<string> } = {}): Promise<PartidaEscalada> {
   return banco.transacao(async (b) => {
     const p = (
-      await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; status: string; temporada_id: number; numero: number; rodada: number; fase: 'LIGA' | 'MATA_MATA' }>(
-        `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.status, r.temporada_id, t.numero, r.numero AS rodada, r.fase
+      await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; status: string; temporada_id: number; numero: number; rodada: number; fase: 'LIGA' | 'MATA_MATA'; amistoso: boolean }>(
+        `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.status, r.temporada_id, t.numero, r.numero AS rodada, r.fase, p.amistoso
          FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1 FOR UPDATE OF p`,
         [partidaId],
       )
@@ -415,7 +415,8 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
     const regrasM = await regras(p.mandante_id, formacoes?.mandante);
     const regrasV = await regras(p.visitante_id, formacoes?.visitante);
     // Resenha (ADRs 0034 e 0039): a evolução vale nas duas Temporadas; a prioridade no rodízio, só no Clássico da T2.
-    const classico = temRegrasT2(p.numero) && ehClassico(p.mandante_id, p.visitante_id);
+    // Amistoso (ADR-0129): o Clássico fica só na tela, sem a prioridade da Resenha.
+    const classico = temRegrasT2(p.numero) && !p.amistoso && ehClassico(p.mandante_id, p.visitante_id);
     const apito = new Date(p.apito_inicial);
     const resenhaM = await comResenha(b, p.mandante_id, apito, corte);
     const resenhaV = await comResenha(b, p.visitante_id, apito, corte);
