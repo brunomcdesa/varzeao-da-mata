@@ -22,7 +22,7 @@
  *   TIME=jacare USUARIO=jacareacc pnpm liga perfil-do-time [--gravar]  Perfil do Time oficial (ADR-0100); sem USUARIO, tira
  *   USUARIO=jacareacc pnpm liga testar-colaborador  cria (sem publicar) um Reels com colaborador, para conferir a permissão (ADR-0100)
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
- *   pnpm liga stories-do-dia [--dia AAAA-MM-DD] --previa pasta   artes de Stories: jogos do dia e Vagas (ADR-0126)
+ *   pnpm liga stories-do-dia [--dia AAAA-MM-DD] [--video] --previa pasta   artes de Stories: jogos do dia e Vagas (ADR-0126)
  *   pnpm liga mudar-inicio --inicio 2026-11-08      antecipa/adia a Temporada (antes do 1º jogo)
  *   pnpm liga inscricoes-de-teste [--quantidade 40]  "comentários" ENTRO de seguidores fictícios
  *   pnpm liga comentar --de rafa "ENTRO CAPIVARA ATA"
@@ -109,6 +109,7 @@ const { values: args, positionals } = parseArgs({
     previa: { type: 'string' },
     agora: { type: 'string' },
     dia: { type: 'string' },
+    video: { type: 'boolean', default: false },
     gravar: { type: 'boolean', default: false },
   },
 });
@@ -315,7 +316,7 @@ async function main(): Promise<void> {
         const total = stories.flatMap((s) => (s.tipo === 'VAGAS' ? s.times : [])).reduce((t, v) => t + Object.values(v.livres).reduce((a, b) => a + b, 0), 0);
         console.log(`Vagas livres na Liga: ${total}`);
         const { exportarStoriesDoDia } = await import('@liga/renderer/gravacao');
-        await exportarStoriesDoDia(args.previa ?? join(args.pasta, `stories-${dia}`), stories);
+        await exportarStoriesDoDia(args.previa ?? join(args.pasta, `stories-${dia}`), stories, args.video);
         break;
       }
 

@@ -9,6 +9,10 @@ on:
         description: 'Dia (AAAA-MM-DD). Vazio = hoje'
         required: false
         default: ''
+      video:
+        description: 'Também em vídeo com a música tema'
+        type: boolean
+        default: true
 jobs:
   gerar:
     runs-on: ubuntu-latest
@@ -19,7 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/preparar
-      - run: pnpm liga stories-do-dia --previa "$RUNNER_TEMP/stories" ${{ inputs.dia && format('--dia {0}', inputs.dia) || '' }}
+        with:
+          video: 'true'
+      - run: pnpm liga stories-do-dia --previa "$RUNNER_TEMP/stories" ${{ inputs.video && '--video' || '' }} ${{ inputs.dia && format('--dia {0}', inputs.dia) || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: stories-do-dia
