@@ -1313,6 +1313,12 @@ select {
   box-shadow: inset 0 3px 0 var(--placa-sombra);
   min-height: 44px;
 }
+/* Um <select> fica da largura da sua opção mais longa (um @ comprido com "· sem Vínculo"). Sem
+   limite, ele alarga o cartão e a página passa da tela do celular. */
+select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
 input[type='checkbox'] {
   width: 22px;
   height: 22px;
@@ -1573,6 +1579,7 @@ input[type='checkbox'] {
 
 .pagina-jogador {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px 40px;
 }
 @media (min-width: 820px) {
@@ -1643,6 +1650,7 @@ input[type='checkbox'] {
 }
 .comparar-com label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   max-width: 360px;
   font-weight: 600;
@@ -1670,7 +1678,7 @@ input[type='checkbox'] {
 }
 .dupla {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: start;
 }
@@ -1682,6 +1690,7 @@ input[type='checkbox'] {
   font-variant-numeric: tabular-nums;
 }
 .duelo thead th {
+  overflow-wrap: anywhere;
   font-size: 0.875rem;
   color: var(--cal-fraca);
   padding-bottom: 6px;
@@ -2496,10 +2505,12 @@ a.jogo:hover {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 .temporada {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px 24px;
   padding: 18px;
   background: var(--madeira-veio), var(--madeira);
@@ -2921,6 +2932,8 @@ a.jogo:hover {
 /* ---- Temporada 2: escolhas do dono (Presença, Postura, Especialização, Treino, Canto) */
 .escolha-t2 {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 10px;
   max-width: 480px;
   margin-bottom: 14px;
@@ -2935,6 +2948,7 @@ a.jogo:hover {
   font-weight: 600;
 }
 .escolha-t2 select {
+  width: 100%;
   font: inherit;
   padding: 8px;
   border: 2px solid var(--contorno);
@@ -5060,6 +5074,8 @@ body.com-folha .abas-app {
 }
 .cartao-mercado {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 8px;
   padding: 10px;
   background: #fffaf0;
@@ -5076,6 +5092,8 @@ body.com-folha .abas-app {
   image-rendering: pixelated;
 }
 .cartao-mercado .quem p {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   line-height: 1.2;
 }
