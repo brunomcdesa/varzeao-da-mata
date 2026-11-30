@@ -37,6 +37,7 @@ import { NARRADOR_DO_AGRADECIMENTO, RoteiroAgradecimentoT1, narracaoDoAgradecime
 import { RoteiroAgradecimentoT2, narracaoDoAgradecimentoT2, type DadosDoAgradecimentoT2 } from '../src/agradecimentoT2.js';
 import { NARRADOR_DO_PERFIL_DO_TIME, RoteiroPerfilDoTime, narracaoDoPerfilDoTime, type DadosDoPerfilDoTime } from '../src/perfilDoTime.js';
 import { NARRADOR_DA_MUDANCA_DE_ENDERECO, RoteiroMudancaDeEndereco, narracaoDaMudancaDeEndereco } from '../src/mudancaDeEndereco.js';
+import type { StoryDoDia } from '../src/storiesDoDia.js';
 import { NARRADOR_DO_REBALANCEAMENTO, RoteiroRebalanceamentoT2, narracaoDoRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from '../src/rebalanceamentoT2.js';
 import type { Fala } from '../src/narracao.js';
 import { DESTAQUES, pastaDoDestaque, type CampeaoNoDestaque } from '../src/destaquesDoPerfil.js';
@@ -1066,4 +1067,28 @@ async function gravarPrevia(pagina: import('playwright').Page, dir: string, fps:
     await writeFile(join(dir, `${nome}.jpg`), Buffer.from(jpeg!, 'base64'));
   }
   console.log(`Prévia: ${momentos.length} quadros em ${dir}`);
+}
+
+/** Stories do dia (ADR-0117): um JPEG 1080 × 1920 por Story, na ordem dada. */
+export async function exportarStoriesDoDia(dir: string, stories: readonly (StoryDoDia & { arquivo: string })[]): Promise<string[]> {
+  await mkdir(dir, { recursive: true });
+  const tmp = await mkdtemp(join(tmpdir(), 'varzea-stories-'));
+  const navegador = await chromium.launch();
+  const feitos: string[] = [];
+  try {
+    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
+    pagina.on('pageerror', (e) => console.error('[página]', e.message));
+    await pagina.goto(await montarPagina(tmp));
+    for (const { arquivo, ...s } of stories) {
+      const jpg = await pagina.evaluate((story) => window.varzea.storyDoDia(story), s as StoryDoDia);
+      const saida = join(dir, arquivo);
+      await writeFile(saida, Buffer.from(jpg, 'base64'));
+      feitos.push(saida);
+    }
+    console.log(`Stories do dia: ${feitos.length} arquivos em ${dir}`);
+    return feitos;
+  } finally {
+    await navegador.close();
+    await rm(tmp, { recursive: true, force: true });
+  }
 }
