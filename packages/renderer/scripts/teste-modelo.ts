@@ -1,3 +1,4 @@
+export {};
 /** Teste de modelo reserva pela API generateContent (1 pedido por caso). */
 const chave = process.env.GEMINI_API_KEY!;
 const texto = 'Diga como narrador de futebol de várzea brasileiro, voz de rádio, animado: Gooool da Onça! Que golaço do atacante!';
