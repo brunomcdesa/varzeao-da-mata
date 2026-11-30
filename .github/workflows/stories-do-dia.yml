@@ -19,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/preparar
+        with:
+          video: 'true'
       - run: pnpm liga stories-do-dia --previa "$RUNNER_TEMP/stories" ${{ inputs.dia && format('--dia {0}', inputs.dia) || '' }}
       - uses: actions/upload-artifact@v4
         with:
