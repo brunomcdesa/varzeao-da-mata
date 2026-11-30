@@ -1,5 +1,5 @@
 /**
- * Stories do dia (ADR-0117): chamadas para os jogos (Jogos de hoje e Próximo jogo) e o mapa das
+ * Stories do dia (ADR-0126): chamadas para os jogos (Jogos de hoje e Próximo jogo) e o mapa das
  * Vagas por Posição de cada Grupo. Imagens 1080 × 1920 para o Stories do Instagram, com espaço
  * livre para o dono colar as menções aos perfis dos Times.
  */
@@ -93,11 +93,11 @@ export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia,
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
 }
 
-/** Vagas livres por Posição em cada Time de um Grupo. */
-export function desenharVagas(ctx: CanvasRenderingContext2D, grupo: Grupo, times: readonly VagasDoTime[], o: OpcoesDestaque = {}): void {
+/** Vagas livres por Posição em cada Time de um Grupo (ou Série), até 8 Times. */
+export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, times: readonly VagasDoTime[], o: OpcoesDestaque = {}): void {
   const pin = new Pincel(ctx);
   fundo(pin);
-  let y = topo(pin, 'Vagas abertas', NOME_DO_GRUPO[grupo], o);
+  let y = topo(pin, 'Vagas abertas', rotulo, o);
   const colunas = (p: Posicao) => 104 + POSICOES.indexOf(p) * 40;
   for (const p of POSICOES) pin.texto(p, colunas(p), y + 6, 11, FONTE_DISPLAY, DOURADO);
   y += 14;
@@ -126,10 +126,10 @@ export function desenharVagas(ctx: CanvasRenderingContext2D, grupo: Grupo, times
 export type StoryDoDia =
   | { tipo: 'JOGOS_DE_HOJE'; dia: string; jogos: JogoDoDia[] }
   | { tipo: 'PROXIMO_JOGO'; quando: string; jogo: JogoDoDia }
-  | { tipo: 'VAGAS'; grupo: Grupo; times: VagasDoTime[] };
+  | { tipo: 'VAGAS'; rotulo: string; times: VagasDoTime[] };
 
 export function desenharStoryDoDia(ctx: CanvasRenderingContext2D, s: StoryDoDia, o: OpcoesDestaque = {}): void {
   if (s.tipo === 'JOGOS_DE_HOJE') desenharJogosDeHoje(ctx, s.jogos, s.dia, o);
   else if (s.tipo === 'PROXIMO_JOGO') desenharProximoJogo(ctx, s.jogo, s.quando, o);
-  else desenharVagas(ctx, s.grupo, s.times, o);
+  else desenharVagas(ctx, s.rotulo, s.times.slice(0, 8), o);
 }

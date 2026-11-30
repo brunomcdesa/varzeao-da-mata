@@ -638,7 +638,7 @@ export async function gravarAgradecimentoT1(dados: DadosDoAgradecimentoT1, o: Op
   }
 }
 
-/** Reels de Fim da Temporada 2 (ADR-0117), narrado pelo Seu Dito. */
+/** Reels de Fim da Temporada 2 (ADR-0126), narrado pelo Seu Dito. */
 export async function gravarAgradecimentoT2(dados: DadosDoAgradecimentoT2, o: OpcoesGravacao): Promise<{ duracao: number }> {
   const inicio = performance.now();
   const fps = o.fps ?? 30;
@@ -1069,7 +1069,7 @@ async function gravarPrevia(pagina: import('playwright').Page, dir: string, fps:
   console.log(`Prévia: ${momentos.length} quadros em ${dir}`);
 }
 
-/** Stories do dia (ADR-0117): um JPEG 1080 × 1920 por Story, na ordem dada. */
+/** Stories do dia (ADR-0126): um JPEG 1080 × 1920 por Story, na ordem dada. */
 export async function exportarStoriesDoDia(dir: string, stories: readonly (StoryDoDia & { arquivo: string })[]): Promise<string[]> {
   await mkdir(dir, { recursive: true });
   const tmp = await mkdtemp(join(tmpdir(), 'varzea-stories-'));

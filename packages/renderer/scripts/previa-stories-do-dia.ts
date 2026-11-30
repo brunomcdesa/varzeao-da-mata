@@ -1,5 +1,5 @@
 /**
- * Prévia dos Stories do dia (ADR-0117) com dados de exemplo (não é a Rodada real).
+ * Prévia dos Stories do dia (ADR-0126) com dados de exemplo (não é a Rodada real).
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-stories-do-dia.ts <pasta>
  */
@@ -25,6 +25,6 @@ await exportarStoriesDoDia(pasta, [
   { arquivo: '1-jogos-de-hoje.jpg', tipo: 'JOGOS_DE_HOJE', dia: 'Segunda, 30/11 · Rodada 7', jogos },
   { arquivo: '2-proximo-jogo.jpg', tipo: 'PROXIMO_JOGO', quando: 'HOJE · 15h', jogo: jogos[4]! },
   { arquivo: '3-proximo-jogo-comum.jpg', tipo: 'PROXIMO_JOGO', quando: 'HOJE · 12h', jogo: { ...jogos[1]!, classico: null } },
-  { arquivo: '4-vagas-barro.jpg', tipo: 'VAGAS', grupo: 'CHAO', times: vagas('CHAO') },
-  { arquivo: '5-vagas-galho.jpg', tipo: 'VAGAS', grupo: 'COPA', times: vagas('COPA') },
+  { arquivo: '4-vagas-barro.jpg', tipo: 'VAGAS', rotulo: 'Grupo do Barro', times: vagas('CHAO') },
+  { arquivo: '5-vagas-galho.jpg', tipo: 'VAGAS', rotulo: 'Grupo do Galho', times: vagas('COPA') },
 ]);

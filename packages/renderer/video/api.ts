@@ -41,7 +41,7 @@ export interface VarzeaApi {
   /** Destaques do perfil (ADR-0109): capa (PNG 1080 × 1080) ou Story (JPEG 1080 × 1920), em base64. */
   capaDoDestaque(id: Destaque): Promise<string>;
   storyDoDestaque(story: Story, campeao?: CampeaoNoDestaque): Promise<string>;
-  /** Stories do dia (ADR-0117): Jogos de hoje, Próximo jogo ou Vagas, em JPEG 1080 × 1920 base64. */
+  /** Stories do dia (ADR-0126): Jogos de hoje, Próximo jogo ou Vagas, em JPEG 1080 × 1920 base64. */
   storyDoDia(story: StoryDoDia): Promise<string>;
   times(): TimeId[];
 }
