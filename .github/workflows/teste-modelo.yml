@@ -20,4 +20,5 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOZ: ${{ inputs.voz }}
         run: |
+          if [ "${{ inputs.modelos }}" = "variacoes" ]; then pnpm --filter @liga/renderer exec tsx scripts/teste-modelo.ts; exit 0; fi
           for m in ${{ inputs.modelos }}; do echo "== $m"; MODELO=$m pnpm --filter @liga/renderer exec tsx scripts/cota.ts | head -c 600; echo; done
