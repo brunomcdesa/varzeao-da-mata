@@ -4,6 +4,7 @@
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
+ *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
  *   pnpm liga rebalancear [--gravar]                Rebalanceamento da T2 (ADR-0036); sem --gravar só mostra o plano
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
  *   USUARIO=fulano NIVEL=15 pnpm liga apoiador [--gravar]   Apoiador (ADR-0108): abre o apoio (5 ou 15); NIVEL vazio encerra
@@ -84,6 +85,7 @@ import {
   type DadosDoVideo,
 } from '../src/index.js';
 import { registrarApoio, type NivelDeApoio } from '../src/apoiador.js';
+import { trocarDeConta } from '../src/trocaDeConta.js';
 import { bancoLocal } from './banco-local.js';
 
 const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -343,6 +345,23 @@ async function main(): Promise<void> {
         if (!process.env.IG_USER_ID || !token) throw new Error('Instagram não configurado (IG_USER_ID e token).');
         const id = await new Instagram({ userId: process.env.IG_USER_ID, token }).responder(comentario, texto);
         console.log(`Respondido: ${comentario} → resposta ${id}`);
+        break;
+      }
+
+      case 'troca-de-conta': {
+        // Troca de Conta (ADR-0125): o Jogador passa inteiro (mesmo id, todo o histórico) para a
+        // conta nova do seguidor. A antiga deixa de ser Jogador e fica livre.
+        const de = (process.env.DE ?? '').replace(/^@/, '').trim();
+        const para = (process.env.PARA ?? '').replace(/^@/, '').trim();
+        if (!de || !para) throw new Error('Use: DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]');
+        const token = (await tokenGuardado(banco))?.token ?? process.env.IG_ACCESS_TOKEN;
+        const ig = process.env.IG_USER_ID && token ? new Instagram({ userId: process.env.IG_USER_ID, token }) : null;
+        const igNovo = (await ig?.idNaDm(para).catch(() => null)) ?? null;
+        const r = await trocarDeConta(banco, de, para, { gravar: args.gravar, igUserIdNovo: igNovo, ...(process.env.ID ? { id: process.env.ID } : {}) });
+        console.log(`@${r.de} → @${r.para}: ${r.posicao} do ${r.time}, OVR ${r.ovr}, Jogador ${r.jogadorId} (mesmo id, todo o histórico vai junto).`);
+        console.log(r.idProvisorio ? `@${r.para} não achado na DM: fica com id provisório e o primeiro comentário do @ novo assume o Jogador.` : `Conta nova achada na DM (id ${igNovo}).`);
+        if (r.apoios) console.log(`${r.apoios} período(s) de Apoio vão junto para @${r.para}.`);
+        console.log(r.gravado ? `Gravado. @${r.de} deixou de ser Jogador e pode se inscrever de novo como novato.` : 'SIMULAÇÃO: nada foi gravado. Rode de novo com "gravar" marcado.');
         break;
       }
 

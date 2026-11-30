@@ -62,6 +62,10 @@ _Avoid_: cadastro, entrada, marcação
 Troca de Time, de Posição ou dos dois que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"). Vale uma por Temporada, só na Fase de Liga, e só para um Time que não fique desequilibrado. O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
 _Avoid_: troca, mudança de time, empréstimo
 
+**Troca de Conta**:
+O Jogador passa inteiro (mesmo Time, Posição, OVR e todo o histórico) da conta antiga do Instagram do seguidor para a conta nova, pelo workflow `troca-de-conta`. A conta antiga deixa de ser Jogador e fica livre para uma Inscrição nova. ADR-0125.
+_Avoid_: transferência de conta, migração de conta
+
 **Vínculo**:
 Ligação entre um navegador e um Jogador, feita pelo dono, que manda um código na DM da Liga. Com ele, o dono pede a Transferência pelo site. ADR-0013.
 _Avoid_: login, conta, cadastro

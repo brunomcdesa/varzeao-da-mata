@@ -5,6 +5,7 @@
  */
 import type { Habilidades, Posicao, TimeId } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
+import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { soltarFaixa } from './aMao.js';
@@ -98,6 +99,8 @@ export async function processarComentario(banco: Banco, c: Comentario, ctx: Cont
       // TIME_ESTREANTE também: quando a Temporada do Time novo começa, a pessoa entra nele.
       const releitura = antes?.tipo === 'IGNORADO' || ['SEM_POSICAO', 'SEM_TIME', 'TIME_CHEIO', 'TIME_ESTREANTE', 'SEM_CANDIDATO'].includes(antes?.resultado ?? '');
       if (!releitura || `@${c.username}`.toUpperCase() === CONTA_DA_LIGA) return 'REPETIDO';
+      // Conta antiga de uma Troca de Conta (ADR-0125): comentário de antes da troca não é relido.
+      if (await comentarioDeAntesDaTroca(b, c.igUserId, c.comentadoEm)) return 'REPETIDO';
       // Voto que o leitor antigo não entendeu ("Craque da Temporada 1", "vou de 3"): volta a ser
       // lido, mas só no post da votação aberta, para não puxar voto de outra Rodada (ADR-0076).
       const votoRelido = interpretar(c.texto).tipo === 'VOTO' && !!ctx.postDaVotacao && c.igMediaId === ctx.postDaVotacao;
