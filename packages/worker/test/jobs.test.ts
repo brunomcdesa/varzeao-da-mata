@@ -7,7 +7,7 @@ import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import type { Comentario } from '../src/coletar.js';
 import type { Instagram } from '../src/instagram.js';
-import { CAPA_DO_RESUMO_MS, jobColetar, jobEscalar, jobPartida, jobResumo, refazerNarracoes, regravarPartida, sincronizarPublicados, type ContextoDoJob } from '../src/jobs.js';
+import { CAPA_DO_RESUMO_MS, jobColetar, jobEscalar, jobPartida, jobResumo, refazerNarracoes, regravarPartida, regravarResumo, sincronizarPublicados, type ContextoDoJob } from '../src/jobs.js';
 import { AgendaNaMemoria, CHAVE_TOKEN, PastaLocal, type ItemDaAgenda } from '../src/nuvem.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
 import { bancoDeTeste } from './banco-de-teste.js';
@@ -348,5 +348,15 @@ describe('jobs', () => {
     // Capa: o quadro com o título da abertura, não o campo vazio do começo.
     expect(ig.containers.at(-1)!.capaEmMs).toBe(CAPA_DO_RESUMO_MS);
     expect(await jobResumo(ctx)).toBeNull();
+
+    // Regravar (ADR-0133): grava de novo, agenda para agora, tira o antigo e não fecha a Rodada outra vez.
+    const moedasAntes = (await banco.query<{ n: string }>(`SELECT count(*) AS n FROM lancamento_moedas`)).rows[0]!.n;
+    agora = new Date('2026-11-07T22:40:00Z');
+    await regravarResumo(ctx);
+    const itens = (await Promise.all((await agenda.listar('agenda/')).map((k) => agenda.ler<ItemDaAgenda>(k)))).filter((i) => i?.tipo === 'RESUMO');
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ ref: rodada, publicarEm: '2026-11-07T22:40:00.000Z' });
+    expect(ig.containers.at(-1)!.legenda).toMatch(/só o número/);
+    expect((await banco.query<{ n: string }>(`SELECT count(*) AS n FROM lancamento_moedas`)).rows[0]!.n).toBe(moedasAntes);
   });
 });

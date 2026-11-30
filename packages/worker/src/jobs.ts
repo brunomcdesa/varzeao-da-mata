@@ -1027,6 +1027,53 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   return r.id;
 }
 
+/**
+ * Regrava o Reels do Resumo de uma Rodada que já saiu sem voz (ADR-0133). Sem RODADA, a
+ * última Rodada com o Resumo agendado ou publicado. Não fecha a Rodada nem paga de novo: só
+ * grava, sobe e agenda para agora; o item antigo sai da agenda. Apagar o post antigo é com o dono.
+ */
+export async function regravarResumo(c: ContextoDoJob, rodadaId?: number): Promise<void> {
+  const log = logDe(c);
+  if (!c.gravarResumo) throw new Error('regravar precisa do gravador');
+  const r = (
+    await c.banco.query<{ id: number; numero: number; resumo_status: string }>(
+      `SELECT id, numero, resumo_status FROM rodada
+       WHERE ${rodadaId ? 'id = $1' : `resumo_status IN ('AGENDADO', 'PUBLICADO')`}
+       ORDER BY data DESC, numero DESC LIMIT 1`,
+      rodadaId ? [rodadaId] : [],
+    )
+  ).rows[0];
+  if (!r) throw new Error('nenhuma Rodada com Resumo para regravar');
+  if (!['AGENDADO', 'PUBLICADO'].includes(r.resumo_status)) throw new Error(`Rodada ${r.id}: o Resumo ainda não saiu (${r.resumo_status})`);
+  const dados = await dadosDoResumo(c.banco, r.id);
+  const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-resumo-'));
+  try {
+    const saida = join(pasta, 'resumo.mp4');
+    await c.gravarResumo({ ...dados, aparencias: await aparenciasEscolhidas(c.banco), itens: await itensEquipadosAtuais(c.banco), estrelas: await estrelasNoBanco(c.banco) }, saida);
+    const chave = `videos/${randomUUID()}.mp4`;
+    await c.armazenamento.enviar('publico', chave, new Uint8Array(await readFile(saida)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
+    for (const k of await c.agenda.listar('agenda/')) {
+      const item = await c.agenda.ler<ItemDaAgenda>(k);
+      if (item?.tipo === 'RESUMO' && item.ref === r.id) await c.agenda.apagar(k);
+    }
+    const item = await agendar(c, {
+      tipo: 'RESUMO',
+      ref: r.id,
+      videoUrl: c.armazenamento.urlPublica(chave),
+      capaEmMs: CAPA_DO_RESUMO_MS,
+      legenda: legendaDoResumo(dados),
+      containerAtual: null,
+      publicarEm: agoraDe(c),
+      salvarContainer: async () => {},
+    });
+    // AGENDADO de novo: quando o post novo sair, a votação do Craque passa a ler os comentários dele.
+    if (item) await c.banco.query(`UPDATE rodada SET resumo_status = 'AGENDADO' WHERE id = $1`, [r.id]);
+    log(`Resumo ${nomeDaRodada(dados.fase, r.numero)}: regravado${item ? `, Reels novo agendado para ${item.publicarEm}` : ''}.`);
+  } finally {
+    await rm(pasta, { recursive: true, force: true });
+  }
+}
+
 export { ErroInstagram };
 
 // ------------------------------------------------------------------ boas-vindas
