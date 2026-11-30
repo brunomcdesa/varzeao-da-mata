@@ -11,7 +11,7 @@
  */
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AgendaNaMemoria, dadosDoAgradecimentoT1, dadosDoAgradecimentoT2, dadosDoRebalanceamentoT2, dadosDoPerfilDoTime, estrelasNoBanco, Instagram, PastaLocal, conectar, jobBoasVindas, jobColetar, jobEscalar, postsDeInscricao, jobPartida, jobProgramados, jobResumo, nuvemDoAmbiente, prepararBanco, tokenGuardado, type ContextoDoJob } from '../src/index.js';
+import { AgendaNaMemoria, dadosDoAgradecimentoT1, dadosDoAgradecimentoT2, dadosDoRebalanceamentoT2, dadosDoPerfilDoTime, estrelasNoBanco, Instagram, PastaLocal, conectar, jobBoasVindas, jobColetar, jobEscalar, postsDeInscricao, jobPartida, regravarPartida, jobProgramados, jobResumo, nuvemDoAmbiente, prepararBanco, tokenGuardado, type ContextoDoJob } from '../src/index.js';
 import { bancoLocal } from './banco-local.js';
 import { REELS_PROGRAMADOS } from '@liga/shared';
 
@@ -23,7 +23,7 @@ try {
 }
 
 const [qual, ...flags] = process.argv.slice(2);
-if (!['coletar', 'escalar', 'partida', 'resumo', 'programados', 'boas-vindas', 'procurar', 'mensagens'].includes(qual ?? '')) {
+if (!['coletar', 'escalar', 'partida', 'resumo', 'programados', 'boas-vindas', 'procurar', 'mensagens', 'regravar-partida'].includes(qual ?? '')) {
   console.log('Uso: pnpm job coletar | partida [--sem-esperar] | resumo | programados | boas-vindas [--enviar]');
   process.exit(1);
 }
@@ -37,7 +37,7 @@ try {
   const ig = process.env.IG_USER_ID && token ? new Instagram({ userId: process.env.IG_USER_ID, token, ...(process.env.IG_APP_ID ? { appId: process.env.IG_APP_ID } : {}), ...(process.env.IG_APP_SECRET ? { appSecret: process.env.IG_APP_SECRET } : {}) }) : null;
   if (!ig) console.log('Instagram não configurado: não lê comentários nem agenda Reels.');
 
-  const precisaGravar = qual === 'partida' || qual === 'resumo' || qual === 'programados';
+  const precisaGravar = qual === 'partida' || qual === 'regravar-partida' || qual === 'resumo' || qual === 'programados';
   const gravacao = precisaGravar ? await import('@liga/renderer/gravacao') : null;
   const ctx: ContextoDoJob = {
     banco,
@@ -115,6 +115,7 @@ try {
   else if (qual === 'coletar') await jobColetar(ctx);
   else if (qual === 'escalar') await jobEscalar(ctx, { esperarCorte: !flags.includes('--sem-esperar') });
   else if (qual === 'partida') await jobPartida(ctx, { esperarCorte: !flags.includes('--sem-esperar') });
+  else if (qual === 'regravar-partida') await regravarPartida(ctx, Number(process.env.PARTIDA));
   else await jobResumo(ctx);
 } finally {
   await banco.fechar();

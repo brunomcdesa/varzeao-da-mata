@@ -512,6 +512,68 @@ export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
   return feitas;
 }
 
+/**
+ * Regrava o Reels e a narração do Ao Vivo de uma Partida já jogada (ADR-0133), quando
+ * saíram sem voz. O resultado não muda: a Partida não é simulada de novo. O Reels novo é
+ * agendado para agora; o antigo sai da agenda (apagar o post antigo no Instagram é com o dono).
+ */
+export async function regravarPartida(c: ContextoDoJob, partidaId: number): Promise<void> {
+  const log = logDe(c);
+  const p = (
+    await c.banco.query<LinhaJob>(
+      `SELECT p.id, p.rodada_id, r.numero AS rodada, r.fase, p.apito_inicial, p.status, p.video_url, p.ig_container_id, p.serie
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`,
+      [partidaId],
+    )
+  ).rows[0];
+  if (!p) throw new Error(`Partida ${partidaId} não existe`);
+  if (!['AGENDADA', 'PUBLICADA'].includes(p.status)) throw new Error(`Partida ${partidaId} ainda não foi jogada (${p.status})`);
+  if (!c.gravarReels) throw new Error('regravar precisa do gravador');
+  const apito = new Date(p.apito_inicial);
+  if (agoraDe(c).getTime() < apito.getTime() + duracaoAoVivoMs(p.fase)) throw new Error(`Partida ${partidaId}: o Ao Vivo ainda não acabou`);
+  await c.banco.query(`UPDATE partida SET narracao_url = NULL, ig_container_id = NULL WHERE id = $1`, [partidaId]);
+  const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-'));
+  try {
+    const saida = join(pasta, 'reels.mp4');
+    const craque = await craqueDaVez(c.banco, p);
+    const r = await rodarPartida(c.banco, p.id, { craque: craque?.id ?? null, vinculos: await jogadoresComVinculo(c.agenda), gravar: { gravador: c.gravarReels, saida } });
+    if (!r.video) throw new Error(`Partida ${partidaId}: o vídeo não foi gravado`);
+    const local = r.video.replace('file://', '');
+    const nome = `videos/${randomUUID()}`;
+    await c.armazenamento.enviar('publico', `${nome}.mp4`, new Uint8Array(await readFile(local)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
+    const videoUrl = c.armazenamento.urlPublica(`${nome}.mp4`);
+    await c.banco.query(`UPDATE partida SET video_url = $2 WHERE id = $1`, [p.id, videoUrl]);
+    let capaUrl: string | undefined;
+    const capa = local.replace(/\.mp4$/, '-capa.jpg');
+    if (await existe(capa)) {
+      await c.armazenamento.enviar('publico', `${nome}-capa.jpg`, new Uint8Array(await readFile(capa)), { tipo: 'image/jpeg', cache: 'public, max-age=31536000, immutable' });
+      capaUrl = c.armazenamento.urlPublica(`${nome}-capa.jpg`);
+    }
+    if (!(await gravarNarracao(c, p.id, apito, r.dados, pasta))) log(`Partida ${p.id}: a narração do Ao Vivo fica para a próxima rodada do job partida.`);
+    // O item antigo sai da agenda: senão a sincronização marcaria a Partida com o post antigo.
+    for (const chave of await c.agenda.listar('agenda/')) {
+      const item = await c.agenda.ler<ItemDaAgenda>(chave);
+      if (item?.tipo === 'PARTIDA' && item.ref === p.id) await c.agenda.apagar(chave);
+    }
+    const lados = (await c.banco.query<{ mandante_id: TimeId; visitante_id: TimeId }>(`SELECT mandante_id, visitante_id FROM partida WHERE id = $1`, [p.id])).rows[0]!;
+    const item = await agendar(c, {
+      tipo: 'PARTIDA',
+      ref: p.id,
+      videoUrl,
+      ...(capaUrl ? { capaUrl } : {}),
+      legenda: legendaDaPartida(r.dados, p.rodada),
+      colaboradores: colaboradoresDaPartida(await perfisDosTimes(c.banco), lados.mandante_id, lados.visitante_id),
+      containerAtual: null,
+      publicarEm: agoraDe(c),
+      salvarContainer: (id) => c.banco.query(`UPDATE partida SET ig_container_id = $2 WHERE id = $1`, [p.id, id]).then(() => {}),
+    });
+    if (item) await c.banco.query(`UPDATE partida SET status = 'AGENDADA' WHERE id = $1`, [p.id]);
+    log(`Partida ${p.id}: regravada${item ? `, Reels novo agendado para ${item.publicarEm}` : ''}.`);
+  } finally {
+    await rm(pasta, { recursive: true, force: true });
+  }
+}
+
 export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; esperarCorte?: boolean } = {}): Promise<number[]> {
   const log = logDe(c);
   const feitas: number[] = [];
