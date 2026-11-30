@@ -3,6 +3,7 @@
 Mapa curto para não precisar explorar o repositório a cada sessão. Leia só o arquivo da tarefa.
 
 ## Economia de tokens
+- Sempre carregar e seguir a skill `modo-caverna` no início de qualquer tarefa.
 - Respostas curtas e diretas, em português do Brasil. Sem introdução, sem recapitular passos.
 - Não leia arquivos grandes inteiros: use `grep -n` e leia só o trecho (`sed -n A,Bp`).
 - Testes: durante o trabalho, só o arquivo de teste ligado ao que mudou
