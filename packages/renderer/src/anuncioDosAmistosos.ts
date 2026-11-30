@@ -62,7 +62,7 @@ const TEXTO: Record<CartelaAmistosos, string> = {
   VALE: `O Amistoso vale pro seu jogador: as habilidades sobem pela metade, e cada gol dá ${MOEDAS.GOL_NO_AMISTOSO} moedas e cada assistência, ${MOEDAS.ASSISTENCIA_NO_AMISTOSO}. O palpite também vale.`,
   NAO_VALE: 'Mas não vale pontos: fica fora da tabela, da artilharia e do craque. E o cartão fica no Amistoso, ninguém sai suspenso.',
   ONDE: 'Tem ao vivo no site e no app, replay e reels de cada Amistoso, com a aba Amistosos em Jogos.',
-  CHAMADA: 'Os primeiros já são amanhã. Bora pra resenha!',
+  CHAMADA: 'Os primeiros já são hoje. Bora pra resenha!',
 };
 
 export function narracaoDosAmistosos(roteiro: RoteiroAmistosos): Fala[] {
@@ -207,7 +207,7 @@ export function desenharQuadroAmistosos(ctx: CanvasRenderingContext2D, roteiro: 
     case 'CHAMADA': {
       const a = entre(t, 0, 0.5);
       pin.ctx.globalAlpha = a;
-      pin.texto('Começa amanhã!', COLUNAS / 2, 64, pin.caber('Começa amanhã!', 240, 32, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
+      pin.texto('Começa hoje!', COLUNAS / 2, 64, pin.caber('Começa hoje!', 240, 32, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
       pin.ctx.globalAlpha = 1;
       surge(entre(t, 0.5, 0.9), () => {
         pin.tabua(24, 96, 222, 44);

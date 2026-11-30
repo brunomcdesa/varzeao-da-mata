@@ -547,7 +547,7 @@ export function legendaDosAmistosos(): string {
     '❌ Não conta na Tabela, na Artilharia nem no Craque, e o cartão fica no Amistoso',
     '📺 Ao Vivo e Replay no site e no App, Reels de cada Amistoso e a aba Amistosos em Jogos',
     '',
-    'Os primeiros já são amanhã. Link na bio.',
+    'Os primeiros já são hoje. Link na bio.',
     '',
     '#varzeaodamata #amistoso #futebol #varzea',
   ].join('\n');
