@@ -29,7 +29,7 @@ export const VOZ_PADRAO = 'Lumi';
 export const MODELO_RESERVA = 'gemini-3.1-flash-tts-preview';
 export const VOZ_RESERVA: Record<string, string> = {
   'pt-br-storyteller-10': 'Charon',
-  'pt-br-assistant-9': 'Puck',
+  'pt-br-assistant-9': 'Sadachbia',
   'pt-br-techagent-4': 'Fenrir',
   'pt-br-training-7': 'Kore',
   Lumi: 'Achird',

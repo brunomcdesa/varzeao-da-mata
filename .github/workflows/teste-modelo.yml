@@ -9,6 +9,8 @@ on:
       voz:
         description: 'Voz'
         default: 'pt-br-storyteller-10'
+permissions:
+  contents: write
 jobs:
   teste:
     runs-on: ubuntu-latest
@@ -16,6 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/preparar
+        with:
+          video: 'true'
       - env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOZ: ${{ inputs.voz }}
@@ -23,8 +27,18 @@ jobs:
           if [ "${{ inputs.modelos }}" = "amostras" ]; then pnpm --filter @liga/renderer exec tsx scripts/amostras-reserva.ts "$RUNNER_TEMP/amostras"; exit 0; fi
           if [ "${{ inputs.modelos }}" = "variacoes" ]; then pnpm --filter @liga/renderer exec tsx scripts/teste-modelo.ts; exit 0; fi
           for m in ${{ inputs.modelos }}; do echo "== $m"; MODELO=$m pnpm --filter @liga/renderer exec tsx scripts/cota.ts | head -c 600; echo; done
+      # Amostras vão para o branch previa-reserva (o artefato do Actions não abre de fora).
       - if: inputs.modelos == 'amostras'
-        uses: actions/upload-artifact@v4
-        with:
-          name: amostras-reserva
-          path: ${{ runner.temp }}/amostras
+        run: |
+          cd "$RUNNER_TEMP/amostras"
+          for n in BETO DITO TURBO ZE RITA; do
+            ls $n-*.wav >/dev/null 2>&1 || continue
+            args=""; for f in $n-[0-9].wav; do args="$args -i $f"; done
+            k=$(ls $n-[0-9].wav | wc -l)
+            ffmpeg -loglevel error -y $args -filter_complex "concat=n=$k:v=0:a=1" -b:a 128k $n.mp3 || true
+          done
+          git config --global user.name "Bruno Cardoso"; git config --global user.email brunocdesa.dev@gmail.com
+          mkdir -p "$RUNNER_TEMP/previa" && cd "$RUNNER_TEMP/previa" && git init -q -b previa-reserva
+          cp "$RUNNER_TEMP"/amostras/*.mp3 . 2>/dev/null; cp "$RUNNER_TEMP"/amostras/*falhou.wav . 2>/dev/null || true
+          git add -A && git commit -qm "Amostras da voz reserva (ADR-0133)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" previa-reserva
