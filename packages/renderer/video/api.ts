@@ -15,6 +15,7 @@ import type { DadosDoRebalanceamentoT2 } from '../src/rebalanceamentoT2.js';
 import type { DadosDasNovidades } from '../src/novidades.js';
 import type { DadosDoPerfilDoTime } from '../src/perfilDoTime.js';
 import type { CampeaoNoDestaque, Destaque, Story } from '../src/destaquesDoPerfil.js';
+import type { StoryDoDia } from '../src/storiesDoDia.js';
 
 export interface VarzeaApi {
   preparar(dados: PartidaParaVideo, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
@@ -40,6 +41,8 @@ export interface VarzeaApi {
   /** Destaques do perfil (ADR-0109): capa (PNG 1080 × 1080) ou Story (JPEG 1080 × 1920), em base64. */
   capaDoDestaque(id: Destaque): Promise<string>;
   storyDoDestaque(story: Story, campeao?: CampeaoNoDestaque): Promise<string>;
+  /** Stories do dia (ADR-0126): Jogos de hoje, Próximo jogo ou Vagas, em JPEG 1080 × 1920 base64. */
+  storyDoDia(story: StoryDoDia): Promise<string>;
   times(): TimeId[];
 }
 

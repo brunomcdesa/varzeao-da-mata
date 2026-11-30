@@ -462,7 +462,11 @@ Quando os dois zagueiros vão juntos no mesmo finalizador. O Duelo fica mais dif
 
 **Destaque do perfil**:
 Cada bolinha fixa no perfil do Instagram da Liga (Como entrar, Como funciona, Site e App, Times, Perfis dos Times e Campeões), com capa própria e Stories estáticos que explicam a Liga. ADR-0109.
+
 _Avoid_: highlight, story fixo (e não confundir com a Seleção da Rodada nem com o Craque da Rodada)
+
+**Stories do dia**:
+Artes de Stories geradas à mão pelo workflow `stories-do-dia`: Jogos de hoje, um Próximo jogo por Partida e as Vagas abertas por Posição de cada Grupo ou Série. ADR-0126.
 
 **App**:
 O site da Liga instalado no celular (PWA), com ícone na tela inicial e tela cheia. É o mesmo site, não um aplicativo de loja (ADR-0040).

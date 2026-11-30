@@ -39,6 +39,7 @@ import { RoteiroAgradecimentoT2, desenharQuadroAgradecimentoT2, type DadosDoAgra
 import { RoteiroRebalanceamentoT2, desenharQuadroRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from '../src/rebalanceamentoT2.js';
 import { RoteiroPerfilDoTime, desenharQuadroPerfilDoTime, type DadosDoPerfilDoTime } from '../src/perfilDoTime.js';
 import { RoteiroMudancaDeEndereco, desenharQuadroMudancaDeEndereco } from '../src/mudancaDeEndereco.js';
+import { desenharStoryDoDia, type StoryDoDia } from '../src/storiesDoDia.js';
 import { desenharCapaDoDestaque, desenharStory, type CampeaoNoDestaque, type Destaque, type Story } from '../src/destaquesDoPerfil.js';
 import { Roteiro, Timeline, desenharCapa, desenharQuadroVideo, type OpcoesVideo, type PartidaParaVideo } from '../src/index.js';
 
@@ -492,5 +493,11 @@ async function storyDoDestaque(story: Story, campeao?: CampeaoNoDestaque): Promi
   return canvas.toDataURL('image/jpeg', 0.95).slice('data:image/jpeg;base64,'.length);
 }
 
-const api: VarzeaApi = { preparar, prepararResumo, prepararApresentacao, prepararAberturaDaTemporada, prepararAnuncio, prepararExplicacao, prepararExplicacaoOvr, prepararAgradecimentoT1, prepararAgradecimentoT2, prepararRebalanceamentoT2, prepararNovidades, prepararPerfilDoTime, prepararMudancaDeEndereco, desenhar, capturar, capa, segmentos, escudoPng, capaDoDestaque, storyDoDestaque, times: () => [...TIMES] };
+async function storyDoDia(story: StoryDoDia): Promise<string> {
+  await Promise.all([fontesProntas, escudoPronto]);
+  desenharStoryDoDia(ctx, story, { escudo });
+  return canvas.toDataURL('image/jpeg', 0.95).slice('data:image/jpeg;base64,'.length);
+}
+
+const api: VarzeaApi = { preparar, prepararResumo, prepararApresentacao, prepararAberturaDaTemporada, prepararAnuncio, prepararExplicacao, prepararExplicacaoOvr, prepararAgradecimentoT1, prepararAgradecimentoT2, prepararRebalanceamentoT2, prepararNovidades, prepararPerfilDoTime, prepararMudancaDeEndereco, desenhar, capturar, capa, segmentos, escudoPng, capaDoDestaque, storyDoDestaque, storyDoDia, times: () => [...TIMES] };
 window.varzea = api;

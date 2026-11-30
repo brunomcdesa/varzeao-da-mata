@@ -22,6 +22,7 @@
  *   TIME=jacare USUARIO=jacareacc pnpm liga perfil-do-time [--gravar]  Perfil do Time oficial (ADR-0100); sem USUARIO, tira
  *   USUARIO=jacareacc pnpm liga testar-colaborador  cria (sem publicar) um Reels com colaborador, para conferir a permissão (ADR-0100)
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
+ *   pnpm liga stories-do-dia [--dia AAAA-MM-DD] --previa pasta   artes de Stories: jogos do dia e Vagas (ADR-0126)
  *   pnpm liga mudar-inicio --inicio 2026-11-08      antecipa/adia a Temporada (antes do 1º jogo)
  *   pnpm liga inscricoes-de-teste [--quantidade 40]  "comentários" ENTRO de seguidores fictícios
  *   pnpm liga comentar --de rafa "ENTRO CAPIVARA ATA"
@@ -107,6 +108,7 @@ const { values: args, positionals } = parseArgs({
     pasta: { type: 'string', default: join(homedir(), 'varzeao-videos') },
     previa: { type: 'string' },
     agora: { type: 'string' },
+    dia: { type: 'string' },
     gravar: { type: 'boolean', default: false },
   },
 });
@@ -294,6 +296,26 @@ async function main(): Promise<void> {
         const j = (await banco.query<{ time_id: string; posicao: string; ovr: number }>(`SELECT time_id, posicao, ovr FROM jogador WHERE lower(username) = lower($1)`, [usuario])).rows[0];
         console.log(`Resultado: ${r}${j ? ` → ${j.posicao} do ${j.time_id}, OVR ${j.ovr}` : ''}`);
         if (r !== 'INSCRITO' && r !== 'REALOCADO') process.exitCode = 1;
+        break;
+      }
+
+      case 'stories-do-dia': {
+        // Stories do dia (ADR-0126): só lê o banco e gera as imagens; nada é postado.
+        const dia = args.dia ?? hojeEmBrasilia();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new Error('Use: pnpm liga stories-do-dia --dia AAAA-MM-DD --previa pasta');
+        const { storiesDoDia } = await import('../src/storiesDoDia.js');
+        const stories = await storiesDoDia(banco, dia);
+        for (const s of stories) {
+          if (s.tipo === 'PROXIMO_JOGO') console.log(`  ${s.jogo.hora}h ${nomeCurto(s.jogo.mandante)} × ${nomeCurto(s.jogo.visitante)}${s.jogo.classico ? ` (${s.jogo.classico})` : ''}`);
+          if (s.tipo === 'VAGAS') {
+            console.log(`Vagas · ${s.rotulo}`);
+            for (const v of s.times) console.log(`  ${nomeCurto(v.time).padEnd(16)} ${Object.entries(v.livres).map(([p, n]) => `${p} ${n}`).join('  ')}`);
+          }
+        }
+        const total = stories.flatMap((s) => (s.tipo === 'VAGAS' ? s.times : [])).reduce((t, v) => t + Object.values(v.livres).reduce((a, b) => a + b, 0), 0);
+        console.log(`Vagas livres na Liga: ${total}`);
+        const { exportarStoriesDoDia } = await import('@liga/renderer/gravacao');
+        await exportarStoriesDoDia(args.previa ?? join(args.pasta, `stories-${dia}`), stories);
         break;
       }
 
