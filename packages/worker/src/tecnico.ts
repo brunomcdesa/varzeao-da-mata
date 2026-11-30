@@ -370,6 +370,50 @@ export async function voltarAJogar(b: Banco, jogadorId: string, agora: Date): Pr
   await b.query(`UPDATE jogador_todos SET papel = 'JOGADOR', nunca_jogou = false, pendurou_na_temporada = NULL WHERE id = $1`, [jogadorId]);
 }
 
+export interface Desfeito {
+  jogadorId: string;
+  username: string;
+  posicao: Posicao;
+  /** Número da camisa de volta (o da última Escalação pelo Time, se ainda estiver livre). */
+  numero: number | null;
+  capitao: boolean;
+  /** A Posição já passou do Limite com a volta (só aviso: a volta não é Inscrição nova). */
+  acimaDoLimite: boolean;
+}
+
+/**
+ * Desfaz o Técnico aprovado sem querer (ADR-0130): quem pendurou as chuteiras volta ao Elenco do
+ * mesmo Time e na mesma Posição na hora, sem esperar a Janela, e o Time fica sem Técnico (o
+ * Capitão volta a decidir). O número da camisa volta se ainda estiver livre; com `capitao`, a
+ * pessoa leva a faixa à mão de novo. Quem nunca jogou não tem para onde voltar.
+ */
+export async function desfazerTecnico(b: Banco, o: { time: TimeId; agora: Date; capitao: boolean }): Promise<Desfeito> {
+  const cargo = await tecnicoDoTime(b, o.time);
+  if (!cargo) throw new Error(`O ${o.time} não tem Técnico.`);
+  const p = (
+    await b.query<{ username: string; posicao: Posicao; nunca_jogou: boolean }>(`SELECT username, posicao, nunca_jogou FROM jogador_todos WHERE id = $1`, [cargo.jogadorId])
+  ).rows[0]!;
+  if (p.nunca_jogou) throw new Error(`@${p.username} nunca jogou: não há Jogador para voltar. Use o tecnico sem @ para só tirar o cargo.`);
+  await deixarCargo(b, cargo.id, 'DESFEITO', o.agora);
+  await voltarAJogar(b, cargo.jogadorId, o.agora);
+  await b.query(`UPDATE jogador_todos SET time_id = $2 WHERE id = $1`, [cargo.jogadorId, o.time]);
+  const ultimo = (
+    await b.query<{ numero: number | null }>(
+      `SELECT e.numero FROM escalacao e JOIN partida pa ON pa.id = e.partida_id WHERE e.jogador_id = $1 AND e.time_id = $2 AND e.numero IS NOT NULL ORDER BY pa.apito_inicial DESC LIMIT 1`,
+      [cargo.jogadorId, o.time],
+    )
+  ).rows[0]?.numero ?? null;
+  const ocupado = ultimo !== null && (await b.query(`SELECT 1 FROM jogador WHERE time_id = $1 AND numero = $2 AND NOT banido AND id <> $3`, [o.time, ultimo, cargo.jogadorId])).rows.length > 0;
+  const numero = ultimo !== null && !ocupado ? ultimo : null;
+  if (numero !== null) await b.query(`UPDATE jogador_todos SET numero = $2 WHERE id = $1`, [cargo.jogadorId, numero]);
+  if (o.capitao) {
+    await b.query(`DELETE FROM capitao_a_mao WHERE time_id = $1 OR jogador_id = $2`, [o.time, cargo.jogadorId]);
+    await b.query(`INSERT INTO capitao_a_mao (time_id, jogador_id, escolhido_em) VALUES ($1, $2, $3)`, [o.time, cargo.jogadorId, iso(o.agora)]);
+  }
+  const n = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM jogador WHERE time_id = $1 AND posicao = $2 AND NOT banido`, [o.time, p.posicao])).rows[0]!.n);
+  return { jogadorId: cargo.jogadorId, username: p.username, posicao: p.posicao, numero, capitao: o.capitao, acimaDoLimite: n > LIMITE_POR_POSICAO[p.posicao] };
+}
+
 // ------------------------------------------------------------------ Pedido de Transferência
 
 /**

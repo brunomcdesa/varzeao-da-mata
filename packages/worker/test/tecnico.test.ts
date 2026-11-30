@@ -8,6 +8,7 @@ import {
   conferirInatividade,
   convidar,
   decidirPedido,
+  desfazerTecnico,
   janelaDoTecnico,
   pedidosDeTecnico,
   pedirParaSerTecnico,
@@ -79,6 +80,25 @@ describe('Técnico (ADR-0111)', () => {
     await aprovarTecnico(banco, { username: 'bruninho', time: 'TAT', agora: PRE, naJanela: true });
     expect(await comentar('bruninho', 'ENTRO Tatu atacante', '2026-11-28T13:00:00Z')).toBe('TECNICO_FORA');
     expect(respostas.at(-1)).toMatch(/próxima temporada/);
+  });
+
+  it('Técnico aprovado sem querer: volta a jogar na hora, mesma Posição, com o número e a faixa (ADR-0130)', async () => {
+    await comentar('gui', 'ENTRO Tatu goleiro');
+    const id = await idDe('gui');
+    await banco.query(`UPDATE jogador_todos SET numero = 1 WHERE id = $1`, [id]);
+    const p = (await banco.query<{ id: number }>(`SELECT id FROM partida WHERE mandante_id = 'TAT' OR visitante_id = 'TAT' ORDER BY apito_inicial LIMIT 1`)).rows[0]!;
+    await banco.query(`INSERT INTO escalacao (partida_id, time_id, lugar, jogador_id, posicao, ovr_antes, numero) VALUES ($1, 'TAT', 1, $2, 'GOL', 60, 1)`, [p.id, id]);
+    await banco.query(`INSERT INTO capitao_a_mao (time_id, jogador_id, escolhido_em) VALUES ('TAT', $1, $2)`, [id, PRE.toISOString()]);
+    await aprovarTecnico(banco, { username: 'gui', time: 'TAT', agora: PRE, naJanela: false });
+    expect(await timeDe('gui')).toBeUndefined();
+    const d = await desfazerTecnico(banco, { time: 'TAT', agora: PRE, capitao: true });
+    expect(d).toMatchObject({ jogadorId: id, posicao: 'GOL', numero: 1, capitao: true, acimaDoLimite: false });
+    expect(await tecnicoDoTime(banco, 'TAT')).toBeNull();
+    expect((await banco.query(`SELECT time_id, posicao, numero, pendurou_na_temporada FROM jogador WHERE id = $1`, [id])).rows[0]).toEqual({ time_id: 'TAT', posicao: 'GOL', numero: 1, pendurou_na_temporada: null });
+    expect((await banco.query(`SELECT jogador_id::text AS j FROM capitao_a_mao WHERE time_id = 'TAT'`)).rows[0]).toEqual({ j: id });
+    // Quem nunca jogou não tem para onde voltar.
+    await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    await expect(desfazerTecnico(banco, { time: 'ONC', agora: PRE, capitao: false })).rejects.toThrow(/nunca jogou/);
   });
 
   it('3 jogos do Time sem nenhuma decisão: o Técnico perde o cargo', async () => {

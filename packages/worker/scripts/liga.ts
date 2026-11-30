@@ -81,6 +81,7 @@ import {
   janelaDoTecnico,
   tecnicoDoTime,
   deixarCargo,
+  desfazerTecnico,
   citacoes,
   type Banco,
   type DadosDoVideo,
@@ -520,6 +521,21 @@ async function main(): Promise<void> {
         const time = citacoes(process.env.TIME ?? '').times[0];
         if (!time) throw new Error('Use: USUARIO=fulano TIME=onca pnpm liga tecnico [--gravar]  (sem USUARIO, tira o Técnico do Time)');
         const atual = await tecnicoDoTime(banco, time);
+        if (process.env.DESFAZER === 'true') {
+          // Aprovado sem querer (ADR-0130): volta a jogar na hora, na mesma Posição, e o Time fica sem Técnico.
+          if (!atual) throw new Error(`O ${nomeCurto(time)} não tem Técnico.`);
+          const capitao = process.env.CAPITAO === 'true';
+          if (!args.gravar) {
+            console.log(`Desfaria: @${atual.username} volta a jogar no ${nomeCurto(time)} (mesma Posição)${capitao ? ' com a faixa de Capitão' : ''}, e o Time fica sem Técnico. Rode com --gravar.`);
+            break;
+          }
+          const d = await banco.transacao((b) => desfazerTecnico(b, { time, agora: new Date(), capitao }));
+          console.log(
+            `@${d.username} voltou a jogar no ${nomeCurto(time)} (${d.posicao}${d.numero !== null ? `, camisa ${d.numero}` : ', sem número: escolhe no site'})${d.capitao ? ', com a faixa de Capitão' : ''}. O ${nomeCurto(time)} está sem Técnico.`,
+          );
+          if (d.acimaDoLimite) console.log(`Aviso: o ${nomeCurto(time)} ficou acima do Limite por Posição em ${d.posicao}.`);
+          break;
+        }
         if (!usuario) {
           if (!atual) throw new Error(`O ${nomeCurto(time)} não tem Técnico.`);
           console.log(`${args.gravar ? 'Tirando' : 'Tiraria'} @${atual.username} do cargo de Técnico do ${nomeCurto(time)}.`);

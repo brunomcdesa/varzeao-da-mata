@@ -1,5 +1,6 @@
 # Técnico do Time (ADR-0111): aprova quem pediu (na DM ou pelo site, pendurando as chuteiras) e
-# manda o link de Vínculo na DM; sem @, tira o Técnico do Time. O link não aparece no log (o
+# manda o link de Vínculo na DM; sem @, tira o Técnico do Time. Com "desfazer" (ADR-0130), quem
+# virou Técnico sem querer volta a jogar na hora, na mesma Posição (e com a faixa, se marcar "capitao"). O link não aparece no log (o
 # repositório é público). Só à mão: Actions → tecnico → Run workflow.
 name: tecnico
 on:
@@ -11,6 +12,14 @@ on:
       usuario:
         description: '@ de quem vira Técnico (sem o @). Vazio: tira o Técnico do Time'
         required: false
+      desfazer:
+        description: 'Desfazer: o Técnico do Time volta a jogar na mesma Posição (aprovado sem querer)'
+        type: boolean
+        default: false
+      capitao:
+        description: 'Com desfazer: devolve a faixa de Capitão à mão'
+        type: boolean
+        default: false
       gravar:
         description: 'Aplicar (sem marcar, só mostra o que faria)'
         type: boolean
@@ -37,6 +46,8 @@ jobs:
       SITE_URL: ${{ vars.LIGA_SITE_URL || 'https://varzeaodamata.com.br' }}
       USUARIO: ${{ inputs.usuario }}
       TIME: ${{ inputs.time }}
+      DESFAZER: ${{ inputs.desfazer }}
+      CAPITAO: ${{ inputs.capitao }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/preparar
