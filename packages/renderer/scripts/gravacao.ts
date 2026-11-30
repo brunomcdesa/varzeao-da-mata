@@ -243,13 +243,13 @@ async function codificar(pagina: import('playwright').Page, totalQuadros: number
 }
 
 /** Sintetiza as falas pelo Locutor e devolve as amostras de cada uma (48 kHz mono). */
-async function sintetizar(falas: Fala[], voz?: string, jeito?: string, porPedido?: number): Promise<Map<string, Float32Array>> {
+async function sintetizar(falas: Fala[], voz?: string, jeito?: string, porPedido?: number, exigirVoz = false): Promise<Map<string, Float32Array>> {
   const locutor = criarLocutor(join(raiz, '.cache/locutor'), undefined, voz, jeito);
   if (locutor.modo === 'espeak') console.warn('  Sem chave de voz: usando a voz de teste do espeak-ng.');
   if (locutor.modo === 'mudo') console.warn('  Sem chave de voz nem espeak-ng: o vídeo sai sem a voz do Locutor.');
   const wavs = await locutor.falarTodas(falas, (feitas) => {
     if (process.stdout.isTTY) process.stdout.write(`\r  voz ${feitas}/${falas.length}   `);
-  }, porPedido);
+  }, porPedido, { exigirVoz });
   if (process.stdout.isTTY) process.stdout.write('\r');
   const vozes = new Map<string, Float32Array>();
   const ritmos: number[] = [];
@@ -994,8 +994,9 @@ export async function gravarNarracaoAoVivo(partida: PartidaParaVideo, saida: str
   const opcoes = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
   const narrador = narradorDa(partida.resultado.seed);
   // Pedidos de até 20 falas novas: um pedido só com o jogo inteiro ficaria longo demais para
-  // recortar. Só as que não estão no cache vão (ADR-0059).
-  const falar = (lista: FalaAoVivo[]) => sintetizar(lista.map((f) => ({ id: f.id, texto: f.texto, tom: f.tom }) as Fala), narrador.voz, narrador.jeito, 20);
+  // recortar. Só as que não estão no cache vão (ADR-0059). Sem cota, falha em vez de gravar
+  // um áudio mudo: a narração fica para o job seguinte refazer (ADR-0132).
+  const falar = (lista: FalaAoVivo[]) => sintetizar(lista.map((f) => ({ id: f.id, texto: f.texto, tom: f.tom }) as Fala), narrador.voz, narrador.jeito, 20, true);
   // Primeiro as âncoras: com a duração real delas, o enchimento é escrito para a hora em que
   // vai ser dito, olhando o que a tela mostra ali (ADR-0070). Depois, o enchimento.
   const vozes = await falar(ancorasAoVivo(timeline, partida.apelidos, opcoes));

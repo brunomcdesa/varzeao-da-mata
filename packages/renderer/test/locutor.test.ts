@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lerWavMono } from '../src/audio.js';
-import { criarLocutor } from '../scripts/locutor.js';
+import { SemVoz, criarLocutor } from '../scripts/locutor.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -66,5 +66,15 @@ describe('Locutor com Gemini', () => {
     await locutor.falarTodas(falas, undefined, 20);
     expect(corpos[0]).toContain('Lance 20 termina');
     expect(corpos[0]).not.toContain('Lance 21 termina');
+  });
+
+  it('Ao Vivo exige voz: sem cota nos dois modelos, falha em vez de sair mudo (ADR-0132)', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'chave-de-teste');
+    vi.stubEnv('GEMINI_TTS_RPM', '10000');
+    vi.stubEnv('LOCUTOR_RESERVA', 'mudo');
+    vi.stubEnv('LOCUTOR', '');
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { message: 'limit: 100 requests per day on Tier 1. Please retry in 11h15m6s' } }), { status: 429 }));
+    const locutor = criarLocutor(mkdtempSync(join(tmpdir(), 'locutor-')), 'gemini');
+    await expect(locutor.falarTodas([{ texto: 'Bola rolando!', tom: 'normal' }], undefined, 20, { exigirVoz: true })).rejects.toBeInstanceOf(SemVoz);
   });
 });
