@@ -156,15 +156,42 @@ export function desenharChave(ctx: CanvasRenderingContext2D, titulo: string, sub
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
 }
 
+/** Os jogos grandes de um dia (Semis, Final) num Story só, com Times já definidos. */
+export function desenharDecisivos(ctx: CanvasRenderingContext2D, titulo: string, subtitulo: string, jogos: readonly JogoDoDia[], o: OpcoesDestaque = {}): void {
+  const pin = new Pincel(ctx);
+  fundo(pin);
+  let y = topo(pin, titulo, subtitulo, o) + 4;
+  for (const j of jogos.slice(0, 2)) {
+    pin.placa(10, y, COLUNAS - 20, 102, { fundo: COR.mataMedia, sombra: COR.mata, contorno: DOURADO });
+    pin.placa(CX - 24, y - 8, 48, 18, { fundo: DOURADO, sombra: '#C99500' });
+    pin.texto(`${j.hora}h`, CX, y + 1, 14, FONTE_DISPLAY, COR.tinta);
+    const e = 2.2;
+    const te = y + 16;
+    desenharEscudo(pin, j.mandante, CX - 26 - 20 * e, te, e, { estrelas: false });
+    desenharEscudo(pin, j.visitante, CX + 26, te, e, { estrelas: false });
+    pin.texto('×', CX, te + 12 * e, 18, FONTE_DISPLAY, DOURADO, { contorno: COR.mata });
+    const base = te + 24 * e + 9;
+    for (const [t, x] of [[j.mandante, CX - 26 - 10 * e], [j.visitante, CX + 26 + 10 * e]] as const) {
+      const n = nomeCurto(t).toUpperCase();
+      pin.texto(n, x, base, pin.caber(n, 80, 13, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { contorno: COR.mata });
+    }
+    if (j.classico) pin.texto(j.classico.toUpperCase(), CX, y + 96, 7, FONTE_TEXTO, DOURADO, { peso: 700 });
+    y += 116;
+  }
+  rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+}
+
 export type StoryDoDia =
   | { tipo: 'JOGOS_DE_HOJE'; dia: string; jogos: JogoDoDia[]; /** Amistosos (ADR-0129): "Amistosos de hoje". */ titulo?: string }
   | { tipo: 'PROXIMO_JOGO'; quando: string; jogo: JogoDoDia }
   | { tipo: 'VAGAS'; rotulo: string; times: VagasDoTime[] }
+  | { tipo: 'DECISIVOS'; titulo: string; subtitulo: string; jogos: JogoDoDia[] }
   | { tipo: 'CHAVE'; titulo: string; subtitulo: string; confrontos: ConfrontoADefinir[] };
 
 export function desenharStoryDoDia(ctx: CanvasRenderingContext2D, s: StoryDoDia, o: OpcoesDestaque = {}): void {
   if (s.tipo === 'JOGOS_DE_HOJE') desenharJogosDeHoje(ctx, s.jogos, s.dia, o, s.titulo);
   else if (s.tipo === 'PROXIMO_JOGO') desenharProximoJogo(ctx, s.jogo, s.quando, o);
+  else if (s.tipo === 'DECISIVOS') desenharDecisivos(ctx, s.titulo, s.subtitulo, s.jogos, o);
   else if (s.tipo === 'CHAVE') desenharChave(ctx, s.titulo, s.subtitulo, s.confrontos, o);
   else desenharVagas(ctx, s.rotulo, s.times.slice(0, 8), o);
 }
