@@ -363,16 +363,34 @@ export function jobsDoMinuto(agora: Date): string[] {
   else if (m === 5 && h >= 11 && h <= 18) jobs.push('coletar');
   // No mesmo minuto, os dois esperam o Corte (às :30): o escalar é leve e publica as Escalações
   // logo; o partida instala o vídeo e grava os Reels (ADR-0038). Sem jogo na hora, saem sem fazer nada.
-  if (m === 25 && h >= 10 && h <= 17) jobs.push('escalar', 'partida');
+  // Janela de :25 a :29 (ADR-0135): se a borda pular ou atrasar o minuto, os seguintes tentam de
+  // novo; dispararJobs marca na AGENDA o que já saiu na hora e não repete.
+  if (m >= 25 && m <= 29 && h >= 10 && h <= 17) jobs.push(...JOBS_DO_CORTE);
   if (m === 10 && h === 18) jobs.push('resumo');
   // Reels Programados (ADR-0051): 90 e 60 minutos antes do horário de cada um.
   if (dispararProgramadosAgora(agora)) jobs.push('programados');
   return jobs;
 }
 
+/** Jobs de uma vez por hora que não podem se perder (ADR-0135). */
+export const JOBS_DO_CORTE = ['escalar', 'partida'];
+
+/** Chave da AGENDA que marca o job do Corte já disparado nesta hora (Brasília). */
+export function chaveDoDisparo(job: string, agora: Date): string {
+  const local = new Date(agora.getTime() - 3 * 3600_000);
+  return `disparo/${job}/${local.toISOString().slice(0, 13)}`;
+}
+
 export async function dispararJobs(env: Env, agora: Date, f: Fetch = fetch): Promise<string[]> {
   const disparados: string[] = [];
-  for (const job of jobsDoMinuto(agora)) if (await dispararUm(env, job, f)) disparados.push(job);
+  for (const job of jobsDoMinuto(agora)) {
+    const doCorte = JOBS_DO_CORTE.includes(job);
+    const chave = chaveDoDisparo(job, agora);
+    if (doCorte && (await env.AGENDA.get(chave)) !== null) continue;
+    if (!(await dispararUm(env, job, f))) continue;
+    disparados.push(job);
+    if (doCorte) await env.AGENDA.put(chave, agora.toISOString(), { expirationTtl: 3 * 3600 });
+  }
   return disparados;
 }
 
@@ -443,8 +461,9 @@ export function acoesDoAdmin(env: Env, agora: Date, f: Fetch = fetch): AcoesDoAd
 
 export default {
   fetch: (req: Request, env: Env) => responder(req, env),
-  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const agora = new Date();
+  async scheduled(c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // A hora do gatilho, não a de quando o Worker acordou: um atraso de segundos não muda o minuto.
+    const agora = new Date(c.scheduledTime);
     ctx.waitUntil(
       completarMetadadosDasSessoes(env.AGENDA)
         .then((n) => {
