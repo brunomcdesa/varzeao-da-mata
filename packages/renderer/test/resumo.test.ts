@@ -114,3 +114,12 @@ describe('Créditos dos Apoiadores (ADR-0108)', () => {
     expect(fala).not.toMatch(/@|ana_mata|R\$/);
   });
 });
+
+describe('Posição na cartela (ADR-0134)', () => {
+  it('mostra a vaga e, fora de posição, a Posição do cadastro', async () => {
+    const { posicaoNaCartela } = await import('../src/resumo.js');
+    expect(posicaoNaCartela({ posicao: 'ATA' })).toBe('atacante');
+    expect(posicaoNaCartela({ posicao: 'MEI', posicaoDeOrigem: 'ATA' })).toBe('meia (é atacante)');
+    expect(posicaoNaCartela({ posicao: 'ZAG', posicaoDeOrigem: 'ZAG' })).toBe('zagueiro');
+  });
+});

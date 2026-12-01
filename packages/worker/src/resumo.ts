@@ -17,6 +17,20 @@ export const HORA_DO_RESUMO = 19;
 
 export type { DadosDoResumo } from '@liga/renderer';
 
+/**
+ * A vaga em que o Candidato jogou na Rodada (a do jogo de maior Nota, fora os Amistosos). A Nota
+ * é calculada pela vaga, então a cartela mostra a vaga, e não a Posição do cadastro (ADR-0134).
+ */
+const SQL_VAGA_NA_RODADA = `(SELECT d->>'posicao' FROM partida p
+    CROSS JOIN LATERAL jsonb_array_elements(p.resultado->'desempenhos') d
+   WHERE p.rodada_id = c.rodada_id AND NOT p.amistoso AND d->>'jogadorId' = j.id::text
+   ORDER BY (d->>'nota')::numeric DESC, p.apito_inicial LIMIT 1)`;
+
+/** Posição mostrada na cartela: a vaga, com a do cadastro quando ele jogou fora dela. */
+function vagaDoCandidato(cadastro: Posicao, vaga: Posicao | null): { posicao: Posicao; posicaoDeOrigem?: Posicao } {
+  return vaga && vaga !== cadastro ? { posicao: vaga, posicaoDeOrigem: cadastro } : { posicao: cadastro };
+}
+
 /** Para concorrer a Craque da Temporada é preciso ter jogado pelo menos isso. */
 export const MIN_JOGOS_CRAQUE_DA_TEMPORADA = 3;
 
@@ -160,8 +174,10 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   ).rows;
 
   const candidatos = (
-    await banco.query<{ username: string; apelido: string | null; time_id: TimeId; posicao: Posicao; nota: string; gols: string; numero: number | null; serie: Serie }>(
+    await banco.query<{ username: string; apelido: string | null; time_id: TimeId; posicao: Posicao; vaga: Posicao | null; nota: string; gols: string; numero: number | null; serie: Serie }>(
       `SELECT j.username, j.apelido, j.time_id, j.posicao, c.nota, c.numero, c.serie,
+              -- Na Final os Candidatos são pela média da Temporada: fica a Posição do cadastro.
+              CASE WHEN $2 THEN NULL ELSE ${SQL_VAGA_NA_RODADA} END AS vaga,
               -- Gols pelos desempenhos (com Substituição, o lugar em campo teve dois Jogadores, ADR-0061).
               (SELECT coalesce(sum((d->>'gols')::int), 0) FROM partida p
                  CROSS JOIN LATERAL jsonb_array_elements(p.resultado->'desempenhos') d
@@ -171,7 +187,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
        WHERE c.rodada_id = $1 ORDER BY c.numero NULLS LAST, c.nota DESC, j.id`,
       [rodadaId, etapaDa(r.fase, r.numero) === 'FINAL', r.temporada_id],
     )
-  ).rows.map((c, i) => ({ numero: c.numero ?? i + 1, rotulo: rotuloDoCandidato(c.numero ?? i + 1, comSeries), ...(comSeries ? { serie: c.serie } : {}), username: c.username, apelido: c.apelido ?? null, time: c.time_id, posicao: c.posicao, nota: Number(c.nota), gols: Number(c.gols) }));
+  ).rows.map((c, i) => ({ numero: c.numero ?? i + 1, rotulo: rotuloDoCandidato(c.numero ?? i + 1, comSeries), ...(comSeries ? { serie: c.serie } : {}), username: c.username, apelido: c.apelido ?? null, time: c.time_id, ...vagaDoCandidato(c.posicao, c.vaga), nota: Number(c.nota), gols: Number(c.gols) }));
 
   const max = o.maxNovos ?? 12;
   const final = etapaDa(r.fase, r.numero) === 'FINAL';
@@ -303,8 +319,8 @@ async function anuncioDoCraque(banco: Banco, temporadaId: number, numero: number
   const eleito = await craqueDaRodada(banco, anterior.id, serie);
   if (!eleito) return null;
   const x = (
-    await banco.query<{ username: string; apelido: string | null; time_id: TimeId; posicao: Posicao; nota: string; votos: string; gols: string }>(
-      `SELECT j.username, j.apelido, j.time_id, j.posicao, c.nota,
+    await banco.query<{ username: string; apelido: string | null; time_id: TimeId; posicao: Posicao; vaga: Posicao | null; nota: string; votos: string; gols: string }>(
+      `SELECT j.username, j.apelido, j.time_id, j.posicao, c.nota, ${SQL_VAGA_NA_RODADA} AS vaga,
               (SELECT count(*) FROM voto_total v WHERE v.rodada_id = c.rodada_id AND v.jogador_id = c.jogador_id) AS votos,
               (SELECT coalesce(sum((d->>'gols')::int), 0) FROM partida p
                  CROSS JOIN LATERAL jsonb_array_elements(p.resultado->'desempenhos') d
@@ -314,7 +330,7 @@ async function anuncioDoCraque(banco: Banco, temporadaId: number, numero: number
     )
   ).rows[0];
   if (!x) return null;
-  return { rodada: anterior.numero, fase: anterior.fase, username: x.username, apelido: x.apelido ?? null, time: x.time_id, posicao: x.posicao, nota: Number(x.nota), gols: Number(x.gols), votos: Number(x.votos) };
+  return { rodada: anterior.numero, fase: anterior.fase, username: x.username, apelido: x.apelido ?? null, time: x.time_id, ...vagaDoCandidato(x.posicao, x.vaga), nota: Number(x.nota), gols: Number(x.gols), votos: Number(x.votos) };
 }
 
 /** Rodada com Candidatos cuja Rodada seguinte ainda não começou: é a que está em votação. */

@@ -27,19 +27,20 @@ const linhas = (times: readonly TimeId[]) =>
 const placares = (times: readonly TimeId[], serie: Serie) =>
   (soA ? [11, 12, 13, 14, 15, 16, 17, 18] : times.length > 8 ? [15, 15, 16, 16, 17, 17, 18, 18] : [12, 14, 16, 18]).map((hora, k) => ({ mandante: times[k * 2]!, visitante: times[k * 2 + 1]!, golsMandante: (k + 2) % 4, golsVisitante: k % 3, penaltis: null, hora, serie }));
 const nomes = ['rafa.gol', 'bia_mata', 'duda10', 'leo.varzea', 'malu_fc', 'gui_oficial', 'nanda.jr', 'pedrinho', 'lari_gol', 'thiago.10'];
-const posicoes: Posicao[] = ['ATA', 'MEI', 'GOL', 'ZAG', 'ATA'];
+// O primeiro é um atacante que jogou na vaga de meia (ADR-0134): aparece pela vaga.
+const posicoes: Posicao[] = ['MEI', 'MEI', 'GOL', 'ZAG', 'ATA'];
 const candidatos = (times: readonly TimeId[], serie: Serie, base: number) =>
   posicoes.map((posicao, k) => {
     const numero = base + k + 1;
-    return { numero, rotulo: rotuloDoCandidato(numero, comSeries), serie, username: nomes[numero - 1]!, time: times[k]!, posicao, nota: 9.1 - k * 0.4, gols: posicao === 'ATA' ? 2 : 0 };
+    return { numero, rotulo: rotuloDoCandidato(numero, comSeries), serie, username: nomes[numero - 1]!, time: times[k]!, posicao, ...(k === 0 ? { posicaoDeOrigem: 'ATA' as const } : {}), nota: k === 0 ? 10 : 9.1 - k * 0.4, gols: k === 0 ? 3 : posicao === 'ATA' ? 2 : 0 };
   });
 
 // Destaques por Posição (ADR-0041): um por Posição em cada Série.
 const destaques = (times: readonly TimeId[], serie: Serie): NonNullable<DadosDoResumo['destaques']> => [
   { posicao: 'GOL', serie, username: serie === 'A' ? 'muralha_da_onca' : 'goleirao.jac', time: times[1]!, nota: 9.3, numero: { valor: 7, legenda: 'defesas' } },
   { posicao: 'ZAG', serie, username: serie === 'A' ? 'ze.zagueiro' : 'xandao_zag', time: times[2]!, nota: 8.4, numero: { valor: 5, legenda: 'desarmes' } },
-  { posicao: 'MEI', serie, username: serie === 'A' ? 'bia_mata' : 'meio.campo', time: times[0]!, nota: 7.9, numero: { valor: 2, legenda: 'assistências' } },
-  { posicao: 'ATA', serie, username: serie === 'A' ? 'rafa.gol' : 'fa_do_jacare', time: times[4]!, nota: 8.8, numero: { valor: 3, legenda: 'gols' } },
+  { posicao: 'MEI', serie, username: serie === 'A' ? 'rafa.gol' : 'meio.campo', time: times[0]!, nota: 10, numero: { valor: 1, legenda: 'assistência' }, ...(serie === 'A' ? { posicaoDeOrigem: 'ATA' as const } : {}) },
+  { posicao: 'ATA', serie, username: serie === 'A' ? 'thiago.10' : 'fa_do_jacare', time: times[4]!, nota: 8.6, numero: { valor: 3, legenda: 'gols' } },
 ];
 
 const dados: DadosDoResumo = {
