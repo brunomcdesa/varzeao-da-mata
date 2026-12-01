@@ -123,13 +123,48 @@ export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, tim
   rodape(pin, 'ENTRO + TIME + POSIÇÃO');
 }
 
+/** Um confronto ainda sem Times: os dois lados são "vencedor de A × B". */
+export interface ConfrontoADefinir {
+  hora: number;
+  lados: readonly [readonly [TimeId, TimeId], readonly [TimeId, TimeId]];
+}
+
+/** Chave do dia (Semis da Copa ou do Mata-mata antes de as fases anteriores acabarem). */
+export function desenharChave(ctx: CanvasRenderingContext2D, titulo: string, subtitulo: string, confrontos: readonly ConfrontoADefinir[], o: OpcoesDestaque = {}): void {
+  const pin = new Pincel(ctx);
+  fundo(pin);
+  let y = topo(pin, titulo, subtitulo, o) + 4;
+  for (const c of confrontos.slice(0, 2)) {
+    pin.placa(10, y, COLUNAS - 20, 102, { fundo: COR.mataMedia, sombra: COR.mata, contorno: DOURADO });
+    pin.placa(CX - 24, y - 8, 48, 18, { fundo: DOURADO, sombra: '#C99500' });
+    pin.texto(`${c.hora}h`, CX, y + 1, 14, FONTE_DISPLAY, COR.tinta);
+    c.lados.forEach(([a, b], i) => {
+      const ly = y + 18 + i * 44;
+      pin.texto('Vencedor de', CX, ly, 7.5, FONTE_TEXTO, COR.placa, { peso: 700 });
+      const meio = ly + 18;
+      desenharEscudo(pin, a, 20, meio - 12, 1, { estrelas: false });
+      desenharEscudo(pin, b, COLUNAS - 20 - 20, meio - 12, 1, { estrelas: false });
+      const na = nomeCurto(a).toUpperCase();
+      const nb = nomeCurto(b).toUpperCase();
+      pin.texto(na, 46, meio, pin.caber(na, CX - 62, 12, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
+      pin.texto(nb, COLUNAS - 46, meio, pin.caber(nb, CX - 62, 12, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'right' });
+      pin.texto('ou', CX, meio, 9, FONTE_TEXTO, DOURADO, { peso: 700 });
+      if (i === 0) pin.texto('×', CX, ly + 36, 13, FONTE_DISPLAY, DOURADO);
+    });
+    y += 116;
+  }
+  rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+}
+
 export type StoryDoDia =
   | { tipo: 'JOGOS_DE_HOJE'; dia: string; jogos: JogoDoDia[]; /** Amistosos (ADR-0129): "Amistosos de hoje". */ titulo?: string }
   | { tipo: 'PROXIMO_JOGO'; quando: string; jogo: JogoDoDia }
-  | { tipo: 'VAGAS'; rotulo: string; times: VagasDoTime[] };
+  | { tipo: 'VAGAS'; rotulo: string; times: VagasDoTime[] }
+  | { tipo: 'CHAVE'; titulo: string; subtitulo: string; confrontos: ConfrontoADefinir[] };
 
 export function desenharStoryDoDia(ctx: CanvasRenderingContext2D, s: StoryDoDia, o: OpcoesDestaque = {}): void {
   if (s.tipo === 'JOGOS_DE_HOJE') desenharJogosDeHoje(ctx, s.jogos, s.dia, o, s.titulo);
   else if (s.tipo === 'PROXIMO_JOGO') desenharProximoJogo(ctx, s.jogo, s.quando, o);
+  else if (s.tipo === 'CHAVE') desenharChave(ctx, s.titulo, s.subtitulo, s.confrontos, o);
   else desenharVagas(ctx, s.rotulo, s.times.slice(0, 8), o);
 }
