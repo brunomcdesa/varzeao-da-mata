@@ -1,6 +1,6 @@
 # ADR-0134: a cartela mostra a vaga em que o Jogador jogou
 
-- **Situação:** proposta (branch `vaga-na-cartela`, aguardando aprovação da prévia).
+- **Situação:** aceita (aprovada em 01/12/2026).
 
 ## Contexto
 
