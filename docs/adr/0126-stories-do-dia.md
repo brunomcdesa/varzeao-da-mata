@@ -20,3 +20,10 @@ Times, e uma arte com as vagas livres por Posição, que também mostra onde a L
 
 ## Consequências
 Postar continua manual (as menções aos perfis dos Times são stickers do próprio Instagram).
+
+## Adendo (02/12/2026)
+- **Amistoso** (ADR-0129) entra na mesma lista dos jogos oficiais (sem arte separada) e fica apagado: na lista, fundo escuro, horário e nomes em cinza e selo
+  "AMISTOSO"; no Próximo jogo, placa escura "AMISTOSO". Jogo oficial tem borda e horário dourados
+  e o selo da fase ("COPA · FINAL", "RODADA 3"), com o nome do Clássico ao lado quando houver.
+- **Decisivos**: Semis ou Final da Copa e do Mata-mata juntas num Story só.
+- **Chave**: antes de a fase anterior acabar, as Semis aparecem como "Vencedor de A ou B".

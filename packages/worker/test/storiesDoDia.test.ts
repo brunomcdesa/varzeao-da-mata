@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TIMES_FUNDADORES, TIMES_NOVOS, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
-import { diaPorExtenso, faseDoJogo, storiesDoDia, vagasDaLiga, vagasLivres } from '../src/storiesDoDia.js';
+import { diaPorExtenso, faseDoJogo, jogosDoDia, storiesDoDia, vagasDaLiga, vagasLivres } from '../src/storiesDoDia.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -54,6 +54,14 @@ describe('Stories do dia (ADR-0126)', () => {
     const onca = vagas.flatMap((v) => v.times).find((t) => t.time === 'ONC')!;
     expect(onca.livres).toEqual({ GOL: 0, ZAG: 4, MEI: 4, ATA: 3 });
     expect(stories.filter((s) => s.tipo === 'VAGAS')).toHaveLength(2);
+  });
+
+  it('Amistoso sai marcado, sem Grupo, e a fase dele é "Amistoso"', async () => {
+    await criarTemporada(banco, { numero: 2, primeiraRodada: '2026-11-18', seed: 8, series: { A: [...TIMES_FUNDADORES, ...TIMES_NOVOS], B: [] } });
+    await banco.query(`UPDATE partida SET amistoso = true WHERE id = (SELECT min(p.id) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE (p.apito_inicial AT TIME ZONE 'America/Sao_Paulo')::date = '2026-11-18')`);
+    const [amistoso, oficial] = (await jogosDoDia(banco, '2026-11-18'));
+    expect(amistoso).toMatchObject({ amistoso: true, fase: 'Amistoso', grupo: null });
+    expect(oficial).toMatchObject({ amistoso: false, fase: 'Rodada 1' });
   });
 
   it('dia sem jogo: só as Vagas', async () => {
