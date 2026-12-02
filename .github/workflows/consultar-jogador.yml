@@ -1,0 +1,20 @@
+name: consultar-jogador
+# Só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas de um Jogador. Não grava nada.
+on:
+  workflow_dispatch:
+    inputs:
+      usuario:
+        description: '@ do Jogador'
+        required: true
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      USUARIO: ${{ inputs.usuario }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - run: pnpm liga consultar-jogador
