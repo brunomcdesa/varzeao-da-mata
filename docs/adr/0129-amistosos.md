@@ -30,7 +30,7 @@ da Liga, 8 e 12. Os Jogadores desses Times ficam dias sem jogo, e sobram horári
 - **Público:** Ao Vivo, Replay e Reels próprio, com o selo "Amistoso" na capa e na abertura e o
   Narrador dizendo "sem valer pontos". Cartela "Amistosos" no Resumo. No site, bloco próprio na
   Rodada, sub-aba "Amistosos" em Jogos e linha separada na Carreira (o OVR do histórico conta). Os
-  Avisos são os mesmos, com "Amistoso" na frente. O Stories do dia ganha a arte "Amistosos de hoje".
+  Avisos são os mesmos, com "Amistoso" na frente. No Stories do dia, os Amistosos entram na lista "Jogos de hoje", apagados e com selo "AMISTOSO" (ADR-0126, adendo de 02/12/2026; substitui a arte separada "Amistosos de hoje").
 - **Lançamento:** Reels Programado "amistosos" na véspera dos primeiros (segunda 30/11, 20h).
 
 ## Alternativas

@@ -38,9 +38,10 @@ export async function jogosDoDia(b: Banco, dia: string): Promise<JogoDoDia[]> {
     hora: p.hora,
     mandante: p.mandante_id,
     visitante: p.visitante_id,
-    grupo: p.copa_etapa || p.fase !== 'LIGA' ? null : grupoDe(p.mandante_id),
+    grupo: p.amistoso || p.copa_etapa || p.fase !== 'LIGA' ? null : grupoDe(p.mandante_id),
     classico: nomeDoClassico(p.mandante_id, p.visitante_id),
     fase: faseDoJogo(p.fase, p.numero, p.copa_etapa, p.amistoso),
+    amistoso: p.amistoso,
   }));
 }
 
@@ -71,15 +72,12 @@ export function diaPorExtenso(dia: string): string {
 
 /** Todos os Stories do dia, já com o nome do arquivo. Sem jogo no dia, só as Vagas. */
 export async function storiesDoDia(b: Banco, dia: string): Promise<(StoryDoDia & { arquivo: string })[]> {
-  const todos = await jogosDoDia(b, dia);
-  // Amistosos (ADR-0129): arte própria, "Amistosos de hoje", depois da dos jogos oficiais.
-  const jogos = todos.filter((j) => j.fase !== 'Amistoso');
-  const amistosos = todos.filter((j) => j.fase === 'Amistoso');
-  const fases = [...new Set(jogos.map((j) => j.fase))];
+  // Amistosos (ADR-0129) vão na mesma lista, apagados e com selo próprio (ADR-0126, adendo).
+  const jogos = await jogosDoDia(b, dia);
+  const fases = [...new Set(jogos.filter((j) => !j.amistoso).map((j) => j.fase))];
   const s: (StoryDoDia & { arquivo: string })[] = [];
   if (jogos.length) s.push({ arquivo: '1-jogos-de-hoje.jpg', tipo: 'JOGOS_DE_HOJE', dia: [diaPorExtenso(dia), ...(fases.length === 1 ? fases : [])].join(' · '), jogos });
-  if (amistosos.length) s.push({ arquivo: '1-amistosos-de-hoje.jpg', tipo: 'JOGOS_DE_HOJE', titulo: 'Amistosos de hoje', dia: `${diaPorExtenso(dia)} · sem valer pontos`, jogos: amistosos });
-  [...jogos, ...amistosos].sort((x, y) => x.hora - y.hora).forEach((j, i) =>
+  jogos.forEach((j, i) =>
     s.push({ arquivo: `2-${String(i + 1).padStart(2, '0')}-${j.hora}h-${j.mandante.toLowerCase()}-${j.visitante.toLowerCase()}.jpg`, tipo: 'PROXIMO_JOGO', quando: `HOJE · ${j.hora}h`, jogo: j }),
   );
   (await vagasDaLiga(b)).forEach((v, i) => s.push({ arquivo: `3-vagas-${i + 1}.jpg`, tipo: 'VAGAS', ...v }));

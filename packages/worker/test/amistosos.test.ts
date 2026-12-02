@@ -168,13 +168,12 @@ describe('Amistosos nos dias da Copa (ADR-0129)', () => {
     const dia = (await banco.query<{ d: string }>(`SELECT to_char(data, 'YYYY-MM-DD') AS d FROM rodada WHERE id = $1`, [rodada])).rows[0]!.d;
     expect(await criarAmistososDoDia(banco, rodada, new Date(`${dia}T17:30:00Z`))).toBe(4);
     expect((await jogos(t)).filter((j) => j.amistoso).map((j) => j.hora)).toEqual([16, 16, 16, 16]);
-    // Stories do dia: arte própria dos Amistosos, depois da dos jogos oficiais.
+    // Stories do dia (ADR-0126, adendo): os Amistosos vão na mesma lista, marcados, e não há arte separada.
     const stories = await storiesDoDia(banco, dia);
-    const arte = stories.find((x) => x.arquivo === '1-amistosos-de-hoje.jpg');
-    expect(arte).toMatchObject({ tipo: 'JOGOS_DE_HOJE', titulo: 'Amistosos de hoje' });
-    expect(arte && arte.tipo === 'JOGOS_DE_HOJE' ? arte.jogos.length : 0).toBe(4);
-    const oficiais = stories.find((x) => x.arquivo === '1-jogos-de-hoje.jpg');
-    expect(oficiais && oficiais.tipo === 'JOGOS_DE_HOJE' ? oficiais.jogos.every((j) => j.fase !== 'Amistoso') : false).toBe(true);
+    expect(stories.find((x) => x.arquivo === '1-amistosos-de-hoje.jpg')).toBeUndefined();
+    const lista = stories.find((x) => x.arquivo === '1-jogos-de-hoje.jpg');
+    const marcados = lista && lista.tipo === 'JOGOS_DE_HOJE' ? lista.jogos.filter((j) => j.amistoso) : [];
+    expect(marcados.map((j) => j.fase)).toEqual(['Amistoso', 'Amistoso', 'Amistoso', 'Amistoso']);
   });
 
   it('refazer os Amistosos do dia (ADR-0137): simulação não grava; com gravar apaga e cria de novo; depois do Corte, recusa', async () => {
