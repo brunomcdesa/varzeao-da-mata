@@ -155,9 +155,9 @@ export class RoteiroResumo {
     }
     else {
       if (dados.craqueDaRodada || dados.craqueDaRodadaB) cartelas.push('CRAQUE');
-      if (dados.placares.length) cartelas.push('PLACARES');
-      // Amistosos (ADR-0129): uma cartela só, depois dos placares da disputa.
+      // Amistosos (ADR-0129): uma cartela só, antes dos placares da disputa, para o jogo que vale fechar o dia (ADR-0138).
       if (dados.amistosos?.length) cartelas.push('AMISTOSOS');
+      if (dados.placares.length) cartelas.push('PLACARES');
       if (dados.final?.length) cartelas.push('FINALISTAS');
       if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa) cartelas.push('CAMPEAO');
       if (dados.fase === 'LIGA') cartelas.push('TABELA');
