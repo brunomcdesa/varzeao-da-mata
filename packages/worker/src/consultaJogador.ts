@@ -104,7 +104,8 @@ export async function historicoDeTecnico(b: Banco, jogadorId: string, agora: Dat
         : p.tem_plano
           ? `sem decisão do Técnico${p.sugestao && Object.keys(p.sugestao).length ? ' (valeu a Sugestão do Capitão)' : ''}`
           : 'sem decisão do Técnico (plano padrão)';
-      const conta = p.jogada && new Date(p.apito_inicial).getTime() > desde.getTime();
+      // Igual ao conferirInatividade: jogo com decisão do Técnico não conta (ADR-0144).
+      const conta = p.jogada && !decidiu.length && new Date(p.apito_inicial).getTime() > desde.getTime();
       if (conta) contados++;
       linhas.push(`    ${fmt(p.apito_inicial)} p${p.id} ${tipo} × ${rival}${p.jogada ? '' : ' [a jogar]'}: ${plano}${conta ? ' [contou na inatividade]' : ''}`);
     }

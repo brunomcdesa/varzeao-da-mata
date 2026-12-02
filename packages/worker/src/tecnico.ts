@@ -302,7 +302,9 @@ export async function deixarCargo(b: Banco, tecnicoId: number, motivo: string, a
 
 /**
  * Técnicos sem nenhuma decisão em 3 jogos seguidos do Time (já jogados desde a última decisão)
- * perdem o cargo. Devolve os Times que ficaram sem Técnico.
+ * perdem o cargo. O jogo em que o Técnico decidiu o plano não conta (ADR-0144): a decisão vem
+ * antes do apito, então ele caía depois de só 2 jogos sem decidir. Devolve os Times que ficaram
+ * sem Técnico.
  */
 export async function conferirInatividade(b: Banco, agora: Date): Promise<TimeId[]> {
   const ativos = (
@@ -315,7 +317,8 @@ export async function conferirInatividade(b: Banco, agora: Date): Promise<TimeId
     const jogos = Number(
       (
         await b.query<{ n: string }>(
-          `SELECT count(*) AS n FROM partida WHERE (mandante_id = $1 OR visitante_id = $1) AND resultado IS NOT NULL AND apito_inicial > $2 AND apito_inicial <= $3`,
+          `SELECT count(*) AS n FROM partida p WHERE (p.mandante_id = $1 OR p.visitante_id = $1) AND p.resultado IS NOT NULL AND p.apito_inicial > $2 AND p.apito_inicial <= $3
+             AND NOT EXISTS (SELECT 1 FROM postura po WHERE po.partida_id = p.id AND po.time_id = $1 AND jsonb_array_length(po.do_tecnico) > 0)`,
           [t.time_id, iso(new Date(t.desde)), iso(agora)],
         )
       ).rows[0]!.n,

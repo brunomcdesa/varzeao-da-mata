@@ -44,21 +44,22 @@ describe('consultar-jogador (só leitura)', () => {
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
     const pre = new Date('2026-11-28T12:00:00Z');
     await aprovarTecnico(banco, { username: 'foco', time: 'PRE', agora: pre, naJanela: true });
-    const jogos = (await banco.query<{ id: number; apito_inicial: Date }>(`SELECT id, apito_inicial FROM partida WHERE 'PRE' IN (mandante_id, visitante_id) ORDER BY apito_inicial LIMIT 4`)).rows;
-    // Decidiu só para o 1º jogo; o 2º, o 3º e o 4º passam sem decisão, e o 3º vira Amistoso.
+    const jogos = (await banco.query<{ id: number; apito_inicial: Date }>(`SELECT id, apito_inicial FROM partida WHERE 'PRE' IN (mandante_id, visitante_id) ORDER BY apito_inicial LIMIT 5`)).rows;
+    // Decidiu só para o 1º jogo (não conta, ADR-0144); o 2º, o 3º e o 4º passam sem decisão, e o 3º vira Amistoso.
     const antes = new Date(jogos[0]!.apito_inicial.getTime() - 3_600_000);
     await banco.query(`INSERT INTO postura (partida_id, time_id, formacao, postura, capitao_id, escolhida_em, do_tecnico) SELECT $1, 'PRE', '2-3-1', 'OFENSIVA', id, $2, '["formacao","postura"]'::jsonb FROM jogador_todos WHERE username = 'foco'`, [jogos[0]!.id, antes.toISOString()]);
     await banco.query(`UPDATE tecnico SET decidiu_em = $1`, [antes.toISOString()]);
     await banco.query(`UPDATE partida SET amistoso = true WHERE id = $1`, [jogos[2]!.id]);
-    await banco.query(`UPDATE partida SET resultado = '{}'::jsonb WHERE id = ANY($1)`, [jogos.slice(0, 3).map((j) => j.id)]);
-    const agora = new Date(jogos[2]!.apito_inicial.getTime() + 3_600_000);
+    await banco.query(`UPDATE partida SET resultado = '{}'::jsonb WHERE id = ANY($1)`, [jogos.slice(0, 4).map((j) => j.id)]);
+    const agora = new Date(jogos[3]!.apito_inicial.getTime() + 3_600_000);
 
     const ativo = (await consultarJogador(banco, 'foco', agora)).join('\n');
     expect(ativo).toMatch(/Técnico \(1 registro\):/);
     expect(ativo).toMatch(/PRE ATIVO: .*última decisão/);
     expect(ativo).toMatch(new RegExp(`p${jogos[0]!.id} .*Técnico decidiu formacao\\+postura \\(2-3-1, OFENSIVA`));
     expect(ativo).toMatch(new RegExp(`p${jogos[2]!.id} Amistoso .*sem decisão do Técnico \\(plano padrão\\) \\[contou na inatividade\\]`));
-    expect(ativo).toMatch(new RegExp(`p${jogos[3]!.id} .*\\[a jogar\\]`));
+    expect(ativo).toMatch(new RegExp(`p${jogos[4]!.id} .*\\[a jogar\\]`));
+    expect(ativo).not.toMatch(new RegExp(`p${jogos[0]!.id} .*contou na inatividade`));
     expect(ativo).toContain('Jogos sem decisão desde a última: 3 de 3');
 
     await conferirInatividade(banco, agora);

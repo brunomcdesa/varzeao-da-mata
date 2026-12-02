@@ -108,6 +108,22 @@ describe('Técnico (ADR-0111)', () => {
     expect(await conferirInatividade(banco, new Date('2026-12-20T12:00:00Z'))).toEqual(['ONC']);
     expect(await tecnicoDoTime(banco, 'ONC')).toBeNull();
   });
+
+  it('o jogo em que o Técnico decidiu não conta na inatividade: só 3 jogos seguidos sem decisão derrubam (ADR-0144)', async () => {
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const jogos = (await banco.query<{ id: number; apito_inicial: Date }>(`SELECT id, apito_inicial FROM partida WHERE mandante_id = 'ONC' OR visitante_id = 'ONC' ORDER BY apito_inicial LIMIT 4`)).rows;
+    // Caso do @foco7__ (02/12): decidiu antes do 1º jogo, depois 2 jogos sem decisão.
+    const antes = new Date(jogos[0]!.apito_inicial.getTime() - 3_600_000);
+    await banco.query(`INSERT INTO postura (partida_id, time_id, fixados, capitao_id, escolhida_em, do_tecnico) VALUES ($1, 'ONC', '[]'::jsonb, $2, $3, '["fixados"]'::jsonb)`, [jogos[0]!.id, tec.jogadorId, antes.toISOString()]);
+    await banco.query(`UPDATE tecnico SET decidiu_em = $1 WHERE jogador_id = $2`, [antes.toISOString(), tec.jogadorId]);
+    await banco.query(`UPDATE partida SET resultado = '{}'::jsonb WHERE id = ANY($1)`, [jogos.slice(0, 3).map((j) => j.id)]);
+    const depoisDo3o = new Date(jogos[2]!.apito_inicial.getTime() + 60_000);
+    expect(await conferirInatividade(banco, depoisDo3o)).toEqual([]);
+    expect(await tecnicoDoTime(banco, 'ONC')).not.toBeNull();
+    // O 4º jogo sem decisão completa os 3 seguidos.
+    await banco.query(`UPDATE partida SET resultado = '{}'::jsonb WHERE id = $1`, [jogos[3]!.id]);
+    expect(await conferirInatividade(banco, new Date(jogos[3]!.apito_inicial.getTime() + 60_000))).toEqual(['ONC']);
+  });
 });
 
 describe('Pedido de Transferência (ADR-0111)', () => {
