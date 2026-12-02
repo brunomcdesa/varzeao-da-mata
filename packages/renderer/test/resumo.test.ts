@@ -150,3 +150,16 @@ describe('Resumo do dia da Copa com duas etapas (ADR-0137)', () => {
     expect(falas.some((t) => t.startsWith('Tá definida a Final da Copa: '))).toBe(true);
   });
 });
+
+describe('Amistosos antes dos placares da disputa (ADR-0138)', () => {
+  it('a cartela dos Amistosos vem antes da dos placares, e o jogo que vale fecha o dia', () => {
+    const d: DadosDoResumo = {
+      temporada: 3, rodada: 103, fase: 'MATA_MATA', tabela: [], novosContratados: [], totalNovos: 0, candidatos: [],
+      placares: [{ mandante: 'ONC', visitante: 'LEA', golsMandante: 2, golsVisitante: 1, penaltis: null, hora: 18, etapa: 'FINAL' }],
+      amistosos: [{ mandante: 'TAM', visitante: 'ARA', golsMandante: 3, golsVisitante: 1, penaltis: null, hora: 11 }],
+      campeaoCopa: 'ONC',
+    };
+    const c = new RoteiroResumo(d).segmentos.map((s) => s.cartela);
+    expect(c.slice(0, 4)).toEqual(['ABERTURA', 'AMISTOSOS', 'PLACARES', 'CAMPEAO']);
+  });
+});
