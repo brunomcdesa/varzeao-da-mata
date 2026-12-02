@@ -155,7 +155,7 @@ export class RoteiroResumo {
     }
     else {
       if (dados.craqueDaRodada || dados.craqueDaRodadaB) cartelas.push('CRAQUE');
-      // Amistosos (ADR-0129): uma cartela só, antes dos placares da disputa, para o jogo que vale fechar o dia (ADR-0138).
+      // Amistosos (ADR-0129): uma cartela só, antes dos placares da disputa, para o jogo que vale fechar o dia (ADR-0139).
       if (dados.amistosos?.length) cartelas.push('AMISTOSOS');
       if (dados.placares.length) cartelas.push('PLACARES');
       if (dados.final?.length) cartelas.push('FINALISTAS');

@@ -151,7 +151,7 @@ describe('Resumo do dia da Copa com duas etapas (ADR-0137)', () => {
   });
 });
 
-describe('Amistosos antes dos placares da disputa (ADR-0138)', () => {
+describe('Amistosos antes dos placares da disputa (ADR-0139)', () => {
   it('a cartela dos Amistosos vem antes da dos placares, e o jogo que vale fecha o dia', () => {
     const d: DadosDoResumo = {
       temporada: 3, rodada: 103, fase: 'MATA_MATA', tabela: [], novosContratados: [], totalNovos: 0, candidatos: [],

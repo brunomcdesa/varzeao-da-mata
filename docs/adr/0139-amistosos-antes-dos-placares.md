@@ -1,4 +1,4 @@
-# ADR-0138: Amistosos antes dos placares da disputa no Resumo
+# ADR-0139: Amistosos antes dos placares da disputa no Resumo
 
 ## Contexto
 Nos dias da Copa e do Mata-mata, a cartela dos Amistosos (ADR-0129) vinha depois dos placares da
