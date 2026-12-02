@@ -310,7 +310,7 @@ async function main(): Promise<void> {
         const { storiesDoDia } = await import('../src/storiesDoDia.js');
         const stories = await storiesDoDia(banco, dia);
         for (const s of stories) {
-          if (s.tipo === 'PROXIMO_JOGO') console.log(`  ${s.jogo.hora}h ${nomeCurto(s.jogo.mandante)} × ${nomeCurto(s.jogo.visitante)}${s.jogo.classico ? ` (${s.jogo.classico})` : ''}`);
+          if (s.tipo === 'PROXIMO_JOGO') console.log(`  ${s.jogo.hora}h ${nomeCurto(s.jogo.mandante)} × ${nomeCurto(s.jogo.visitante)}${s.jogo.classico ? ` (${s.jogo.classico})` : ''} [${s.jogo.fase ?? ''}]`);
           if (s.tipo === 'VAGAS') {
             console.log(`Vagas · ${s.rotulo}`);
             for (const v of s.times) console.log(`  ${nomeCurto(v.time).padEnd(16)} ${Object.entries(v.livres).map(([p, n]) => `${p} ${n}`).join('  ')}`);

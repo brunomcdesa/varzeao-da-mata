@@ -16,8 +16,17 @@ export interface JogoDoDia {
   grupo?: Grupo | null;
   /** Nome do Clássico ("Clássico da Mata"), quando for. */
   classico?: string | null;
-  /** Rodada ou fase ("Rodada 7", "Semifinal"). */
+  /** Rodada ou fase ("Rodada 7", "Copa · Final", "Amistoso"). */
   fase?: string | null;
+  /** Amistoso (ADR-0129): fora da competição, aparece apagado e com selo próprio. */
+  amistoso?: boolean;
+}
+
+const CINZA = '#9DB59A';
+
+/** Selo de cada jogo: "AMISTOSO" (apagado) ou a fase oficial, e o Clássico quando houver. */
+function seloDoJogo(j: JogoDoDia): string {
+  return [j.fase, j.classico].filter(Boolean).join(' · ').toUpperCase();
 }
 
 export interface VagasDoTime {
@@ -47,19 +56,23 @@ export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readon
   const passo = Math.min(40, Math.floor(236 / Math.max(1, jogos.length)));
   for (const j of jogos.slice(0, 8)) {
     const h = passo - 4;
-    pin.placa(10, y, COLUNAS - 20, h, j.classico ? { fundo: COR.mataClara, sombra: COR.mata, contorno: DOURADO } : { fundo: COR.mataMedia, sombra: COR.mata });
+    const amistoso = !!j.amistoso;
+    pin.placa(10, y, COLUNAS - 20, h, amistoso ? { fundo: COR.mata, sombra: COR.mata } : { fundo: COR.mataClara, sombra: COR.mata, contorno: DOURADO });
     const meio = y + h / 2;
-    pin.placa(14, meio - 9, 30, 18, { fundo: DOURADO, sombra: '#C99500', degrau: 1 });
-    pin.texto(`${j.hora}h`, 29, meio, 12, FONTE_DISPLAY, COR.tinta);
+    pin.placa(14, meio - 9, 30, 18, amistoso ? { fundo: COR.mataMedia, sombra: COR.mata, degrau: 1 } : { fundo: DOURADO, sombra: '#C99500', degrau: 1 });
+    pin.texto(`${j.hora}h`, 29, meio, 12, FONTE_DISPLAY, amistoso ? CINZA : COR.tinta);
     const e = Math.min(1.1, (h - 4) / 24);
     desenharEscudo(pin, j.mandante, 50, meio - 12 * e, e, { estrelas: false });
     desenharEscudo(pin, j.visitante, COLUNAS - 14 - 20 * e, meio - 12 * e, e, { estrelas: false });
     const nome = (t: TimeId) => nomeCurto(t).toUpperCase();
     const larg = CX - 80;
-    pin.texto(nome(j.mandante), CX + 18 - 12, meio, pin.caber(nome(j.mandante), larg, 13, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'right' });
-    pin.texto('×', CX + 18, meio, 12, FONTE_DISPLAY, DOURADO);
-    pin.texto(nome(j.visitante), CX + 18 + 12, meio, pin.caber(nome(j.visitante), larg, 13, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
-    if (j.classico && h >= 28) pin.texto(j.classico.toUpperCase(), CX + 18, y + h - 4, 6.5, FONTE_TEXTO, DOURADO, { peso: 700 });
+    const selo = seloDoJogo(j);
+    const yNome = selo ? meio - 4 : meio;
+    const corNome = amistoso ? CINZA : '#FFFFFF';
+    pin.texto(nome(j.mandante), CX + 18 - 12, yNome, pin.caber(nome(j.mandante), larg, 12, FONTE_DISPLAY), FONTE_DISPLAY, corNome, { alinhar: 'right' });
+    pin.texto('×', CX + 18, yNome, 11, FONTE_DISPLAY, DOURADO);
+    pin.texto(nome(j.visitante), CX + 18 + 12, yNome, pin.caber(nome(j.visitante), larg, 12, FONTE_DISPLAY), FONTE_DISPLAY, corNome, { alinhar: 'left' });
+    if (selo) pin.texto(selo, CX + 18, meio + 7, pin.caber(selo, 150, 6.5, FONTE_TEXTO, 700), FONTE_TEXTO, amistoso ? CINZA : DOURADO, { peso: 700 });
     y += passo;
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
@@ -69,7 +82,7 @@ export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readon
 export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia, quando: string, o: OpcoesDestaque = {}): void {
   const pin = new Pincel(ctx);
   fundo(pin);
-  const y = topo(pin, 'Próximo jogo', linhaDoJogo(j), o);
+  const y = topo(pin, 'Próximo jogo', j.grupo ? NOME_DO_GRUPO[j.grupo] : 'Varzeão da Mata', o);
   pin.placa(CX - 70, y + 6, 140, 34, { fundo: DOURADO, sombra: '#C99500' });
   pin.texto(quando, CX, y + 23, pin.caber(quando, 128, 22, FONTE_DISPLAY), FONTE_DISPLAY, COR.tinta);
   const e = 3.4;
@@ -83,6 +96,12 @@ export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia,
     pin.texto(n, x, base, pin.caber(n, 20 * e + 20, 18, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { contorno: COR.mata });
   }
   let yy = base + 16;
+  if (j.fase) {
+    const f = j.fase.toUpperCase();
+    pin.placa(CX - 74, yy, 148, 20, j.amistoso ? { fundo: COR.mata, sombra: COR.mata } : { fundo: DOURADO, sombra: '#C99500' });
+    pin.texto(f, CX, yy + 10, pin.caber(f, 136, 13, FONTE_DISPLAY), FONTE_DISPLAY, j.amistoso ? CINZA : COR.tinta);
+    yy += 26;
+  }
   if (j.classico) {
     pin.placa(CX - 74, yy, 148, 20, { fundo: COR.mataClara, sombra: COR.mata, contorno: DOURADO });
     pin.texto(j.classico, CX, yy + 10, pin.caber(j.classico, 136, 13, FONTE_DISPLAY), FONTE_DISPLAY, DOURADO);
