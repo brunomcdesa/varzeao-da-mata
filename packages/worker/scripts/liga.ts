@@ -84,6 +84,7 @@ import {
   janelaDoTecnico,
   tecnicoDoTime,
   deixarCargo,
+  voltarDoCargo,
   desfazerTecnico,
   citacoes,
   type Banco,
@@ -543,7 +544,15 @@ async function main(): Promise<void> {
         if (!usuario) {
           if (!atual) throw new Error(`O ${nomeCurto(time)} não tem Técnico.`);
           console.log(`${args.gravar ? 'Tirando' : 'Tiraria'} @${atual.username} do cargo de Técnico do ${nomeCurto(time)}.`);
-          if (args.gravar) await banco.transacao((b) => deixarCargo(b, atual.id, 'TIRADO', new Date()));
+          if (args.gravar) {
+            const v = await banco.transacao(async (b) => {
+              await deixarCargo(b, atual.id, 'TIRADO', new Date());
+              return voltarDoCargo(b, atual.jogadorId, new Date());
+            });
+            // ADR-0140: quem pendurou volta ao Time de onde saiu, se a Posição tiver vaga; senão fica Sem Time.
+            if (v?.voltou) console.log(`@${v.username} voltou a jogar no ${nomeCurto(v.time)} (${v.posicao}${v.numero !== null ? `, camisa ${v.numero}` : ''}).`);
+            else if (v) console.log(`@${v.username} ficou Sem Time (${v.posicao} cheia no ${nomeCurto(v.time)}): use o mover-jogador.`);
+          }
           break;
         }
         // Com Supercopa (ADR-0118), a Janela só abre quando ela termina.

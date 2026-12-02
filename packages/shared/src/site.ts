@@ -219,6 +219,8 @@ export interface JogadorPublico {
   apelido?: string | null;
   /** Quando o apelido foi trocado pela última vez (uma troca por Rodada, ADR-0014). */
   apelidoTrocadoEm?: string | null;
+  /** Sem Time (ADR-0140): fora do Elenco (pendurou e deixou o cargo de Técnico); `time` é o de antes. */
+  semTime?: true;
   time: TimeId;
   posicao: Posicao;
   /** OVR visível: não muda antes do Apito da Partida que o alterou. */

@@ -302,8 +302,11 @@ O Jogador com mais Partidas por um Time, que escolhe a Postura e a Formação an
 _Avoid_: líder, dono do time
 
 **Técnico**:
-O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites e a Fila. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111).
+O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites e a Fila. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
 _Avoid_: treinador, professor, comandante
+
+**Sem Time**:
+Quem pendurou as chuteiras para ser Técnico, deixou o cargo e não voltou ao Elenco porque a Posição estava cheia. Aparece na listagem de Jogadores, mas não é escalado. O dono o coloca num Time pelo mover-jogador (ADR-0140).
 
 **Pendurar as chuteiras**:
 Deixar de jogar para virar Técnico. O Jogador sai do Elenco quando o dono aprova, guarda o boneco, a Carreira, as Moedas e os Itens, e pode voltar a jogar na Janela seguinte (ADR-0111). O número da camisa fica livre: o Técnico não veste camisa (ADR-0127).

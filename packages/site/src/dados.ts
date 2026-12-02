@@ -207,6 +207,18 @@ export const jogadores = async (fresco = false): Promise<JogadorPublico[]> => {
 };
 
 /**
+ * Sem Time (ADR-0140): pendurou as chuteiras, deixou o cargo de Técnico e ainda não voltou a um
+ * Time. Sem o arquivo (ou se falhar), o site segue sem eles.
+ */
+export const semTime = async (fresco = false): Promise<JogadorPublico[]> => {
+  try {
+    return await buscar<JogadorPublico[]>(`${BASE_DADOS}sem-time.json`, fresco);
+  } catch {
+    return [];
+  }
+};
+
+/**
  * Os Técnicos (ADR-0122): fora do Elenco, com boneco e a Carreira de quando jogavam. Antes de o
  * worker publicar o arquivo, ou se ele falhar, o site segue sem eles.
  */

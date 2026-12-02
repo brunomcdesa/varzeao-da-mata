@@ -34,7 +34,7 @@ import { registrarPalpite } from './carteira.js';
 import { comprarItem, equiparItem, tirarItem } from './loja.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { chamarPresenca, decidirEscanteio, decidirMarcacao, decidirPlano, escolherGrito, planosDaPartida } from './planoDoTime.js';
-import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderConviteDaOrigem, responderTroca, tecnicoDoTime } from './tecnico.js';
+import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderConviteDaOrigem, responderTroca, tecnicoDoTime, voltarDoCargo } from './tecnico.js';
 import type { Agenda } from './nuvem.js';
 
 /** A Partida segue as regras da T2? (pela Temporada dela) */
@@ -508,6 +508,9 @@ async function escolhaDoTecnico(
     case 'SAIR_DO_CARGO': {
       if (!cargo) return { ok: false, mensagem: 'Você não é Técnico.' };
       await deixarCargo(b, cargo.id, 'PEDIU', agora);
+      const v = await voltarDoCargo(b, cargo.jogadorId, agora);
+      if (v?.voltou) return { ok: true, mensagem: 'Você deixou o cargo de Técnico e voltou a jogar no seu Time.' };
+      if (v) return { ok: true, mensagem: 'Você deixou o cargo de Técnico. A sua Posição no Time está cheia: você fica Sem Time até o dono te colocar num Time.' };
       return { ok: true, mensagem: 'Você deixou o cargo de Técnico.' };
     }
     case 'ESCANTEIO':

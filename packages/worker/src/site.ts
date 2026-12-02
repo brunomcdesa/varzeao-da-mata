@@ -16,7 +16,7 @@ import { comSeloT1, subiramPeloPiso } from './recompensaT1.js';
 import { ajustesDeOvr } from './aMao.js';
 import { TEMPORADA_DOS_DESTAQUES, desempenhosDasPartidas } from './destaques.js';
 import type { ResultadoPartida } from '@liga/sim';
-import { tecnicosAtivos } from './tecnico.js';
+import { semTime, tecnicosAtivos } from './tecnico.js';
 import type { Banco } from './banco.js';
 import { gruposDaTemporada, seriesAtivas, seriesDaTemporada, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
 import { classificar } from './tabela.js';
@@ -320,11 +320,13 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // ---- jogadores (e os Técnicos ativos, ADR-0122: a Carreira deles se monta igual; saem no fim
   // para o tecnicos.json, porque o jogadores.json é só de quem joga)
   const idsDosTecnicos = new Set([...tecnicos.values()].map((t) => t.jogadorId));
+  // Sem Time (ADR-0140): pendurou, deixou o cargo e não voltou ao Elenco; sai no sem-time.json.
+  const idsSemTime = new Set(await semTime(banco));
   const jogadores = (
     await banco.query<{ id: string; username: string; time_id: TimeId; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; inscrito_em: string | Date; visual: Aparencia | string | null; numero: number | null; itens: ItensEquipados | string | null; apelido: string | null; apelido_em: string | Date | null; especializacao: Especializacao | null; treino: HabilidadeId | null }>(
       `SELECT id::text AS id, username, time_id, posicao, ovr, habilidades, inscrito_em, visual, numero, itens, apelido, apelido_em, especializacao, treino FROM jogador_todos
         WHERE NOT banido AND (papel = 'JOGADOR' OR id = ANY($1::bigint[])) ORDER BY id`,
-      [[...idsDosTecnicos]],
+      [[...idsDosTecnicos, ...idsSemTime]],
     )
   ).rows;
   // Só a Transferência da Temporada conta: a troca da Janela não gasta (ADR-0022, ADR-0096).
@@ -489,7 +491,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // Cartões (ADR-0116): Suspenso ou Pendurado para o próximo jogo do Time, no Elenco e na Carreira.
   if (comRegrasT2 && temporada) {
     for (const j of porJogador.values()) {
-      if (idsDosTecnicos.has(j.id)) continue;
+      if (idsDosTecnicos.has(j.id) || idsSemTime.has(j.id)) continue;
       // A conta é a da competição do próximo jogo do Time (Copa ou Séries); sem próximo, a do último.
       // Amistoso (ADR-0129): não cumpre nem dá Suspensão; vale o próximo jogo oficial.
       const doTime = partidas.filter((p) => !p.amistoso && (p.mandante_id === j.time || p.visitante_id === j.time));
@@ -786,7 +788,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ativa,
   };
   arquivos.set('liga.json', liga);
-  arquivos.set('jogadores.json', [...porJogador.values()].filter((j) => !idsDosTecnicos.has(j.id)));
+  arquivos.set('jogadores.json', [...porJogador.values()].filter((j) => !idsDosTecnicos.has(j.id) && !idsSemTime.has(j.id)));
+  arquivos.set(
+    'sem-time.json',
+    [...idsSemTime].flatMap((id): JogadorPublico[] => {
+      const j = porJogador.get(id);
+      if (!j) return [];
+      const { capitao: _c, cartoes: _k, ...resto } = j;
+      return [{ ...resto, semTime: true }];
+    }),
+  );
   // Técnicos (ADR-0122): o boneco, o Time que treinam e a Carreira de quando jogavam.
   arquivos.set(
     'tecnicos.json',

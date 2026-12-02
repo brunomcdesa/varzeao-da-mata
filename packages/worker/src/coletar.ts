@@ -672,12 +672,30 @@ export async function moverJogador(
   posicaoPedida?: Posicao,
   id?: string,
 ): Promise<{ de: TimeId; para: TimeId; posicao: Posicao; ovr: number; perdeuCamisa: boolean }> {
-  const achados = (
-    await b.query<{ id: string; time_id: TimeId; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; numero: number | null }>(
-      `SELECT id::text AS id, time_id, posicao, ovr, habilidades, numero FROM jogador WHERE lower(username) = lower($1) AND NOT banido AND ($2::text IS NULL OR id::text = $2)`,
-      [username.replace(/^@/, '').trim(), id ?? null],
-    )
-  ).rows;
+  const buscar = async () =>
+    (
+      await b.query<{ id: string; time_id: TimeId; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; numero: number | null }>(
+        `SELECT id::text AS id, time_id, posicao, ovr, habilidades, numero FROM jogador WHERE lower(username) = lower($1) AND NOT banido AND ($2::text IS NULL OR id::text = $2)`,
+        [username.replace(/^@/, '').trim(), id ?? null],
+      )
+    ).rows;
+  let achados = await buscar();
+  if (achados.length === 0) {
+    // Sem Time (ADR-0140): quem pendurou e deixou o cargo volta a ser Jogador pelo mover-jogador.
+    const semTime = (
+      await b.query<{ id: string }>(
+        `SELECT j.id::text AS id FROM jogador_todos j WHERE lower(j.username) = lower($1) AND ($2::text IS NULL OR j.id::text = $2) AND j.papel = 'TECNICO'
+           AND NOT j.nunca_jogou AND NOT j.banido AND NOT EXISTS (SELECT 1 FROM tecnico t WHERE t.jogador_id = j.id AND t.status = 'ATIVO')`,
+        [username.replace(/^@/, '').trim(), id ?? null],
+      )
+    ).rows;
+    if (semTime.length === 1) {
+      if (!(await timesAtivos(b)).includes(destino)) throw new Error(`O time ${destino} não joga esta Temporada.`);
+      await voltarAJogar(b, semTime[0]!.id, new Date());
+      await b.query(`UPDATE jogador SET numero = NULL WHERE id = $1`, [semTime[0]!.id]);
+      achados = await buscar();
+    }
+  }
   if (achados.length > 1) throw new Error(`Há ${achados.length} Jogadores @${username} (ids ${achados.map((x) => x.id).join(', ')}): informe o ID.`);
   const j = achados[0];
   if (!j) throw new Error(`Nenhum Jogador @${username}.`);

@@ -306,7 +306,9 @@ export async function deixarCargo(b: Banco, tecnicoId: number, motivo: string, a
  */
 export async function conferirInatividade(b: Banco, agora: Date): Promise<TimeId[]> {
   const ativos = (
-    await b.query<{ id: number; time_id: TimeId; desde: Date | string }>(`SELECT id, time_id, coalesce(decidiu_em, aprovado_em, pedido_em) AS desde FROM tecnico WHERE status = 'ATIVO'`)
+    await b.query<{ id: number; time_id: TimeId; jogador_id: string; desde: Date | string }>(
+      `SELECT id, time_id, jogador_id::text AS jogador_id, coalesce(decidiu_em, aprovado_em, pedido_em) AS desde FROM tecnico WHERE status = 'ATIVO'`,
+    )
   ).rows;
   const sairam: TimeId[] = [];
   for (const t of ativos) {
@@ -320,6 +322,7 @@ export async function conferirInatividade(b: Banco, agora: Date): Promise<TimeId
     );
     if (jogos >= JOGOS_SEM_DECIDIR) {
       await deixarCargo(b, Number(t.id), 'INATIVO', agora);
+      await voltarDoCargo(b, t.jogador_id, agora);
       sairam.push(t.time_id);
     }
   }
@@ -368,6 +371,63 @@ export async function voltarAJogar(b: Banco, jogadorId: string, agora: Date): Pr
   if (cargo) await deixarCargo(b, Number(cargo.id), 'VOLTOU_A_JOGAR', agora);
   await b.query(`DELETE FROM tecnico WHERE jogador_id = $1 AND status = 'PEDIDO'`, [jogadorId]);
   await b.query(`UPDATE jogador_todos SET papel = 'JOGADOR', nunca_jogou = false, pendurou_na_temporada = NULL WHERE id = $1`, [jogadorId]);
+}
+
+/** Volta ao Elenco depois do cargo (ADR-0140): o Time e a Posição de onde a pessoa saiu. */
+export interface VoltaDoCargo {
+  jogadorId: string;
+  username: string;
+  time: TimeId;
+  posicao: Posicao;
+  /** false: a Posição estava cheia e a pessoa ficou Sem Time (o dono usa o mover-jogador). */
+  voltou: boolean;
+  numero: number | null;
+}
+
+/**
+ * Quem pendurou as chuteiras e deixou o cargo (pedido no site, inatividade ou o dono tirou) volta
+ * na hora ao Time em que jogava, na mesma Posição, se ela tiver vaga (ADR-0140). Sem vaga, fica
+ * Sem Time: fora do Elenco, na listagem do site, à espera do mover-jogador. Quem nunca jogou não
+ * tem para onde voltar (devolve null), nem quem ainda tem cargo.
+ */
+export async function voltarDoCargo(b: Banco, jogadorId: string, agora: Date): Promise<VoltaDoCargo | null> {
+  const p = (
+    await b.query<{ username: string; posicao: Posicao; time_id: TimeId; papel: string; nunca_jogou: boolean; banido: boolean }>(
+      `SELECT username, posicao, time_id, papel, nunca_jogou, banido FROM jogador_todos WHERE id = $1`,
+      [jogadorId],
+    )
+  ).rows[0];
+  if (!p || p.papel !== 'TECNICO' || p.nunca_jogou || p.banido || (await cargoDe(b, jogadorId))) return null;
+  // O Time de onde saiu é o da última Escalação (o cargo pode ter sido em outro Time).
+  const ultima = (
+    await b.query<{ time_id: TimeId; numero: number | null }>(
+      `SELECT e.time_id, e.numero FROM escalacao e JOIN partida pa ON pa.id = e.partida_id WHERE e.jogador_id = $1 ORDER BY pa.apito_inicial DESC LIMIT 1`,
+      [jogadorId],
+    )
+  ).rows[0];
+  const { series } = await seriesAtivas(b);
+  const ativos = [...series.A, ...series.B];
+  const time = ultima && ativos.includes(ultima.time_id) ? ultima.time_id : p.time_id;
+  if (!ativos.includes(time) || (await posicaoCheia(b, time, p.posicao))) {
+    return { jogadorId, username: p.username, time, posicao: p.posicao, voltou: false, numero: null };
+  }
+  await voltarAJogar(b, jogadorId, agora);
+  const numero =
+    ultima?.numero != null && (await b.query(`SELECT 1 FROM jogador WHERE time_id = $1 AND numero = $2 AND id <> $3 AND NOT banido`, [time, ultima.numero, jogadorId])).rows.length === 0
+      ? ultima.numero
+      : null;
+  await b.query(`UPDATE jogador_todos SET time_id = $2, numero = $3 WHERE id = $1`, [jogadorId, time, numero]);
+  return { jogadorId, username: p.username, time, posicao: p.posicao, voltou: true, numero };
+}
+
+/** Sem Time (ADR-0140): pendurou as chuteiras, já não é Técnico e não voltou ao Elenco. */
+export async function semTime(b: Banco): Promise<string[]> {
+  return (
+    await b.query<{ id: string }>(
+      `SELECT j.id::text AS id FROM jogador_todos j WHERE j.papel = 'TECNICO' AND NOT j.nunca_jogou AND NOT j.banido
+         AND NOT EXISTS (SELECT 1 FROM tecnico t WHERE t.jogador_id = j.id AND t.status = 'ATIVO') ORDER BY j.id`,
+    )
+  ).rows.map((r) => r.id);
 }
 
 export interface Desfeito {
