@@ -35,7 +35,8 @@ export interface DadosDoResumo {
    * `numero`: o número interno do Candidato (ADR-0011); `rotulo`: o que se comenta para votar
    * ("3", ou "A3" e "B3" com duas Séries); `serie`: a Série do Candidato (ADR-0017).
    */
-  candidatos: { numero?: number; rotulo?: string; serie?: Serie; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; nota: number; gols: number }[];
+  /** `posicao` é a vaga em que jogou; `posicaoDeOrigem`, a do cadastro, quando foi fora dela (ADR-0134). */
+  candidatos: { numero?: number; rotulo?: string; serie?: Serie; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; posicaoDeOrigem?: Posicao; nota: number; gols: number }[];
   /**
    * Resumo das Semifinais (ADR-0048): o jogo da Final de cada Série, já marcado para o dia
    * seguinte. Ganha a cartela "A Final".
@@ -67,14 +68,14 @@ export interface DadosDoResumo {
   /** Craque da Temporada da Série B, quando há (ADR-0017): ganha a sua cartela depois do da A. */
   craqueDaTemporadaB?: { username: string; apelido?: string | null; time: TimeId; posicao: Posicao; notaMedia: number; gols: number; jogos: number; votos: number };
   /** Craque da Rodada anterior: a votação fechou no Corte do primeiro jogo e o anúncio abre o Resumo. */
-  craqueDaRodada?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; nota: number; gols: number; votos: number };
+  craqueDaRodada?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; posicaoDeOrigem?: Posicao; nota: number; gols: number; votos: number };
   /** Craque da Rodada anterior na Série B, quando há (ADR-0017). */
-  craqueDaRodadaB?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; nota: number; gols: number; votos: number };
+  craqueDaRodadaB?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; posicaoDeOrigem?: Posicao; nota: number; gols: number; votos: number };
   /**
    * Seleção da Rodada (ADR-0041), da T2 em diante: Muralha, Carrapato, Garçom e Matador,
    * um por Posição em cada Série. No Resumo da Temporada (`fimDaTemporada`), é a Seleção da Temporada.
    */
-  destaques?: { posicao: Posicao; serie?: Serie; username: string; time: TimeId; nota: number; numero: { valor: number; legenda: string } }[];
+  destaques?: { posicao: Posicao; posicaoDeOrigem?: Posicao; serie?: Serie; username: string; time: TimeId; nota: number; numero: { valor: number; legenda: string } }[];
   /**
    * Chances da reta final (ADR-0099): da metade da Fase de Liga até a penúltima Rodada, a
    * chance de cada Time ir às Semifinais e de cair, um bloco por Grupo (ou por Série), na ordem
@@ -111,6 +112,14 @@ export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined): Pick<D
     tabela: serie === 'B' ? (d.tabelaB ?? []) : d.tabela,
     candidatos: d.candidatos.filter((c) => (c.serie ?? 'A') === serie),
   };
+}
+
+/**
+ * A Posição escrita na cartela: a vaga em que jogou (a Nota é pela vaga), com a do cadastro
+ * entre parênteses quando foi fora dela: "meia (é atacante)" (ADR-0134).
+ */
+export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posicao }): string {
+  return j.posicaoDeOrigem && j.posicaoDeOrigem !== j.posicao ? `${POSICAO_FALADA[j.posicao]} (é ${POSICAO_FALADA[j.posicaoDeOrigem]})` : POSICAO_FALADA[j.posicao];
 }
 
 const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
@@ -721,7 +730,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, c.time, 50, y + 4, 0.7);
         const nome = c.apelido || `@${c.username}`;
         pin.texto(nome, 72, y + 20, pin.caber(nome, 128, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        const info = `${POSICAO_FALADA[c.posicao]}, ${curto(c.time)}${c.gols ? `, ${c.gols} gol${c.gols > 1 ? 's' : ''}` : ''}`;
+        const info = `${posicaoNaCartela(c)}, ${curto(c.time)}${c.gols ? `, ${c.gols} gol${c.gols > 1 ? 's' : ''}` : ''}`;
         pin.texto(info, 72, y + 38, pin.caber(info, 128, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         plaquinha(pin, 228, y + 14, 34, 30, c.nota.toFixed(1), display);
         // Número do voto, grande, no canto da figurinha: é o que se comenta ("3", ou "A3"/"B3").
@@ -817,7 +826,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       if (serie) pin.texto(`Série ${serie}`, COLUNAS / 2, 58, 16, display, COR.placa, { contorno: COR.contorno });
       const nome = c.apelido || `@${c.username}`;
       pin.texto(nome, COLUNAS / 2, 232, pin.caber(nome, 150, 18, display), display, cor);
-      pin.texto(`${POSICAO_FALADA[c.posicao]}, ${curto(c.time)}`, COLUNAS / 2, 252, 8, texto, cor, { peso: 600 });
+      pin.texto(`${posicaoNaCartela(c)}, ${curto(c.time)}`, COLUNAS / 2, 252, 8, texto, cor, { peso: 600 });
       pin.ctx.globalAlpha = entre(q.tempo, 1.4, 2.0);
       const numeros: [string, string][] = t
         ? [
@@ -938,7 +947,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, j.time, 50, y + 14, 0.7);
         const nome = `@${j.username}`;
         pin.texto(nome, 72, y + 31, pin.caber(nome, 112, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        const info = `${POSICAO_FALADA[j.posicao]}, ${curto(j.time)}`;
+        const info = `${posicaoNaCartela(j)}, ${curto(j.time)}`;
         pin.texto(info, 72, y + 46, pin.caber(info, 112, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         const nota = `nota ${j.nota.toFixed(1).replace('.', ',')}${d.fimDaTemporada ? ' média' : ''}`;
         pin.texto(nota, 72, y + 61, 7.5, texto, COR.placa, { alinhar: 'left', peso: 600 });

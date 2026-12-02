@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ErroInstagram, Instagram } from '../src/instagram.js';
-import { AgendaNaMemoria, KV, R2, chaveDaAgenda } from '../src/nuvem.js';
+import { AgendaNaMemoria, KV, KV_EM_PARALELO, R2, chaveDaAgenda } from '../src/nuvem.js';
 
 type Rota = (url: URL, init: RequestInit) => unknown;
 function falso(rotas: Record<string, Rota>) {
@@ -170,6 +170,31 @@ describe('Cloudflare', () => {
     expect(await kv.ler('agenda/a')).toEqual({ x: 1 });
     expect(await kv.ler('nada')).toBeNull();
     expect(await kv.listar('agenda/')).toEqual(['agenda/a', 'agenda/b']);
+  });
+
+  it('KV repete 401/5xx da rajada e limita as chamadas ao mesmo tempo (ADR-0136)', async () => {
+    let falhas = 2;
+    let agora = 0;
+    let pico = 0;
+    const esperas: number[] = [];
+    const f = (async (entrada: RequestInfo | URL) => {
+      const url = String(entrada);
+      agora++;
+      pico = Math.max(pico, agora);
+      await new Promise((ok) => setTimeout(ok, 1));
+      agora--;
+      if (url.endsWith('/values/instavel') && falhas-- > 0) return new Response('{"errors":[{"code":10000,"message":"Authentication error"}]}', { status: 401 });
+      if (url.endsWith('/values/recusa')) return new Response('nao', { status: 400 });
+      return new Response('{"x":1}', { status: 200 });
+    }) as typeof fetch;
+    const kv = new KV({ contaId: 'C', namespaceId: 'N', token: 'T', fetch: f, dormir: async (ms) => void esperas.push(ms) });
+    expect(await kv.ler('instavel')).toEqual({ x: 1 });
+    expect(esperas).toEqual([2_000, 8_000]);
+    await expect(kv.ler('recusa')).rejects.toThrow('KV 400');
+    expect(esperas).toHaveLength(2);
+    const lidos = await Promise.all(Array.from({ length: 70 }, (_, i) => kv.ler(`k${i}`)));
+    expect(lidos).toHaveLength(70);
+    expect(pico).toBeLessThanOrEqual(KV_EM_PARALELO);
   });
 
   it('chave da agenda ordena por horário', async () => {

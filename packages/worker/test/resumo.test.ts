@@ -4,6 +4,7 @@ import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
 import { rodarPartida } from '../src/partida.js';
+import { destaquesDaRodadaNoBanco } from '../src/destaques.js';
 import { dadosDoResumo, fecharRodada } from '../src/resumo.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -52,5 +53,31 @@ describe('Resumo da Rodada', () => {
     expect([...notas].sort((a, b) => b - a)).toEqual(notas);
     const golsNaRodada = d.placares.reduce((s, p) => s + p.golsMandante + p.golsVisitante, 0);
     expect(d.candidatos.reduce((s, c) => s + c.gols, 0)).toBeLessThanOrEqual(golsNaRodada);
+  });
+
+  it('quem jogou fora de posição aparece pela vaga, com a Posição do cadastro (ADR-0134)', async () => {
+    const rodada = (await banco.query<{ id: number }>(`SELECT id FROM rodada WHERE numero = 1`)).rows[0]!.id;
+    const ids = (await banco.query<{ id: number }>(`SELECT id FROM partida WHERE rodada_id = $1`, [rodada])).rows;
+    for (const { id } of ids) await rodarPartida(banco, id, { seed: id * 13 });
+    // Um atacante que ocupou a vaga de meia: a Nota foi pela vaga.
+    const { id: atacante } = (await banco.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE username = 'onc-ata'`)).rows[0]!;
+    await banco.query(
+      `UPDATE partida SET resultado = jsonb_set(resultado, '{desempenhos}',
+         (SELECT jsonb_agg(CASE WHEN d->>'jogadorId' = $2 THEN d || '{"posicao":"MEI","nota":9.9}'::jsonb ELSE d END) FROM jsonb_array_elements(resultado->'desempenhos') d))
+       WHERE rodada_id = $1`,
+      [rodada, atacante],
+    );
+    await banco.query(`UPDATE escalacao SET nota = 9.9 WHERE jogador_id = $1`, [atacante]);
+    await fecharRodada(banco, rodada);
+
+    const d = await dadosDoResumo(banco, rodada);
+    const c = d.candidatos.find((x) => x.username === 'onc-ata')!;
+    expect(c).toMatchObject({ posicao: 'MEI', posicaoDeOrigem: 'ATA', nota: 9.9 });
+    expect(d.candidatos.filter((x) => x.username !== 'onc-ata').every((x) => x.posicaoDeOrigem === undefined)).toBe(true);
+
+    // Na Seleção ele concorre como meia (Garçom), marcado como atacante de cadastro.
+    const selecao = await destaquesDaRodadaNoBanco(banco, rodada, 2, false);
+    expect(selecao.find((x) => x.posicao === 'MEI')).toMatchObject({ username: 'onc-ata', posicaoDeOrigem: 'ATA' });
+    expect(selecao.find((x) => x.posicao === 'ATA')!.posicaoDeOrigem).toBeUndefined();
   });
 });
