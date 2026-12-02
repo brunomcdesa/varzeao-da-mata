@@ -73,8 +73,17 @@ describe('Amistosos: montagem do dia (ADR-0129)', () => {
   });
 });
 
-describe('Rodízio dos Amistosos (ADR-0137)', () => {
+describe('Rodízio dos Amistosos (ADR-0138)', () => {
   const livres: TimeId[] = ['TUC', 'ARA', 'TAT', 'CAP', 'SAG', 'PRE', 'BOT', 'LEA'];
+  it('Clássico que já se enfrentou na Temporada (Copa, Liga ou Amistoso) não tem prioridade', () => {
+    const encontros = { total: new Map([[chaveDoPar('PRE', 'SAG'), 1]]), amistosos: new Map<string, number>() };
+    const a = montarAmistosos({ livres, ultimo: new Map(), ordem: [], horas: [11, 12, 13, 14], seed: 5, encontros });
+    expect(a.some((x) => chaveDoPar(x.mandante, x.visitante) === chaveDoPar('PRE', 'SAG'))).toBe(false);
+    // Inédito na Temporada: o Clássico vem primeiro.
+    const b = montarAmistosos({ livres, ultimo: new Map(), ordem: [], horas: [11, 12, 13, 14], seed: 5, encontros: { total: new Map(), amistosos: new Map() } });
+    expect(b.some((x) => chaveDoPar(x.mandante, x.visitante) === chaveDoPar('PRE', 'SAG'))).toBe(true);
+  });
+
   it('Clássico que já foi Amistoso na Temporada não repete; quem menos se enfrentou joga junto', () => {
     const encontros = { total: new Map([[chaveDoPar('TUC', 'ARA'), 1]]), amistosos: new Map([[chaveDoPar('TUC', 'ARA'), 1]]) };
     const a = montarAmistosos({ livres, ultimo: new Map(), ordem: [], horas: [11, 12, 13, 14], seed: 5, encontros });
@@ -176,7 +185,7 @@ describe('Amistosos nos dias da Copa (ADR-0129)', () => {
     expect(marcados.map((j) => j.fase)).toEqual(['Amistoso', 'Amistoso', 'Amistoso', 'Amistoso']);
   });
 
-  it('refazer os Amistosos do dia (ADR-0137): simulação não grava; com gravar apaga e cria de novo; depois do Corte, recusa', async () => {
+  it('refazer os Amistosos do dia (ADR-0138): simulação não grava; com gravar apaga e cria de novo; depois do Corte, recusa', async () => {
     const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
     const oitavas = (await jogos(t)).filter((j) => j.etapa === 'OITAVAS');
     for (const [k, j] of oitavas.entries()) await rodarPartida(banco, j.id, { seed: 100 + k });

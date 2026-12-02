@@ -1,7 +1,7 @@
 /**
  * Amistosos (ADR-0129): nos dias da Copa e do Mata-mata, todo Time sem jogo oficial no dia joga
- * um Amistoso. Rodízio (ADR-0137): quem menos se enfrentou na Temporada joga junto. O Clássico só
- * tem prioridade se os dois ainda não fizeram Amistoso entre si; os outros pares saem do sorteio
+ * um Amistoso. Rodízio (ADR-0138): quem menos se enfrentou na Temporada joga junto. O Clássico só
+ * tem prioridade se os dois ainda não se enfrentaram na Temporada; os outros pares saem do sorteio
  * (semente fixa) que menos repete adversário, nunca o último quando der. Manda quem tem a
  * melhor campanha. Um por horário livre, nunca junto de jogo oficial; dois por horário só quando
  * faltar horário.
@@ -69,9 +69,9 @@ export function montarAmistosos(o: { livres: readonly TimeId[]; ultimo: Readonly
   const jaAmistoso = o.encontros?.amistosos ?? new Map<string, number>();
   const sobram = new Set(o.livres);
   const pares: [TimeId, TimeId][] = [];
-  // Clássicos primeiro, se inéditos como Amistoso na Temporada (ADR-0137).
+  // Clássicos primeiro, só se os dois ainda não se enfrentaram na Temporada (ADR-0138).
   for (const [a, b] of CLASSICOS) {
-    if (sobram.has(a) && sobram.has(b) && !jaAmistoso.get(chaveDoPar(a, b)) && o.ultimo.get(a) !== b) {
+    if (sobram.has(a) && sobram.has(b) && !total.get(chaveDoPar(a, b))) {
       pares.push([a, b]);
       sobram.delete(a);
       sobram.delete(b);
@@ -170,7 +170,7 @@ export async function criarAmistososDoDia(b: Banco, rodadaId: number, agora: Dat
     ? [...(await tabela(b, r.temporada_id, 'A')).map((l) => l.time), ...(await tabela(b, r.temporada_id, 'B')).map((l) => l.time)]
     : await ordemDaTemporadaAnterior(b, r.temporada_id, livres);
   const [a, m, d] = dia.split('-').map(Number) as [number, number, number];
-  // Rodízio (ADR-0137): quem já se enfrentou na Temporada, e quantas vezes.
+  // Rodízio (ADR-0138): quem já se enfrentou na Temporada, e quantas vezes.
   const encontros = { total: new Map<string, number>(), amistosos: new Map<string, number>() };
   for (const p of (
     await b.query<{ mandante_id: TimeId; visitante_id: TimeId; amistoso: boolean }>(
@@ -214,7 +214,7 @@ export async function criarAmistososPendentes(banco: Banco, agora: Date): Promis
 }
 
 /**
- * Refaz os Amistosos de um dia (ADR-0137), só à mão pelo dono: apaga os do dia e cria de novo
+ * Refaz os Amistosos de um dia (ADR-0138), só à mão pelo dono: apaga os do dia e cria de novo
  * com o rodízio. Só vale se todos ainda estão PENDENTE e antes do Corte do primeiro; Presença,
  * Palpite e escolhas de Capitão e Técnico feitas para eles são apagadas junto.
  */

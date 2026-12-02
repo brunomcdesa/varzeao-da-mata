@@ -1,4 +1,4 @@
-# Refaz os Amistosos do dia com o rodízio (ADR-0137). Só à mão: Actions → refazer-amistosos → Run workflow.
+# Refaz os Amistosos do dia com o rodízio (ADR-0138). Só à mão: Actions → refazer-amistosos → Run workflow.
 # Primeiro rode sem "gravar" (o log mostra os Amistosos de antes e os novos). Com "gravar", apaga os do
 # dia (Presença, Palpite e escolhas para eles também) e cria de novo; só antes do Corte do primeiro.
 name: refazer-amistosos
