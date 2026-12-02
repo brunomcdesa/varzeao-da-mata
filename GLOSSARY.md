@@ -584,20 +584,20 @@ _Avoid_: golaço, pintura
 
 ### Monetização
 
+**Apoio**:
+Um Pix de qualquer valor para a Liga, pela página Apoie, a partir da T3. Só vale depois que o dono confere no extrato e aprova (o aviso sem conferência expira em 7 dias). Conta na Temporada em que foi aprovado. Dinheiro real nunca compra OVR, Habilidade, Escalação, Transferência nem Moedas (ADR-0140, ADR-0141).
+_Avoid_: doação, Apoio avulso, Pix da Mata, gorjeta, assinatura
+
 **Apoiador**:
-Quem apoia a Liga todo mês pelo Apoia-se, a partir da T3: R$ 5 dá o Selo de Apoiador e o nome nos créditos do Resumo da Temporada; R$ 15 dá também o Item de Apoiador. Só ganha coisas visuais: dinheiro real nunca compra OVR, Habilidade, Escalação, Transferência nem Moedas. O dono liga o apoio ao Jogador pelo workflow apoiador, com o @ (ADR-0108).
+Quem fez ao menos um Apoio. Ganha o Selo de Apoiador e o @ nos créditos do Resumo da Temporada; quem soma R$ 15 em Apoios numa Temporada ganha também o Item de Apoiador. Quem não joga entra só nos créditos (ADR-0108, ADR-0141).
 _Avoid_: assinante, doador, sócio-torcedor, membro
 
-**Apoio avulso**:
-Um Pix único, de qualquer valor, feito pela página Apoie, a partir da T3. Dá o Selo de Apoiador já como histórico ("Apoiou na T3") e o @ nos créditos do Resumo da Temporada, mas não o Item de Apoiador. Só vale depois que o dono confere no extrato e aprova; sem conferência, o aviso expira em 7 dias (ADR-0140).
-_Avoid_: doação, Pix da Mata, gorjeta
-
 **Selo de Apoiador**:
-O selo da página de Carreira de quem é ou foi Apoiador ou fez um Apoio avulso. Com o apoio mensal ativo diz "Apoiador"; quando o apoio acaba, e para o Apoio avulso, diz "Apoiou na T3" (com as Temporadas em que apoiou) e fica para sempre (ADR-0108, ADR-0140).
+O selo da página de Carreira de quem é Apoiador: "Apoiou na T3", com as Temporadas em que apoiou, e fica para sempre (ADR-0108, ADR-0141).
 _Avoid_: selo VIP, selo pago
 
 **Item de Apoiador**:
-O Item exclusivo de quem teve apoio de R$ 15: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador depois que o apoio acaba. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108).
+O Item exclusivo de quem somou R$ 15 em Apoios numa mesma Temporada: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador para sempre. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108, ADR-0141).
 _Avoid_: item pago, item premium
 
 **Patrocinador**:

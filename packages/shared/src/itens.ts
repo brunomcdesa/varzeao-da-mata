@@ -96,7 +96,7 @@ const ITENS_DE_DESENHO: readonly Item[] = [
   deDesenho('COMEMORACAO', 'DANCINHA', 'Dancinha', 'RARO'),
 ];
 /**
- * Item de Apoiador (ADR-0108): de quem teve apoio de R$ 15 pelo Apoia-se. Faixa dourada com a
+ * Item de Apoiador (ADR-0108, ADR-0141): de quem somou R$ 15 em Apoios por Pix numa Temporada. Faixa dourada com a
  * folha verde-mata no centro, para não confundir com a Faixa dourada da Loja. Fora da venda e
  * sem preço em Moedas. Sai com a segunda fase da Loja (Rodada 4 da T3).
  */

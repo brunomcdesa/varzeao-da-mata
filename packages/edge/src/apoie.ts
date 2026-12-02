@@ -11,7 +11,7 @@ import type { Banco } from '../../worker/src/banco.js';
 import { avisarApoio } from '../../worker/src/apoioAvulso.js';
 
 export interface EnvApoie {
-  /** Chave aleatória do Pix que recebe o Apoio avulso. Sem ela, a página mostra "em breve". */
+  /** Chave aleatória do Pix que recebe o Apoio. Sem ela, a página mostra "em breve". */
   PIX_CHAVE?: string;
   /** Nome do recebedor no QR (padrão: Varzeao da Mata). */
   PIX_NOME?: string;

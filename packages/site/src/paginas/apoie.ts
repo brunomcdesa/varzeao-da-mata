@@ -1,5 +1,5 @@
 /**
- * #/apoie — Apoio avulso por Pix (ADR-0140): escolhe o valor, paga pelo QR ou pelo copia e
+ * #/apoie — Apoio por Pix (ADR-0140, ADR-0141): escolhe o valor, paga pelo QR ou pelo copia e
  * cola e avisa (@, valor e nome do pagador). O dono confere no extrato e aprova no Painel do
  * Dono; aprovado, dá o Selo "Apoiou na T3" na Carreira e o @ nos créditos da Temporada.
  */
@@ -54,8 +54,9 @@ export const paginaApoie: Pagina = async (main) => {
       <ol class="apoie-ganha">
         <li><b>Selo de Apoiador</b> na sua Carreira ("Apoiou na T3").</li>
         <li>Seu <b>@ nos créditos</b> do Resumo da Temporada, sem o valor.</li>
+        <li>Somando <b>R$ 15 na Temporada</b>, a <b>Faixa da Mata</b> (Item de Apoiador) para o seu boneco.</li>
       </ol>
-      <p class="apoie-nota">Quem não joga entra nos créditos. O apoio de todo mês, com o Item de Apoiador, chega pelo Apoia-se.</p>
+      <p class="apoie-nota">Quem não joga entra nos créditos.</p>
 
       <h2>1. Escolha o valor</h2>
       <div class="apoie-valores" role="group" aria-label="Valor do Pix">

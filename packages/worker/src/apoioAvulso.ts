@@ -1,11 +1,11 @@
 /**
- * Apoio avulso (ADR-0140, GLOSSARY: Apoio avulso): Pix único, de qualquer valor, pela página
- * Apoie. Quem paga avisa no site (@, valor e nome do pagador); o aviso fica pendente no Painel
+ * Apoio (ADR-0140 e ADR-0141, GLOSSARY: Apoio): Pix de qualquer valor, pela página Apoie. Quem paga avisa no site (@, valor e nome do pagador); o aviso fica pendente no Painel
  * do Dono até o dono conferir no extrato e aprovar ou recusar. Sem decisão, expira em 7 dias.
  *
- * Aprovado, dá o Selo de Apoiador já como histórico ("Apoiou na T3") e o nome nos créditos do
- * Resumo da Temporada. Não dá o Item de Apoiador (é do apoio mensal de R$ 15) e nunca mexe em
- * OVR, Habilidade, Escalação, Transferência nem Moedas (ADR-0108).
+ * Aprovado, dá o Selo de Apoiador ("Apoiou na T3") e o nome nos créditos do Resumo da
+ * Temporada; quem soma R$ 15 numa Temporada ganha o Item de Apoiador. Nunca mexe em OVR,
+ * Habilidade, Escalação, Transferência nem Moedas (ADR-0108). O Pix que chega sem aviso o dono
+ * registra pelo workflow apoiador (`registrarApoioManual`).
  *
  * O nome do pagador só serve para conferir: é apagado quando o aviso é decidido ou expira.
  */
@@ -100,16 +100,46 @@ export async function decidirApoioAvulso(b: Banco, id: number, decisao: 'APROVAD
   );
   const username = r.rows[0]?.username;
   if (!username) return false;
-  if (decisao === 'APROVADO') {
-    const jogador = (await b.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE lower(username) = $1 AND NOT banido`, [username])).rows[0];
-    if (jogador) {
-      await avisarPessoas(b, [jogador.id], {
-        tipo: 'APOIO',
-        titulo: 'Valeu pelo apoio!',
-        corpo: `Seu Pix foi conferido: o Selo de Apoiador já está na sua Carreira e seu @ entra nos créditos da T${temporada}.`,
-        url: `#/jogador/${jogador.id}`,
-      });
-    }
-  }
+  if (decisao === 'APROVADO') await agradecer(b, username, temporada!);
   return true;
+}
+
+async function agradecer(b: Banco, username: string, temporada: number): Promise<void> {
+  const jogador = (await b.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE lower(username) = $1 AND NOT banido`, [username])).rows[0];
+  if (!jogador) return;
+  await avisarPessoas(b, [jogador.id], {
+    tipo: 'APOIO',
+    titulo: 'Valeu pelo apoio!',
+    corpo: `Seu Pix foi conferido: o Selo de Apoiador já está na sua Carreira e seu @ entra nos créditos da T${temporada}.`,
+    url: `#/jogador/${jogador.id}`,
+  });
+}
+
+export interface ResultadoManual {
+  username: string;
+  valorCentavos: number;
+  /** O @ joga na Liga (só quem joga ganha o Selo; os outros ficam só nos créditos). */
+  jogador: boolean;
+  temporada: number;
+  gravado: boolean;
+}
+
+/**
+ * Workflow apoiador (ADR-0141): registra já aprovado um Pix que o dono achou no extrato sem
+ * aviso no site (a pessoa mandou o @ pela DM, por exemplo). Sem `gravar`, só diz o que faria.
+ */
+export async function registrarApoioManual(b: Banco, o: { username: string; valorCentavos: number; agora: Date; gravar: boolean }): Promise<ResultadoManual> {
+  const v = validarAviso({ username: o.username, valorCentavos: o.valorCentavos, nomePagador: 'manual' });
+  if (!v.ok) throw new Error(v.mensagem);
+  const { username, valorCentavos } = v.aviso;
+  const jogador = (await b.query(`SELECT 1 FROM jogador WHERE lower(username) = $1 AND NOT banido`, [username])).rows.length > 0;
+  const temporada = await temporadaDoApoio(b);
+  if (!o.gravar) return { username, valorCentavos, jogador, temporada, gravado: false };
+  const quando = o.agora.toISOString();
+  await b.query(
+    `INSERT INTO apoio_avulso (username, valor_centavos, nome_pagador, avisado_em, situacao, decidido_em, temporada) VALUES ($1, $2, NULL, $3, 'APROVADO', $3, $4)`,
+    [username, valorCentavos, quando, temporada],
+  );
+  await agradecer(b, username, temporada);
+  return { username, valorCentavos, jogador, temporada, gravado: true };
 }

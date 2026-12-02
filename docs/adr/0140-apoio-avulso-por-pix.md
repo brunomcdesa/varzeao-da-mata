@@ -1,6 +1,6 @@
 # 0140 — Apoio avulso por Pix
 
-- Status: aceito (decidido com o dono em 02/12/2026)
+- Status: aceito (decidido com o dono em 02/12/2026). Revisto no mesmo dia pelo ADR-0141: sem Apoia-se, o "Apoio avulso" passa a se chamar só Apoio, dá o Item somando R$ 15 na Temporada, e o Selo é sempre histórico.
 - Data: 2026-12-02
 - Complementa: ADR-0108
 

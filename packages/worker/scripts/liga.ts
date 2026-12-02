@@ -8,7 +8,7 @@
  *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
  *   pnpm liga rebalancear [--gravar]                Rebalanceamento da T2 (ADR-0036); sem --gravar só mostra o plano
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
- *   USUARIO=fulano NIVEL=15 pnpm liga apoiador [--gravar]   Apoiador (ADR-0108): abre o apoio (5 ou 15); NIVEL vazio encerra
+ *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0141): registra aprovado um Pix achado no extrato sem aviso
  *   pnpm liga recompensa-t1 [--gravar]              Selo e Piso da Temporada 1 (ADR-0047); sem --gravar só mostra quem sobe
  *   USUARIO=fulano pnpm liga capitao [--gravar]     Capitão à mão do Time do Jogador (ADR-0079)
  *   TIME=onca pnpm liga capitao [--gravar]          tira o Capitão à mão: a faixa volta à regra de mais Partidas
@@ -43,7 +43,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { FALA_DO_TIME, IDENTIDADE, TIMES, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, lerValorEmReais, TIMES, type Posicao, type TimeId } from '@liga/shared';
 import { trocasFechadasAgora } from '../src/coletar.js';
 import { criarRng } from '@liga/sim';
 import {
@@ -89,7 +89,7 @@ import {
   type Banco,
   type DadosDoVideo,
 } from '../src/index.js';
-import { registrarApoio, type NivelDeApoio } from '../src/apoiador.js';
+import { registrarApoioManual } from '../src/apoioAvulso.js';
 import { trocarDeConta } from '../src/trocaDeConta.js';
 import { consultarJogador } from '../src/consultaJogador.js';
 import { bancoLocal } from './banco-local.js';
@@ -435,22 +435,13 @@ async function main(): Promise<void> {
       }
 
       case 'apoiador': {
-        // Apoiador (ADR-0108): liga o apoio do Apoia-se ao @. NIVEL 5 ou 15 abre (ou troca de
-        // nível); NIVEL vazio encerra. Sem --gravar é a simulação.
+        // Apoio (ADR-0141): registra já aprovado um Pix que chegou sem aviso no site. Sem --gravar é a simulação.
         const usuario = process.env.USUARIO ?? '';
-        const nivelTexto = (process.env.NIVEL ?? '').trim();
-        if (!usuario.trim()) throw new Error('Use: USUARIO=fulano NIVEL=15 pnpm liga apoiador [--gravar] (NIVEL vazio encerra o apoio)');
-        if (nivelTexto && nivelTexto !== '5' && nivelTexto !== '15') throw new Error('NIVEL é 5 ou 15 (vazio para encerrar).');
-        const r = await registrarApoio(banco, { username: usuario, nivel: nivelTexto ? (Number(nivelTexto) as NivelDeApoio) : null, agora: new Date(), gravar: args.gravar });
-        const nivel = (n: number | null) => (n === null ? 'sem apoio' : `R$ ${n}`);
-        const frase: Record<typeof r.acao, string> = {
-          ABERTO: `apoio aberto (${nivel(r.depois)})`,
-          TROCOU_DE_NIVEL: `troca de nível: ${nivel(r.antes)} → ${nivel(r.depois)}`,
-          JA_ESTAVA: `já apoia com ${nivel(r.antes)}: nada muda`,
-          ENCERRADO: `apoio encerrado (era ${nivel(r.antes)}); fica com o Selo e o que já ganhou`,
-          SEM_APOIO: 'não tinha apoio aberto: nada muda',
-        };
-        console.log(`@${r.username}: ${frase[r.acao]}.${r.gravado ? ' Gravado.' : ' SIMULAÇÃO: nada foi gravado.'}`);
+        const valor = lerValorEmReais(process.env.VALOR ?? '');
+        if (!usuario.trim() || !valor) throw new Error('Use: USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]');
+        const r = await registrarApoioManual(banco, { username: usuario, valorCentavos: valor, agora: new Date(), gravar: args.gravar });
+        const reais = (r.valorCentavos / 100).toFixed(2).replace('.', ',');
+        console.log(`@${r.username}: Apoio de R$ ${reais} na T${r.temporada}.${r.gravado ? ' Gravado.' : ' SIMULAÇÃO: nada foi gravado.'}`);
         if (!r.jogador) console.log(`@${r.username} não joga na Liga: entra só nos créditos do Resumo da Temporada. Confira o @ exato (sublinhados repetidos são comuns).`);
         break;
       }

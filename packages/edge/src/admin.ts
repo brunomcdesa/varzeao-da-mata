@@ -6,7 +6,7 @@
  *   GET  /admin/pendencias         {email, janela, times, pedidos}
  *   POST /admin/tecnico/aprovar    {usuario, time}  → {ok, mensagem, ...}
  *   POST /admin/tecnico/recusar    {id}             → {ok, mensagem}
- *   POST /admin/apoio/decidir      {id, aprovar}    → {ok, mensagem}   (Apoio avulso, ADR-0140)
+ *   POST /admin/apoio/decidir      {id, aprovar}    → {ok, mensagem}   (Apoio, ADR-0140)
  *
  * Quem entra é o Cloudflare Access, na frente de admin.varzeaodamata.com.br. A borda confere de
  * novo o JWT que o Access põe em `Cf-Access-Jwt-Assertion` (assinatura RS256 pelas chaves da
@@ -26,7 +26,7 @@ export interface AcoesDoAdmin {
   pendencias(): Promise<Record<string, unknown>>;
   aprovarTecnico(usuario: string, time: string): Promise<{ mensagem: string } & Record<string, unknown>>;
   recusarTecnico(id: number): Promise<boolean>;
-  /** Apoio avulso (ADR-0140): aprova (conferido no extrato) ou recusa o aviso do Pix. */
+  /** Apoio (ADR-0140): aprova (conferido no extrato) ou recusa o aviso do Pix. */
   decidirApoio(id: number, aprovar: boolean): Promise<boolean>;
 }
 
@@ -157,7 +157,7 @@ export async function rotaDoAdmin(req: Request, env: EnvAdmin, acoes: () => Acoe
     const id = Number(corpo.id);
     if (!Number.isInteger(id) || id <= 0 || typeof corpo.aprovar !== 'boolean') return json({ ok: false, mensagem: 'Aviso inválido.' }, 400);
     const ok = await acoes().decidirApoio(id, corpo.aprovar);
-    if (ok) console.log(`admin ${email}: ${corpo.aprovar ? 'aprovou' : 'recusou'} o Apoio avulso ${id}`);
+    if (ok) console.log(`admin ${email}: ${corpo.aprovar ? 'aprovou' : 'recusou'} o Apoio ${id}`);
     const feito = corpo.aprovar ? 'Apoio aprovado. O Selo e os créditos saem na próxima coleta.' : 'Aviso recusado.';
     return json({ ok, mensagem: ok ? feito : 'Esse aviso já não estava esperando (decidido ou expirado).' }, ok ? 200 : 409);
   }
@@ -222,7 +222,7 @@ input { flex: 1 1 160px; }
     <p class="nota">O primeiro pedido de cada Time é o que vale (ADR-0111). Aprovar um derruba os outros do mesmo Time, com aviso.</p>
   </section>
   <section>
-    <h2>Apoios avulsos (Pix) <span class="contagem" id="contagem-apoio">…</span></h2>
+    <h2>Apoios (Pix) <span class="contagem" id="contagem-apoio">…</span></h2>
     <ul id="apoios"><li class="vazio">Carregando…</li></ul>
     <p class="nota">Confira no extrato o valor e o nome antes de aprovar. Sem decisão, o aviso expira em 7 dias; o nome do pagador some ao decidir ou expirar (ADR-0140).</p>
   </section>
