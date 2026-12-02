@@ -1,0 +1,44 @@
+# Refaz os Amistosos do dia com o rodízio (ADR-0137). Só à mão: Actions → refazer-amistosos → Run workflow.
+# Primeiro rode sem "gravar" (o log mostra os Amistosos de antes e os novos). Com "gravar", apaga os do
+# dia (Presença, Palpite e escolhas para eles também) e cria de novo; só antes do Corte do primeiro.
+name: refazer-amistosos
+on:
+  workflow_dispatch:
+    inputs:
+      dia:
+        description: 'Dia (AAAA-MM-DD); vazio = hoje'
+        type: string
+        default: ''
+      gravar:
+        description: 'Mover de verdade (desmarcado = só simulação)'
+        type: boolean
+        default: false
+jobs:
+  refazer:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_APP_ID: ${{ vars.IG_APP_ID }}
+      IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_PUBLICO: ${{ vars.R2_BUCKET_PUBLICO }}
+      R2_BUCKET_PRIVADO: ${{ vars.R2_BUCKET_PRIVADO }}
+      R2_URL_PUBLICA: ${{ vars.R2_URL_PUBLICA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - if: ${{ !inputs.gravar }}
+        run: pnpm liga refazer-amistosos --dia "${{ inputs.dia }}"
+      - if: ${{ inputs.gravar }}
+        run: pnpm liga refazer-amistosos --dia "${{ inputs.dia }}" --gravar
+      # A coleta republica os dados do site (Amistosos novos).
+      - if: ${{ inputs.gravar }}
+        run: pnpm job coletar

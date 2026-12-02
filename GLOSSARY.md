@@ -201,7 +201,7 @@ A parte final da Temporada, disputada em cada Série, com semifinais (1º × 4º
 _Avoid_: playoffs, eliminatórias
 
 **Amistoso**:
-Partida fora da competição entre dois Times sem jogo oficial no dia, nos dias da Copa e do Mata-mata: quem já caiu da Copa, quem ficou fora do Mata-mata e, no dia da Final, quem perdeu a Semifinal. Se os dois rivais de um Clássico estão livres, o Amistoso é entre eles; os outros pares são sorteados, sem repetir o último adversário. Um por horário livre, nunca junto de jogo oficial. Vale metade para a Habilidade e metade das Moedas de gol e assistência, sem Salário a mais; não conta na Tabela, na Artilharia nem no Craque, e o cartão fica só nele. Empate fica empatado (ADR-0129).
+Partida fora da competição entre dois Times sem jogo oficial no dia, nos dias da Copa e do Mata-mata: quem já caiu da Copa, quem ficou fora do Mata-mata e, no dia da Final, quem perdeu a Semifinal. Rodízio: quem menos se enfrentou na Temporada joga junto, e o Clássico só tem prioridade se ainda não foi Amistoso (ADR-0137). Um por horário livre, nunca junto de jogo oficial. Vale metade para a Habilidade e metade das Moedas de gol e assistência, sem Salário a mais; não conta na Tabela, na Artilharia nem no Craque, e o cartão fica só nele. Empate fica empatado (ADR-0129).
 _Avoid_: jogo-treino, festival, rachão
 
 **Copa**:

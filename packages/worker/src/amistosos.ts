@@ -1,7 +1,8 @@
 /**
  * Amistosos (ADR-0129): nos dias da Copa e do Mata-mata, todo Time sem jogo oficial no dia joga
- * um Amistoso. Quando os dois rivais de um Clássico estão livres, o Amistoso é entre eles; os
- * outros pares são sorteados (semente fixa), sem repetir o último adversário. Manda quem tem a
+ * um Amistoso. Rodízio (ADR-0137): quem menos se enfrentou na Temporada joga junto. O Clássico só
+ * tem prioridade se os dois ainda não fizeram Amistoso entre si; os outros pares saem do sorteio
+ * (semente fixa) que menos repete adversário, nunca o último quando der. Manda quem tem a
  * melhor campanha. Um por horário livre, nunca junto de jogo oficial; dois por horário só quando
  * faltar horário.
  *
@@ -10,6 +11,7 @@
  */
 import {
   CLASSICOS,
+  CORTE_MINUTOS,
   ETAPAS_DA_COPA_DE_16,
   ETAPAS_DA_COPA_DE_20,
   HORARIOS_DA_COPA,
@@ -51,31 +53,54 @@ function sorteio(seed: number): () => number {
  * Os Amistosos do dia, sem banco. `livres`: Times sem jogo oficial; `ultimo`: o último adversário
  * de cada um; `ordem`: da melhor para a pior campanha; `horas`: horários livres do dia.
  */
-export function montarAmistosos(o: { livres: readonly TimeId[]; ultimo: ReadonlyMap<TimeId, TimeId>; ordem: readonly TimeId[]; horas: readonly number[]; seed: number }): Amistoso[] {
+/** Chave do par, na mesma ordem para A×B e B×A. */
+export const chaveDoPar = (a: TimeId, b: TimeId): string => (a < b ? `${a}-${b}` : `${b}-${a}`);
+
+export interface Encontros {
+  /** Jogos entre os dois na Temporada, de qualquer tipo. */
+  total: ReadonlyMap<string, number>;
+  /** Amistosos entre os dois na Temporada. */
+  amistosos: ReadonlyMap<string, number>;
+}
+
+export function montarAmistosos(o: { livres: readonly TimeId[]; ultimo: ReadonlyMap<TimeId, TimeId>; ordem: readonly TimeId[]; horas: readonly number[]; seed: number; encontros?: Encontros }): Amistoso[] {
   if (o.livres.length < 2 || !o.horas.length) return [];
+  const total = o.encontros?.total ?? new Map<string, number>();
+  const jaAmistoso = o.encontros?.amistosos ?? new Map<string, number>();
   const sobram = new Set(o.livres);
   const pares: [TimeId, TimeId][] = [];
-  // Clássicos primeiro, na ordem da lista (um Time com os dois rivais livres pega o primeiro).
+  // Clássicos primeiro, se inéditos como Amistoso na Temporada (ADR-0137).
   for (const [a, b] of CLASSICOS) {
-    if (sobram.has(a) && sobram.has(b)) {
+    if (sobram.has(a) && sobram.has(b) && !jaAmistoso.get(chaveDoPar(a, b)) && o.ultimo.get(a) !== b) {
       pares.push([a, b]);
       sobram.delete(a);
       sobram.delete(b);
     }
   }
-  // O resto sorteado, sem repetir o último adversário quando der.
+  // O resto: entre vários sorteios (semente fixa), o que menos repete. O último adversário pesa
+  // muito, depois o Amistoso já feito entre os dois, depois qualquer jogo entre eles na Temporada.
+  const custo = (a: TimeId, b: TimeId) => (o.ultimo.get(a) === b || o.ultimo.get(b) === a ? 1000 : 0) + 10 * (jaAmistoso.get(chaveDoPar(a, b)) ?? 0) + (total.get(chaveDoPar(a, b)) ?? 0);
   const rng = sorteio(o.seed);
-  const fila = [...sobram].sort();
-  for (let i = fila.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [fila[i], fila[j]] = [fila[j]!, fila[i]!];
+  let melhor: { pares: [TimeId, TimeId][]; custo: number } | null = null;
+  for (let tentativa = 0; tentativa < 300 && melhor?.custo !== 0; tentativa++) {
+    const fila = [...sobram].sort();
+    for (let i = fila.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [fila[i], fila[j]] = [fila[j]!, fila[i]!];
+    }
+    const estes: [TimeId, TimeId][] = [];
+    let soma = 0;
+    while (fila.length >= 2) {
+      const a = fila.shift()!;
+      let k = 0;
+      for (let i = 1; i < fila.length; i++) if (custo(a, fila[i]!) < custo(a, fila[k]!)) k = i;
+      const [b] = fila.splice(k, 1);
+      soma += custo(a, b!);
+      estes.push([a, b!]);
+    }
+    if (!melhor || soma < melhor.custo) melhor = { pares: estes, custo: soma };
   }
-  while (fila.length >= 2) {
-    const a = fila.shift()!;
-    const k = fila.findIndex((b) => o.ultimo.get(a) !== b && o.ultimo.get(b) !== a);
-    const [b] = fila.splice(k >= 0 ? k : 0, 1);
-    pares.push([a, b!]);
-  }
+  pares.push(...(melhor?.pares ?? []));
   // Manda quem tem a melhor campanha.
   const pos = (t: TimeId) => (o.ordem.includes(t) ? o.ordem.indexOf(t) : o.ordem.length);
   const horas = [...o.horas].sort((x, y) => x - y);
@@ -145,7 +170,19 @@ export async function criarAmistososDoDia(b: Banco, rodadaId: number, agora: Dat
     ? [...(await tabela(b, r.temporada_id, 'A')).map((l) => l.time), ...(await tabela(b, r.temporada_id, 'B')).map((l) => l.time)]
     : await ordemDaTemporadaAnterior(b, r.temporada_id, livres);
   const [a, m, d] = dia.split('-').map(Number) as [number, number, number];
-  const amistosos = montarAmistosos({ livres, ultimo, ordem, horas, seed: r.temporada_id * 100_000 + a * 400 + m * 31 + d });
+  // Rodízio (ADR-0137): quem já se enfrentou na Temporada, e quantas vezes.
+  const encontros = { total: new Map<string, number>(), amistosos: new Map<string, number>() };
+  for (const p of (
+    await b.query<{ mandante_id: TimeId; visitante_id: TimeId; amistoso: boolean }>(
+      `SELECT p.mandante_id, p.visitante_id, p.amistoso FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.apito_inicial < $2`,
+      [r.temporada_id, apitoInicial(dia, 0).toISOString()],
+    )
+  ).rows) {
+    const k = chaveDoPar(p.mandante_id, p.visitante_id);
+    encontros.total.set(k, (encontros.total.get(k) ?? 0) + 1);
+    if (p.amistoso) encontros.amistosos.set(k, (encontros.amistosos.get(k) ?? 0) + 1);
+  }
+  const amistosos = montarAmistosos({ livres, ultimo, ordem, horas, encontros, seed: r.temporada_id * 100_000 + a * 400 + m * 31 + d });
   const serieDe = new Map(series.map((s) => [s.time_id, s.serie] as const));
   for (const x of amistosos) {
     await b.query(`INSERT INTO partida (rodada_id, mandante_id, visitante_id, apito_inicial, serie, amistoso) VALUES ($1, $2, $3, $4, $5, true)`, [
@@ -174,4 +211,63 @@ export async function criarAmistososPendentes(banco: Banco, agora: Date): Promis
   let total = 0;
   for (const r of rodadas) total += await banco.transacao((b) => criarAmistososDoDia(b, r.id, agora));
   return total;
+}
+
+/**
+ * Refaz os Amistosos de um dia (ADR-0137), só à mão pelo dono: apaga os do dia e cria de novo
+ * com o rodízio. Só vale se todos ainda estão PENDENTE e antes do Corte do primeiro; Presença,
+ * Palpite e escolhas de Capitão e Técnico feitas para eles são apagadas junto.
+ */
+export async function refazerAmistososDoDia(
+  b: Banco,
+  dia: string,
+  agora: Date,
+  o: { gravar: boolean },
+): Promise<{ antes: Amistoso[]; depois: Amistoso[]; recusa?: string }> {
+  const lista = async (q: Banco) =>
+    (
+      await q.query<{ id: number; rodada_id: number; mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; status: string }>(
+        `SELECT p.id, p.rodada_id, p.mandante_id, p.visitante_id, p.apito_inicial, p.status FROM partida p JOIN rodada r ON r.id = p.rodada_id
+         WHERE p.amistoso AND r.data = $1 ORDER BY p.apito_inicial, p.id`,
+        [dia],
+      )
+    ).rows;
+  const comoAmistoso = (p: { mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date }): Amistoso => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaDe(p.apito_inicial) });
+  const atuais = await lista(b);
+  const antes = atuais.map(comoAmistoso);
+  if (!atuais.length) return { antes, depois: [], recusa: 'Nenhum Amistoso nesse dia.' };
+  const primeiro = Math.min(...atuais.map((p) => new Date(p.apito_inicial).getTime()));
+  if (atuais.some((p) => p.status !== 'PENDENTE') || primeiro - CORTE_MINUTOS * 60_000 <= agora.getTime()) {
+    return { antes, depois: [], recusa: 'Algum Amistoso do dia já passou do Corte ou foi escalado: não dá para refazer.' };
+  }
+  const ids = atuais.map((p) => p.id);
+  const rodadaId = atuais[0]!.rodada_id;
+  try {
+    return await b.transacao(async (t) => {
+      // Tudo que aponta para essas Partidas (Presença, Palpite, Postura, Formação, Técnico...).
+      const dependentes = (
+        await t.query<{ tabela: string; coluna: string }>(
+          `SELECT c.conrelid::regclass::text AS tabela, a.attname AS coluna
+           FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+           WHERE c.contype = 'f' AND c.confrelid = 'partida'::regclass`,
+        )
+      ).rows;
+      for (const d of dependentes) await t.query(`DELETE FROM ${d.tabela} WHERE ${d.coluna} = ANY($1)`, [ids]);
+      await t.query(`DELETE FROM partida WHERE id = ANY($1)`, [ids]);
+      await criarAmistososDoDia(t, rodadaId, agora);
+      const depois = (await lista(t)).map(comoAmistoso);
+      if (!o.gravar) throw new Simulacao({ antes, depois });
+      return { antes, depois };
+    });
+  } catch (e) {
+    if (e instanceof Simulacao) return e.resultado;
+    throw e;
+  }
+}
+
+/** Desfaz a transação na simulação, levando o resultado junto. */
+class Simulacao extends Error {
+  constructor(readonly resultado: { antes: Amistoso[]; depois: Amistoso[] }) {
+    super('simulação');
+  }
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MOEDAS, TIMES_FUNDADORES, TIMES_NOVOS, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
-import { criarAmistososDoDia, criarAmistososPendentes, montarAmistosos } from '../src/amistosos.js';
+import { chaveDoPar, criarAmistososDoDia, criarAmistososPendentes, montarAmistosos, refazerAmistososDoDia } from '../src/amistosos.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
 import { avancarCopa } from '../src/copa.js';
@@ -70,6 +70,33 @@ describe('Amistosos: montagem do dia (ADR-0129)', () => {
     const um = montarAmistosos({ livres: ['TAT', 'CAP'], ultimo: new Map(), ordem: [], horas: [11, 12, 17, 18], seed: 1 });
     expect(um).toHaveLength(1);
     expect(montarAmistosos({ livres: ['TAT'], ultimo: new Map(), ordem: [], horas: [11], seed: 1 })).toEqual([]);
+  });
+});
+
+describe('Rodízio dos Amistosos (ADR-0137)', () => {
+  const livres: TimeId[] = ['TUC', 'ARA', 'TAT', 'CAP', 'SAG', 'PRE', 'BOT', 'LEA'];
+  it('Clássico que já foi Amistoso na Temporada não repete; quem menos se enfrentou joga junto', () => {
+    const encontros = { total: new Map([[chaveDoPar('TUC', 'ARA'), 1]]), amistosos: new Map([[chaveDoPar('TUC', 'ARA'), 1]]) };
+    const a = montarAmistosos({ livres, ultimo: new Map(), ordem: [], horas: [11, 12, 13, 14], seed: 5, encontros });
+    expect(a).toHaveLength(4);
+    expect(a.some((x) => chaveDoPar(x.mandante, x.visitante) === chaveDoPar('TUC', 'ARA'))).toBe(false);
+  });
+
+  it('dia após dia, ninguém repete adversário enquanto houver par inédito', () => {
+    const total = new Map<string, number>();
+    const amistosos = new Map<string, number>();
+    const ultimo = new Map<TimeId, TimeId>();
+    for (let dia = 0; dia < 4; dia++) {
+      const a = montarAmistosos({ livres, ultimo, ordem: [], horas: [11, 12, 13, 14], seed: 100 + dia, encontros: { total, amistosos } });
+      for (const x of a) {
+        const k = chaveDoPar(x.mandante, x.visitante);
+        expect(amistosos.get(k) ?? 0).toBe(0);
+        amistosos.set(k, 1);
+        total.set(k, 1);
+        ultimo.set(x.mandante, x.visitante);
+        ultimo.set(x.visitante, x.mandante);
+      }
+    }
   });
 });
 
@@ -148,5 +175,31 @@ describe('Amistosos nos dias da Copa (ADR-0129)', () => {
     expect(arte && arte.tipo === 'JOGOS_DE_HOJE' ? arte.jogos.length : 0).toBe(4);
     const oficiais = stories.find((x) => x.arquivo === '1-jogos-de-hoje.jpg');
     expect(oficiais && oficiais.tipo === 'JOGOS_DE_HOJE' ? oficiais.jogos.every((j) => j.fase !== 'Amistoso') : false).toBe(true);
+  });
+
+  it('refazer os Amistosos do dia (ADR-0137): simulação não grava; com gravar apaga e cria de novo; depois do Corte, recusa', async () => {
+    const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
+    const oitavas = (await jogos(t)).filter((j) => j.etapa === 'OITAVAS');
+    for (const [k, j] of oitavas.entries()) await rodarPartida(banco, j.id, { seed: 100 + k });
+    await avancarCopa(banco, t);
+    await criarAmistososPendentes(banco, new Date('2026-11-30T22:00:00Z'));
+    const rodada = (await jogos(t)).find((j) => j.amistoso)!.rodada_id;
+    const dia = (await banco.query<{ d: string }>(`SELECT to_char(data, 'YYYY-MM-DD') AS d FROM rodada WHERE id = $1`, [rodada])).rows[0]!.d;
+    const ids = (await jogos(t)).filter((j) => j.amistoso).map((j) => j.id);
+    await banco.query(`INSERT INTO presenca (partida_id, jogador_id, confirmado_em) SELECT $1, id, now() FROM jogador LIMIT 1`, [ids[0]]).catch(() => undefined);
+
+    const sim = await refazerAmistososDoDia(banco, dia, new Date(`${dia}T12:00:00Z`), { gravar: false });
+    expect(sim.recusa).toBeUndefined();
+    expect(sim.depois).toHaveLength(4);
+    expect((await jogos(t)).filter((j) => j.amistoso).map((j) => j.id)).toEqual(ids);
+
+    const feito = await refazerAmistososDoDia(banco, dia, new Date(`${dia}T12:00:00Z`), { gravar: true });
+    expect(feito.depois).toHaveLength(4);
+    const novos = (await jogos(t)).filter((j) => j.amistoso);
+    expect(novos.map((j) => j.hora)).toEqual([15, 15, 16, 16]);
+    expect(novos.some((j) => ids.includes(j.id))).toBe(false);
+
+    const tarde = await refazerAmistososDoDia(banco, dia, new Date(`${dia}T17:40:00Z`), { gravar: true });
+    expect(tarde.recusa).toContain('Corte');
   });
 });

@@ -23,6 +23,7 @@
  *   TIME=jacare USUARIO=jacareacc pnpm liga perfil-do-time [--gravar]  Perfil do Time oficial (ADR-0100); sem USUARIO, tira
  *   USUARIO=jacareacc pnpm liga testar-colaborador  cria (sem publicar) um Reels com colaborador, para conferir a permissão (ADR-0100)
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
+ *   pnpm liga refazer-amistosos [--dia AAAA-MM-DD] [--gravar]  refaz os Amistosos do dia com o rodízio (ADR-0137)
  *   pnpm liga stories-do-dia [--dia AAAA-MM-DD] [--video] --previa pasta   artes de Stories: jogos do dia e Vagas (ADR-0126)
  *   pnpm liga mudar-inicio --inicio 2026-11-08      antecipa/adia a Temporada (antes do 1º jogo)
  *   pnpm liga inscricoes-de-teste [--quantidade 40]  "comentários" ENTRO de seguidores fictícios
@@ -36,6 +37,7 @@
  * Os vídeos vão para ~/varzeao-videos (mude com --pasta). Chaves de voz vêm do .env da raiz.
  */
 import { corrigirOvrForaDePosicao, trocasDepoisDeJogoFora } from '../src/foraDePosicao.js';
+import { refazerAmistososDoDia } from '../src/amistosos.js';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -659,6 +661,24 @@ async function main(): Promise<void> {
           await b.query(`DELETE FROM jogador WHERE id = $1`, [j.id]);
         });
         console.log(`Removido: @${j.username} (${j.posicao} do ${j.time_id}).`);
+        break;
+      }
+
+      case 'refazer-amistosos': {
+        // Amistosos (ADR-0137): apaga os do dia (todos ainda antes do Corte) e cria de novo com o rodízio.
+        const agora = new Date();
+        const dia = typeof args.dia === 'string' && args.dia ? args.dia : new Date(agora.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+        const r = await refazerAmistososDoDia(banco, dia, agora, { gravar: !!args.gravar });
+        const linha = (a: { hora: number; mandante: TimeId; visitante: TimeId }) => `  ${a.hora}h ${nomeCurto(a.mandante)} × ${nomeCurto(a.visitante)}`;
+        console.log(`Amistosos de ${dia} antes:`);
+        r.antes.forEach((a) => console.log(linha(a)));
+        if (r.recusa) {
+          console.log(r.recusa);
+          process.exitCode = 1;
+          break;
+        }
+        console.log(`Depois${args.gravar ? '' : ' (SIMULAÇÃO: nada foi gravado)'}:`);
+        r.depois.forEach((a) => console.log(linha(a)));
         break;
       }
 
