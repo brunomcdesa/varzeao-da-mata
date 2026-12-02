@@ -233,11 +233,11 @@ Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Tempora
 _Avoid_: superfinal, desafio dos campeões
 
 **Briga pelo Mata-mata**:
-Na última Rodada da Fase de Liga, a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.
+Na **Reta final** (as 3 últimas Rodadas da Fase de Liga, ADR-0141), a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.
 _Avoid_: classificado matematicamente, G4
 
 **Briga contra o Rebaixamento**:
-Na última Rodada, a situação de quem pode cair, com a mesma conta da Briga pelo Mata-mata: **Salvo**, **Rebaixado** ou ameaçado. A plaquinha do Time fala dela quando ele já está fora do Mata-mata e ainda não está Salvo; o jogo em que só ela está em jogo "vale a permanência". ADR-0115.
+Na Reta final, a situação de quem pode cair, com a mesma conta da Briga pelo Mata-mata: **Salvo**, **Rebaixado** ou ameaçado. A plaquinha do Time fala dela quando ele já está fora do Mata-mata e ainda não está Salvo; o jogo em que só ela está em jogo "vale a permanência". ADR-0115.
 _Avoid_: briga contra a degola, Z4
 
 **Chances**:
