@@ -6,10 +6,10 @@
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
+import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
-import { simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
+import { chanceDeVitoria, simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
@@ -48,6 +48,8 @@ export interface DadosDoVideo {
   mataMata?: MataMataDaPartida | null;
   /** Última Rodada da Fase de Liga (ADR-0053): quem já está Garantido e o que vale a Partida. */
   briga?: BrigaPeloMataMata | null;
+  /** Chance de vitória (ADR-0142): barra na abertura e fala do Narrador. */
+  chance?: ChanceDaPartida | null;
   /** Grupo da Partida na Fase de Liga com Grupos (T2), mostrado na capa do Reels (ADR-0106). */
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo "Amistoso" e abertura "sem valer pontos"; o cartão fica nele. */
@@ -129,10 +131,9 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           formacao: await formacoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id),
         }
       : undefined;
-    const resultado = simularPartida({
+    const entrada = {
       mandante: escalada.escalacoes.mandante,
       visitante: escalada.escalacoes.visitante,
-      seed,
       // Amistoso (ADR-0129): empate fica empatado, como na Fase de Liga.
       fase: p.amistoso ? 'LIGA' : p.fase,
       ...(p.vantagem_do_empate ? { vantagemDoEmpate: p.vantagem_do_empate } : {}),
@@ -142,7 +143,10 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       ...(t2 && temRegrasT3(p.temporada)
         ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), ...(p.amistoso ? { amistoso: true } : {}) } }
         : {}),
-    });
+    };
+    const resultado = simularPartida({ ...entrada, seed });
+    // Chance de vitória (ADR-0142): a mesma entrada com outras sementes, nunca a de verdade.
+    const chance = chanceDeVitoria(entrada);
 
     for (const d of resultado.desempenhos) {
       const time = resultado.times[d.slot.lado];
@@ -164,7 +168,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
     }
     await b.query(
       `UPDATE partida SET status = 'SIMULADA', seed = $2, versao_sim = $3, gols_mandante = $4, gols_visitante = $5,
-              penaltis = $6, lances = $7, resultado = $8 WHERE id = $1`,
+              penaltis = $6, lances = $7, resultado = $8, chance_de_vitoria = $9 WHERE id = $1`,
       [
         partidaId,
         seed,
@@ -174,6 +178,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
         resultado.penaltis ? JSON.stringify(resultado.penaltis) : null,
         JSON.stringify(resultado.lances),
         JSON.stringify(resultado),
+        JSON.stringify(chance),
       ],
     );
     // Moedas (ADR-0087): gols, assistências, Palpites e Conquistas, visíveis no fim do Ao Vivo.
@@ -248,6 +253,9 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   // Amistoso (ADR-0129): selo na tela e abertura "sem valer pontos".
   if (p.amistoso) dados.amistoso = true;
   if (briga) dados.briga = briga;
+  // Chance de vitória (ADR-0142): guardada pela simulação.
+  const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;
+  if (chance) dados.chance = chance;
   // Capa do Reels (ADR-0106): o Grupo só existe na Fase de Liga com Grupos.
   if (p.fase === 'LIGA') {
     const grupo = grupoDoTime(await gruposDaTemporada(banco, p.temporada_id), p.mandante_id);

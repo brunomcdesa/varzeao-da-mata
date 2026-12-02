@@ -5,3 +5,4 @@ export { ACOES, ACOES_T2, RITMO, evoluir, valorDaAcao, fatorDeGanho, fatorDePerd
 export { criarRng, type Rng } from './rng.js';
 export { VERSAO_SIM, VERSAO_SIM_T3, PARAMETROS, PARAMETROS_T2, PARAMETROS_T3 } from './parametros.js';
 export type * from './tipos.js';
+export { chanceDeVitoria, arredondar as arredondarChance, SIMULACOES_DA_CHANCE, type ChanceDeVitoria } from './chanceDeVitoria.js';

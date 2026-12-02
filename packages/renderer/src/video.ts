@@ -4,7 +4,7 @@
  */
 import { ocupanteDoDesempenho } from './substituicao.js';
 import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida } from '@liga/shared';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
@@ -26,6 +26,8 @@ export interface OpcoesVideo extends OpcoesDesenho {
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo na capa e na abertura. */
   amistoso?: boolean;
+  /** Chance de vitória (ADR-0142): barra na abertura e na capa. */
+  chance?: ChanceDaPartida | null;
 }
 
 /** Tudo que a página do vídeo precisa para gravar uma Partida (montado pelo worker a partir do banco). */
@@ -67,6 +69,8 @@ export interface PartidaParaVideo {
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo e abertura "sem valer pontos". */
   amistoso?: boolean;
+  /** Chance de vitória (ADR-0142), calculada na simulação. */
+  chance?: ChanceDaPartida | null;
 }
 
 export function desenharQuadroVideo(ctx: CanvasRenderingContext2D, roteiro: Roteiro, tVideo: number, o: OpcoesVideo): QuadroRoteiro {
@@ -397,8 +401,14 @@ function desenharConfronto(pin: Pincel, r: ResultadoPartida, o: OpcoesVideo, e: 
     });
   }
 
+  // Chance de vitória (ADR-0142): barra fina embaixo dos nomes (ou das plaquinhas da Briga).
+  const yChance = b ? fimDosEscudos + 48 : fimDosEscudos + 34;
+  if (o.chance && e.selos > 0) {
+    ctx.globalAlpha = base * e.selos;
+    desenharBarraDaChance(pin, o.chance, r.times, cx, yChance, texto);
+  }
   const selos = selosDaCapa(r, o);
-  const ySelos = b ? 352 : 322;
+  const ySelos = (b ? 352 : 322) + (o.chance ? (b ? 18 : 28) : 0);
   if (selos.length && e.selos > 0) {
     const tam = 15;
     ctx.font = `400 ${tam * pin.px}px ${display}`;
@@ -431,6 +441,32 @@ function desenharConfronto(pin: Pincel, r: ResultadoPartida, o: OpcoesVideo, e: 
   pin.texto(`Narração: ${narradorDa(r.seed).nome}`, cx, 438, 10, texto, COR.placa, { peso: 600 });
   if (r.juiz) pin.texto(`Juiz: ${NOME_DO_PERFIL_DO_JUIZ[r.juiz]}`, cx, 452, 10, texto, r.juiz === 'RIGOROSO' ? '#FF6B5B' : r.juiz === 'DEIXA_JOGAR' ? '#3DDC64' : COR.placa, { peso: 600 });
   ctx.globalAlpha = base;
+}
+
+/** Barra Mandante / Empate / Visitante (ADR-0142), com as cores dos Times e "chance de vitória" em cima. */
+function desenharBarraDaChance(pin: Pincel, c: ChanceDaPartida, times: Record<Lado, TimeId>, cx: number, y: number, texto: string): void {
+  const largura = 232;
+  const altura = 13;
+  pin.texto('CHANCE DE VITÓRIA', cx, y - 1, 7, texto, COR.placa, { peso: 700 });
+  const partes = [
+    { p: c.mandante, cor: IDENTIDADE[times.mandante].primaria },
+    { p: c.empate, cor: '#B9AE98', rotulo: 'empate' },
+    { p: c.visitante, cor: IDENTIDADE[times.visitante].primaria },
+  ].filter((x) => x.p > 0) as { p: number; cor: string; rotulo?: string }[];
+  // Cada pedaço tem um mínimo para o número caber; o resto é dividido pela porcentagem.
+  const minimo = 30;
+  const livre = largura - minimo * partes.length - (partes.length - 1);
+  let x = cx - largura / 2;
+  const topo = y + 5;
+  pin.r(x - 1, topo - 1, largura + 2, altura + 2, COR.contorno);
+  for (const parte of partes) {
+    const w = Math.round(minimo + (livre * parte.p) / 100);
+    pin.r(x, topo, w, altura, parte.cor);
+    pin.r(x, topo + altura - 2, w, 2, 'rgba(0,0,0,0.25)');
+    const txt = parte.rotulo && w >= 52 ? `${parte.p}% ${parte.rotulo}` : `${parte.p}%`;
+    pin.texto(txt, x + w / 2, topo + altura / 2 + 0.5, 9, texto, '#FFFFFF', { peso: 700, contorno: COR.contorno });
+    x += w + 1;
+  }
 }
 
 /** "Rodada 5, jogo das 17h" vira "Rodada 5 · 17h" na capa; o Mata-mata fica como está. */

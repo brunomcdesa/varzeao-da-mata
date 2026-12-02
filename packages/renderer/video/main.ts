@@ -165,6 +165,7 @@ async function preparar(dados: PartidaParaVideo, quadrosPorSegundo = 30): Promis
     ...(dados.briga ? { briga: dados.briga } : {}),
     ...(dados.grupo ? { grupo: dados.grupo } : {}),
     ...(dados.amistoso ? { amistoso: true } : {}),
+    ...(dados.chance ? { chance: dados.chance } : {}),
   };
   return { duracao: roteiro.duracao, totalQuadros: roteiro.totalQuadros(fps) };
 }

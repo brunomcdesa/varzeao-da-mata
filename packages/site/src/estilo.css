@@ -744,6 +744,9 @@ main:focus {
   font-size: 0.8125rem;
   color: var(--tinta-fraca);
 }
+.partida-linha .chance {
+  grid-column: 1 / -1;
+}
 .partida-linha .extra:empty {
   display: none;
 }
@@ -5370,4 +5373,61 @@ body.com-folha .abas-app {
   border: 2px solid #20140b;
   color: #20140b;
   font: 400 0.85rem/1 var(--display);
+}
+
+/* Chance de vitória (ADR-0142): Mandante / Empate / Visitante, nas cores dos Times. */
+.chance {
+  display: grid;
+  gap: 4px;
+  margin: 12px auto 0;
+  max-width: 420px;
+  width: 100%;
+}
+.chance.compacta {
+  margin: 6px 0 0;
+  max-width: none;
+}
+.chance-titulo {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tinta-fraca);
+  text-align: center;
+}
+.chance-barra {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+  clip-path: var(--canto);
+  overflow: hidden;
+}
+.chance.compacta .chance-barra {
+  height: 16px;
+}
+.chance-barra > span {
+  flex: 1 1 0;
+  min-width: 2.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--cor);
+  color: #fff;
+  font-size: 0.75rem;
+  text-shadow: 1px 1px 0 rgb(0 0 0 / 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.chance.compacta .chance-barra > span {
+  font-size: 0.6875rem;
+  min-width: 1.9rem;
+}
+.chance-barra small {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+.tabua .chance-titulo {
+  color: var(--placa);
 }
