@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONQUISTA_POR_CODIGO, MOEDAS, MOEDAS_DO_NIVEL, TIMES_FUNDADORES, TIMES_NOVOS, duracaoAoVivoMs, pontosDoPalpite, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
@@ -14,6 +14,7 @@ beforeEach(async () => {
   banco = await bancoDeTeste();
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await banco.fechar();
 });
 
@@ -74,6 +75,8 @@ describe('Palpite (ADR-0089)', () => {
 
 describe('Moedas: Salário, prêmios, bônus e Conquistas (ADRs 0087 e 0090)', () => {
   it('bônus de largada para quem jogou a T2; na T3, gols, Salário e Conquistas, só visíveis no fim do Ao Vivo', async () => {
+    // O bônus fica visível na hora em que a T3 é criada: o relógio fica antes da 1ª Partida.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T12:00:00Z') });
     const t2 = await criarTemporada(banco, { numero: 2, primeiraRodada: '2026-11-18', seed: 8, series });
     const veterano = await inscrever('ONC', 'ATA', 'veterano');
     await rodarPartida(banco, (await partidaDe(t2, 'ONC')).id, { seed: 3 });

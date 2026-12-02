@@ -2,6 +2,7 @@
  * A Liga rodando no seu computador, sem Instagram e sem servidor.
  *
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
+ *   USUARIO=fulano pnpm liga consultar-jogador     só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
  *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
@@ -88,6 +89,7 @@ import {
 } from '../src/index.js';
 import { registrarApoio, type NivelDeApoio } from '../src/apoiador.js';
 import { trocarDeConta } from '../src/trocaDeConta.js';
+import { consultarJogador } from '../src/consultaJogador.js';
 import { bancoLocal } from './banco-local.js';
 
 const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -628,6 +630,11 @@ async function main(): Promise<void> {
         const trocas = await trocasDepoisDeJogoFora(banco);
         for (const t of trocas) console.log(`Verificar: @${t.username} trocou de ${t.de} para ${t.para} com OVR ${t.ovrNaTroca} (o certo era ${t.ovrCerto}).`);
         console.log(`${trocas.length} troca(s) de posição para verificar.`);
+        break;
+      }
+
+      case 'consultar-jogador': {
+        for (const l of await consultarJogador(banco, process.env.USUARIO ?? '', new Date())) console.log(l);
         break;
       }
 
