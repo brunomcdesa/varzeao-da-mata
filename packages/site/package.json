@@ -12,7 +12,8 @@
   "dependencies": {
     "@liga/renderer": "workspace:*",
     "@liga/shared": "workspace:*",
-    "@liga/sim": "workspace:*"
+    "@liga/sim": "workspace:*",
+    "qrcode-generator": "1.4.4"
   },
   "devDependencies": {
     "@fontsource/jersey-10": "5.3.0",

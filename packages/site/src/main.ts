@@ -8,6 +8,7 @@ import { paginaPartida } from './paginas/partida.js';
 import { paginaCarreira } from './paginas/carreira.js';
 import { paginaTemporada } from './paginas/temporada.js';
 import { paginaAvisos } from './paginas/avisos.js';
+import { paginaApoie } from './paginas/apoie.js';
 import { paginaLoja } from './paginas/loja.js';
 import { paginaMeuTime } from './paginas/meuTime.js';
 import { mostrarCarteiraDoTopo } from './carteiraDoTopo.js';
@@ -35,6 +36,7 @@ const ROTAS: { padrao: RegExp; pagina: Pagina; secao: string; titulo: string }[]
   { padrao: /^\/partida\/(\d+)$/, pagina: paginaPartida, secao: 'jogos', titulo: 'Partida' },
   { padrao: /^\/historia$/, pagina: paginaHistoria, secao: 'historia', titulo: 'História' },
   { padrao: /^\/avisos$/, pagina: paginaAvisos, secao: 'avisos', titulo: 'Avisos de jogo' },
+  { padrao: /^\/apoie$/, pagina: paginaApoie, secao: 'apoie', titulo: 'Apoie a Liga' },
   { padrao: /^\/loja$/, pagina: paginaLoja, secao: 'loja', titulo: 'Loja' },
   { padrao: /^\/meu-time$/, pagina: paginaMeuTime, secao: 'jogadores', titulo: 'Meu Time' },
   { padrao: /^\/vincular(?:\/([A-Za-z0-9_-]+))?$/, pagina: paginaVincular, secao: 'jogadores', titulo: 'Vincular' },

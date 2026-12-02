@@ -5,7 +5,7 @@
  */
 import type { Banco } from './banco.js';
 
-export type TipoDeAvisoPessoal = 'PEDIDO' | 'CONVITE' | 'TROCA' | 'TRANSFERENCIA' | 'CHAMADA' | 'CAPITAO' | 'TECNICO';
+export type TipoDeAvisoPessoal = 'PEDIDO' | 'CONVITE' | 'TROCA' | 'TRANSFERENCIA' | 'CHAMADA' | 'CAPITAO' | 'TECNICO' | 'APOIO';
 
 export interface AvisoPessoal {
   tipo: TipoDeAvisoPessoal;

@@ -59,6 +59,10 @@ function dubles() {
       chamadas.push(['recusar', id]);
       return id === 7;
     },
+    decidirApoio: async (id, aprovar) => {
+      chamadas.push(['apoio', id, aprovar]);
+      return id === 3;
+    },
   };
   return { acoes: () => acoes, chamadas };
 }
@@ -163,5 +167,17 @@ describe('rotas do Painel do Dono (ADR-0121)', () => {
     const options = await responder(pedido('/admin/tecnico/aprovar', null, { method: 'OPTIONS' }), e, new Date(AGORA), f);
     expect(options.status).toBe(404);
     expect(options.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('Apoio avulso (ADR-0140): aprova ou recusa o aviso; decidido ou inválido não passa', async () => {
+    const { acoes, chamadas } = dubles();
+    const jwt = await valido();
+    const ok = await rotaDoAdmin(post('/admin/apoio/decidir', jwt, { id: 3, aprovar: true }), env, acoes, f, AGORA);
+    expect(ok!.status).toBe(200);
+    expect(((await ok!.json()) as { mensagem: string }).mensagem).toContain('aprovado');
+    expect((await rotaDoAdmin(post('/admin/apoio/decidir', jwt, { id: 4, aprovar: false }), env, acoes, f, AGORA))!.status).toBe(409);
+    expect((await rotaDoAdmin(post('/admin/apoio/decidir', jwt, { id: 3 }), env, acoes, f, AGORA))!.status).toBe(400);
+    expect((await rotaDoAdmin(post('/admin/apoio/decidir', 'x.y.z', { id: 3, aprovar: true }), env, acoes, f, AGORA))!.status).toBe(404);
+    expect(chamadas).toEqual([['apoio', 3, true], ['apoio', 4, false]]);
   });
 });

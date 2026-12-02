@@ -79,7 +79,7 @@ function carregarTurnstile(): Promise<void> {
 }
 
 /** Desafio anti-robô; resolve com o token (ou vazio, se o Turnstile não está configurado). */
-async function desafio(caixa: HTMLElement): Promise<string> {
+export async function desafio(caixa: HTMLElement): Promise<string> {
   if (!TURNSTILE) return '';
   await carregarTurnstile();
   return new Promise((ok, erro) => {

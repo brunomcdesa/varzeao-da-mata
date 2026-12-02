@@ -588,8 +588,12 @@ _Avoid_: golaço, pintura
 Quem apoia a Liga todo mês pelo Apoia-se, a partir da T3: R$ 5 dá o Selo de Apoiador e o nome nos créditos do Resumo da Temporada; R$ 15 dá também o Item de Apoiador. Só ganha coisas visuais: dinheiro real nunca compra OVR, Habilidade, Escalação, Transferência nem Moedas. O dono liga o apoio ao Jogador pelo workflow apoiador, com o @ (ADR-0108).
 _Avoid_: assinante, doador, sócio-torcedor, membro
 
+**Apoio avulso**:
+Um Pix único, de qualquer valor, feito pela página Apoie, a partir da T3. Dá o Selo de Apoiador já como histórico ("Apoiou na T3") e o @ nos créditos do Resumo da Temporada, mas não o Item de Apoiador. Só vale depois que o dono confere no extrato e aprova; sem conferência, o aviso expira em 7 dias (ADR-0140).
+_Avoid_: doação, Pix da Mata, gorjeta
+
 **Selo de Apoiador**:
-O selo da página de Carreira de quem é ou foi Apoiador. Com o apoio ativo diz "Apoiador"; quando o apoio acaba, vira "Apoiou na T3" (com as Temporadas em que apoiou) e fica para sempre (ADR-0108).
+O selo da página de Carreira de quem é ou foi Apoiador ou fez um Apoio avulso. Com o apoio mensal ativo diz "Apoiador"; quando o apoio acaba, e para o Apoio avulso, diz "Apoiou na T3" (com as Temporadas em que apoiou) e fica para sempre (ADR-0108, ADR-0140).
 _Avoid_: selo VIP, selo pago
 
 **Item de Apoiador**:

@@ -33,6 +33,9 @@ async function temporadaMaisRecente(b: Banco): Promise<number> {
   return Math.max(n, PRIMEIRA_TEMPORADA_DO_APOIO);
 }
 
+/** A Temporada em que um apoio feito agora conta (também a do Apoio avulso, ADR-0140). */
+export const temporadaDoApoio = (b: Banco) => temporadaMaisRecente(b);
+
 interface PeriodoAberto {
   id: string;
   nivel: NivelDeApoio;
@@ -97,8 +100,16 @@ interface LinhaDeApoio {
   temporada_inicio: number;
   temporada_fim: number | null;
 }
+/**
+ * Os períodos de apoio mensal e, como períodos já fechados de uma Temporada só, os Apoios
+ * avulsos aprovados (ADR-0140): dão o Selo como histórico e os créditos, nunca o Item.
+ */
 async function periodos(b: Banco): Promise<LinhaDeApoio[]> {
-  return (await b.query<LinhaDeApoio>(`SELECT username, nivel, temporada_inicio, temporada_fim FROM apoio ORDER BY inicio, id`)).rows;
+  const mensais = (await b.query<LinhaDeApoio>(`SELECT username, nivel, temporada_inicio, temporada_fim FROM apoio ORDER BY inicio, id`)).rows;
+  const avulsos = (
+    await b.query<{ username: string; temporada: number }>(`SELECT username, temporada FROM apoio_avulso WHERE situacao = 'APROVADO' ORDER BY decidido_em, id`)
+  ).rows.map((a) => ({ username: a.username, nivel: 0, temporada_inicio: a.temporada, temporada_fim: a.temporada }));
+  return [...mensais, ...avulsos];
 }
 
 /** Monta o Selo de cada @ a partir dos períodos (puro, para testar sem banco). */
