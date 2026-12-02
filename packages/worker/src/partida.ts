@@ -6,7 +6,7 @@
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
+import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
@@ -190,10 +190,12 @@ async function mataMataDe(banco: Banco, p: LinhaPartida): Promise<MataMataDaPart
 }
 
 /** "Rodada 3, jogo das 14h" (ou "Semifinal…" no Mata-mata). `ultima`: última Rodada da Liga da Série. */
-export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima = false, copa: EtapaDaCopa | 'SUPERCOPA' | null = null): string {
+export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | null = null): string {
   const hora = (apito.getUTCHours() + FUSO_BRASILIA + 24) % 24;
   const nome = nomeDaEtapa(fase, rodada, copa);
-  if (fase === 'LIGA' && ultima) return `Última Rodada, jogo das ${hora}h`;
+  if (fase === 'LIGA' && ultima === true) return `Última Rodada, jogo das ${hora}h`;
+  // Reta final (ADR-0141): "Rodada 5 de 7, jogo das 14h".
+  if (fase === 'LIGA' && typeof ultima === 'number') return `Rodada ${rodada} de ${ultima}, jogo das ${hora}h`;
   return fase === 'LIGA' ? `${nome}, jogo das ${hora}h` : nome;
 }
 
@@ -237,7 +239,7 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
     numeros: { mandante: [...escalada.numeros.mandante, ...(escalada.banco?.mandante.map((x) => x.numero) ?? [])], visitante: [...escalada.numeros.visitante, ...(escalada.banco?.visitante.map((x) => x.numero) ?? [])] },
     // Itens da Loja (ADR-0101): os equipados no Corte, do jeito que a Escalação guardou.
     itens: { mandante: [...escalada.itens.mandante, ...(escalada.banco?.mandante.map((x) => x.itens ?? null) ?? [])], visitante: [...escalada.itens.visitante, ...(escalada.banco?.visitante.map((x) => x.itens ?? null) ?? [])] },
-    subtitulo: p.amistoso ? subtituloDoAmistoso(new Date(p.apito_inicial)) : subtituloDaPartida(p.rodada, p.fase, new Date(p.apito_inicial), briga !== null, p.copa_etapa),
+    subtitulo: p.amistoso ? subtituloDoAmistoso(new Date(p.apito_inicial)) : subtituloDaPartida(p.rodada, p.fase, new Date(p.apito_inicial), briga === null ? false : ehUltimaRodada(briga) || (briga.ultimaRodada ?? true), p.copa_etapa),
     aparencias: await aparenciasEscolhidas(banco),
     estrelas: await estrelasNoBanco(banco),
   };

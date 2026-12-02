@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -679,6 +679,11 @@ const serieDa = (b: BrigaPeloMataMata) => (b.serie ? ` da Série ${b.serie}` : '
  * nenhum dos dois briga pelo Mata-mata e alguém ainda pode cair (ADR-0115).
  */
 export function aberturaDaBriga(b: BrigaPeloMataMata, times?: Times): string {
+  // Reta final (ADR-0141): a tela mostra "Rodada 5 de 7" e o selo "Reta final".
+  if (!ehUltimaRodada(b)) {
+    const briga = times && valeAPermanencia(b, times) ? 'a briga pra não cair' : `a briga pelo Mata-mata${serieDa(b)}`;
+    return `Rodada ${b.rodada} de ${b.ultimaRodada}, reta final da Fase de Liga, e ${briga} esquenta!`;
+  }
   if (times && valeAPermanencia(b, times)) return 'Última Rodada da Fase de Liga, valendo a permanência na Série A!';
   return `Última Rodada da Fase de Liga, valendo vaga no Mata-mata${serieDa(b)}!`;
 }
@@ -748,14 +753,16 @@ export function falasDaNecessidade(b: BrigaPeloMataMata, times: Times): string[]
 export function seAcabarAssim(b: BrigaPeloMataMata, times: Times, placar: Placar, antes?: Placar): string {
   const agora = situacoes(b, times, placar);
   const eraAssim = antes ? situacoes(b, times, antes) : null;
+  const ultima = ehUltimaRodada(b);
   const lados = [...new Set([...emAberto(b, times), ...contraAQueda(b, times)])];
   const partes = porOrdem(lados.filter((l) => !eraAssim || eraAssim.get(times[l]) !== agora.get(times[l])), times, agora).map((l) => {
     const t = times[l];
     const s = agora.get(t);
     const quem = `${artigoDe(t)} ${FALA_DO_TIME[t].curto}`;
-    if (s === 'Q:GARANTIDO') return `${quem} se salva`;
-    if (s === 'Q:ELIMINADO') return `${quem} cai pra Série B`;
+    if (s === 'Q:GARANTIDO') return ultima ? `${quem} se salva` : `${quem} já garante a permanência`;
+    if (s === 'Q:ELIMINADO') return ultima ? `${quem} cai pra Série B` : `${quem} já cai pra Série B`;
     if (s === 'Q:DEPENDE') return `${quem} ainda corre risco de cair`;
+    if (!ultima) return s === 'GARANTIDO' ? `${quem} já garante vaga no Mata-mata` : s === 'ELIMINADO' ? `${quem} fica sem chance de Mata-mata` : `${quem} segue na briga`;
     return s === 'GARANTIDO' ? `${quem} está no Mata-mata` : s === 'ELIMINADO' ? `${quem} está fora` : `${quem} ainda depende ${deQuemDepende(b)}`;
   });
   return partes.length ? `Se terminar assim, ${partes.join(', e ')}!` : '';
@@ -786,6 +793,13 @@ export function desfechoDaBriga(b: BrigaPeloMataMata, times: Times, placar: Plac
   return porOrdem(lados, times, fim).map((l) => {
     const t = times[l];
     const s = fim.get(t);
+    // Reta final (ADR-0141): antes da última Rodada, o que ficou certo com antecedência.
+    if (!ehUltimaRodada(b)) {
+      if (s === 'Q:GARANTIDO') return `${oTime(t)} garantiu a permanência na Série A com antecedência!`;
+      if (s === 'Q:ELIMINADO') return `${oTime(t)} não tem mais como escapar e vai cair pra Série B.`;
+      if (s === 'Q:DEPENDE') return `${oTime(t)} ainda corre risco de cair.`;
+      return s === 'GARANTIDO' ? `${oTime(t)} garantiu vaga no Mata-mata com antecedência!` : s === 'ELIMINADO' ? `${oTime(t)} não tem mais chance de Mata-mata.` : `${oTime(t)} segue na briga pelo Mata-mata${serieDa(b)}.`;
+    }
     // Rebaixamento (ADR-0115).
     if (s === 'Q:GARANTIDO') return `${oTime(t)} se salvou e fica na Série A!`;
     if (s === 'Q:ELIMINADO') return `${oTime(t)} está ${concordar([t], 'rebaixad')} pra Série B.`;

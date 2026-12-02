@@ -4,7 +4,7 @@
  */
 import { ocupanteDoDesempenho } from './substituicao.js';
 import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId } from '@liga/shared';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
@@ -447,6 +447,8 @@ export function selosDaCapa(r: ResultadoPartida, o: Pick<OpcoesVideo, 'mataMata'
   if (r.classico) selos.push('Clássico');
   const mm = o.mataMata;
   if (mm) selos.push(mm.etapa === 'FINAL' ? 'Vale o título' : mm.copa ? 'Mata-mata' : 'Vale a Final');
+  // Reta final (ADR-0141): antes da última Rodada, o selo não diz que a Partida decide sozinha.
+  else if (o.briga && !ehUltimaRodada(o.briga)) selos.push('Reta final');
   else if (o.briga) selos.push(valeAPermanencia(o.briga, r.times) ? 'Vale a permanência' : 'Vale a Semifinal');
   return selos;
 }
@@ -468,7 +470,8 @@ function desfechoDaBrigaNaTela(b: BrigaPeloMataMata, r: ResultadoPartida): strin
   const fim = situacoesNaBriga(b, r.times, r.gols);
   const quedaAntes = situacoesNoRebaixamento(b, r.times, null);
   const quedaFim = situacoesNoRebaixamento(b, r.times, r.gols);
-  const dep = b.depois.length === 1 ? `depende das ${b.depois[0]!.hora}h` : 'depende dos outros jogos';
+  // Reta final (ADR-0141): antes da última Rodada, quem não decidiu "segue na briga".
+  const dep = !ehUltimaRodada(b) ? 'segue na briga' : b.depois.length === 1 ? `depende das ${b.depois[0]!.hora}h` : 'depende dos outros jogos';
   return (['mandante', 'visitante'] as const).flatMap((l) => {
     const id = r.times[l];
     const t = FALA_DO_TIME[id].curto;

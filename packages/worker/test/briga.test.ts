@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { brigaDaPartida, brigaDoTime, etapaDa, necessidadeNaBriga, necessidadeNoRebaixamento, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type PartidaParaBriga, type TimeId } from '@liga/shared';
 import { aberturaDaBriga, desfechoDaBriga, falaDosGarantidos, falasDaNecessidade, seAcabarAssim } from '../../renderer/src/narracao.js';
 import { faixaDaBriga, plaquinhasDaBriga } from '../../renderer/src/desenho.js';
+import { selosDaCapa } from '../../renderer/src/video.js';
+import { subtituloDaPartida } from '../src/partida.js';
 
 const linha = (time: TimeId, pontos: number, vitorias: number, saldo = 0) => ({ time, pontos, vitorias, saldo, golsPro: 10 + saldo });
 /** Antes do jogo das 14h da última Rodada: Arara e Capivara já garantidas, Sagui e Tucano fora. */
@@ -85,10 +87,11 @@ describe('Briga pelo Mata-mata (ADR-0053)', () => {
     const daB = [p(1, 13, 'QUA', 'GAM', 11, [1, 0]), p(2, 14, 'JAB', 'TEI', 11, null), p(3, 14, 'ARI', 'ANT', 12, null)];
     const timesDaB: TimeId[] = ['QUA', 'GAM', 'JAB', 'TEI', 'ARI', 'ANT', 'SER', 'BUG'];
     expect(brigaDaPartida(daB[1]!, daB, timesDaB, 'B')).not.toBeNull();
-    expect(brigaDaPartida(daB[0]!, daB, timesDaB, 'B')).toBeNull();
+    // A 13 é a penúltima da B: com a reta final (ADR-0141), também tem Briga.
+    expect(brigaDaPartida(daB[0]!, daB, timesDaB, 'B')).toMatchObject({ rodada: 13, ultimaRodada: 14 });
     const daA = [p(4, 14, 'CAP', 'ONC', 15, [0, 0]), p(5, 15, 'TAT', 'TAM', 15, null)];
     const timesDaA: TimeId[] = ['CAP', 'ONC', 'TAT', 'TAM', 'PRE', 'SAG', 'TUC', 'ARA', 'JAC', 'SUC', 'LOB', 'LEA', 'BOT', 'TAR', 'COR', 'BES'];
-    expect(brigaDaPartida(daA[0]!, daA, timesDaA, 'A')).toBeNull();
+    expect(brigaDaPartida(daA[0]!, daA, timesDaA, 'A')).toMatchObject({ rodada: 14, ultimaRodada: 15 });
     expect(brigaDaPartida(daA[1]!, daA, timesDaA, 'A')).not.toBeNull();
   });
 
@@ -180,5 +183,93 @@ describe('Briga contra o Rebaixamento (ADR-0115)', () => {
     // Com o 0 × 0 os dois já caíam: depois do gol, só o Tamanduá mudou.
     expect(seAcabarAssim(doBarro, contraAQueda, { mandante: 1, visitante: 0 }, { mandante: 0, visitante: 0 })).toBe('Se terminar assim, o Tamanduá ainda corre risco de cair!');
     expect(desfechoDaBriga(doBarro, contraAQueda, { mandante: 1, visitante: 1 })).toEqual(['O Tamanduá está rebaixado pra Série B.', 'A Sucuri está rebaixada pra Série B.']);
+  });
+});
+
+describe('Reta final: a Briga nas 3 últimas Rodadas (ADR-0141)', () => {
+  const T: TimeId[] = ['CAP', 'ONC', 'TAT', 'TAM', 'PRE', 'SAG', 'TUC', 'ARA'];
+  /** Turno único de 8 (método do círculo), 4 jogos por Rodada às 11h, 12h, 13h e 14h. */
+  const turno = (dia0: number, jogadasAte: number): PartidaParaBriga[] => {
+    const roda = [...T];
+    const ps: PartidaParaBriga[] = [];
+    for (let r = 1; r <= 7; r++) {
+      for (let k = 0; k < 4; k++) {
+        const hora = 11 + k;
+        ps.push({
+          id: r * 10 + k, fase: 'LIGA', rodada: r, mandante: roda[k]!, visitante: roda[7 - k]!, hora,
+          apito: dia0 + r * 86_400_000 + (hora + 3) * 3_600_000,
+          gols: r <= jogadasAte ? { mandante: (r + k) % 3, visitante: k % 2 } : null,
+        });
+      }
+      roda.splice(1, 0, roda.pop()!);
+    }
+    return ps;
+  };
+  const dez = Date.UTC(2026, 11, 3);
+
+  it('vale da Rodada 5 em diante, com "Rodada 5 de 7"; antes disso, não', () => {
+    const ps = turno(dez, 4);
+    const r5 = ps.find((p) => p.rodada === 5)!;
+    const b = brigaDaPartida(r5, ps, T, null)!;
+    expect(b).toMatchObject({ rodada: 5, ultimaRodada: 7 });
+    expect(b.depois).toHaveLength(11);
+    expect(brigaDaPartida(ps.find((p) => p.rodada === 4)!, ps, T, null)).toBeNull();
+    expect(faixaDaBriga(b, { mandante: r5.mandante, visitante: r5.visitante })).toMatch(/^Rodada 5 de 7 · /);
+    expect(subtituloDaPartida(5, 'LIGA', new Date(r5.apito), 7)).toBe('Rodada 5 de 7, jogo das 11h');
+    expect(selosDaCapa({ classico: false, times: { mandante: r5.mandante, visitante: r5.visitante } } as never, { briga: b })).toEqual(['Reta final']);
+    expect(aberturaDaBriga(b)).toBe('Rodada 5 de 7, reta final da Fase de Liga, e a briga pelo Mata-mata esquenta!');
+  });
+
+  it('antes da última Rodada, só para Partidas novas (Replay antigo não muda); a última segue valendo', () => {
+    const ps = turno(Date.UTC(2026, 10, 20), 4);
+    expect(brigaDaPartida(ps.find((p) => p.rodada === 5)!, ps, T, null)).toBeNull();
+    const ultima = ps.find((p) => p.rodada === 7)!;
+    expect(brigaDaPartida(ultima, ps, T, null)).not.toBeNull();
+  });
+
+  it('acima de 12 jogos em aberto, a Partida fica sem Briga (teto da conta exata)', () => {
+    const ps = turno(dez, 4);
+    // A Rodada 5 inteira em aberto mais um jogo a mais "atrasado" da Rodada 4.
+    const atrasado = { ...ps.find((p) => p.rodada === 4)!, gols: null, apito: dez + 10 * 86_400_000 };
+    const com = ps.map((p) => (p.id === atrasado.id ? atrasado : p));
+    expect(brigaDaPartida(com.find((p) => p.rodada === 5)!, com, T, null)).toBeNull();
+  });
+
+  it('a conta da Rodada 5 (3^12) sai rápido e fica guardada para o desenho de cada quadro', () => {
+    const ps = turno(dez, 4);
+    const r5 = ps.find((p) => p.rodada === 5)!;
+    const b = brigaDaPartida(r5, ps, T, null)!;
+    const times = { mandante: r5.mandante, visitante: r5.visitante };
+    const t0 = performance.now();
+    const s = situacoesNaBriga(b, times, null);
+    expect(performance.now() - t0).toBeLessThan(5000);
+    const t1 = performance.now();
+    expect(situacoesNaBriga(b, times, null)).toBe(s);
+    expect(performance.now() - t1).toBeLessThan(5);
+  });
+
+  it('o Narrador e as plaquinhas falam de antecedência: "já garante", "segue na briga"', () => {
+    // Tatu com 12 pontos e os rivais longe: vencendo a Rodada 6, garante com antecedência.
+    const b: BrigaPeloMataMata = {
+      serie: null, rodada: 6, ultimaRodada: 7,
+      tabela: [
+        { time: 'TAT', pontos: 15, vitorias: 5, saldo: 8, golsPro: 10 },
+        { time: 'CAP', pontos: 12, vitorias: 4, saldo: 4, golsPro: 8 },
+        { time: 'ONC', pontos: 6, vitorias: 2, saldo: 0, golsPro: 5 },
+        { time: 'TAM', pontos: 6, vitorias: 2, saldo: 0, golsPro: 5 },
+        { time: 'PRE', pontos: 3, vitorias: 1, saldo: -2, golsPro: 3 },
+        { time: 'SAG', pontos: 3, vitorias: 1, saldo: -2, golsPro: 3 },
+        { time: 'TUC', pontos: 3, vitorias: 1, saldo: -3, golsPro: 3 },
+        { time: 'ARA', pontos: 0, vitorias: 0, saldo: -5, golsPro: 1 },
+      ],
+      depois: [{ mandante: 'ONC', visitante: 'TAM', hora: 12 }, { mandante: 'PRE', visitante: 'SAG', hora: 13 }, { mandante: 'TUC', visitante: 'ARA', hora: 14 },
+        { mandante: 'TAT', visitante: 'ONC', hora: 11 }, { mandante: 'CAP', visitante: 'TAM', hora: 12 }, { mandante: 'PRE', visitante: 'ARA', hora: 13 }, { mandante: 'SAG', visitante: 'TUC', hora: 14 }],
+      vagas: 2,
+    };
+    const times = { mandante: 'CAP' as TimeId, visitante: 'TUC' as TimeId };
+    expect(seAcabarAssim(b, times, { mandante: 1, visitante: 1 }, { mandante: 0, visitante: 1 })).toBe('Se terminar assim, a Capivara já garante vaga no Mata-mata, e o Tucano fica sem chance de Mata-mata!');
+    expect(desfechoDaBriga(b, times, { mandante: 1, visitante: 1 })[0]).toBe('A Capivara garantiu vaga no Mata-mata com antecedência!');
+    expect(plaquinhasDaBriga(b, times, { mandante: 0, visitante: 1 }, true).mandante.texto).toBe('Segue na briga');
+    expect(desfechoDaBriga(b, times, { mandante: 0, visitante: 1 })[0]).toBe('A Capivara segue na briga pelo Mata-mata.');
   });
 });
