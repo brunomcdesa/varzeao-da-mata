@@ -1,6 +1,6 @@
 # 0141 — Briga pelo Mata-mata e contra a queda na reta final
 
-- Status: proposto (pedido do dono em 02/12/2026; aguarda aprovação da prévia)
+- Status: aceito (aprovado pelo dono em 02/12/2026, com prévia)
 - Data: 2026-12-02
 
 ## Contexto
