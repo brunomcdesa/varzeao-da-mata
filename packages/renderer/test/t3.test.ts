@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { habilidadesDoPerfil, type Escalacao, type PerfilDoJuiz, type Posicao, type TimeId } from '@liga/shared';
-import { simularPartida, type ResultadoPartida } from '@liga/sim';
-import { DURACAO_JOGO, Timeline, ehT3 } from '../src/timeline.js';
+import { simularPartida, type ResultadoPartida, type SlotRef } from '@liga/sim';
+import { DURACAO_JOGADA, DURACAO_JOGO, PESO_DO_REBOTE, Timeline, ehT3 } from '../src/timeline.js';
+import { F_TOQUE_REBOTE } from '../src/jogada.js';
 import { Roteiro, CAMERA_LENTA_DO_GOL_DE_PLACA } from '../src/roteiro.js';
 import { montarNarracao } from '../src/narracao.js';
 
@@ -40,7 +41,7 @@ describe('Partida com as regras da Temporada 3 (ADR-0094)', () => {
     expect(estilos).toContain('CHUTE_DE_LONGE');
   });
 
-  it('o Rebote começa com a bola parada onde a defesa a deixou', () => {
+  it('o Rebote continua de onde a defesa deixou a bola, rolando (ela nunca fica parada esperando)', () => {
     const r = achar((x) => x.lances.some((l) => l.rebote && l.tipo === 'GOL'));
     const tl = new Timeline(r, { mandante: esc('CAP'), visitante: esc('ONC') });
     const i = r.lances.findIndex((l) => l.rebote && l.tipo === 'GOL');
@@ -49,9 +50,44 @@ describe('Partida com as regras da Temporada 3 (ADR-0094)', () => {
     expect(rebote.estilo).toBe('REBOTE');
     const fimDaDefesa = defesa.bola[defesa.bola.length - 1]!;
     const inicioDoRebote = rebote.bola[0]!;
-    expect(fimDaDefesa.tipo).toBe('PARADA');
-    expect(inicioDoRebote.tipo).toBe('PARADA');
-    if (fimDaDefesa.tipo === 'PARADA' && inicioDoRebote.tipo === 'PARADA') expect(inicioDoRebote.ponto).toEqual(fimDaDefesa.ponto);
+    expect(fimDaDefesa.tipo).toBe('VOO');
+    expect(inicioDoRebote.tipo).toBe('VOO');
+    if (fimDaDefesa.tipo === 'VOO' && inicioDoRebote.tipo === 'VOO') expect(inicioDoRebote.origem).toEqual(fimDaDefesa.destino);
+  });
+
+  it('no Rebote quem fica com a bola já vem correndo desde a defesa e chega nela logo, sem a bola parar', () => {
+    let rebotes = 0;
+    for (let s = 1; s <= 60; s++) {
+      const r = t3(s);
+      const tl = new Timeline(r, { mandante: esc('CAP'), visitante: esc('ONC') });
+      r.lances.forEach((l, i) => {
+        if (!l.rebote || r.lances[i - 1]?.tipo !== 'DEFESA') return;
+        rebotes++;
+        const jd = tl.janelas[i - 1]!;
+        const jr = tl.janelas[i]!;
+        // A sobra é curta: bem menos que uma jogada inteira.
+        expect(jr.fim - jr.inicio).toBeLessThanOrEqual(DURACAO_JOGADA * PESO_DO_REBOTE + 1e-6);
+        const dono = l.tipo === 'DESARME' ? l.defensor : l.finalizador!;
+        const noQuadro = (t: number, s: SlotRef) => tl.estado(t).jogadores.find((j) => j.slot.lado === s.lado && j.slot.indice === s.indice)!.pos;
+        // Quando o Rebote começa, o atacante já está perto da bola (não sai do meio-campo).
+        const e0 = tl.estado(jr.inicio);
+        const a0 = noQuadro(jr.inicio, l.finalizador!);
+        expect(Math.hypot(a0.x - e0.bola.x, a0.y - e0.bola.y)).toBeLessThan(0.12);
+        // Do goleiro soltar até o primeiro toque, a bola nunca fica parada.
+        const toque = jr.inicio + (jr.fim - jr.inicio) * F_TOQUE_REBOTE;
+        let antes = tl.estado(jd.resolucao + 2).bola;
+        for (let t = jd.resolucao + 2.5; t < toque; t += 0.5) {
+          const agora = tl.estado(t).bola;
+          expect(Math.hypot(agora.x - antes.x, agora.y - antes.y)).toBeGreaterThan(1e-5);
+          antes = agora;
+        }
+        // No toque, quem fica com a bola está nela (a bola não pula até ele).
+        const d = noQuadro(toque, dono);
+        const b = tl.estado(toque).bola;
+        expect(Math.hypot(d.x - b.x, d.y - b.y)).toBeLessThan(0.03);
+      });
+    }
+    expect(rebotes).toBeGreaterThan(10);
   });
 
   it('o relógio chega aos 90 no começo dos Acréscimos e mostra 90+n com a placa levantada', () => {

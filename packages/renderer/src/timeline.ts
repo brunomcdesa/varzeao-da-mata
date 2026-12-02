@@ -55,6 +55,8 @@ export const VELOCIDADE_AO_VIVO = 20;
 export const ritmoNovo = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean => r.versaoSim >= 12;
 /** Duração de uma jogada no ritmo novo (s de jogo): ~7,5 s no Ao Vivo, como no Reels. */
 export const DURACAO_JOGADA = 150;
+/** O Rebote (T3) dura só uma parte de uma jogada: a sobra se resolve rápido, sem a bola esperar. */
+export const PESO_DO_REBOTE = 0.4;
 /** Depois de gol (e no Apito Inicial), tempo mínimo para a comemoração e a saída de bola. */
 const RESERVA_SAIDA = 70;
 /** Velocidade da bola no toque de bola (campo por s de jogo) e limites de cada passe (s). */
@@ -317,7 +319,9 @@ export class Timeline {
         // Ritmo novo: depois do gol a bola fica na rede; quem sofreu vai buscá-la no toque de bola.
         ...(this.novo && l.tipo === 'GOL' ? { golFicaNaRede: true } : {}),
         ...(t3 ? { t3: true } : {}),
-        ...(proximo?.rebote && l.tipo === 'DEFESA' ? { rebote: pontoDoRebote(proximo) } : {}),
+        ...(proximo?.rebote && l.tipo === 'DEFESA'
+          ? { rebote: pontoDoRebote(proximo), naSobra: { atacante: proximo.finalizador!, ...(proximo.marcador ? { zagueiro: proximo.marcador } : {}) } }
+          : {}),
       });
       // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador.
       return this.novo && comToqueAntes.has(i) ? comecaNoCriador(plano, l.criador) : plano;
@@ -891,7 +895,16 @@ export class Timeline {
     // Se o próximo lance é contra-ataque do rival, quem ataca não recua no fim: perde a bola
     // lá na frente e o bloco precisa voltar correndo no lance seguinte.
     const vemContra = Boolean(proximo?.contraAtaque && lance && proximo.ataque !== lance.ataque);
-    const avanco = !lance ? 0 : vemContra ? trapezio(f, 0.05, 0.3, 2, 3) : trapezio(f, 0.05, 0.3, 0.8, 0.98);
+    // T3: antes do Rebote o bloco não recua (a bola ainda está viva na área) e, no Rebote, já
+    // começa adiantado; só volta depois que a sobra se resolve.
+    const vemRebote = Boolean(proximo?.rebote && lance?.tipo === 'DEFESA');
+    const avanco = !lance
+      ? 0
+      : vemContra || vemRebote
+        ? trapezio(f, 0.05, 0.3, 2, 3)
+        : lance.rebote
+          ? trapezio(f, -1, -0.5, 0.85, 1)
+          : trapezio(f, 0.05, 0.3, 0.8, 0.98);
     let deslocamento = !lance ? 0 : lance.ataque === slot.lado ? 0.1 * avanco : -0.05 * avanco;
     // No contra-ataque, o time que perdeu a bola começa adiantado e volta trotando (o buraco).
     if (lance?.contraAtaque && lance.ataque !== slot.lado && posicao !== 'GOL') {
@@ -1055,7 +1068,10 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[]): {
     while (g1 + 1 < lances.length && imediato(lances[g1 + 1]!)) g1++;
     const inicio = cheias[g0]!.inicio;
     const espaco = cheias[g1]!.fim - inicio;
-    const n = g1 - g0 + 1;
+    // O Rebote (T3) é uma jogada curta: a bola sobra e alguém chega nela em poucos segundos.
+    const peso = (l: Lance) => (l.rebote ? PESO_DO_REBOTE : 1);
+    let n = 0;
+    for (let i = g0; i <= g1; i++) n += peso(lances[i]!);
     const reserva = g0 === 0 || lances[g0 - 1]!.tipo === 'GOL' ? RESERVA_SAIDA : 0;
     let dur = Math.min(DURACAO_JOGADA, Math.max((espaco - reserva) / n, Math.min(60, espaco / n)));
     let toque = espaco - n * dur;
@@ -1068,8 +1084,9 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[]): {
     for (let i = g0; i <= g1; i++) {
       const lance = lances[i]!;
       const fRes = lance.tipo === 'DESARME' || lance.tipo === 'FALTA' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
-      janelas.push({ lance, inicio: cursor, fim: cursor + dur, resolucao: cursor + dur * fRes });
-      cursor += dur;
+      const d = dur * peso(lance);
+      janelas.push({ lance, inicio: cursor, fim: cursor + d, resolucao: cursor + d * fRes });
+      cursor += d;
     }
     g0 = g1 + 1;
   }

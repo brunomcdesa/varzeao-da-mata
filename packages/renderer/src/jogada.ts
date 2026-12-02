@@ -48,6 +48,7 @@ export const sentido = (lado: Lado): number => (lado === 'mandante' ? -1 : 1);
 export const golAlvo = (ataque: Lado): number => (ataque === 'mandante' ? 0.02 : 0.98);
 
 const lerp = (a: number, b: number, f: number): number => a + (b - a) * f;
+const lerpP = (a: Ponto, b: Ponto, f: number): Ponto => ({ x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f) });
 
 const PESOS: [EstiloJogada, number][] = [
   ['TABELA', 0.24],
@@ -100,6 +101,8 @@ export interface Continuidade {
   t3?: boolean;
   /** T3: o próximo lance é Rebote; a defesa solta a bola aqui, na frente do gol. */
   rebote?: Ponto;
+  /** T3: quem disputa a sobra no Rebote seguinte; os dois já saem correndo quando o goleiro solta. */
+  naSobra?: { atacante: SlotRef; zagueiro?: SlotRef };
 }
 
 /** T3: onde a bola sobra no Rebote (na frente do gol atacado; o lado sai do número do lance). */
@@ -189,7 +192,32 @@ export function montarPlano(lance: Lance, bases: Record<Lado, Ponto[]>, escalaco
     quadros.push([1, c.ponto]);
     plano = { ...plano, atores: [...plano.atores.filter((a) => a !== atual), { slot: c.slot, quadros }] };
   }
+  if (cont.rebote && cont.naSobra) plano = correndoParaASobra(plano, lance, cont.rebote, cont.naSobra);
   return plano;
+}
+
+/** Quando o goleiro solta a bola (Rebote no próximo lance), começa a corrida pela sobra. */
+export const F_REACAO_REBOTE = 0.8;
+
+/**
+ * T3: o atacante e o zagueiro que vão disputar o Rebote reagem assim que o goleiro espalma:
+ * o atacante chega pelo lado do campo e o zagueiro pelo lado do gol, sem esperar o próximo lance.
+ */
+function correndoParaASobra(plano: Plano, lance: Lance, sobra: Ponto, naSobra: { atacante: SlotRef; zagueiro?: SlotRef }): Plano {
+  const dir = sentido(lance.ataque);
+  const lado = sobra.x < 0.5 ? -1 : 1;
+  const alvos: [SlotRef, Ponto][] = [[naSobra.atacante, { x: sobra.x - lado * 0.015, y: sobra.y - dir * 0.04 }]];
+  if (naSobra.zagueiro) alvos.push([naSobra.zagueiro, { x: sobra.x + lado * 0.02, y: sobra.y + dir * 0.03 }]);
+  let atores = plano.atores;
+  for (const [slot, alvo] of alvos) {
+    const atual = atores.find((a) => a.slot.lado === slot.lado && a.slot.indice === slot.indice);
+    const quadros: QuadroAtor[] = (atual?.quadros ?? []).filter(([f]) => f <= F_REACAO_REBOTE);
+    if (!quadros.length) quadros.push([0, null]);
+    if (quadros[quadros.length - 1]![0] < F_REACAO_REBOTE) quadros.push([F_REACAO_REBOTE, quadros[quadros.length - 1]![1]]);
+    quadros.push([0.86, alvo], [1, alvo]);
+    atores = [...atores.filter((a) => a !== atual), { slot, quadros }];
+  }
+  return { ...plano, atores };
 }
 
 /**
@@ -354,18 +382,27 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     alturaChute = porCima ? 0.6 : 0.06;
   } else switch (estilo) {
     case 'REBOTE': {
-      // T3: a bola sobrou na frente do gol; o finalizador chega antes do zagueiro e bate de perto.
-      finalizacao = { x: entrada.x, y: entrada.y + dir * 0.005 };
-      ator(F, [[0, null], [0.22, P(lerp(fx, entrada.x, 0.6), 0.14)], [0.42, finalizacao], [0.78, finalizacao], [0.95, P(entrada.x, 0.12)], [1, null]]);
+      // T3: a bola ainda rola depois da defesa; o finalizador e o zagueiro, que já vinham
+      // correndo desde a espalmada, chegam juntos. O atacante toca primeiro, o zagueiro chega
+      // atrasado no carrinho e o atacante ajeita e bate de perto.
+      const rolou = rolagem(entrada, atq);
+      finalizacao = { x: rolou.x + (rolou.x < 0.5 ? 0.012 : -0.012), y: rolou.y + dir * 0.008 };
+      ator(F, [[0, rolou], [F_TOQUE_REBOTE, rolou], [0.42, finalizacao], [0.78, finalizacao], [0.95, P(finalizacao.x, 0.12)], [1, null]]);
       if (lance.marcador) {
         const M = lance.marcador;
-        const atrasado: Ponto = { x: entrada.x + lateral * 0.035, y: entrada.y + dir * 0.03 };
-        ator(M, [[0, null], [0.25, null], [0.48, atrasado], [0.56, atrasado], [0.8, P(atrasado.x, 0.06)], [1, null]]);
-        acao(M, 0.44, 0.54, 'CARRINHO');
+        const chegando: Ponto = { x: rolou.x + lateral * 0.02, y: rolou.y + dir * 0.025 };
+        const caido: Ponto = { x: rolou.x + lateral * 0.012, y: rolou.y + dir * 0.004 };
+        ator(M, [[0, chegando], [F_TOQUE_REBOTE - 0.02, chegando], [F_TOQUE_REBOTE + 0.06, caido], [0.42, caido], [0.8, P(caido.x, 0.06)], [1, null]]);
+        acao(M, F_TOQUE_REBOTE - 0.02, F_TOQUE_REBOTE + 0.1, 'CARRINHO');
       }
-      bola.push({ de: 0, ate: 0.42, tipo: 'PARADA', ponto: entrada });
-      posse(0.42, 0.5, F);
-      inicioChute = 0.5;
+      // O outro zagueiro fecha o caminho entre a bola e o gol.
+      for (const z of zagueiros.filter((z) => !lance.marcador || !mesmoSlot(z, lance.marcador)).slice(0, 1)) {
+        const fecha: Ponto = { x: lerp(rolou.x, 0.5, 0.5) - lateral * 0.03, y: lerp(rolou.y, alvo, 0.45) };
+        ator(z, [[0, fecha], [0.6, fecha], [0.9, null]]);
+      }
+      bola.push({ de: 0, ate: F_TOQUE_REBOTE, tipo: 'VOO', origem: { ponto: entrada }, destino: { ponto: rolou }, altura: 0 });
+      posse(F_TOQUE_REBOTE, 0.48, F);
+      inicioChute = 0.48;
       alturaChute = porCima ? 0.5 : 0.05;
       break;
     }
@@ -526,8 +563,10 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     acao(C, F_RESOLUCAO_CHUTE + 0.04, 0.95, 'COMEMORANDO');
   } else if (lance.tipo === 'DEFESA' && cont.rebote) {
     // T3: o goleiro espalma para a frente e a bola fica solta na área (Rebote no próximo lance).
-    bola.push({ de: F_RESOLUCAO_CHUTE, ate: 0.9, tipo: 'VOO', origem: { ponto: destino }, destino: { ponto: cont.rebote }, altura: 0.12 });
-    bola.push({ de: 0.9, ate: 1, tipo: 'PARADA', ponto: cont.rebote });
+    // Espalma rápido e a bola segue rolando até o ponto do Rebote (nunca fica parada esperando).
+    const quique: Ponto = lerpP(destino, cont.rebote, 0.75);
+    bola.push({ de: F_RESOLUCAO_CHUTE, ate: 0.85, tipo: 'VOO', origem: { ponto: destino }, destino: { ponto: quique }, altura: 0.12 });
+    bola.push({ de: 0.85, ate: 1, tipo: 'VOO', origem: { ponto: quique }, destino: { ponto: cont.rebote }, altura: 0 });
   } else if (lance.tipo === 'DEFESA' && cont.escanteio) {
     // Espalmou para a linha de fundo: escanteio.
     bola.push({ de: F_RESOLUCAO_CHUTE, ate: 0.9, tipo: 'VOO', origem: { ponto: destino }, destino: { ponto: cont.escanteio }, altura: 0.35 });
@@ -1044,22 +1083,35 @@ function planoReboteAfastado(lance: Lance, sobra: Ponto, saida: Ponto): Plano {
   const F = lance.finalizador!;
   const Z = lance.defensor;
   const dir = sentido(lance.ataque);
-  const quase: Ponto = { x: sobra.x + 0.03, y: sobra.y - dir * 0.03 };
+  const lado = sobra.x < 0.5 ? -1 : 1;
+  const rolou = rolagem(sobra, lance.ataque);
+  // O zagueiro chega primeiro, pelo lado do gol, protege e dá o chutão; o atacante chega atrasado.
+  const protege: Ponto = { x: rolou.x + lado * 0.006, y: rolou.y + dir * 0.012 };
+  const atrasado: Ponto = { x: rolou.x - lado * 0.02, y: rolou.y - dir * 0.025 };
+  const chutao = F_RESOLUCAO_DESARME - 0.02;
   return {
     estilo: 'REBOTE',
     atores: [
-      { slot: F, quadros: [[0, null], [0.3, null], [F_RESOLUCAO_DESARME, quase], [0.75, quase], [1, null]] },
-      { slot: Z, quadros: [[0, null], [0.2, null], [F_RESOLUCAO_DESARME - 0.04, sobra], [0.75, sobra], [1, null]] },
+      { slot: F, quadros: [[0, atrasado], [0.45, { x: rolou.x - lado * 0.008, y: rolou.y - dir * 0.012 }], [0.75, atrasado], [1, null]] },
+      { slot: Z, quadros: [[0, protege], [F_TOQUE_REBOTE, protege], [0.75, protege], [1, null]] },
     ],
     bola: [
-      { de: 0, ate: F_RESOLUCAO_DESARME - 0.04, tipo: 'PARADA', ponto: sobra },
-      { de: F_RESOLUCAO_DESARME - 0.04, ate: F_RESOLUCAO_DESARME + 0.02, tipo: 'POSSE', ator: Z },
-      { de: F_RESOLUCAO_DESARME + 0.02, ate: 0.95, tipo: 'VOO', origem: { ator: Z }, destino: { ponto: saida }, altura: 0.6 },
-      { de: 0.95, ate: 1, tipo: 'PARADA', ponto: saida },
+      { de: 0, ate: F_TOQUE_REBOTE, tipo: 'VOO', origem: { ponto: sobra }, destino: { ponto: rolou }, altura: 0 },
+      { de: F_TOQUE_REBOTE, ate: chutao, tipo: 'POSSE', ator: Z },
+      { de: chutao, ate: 0.92, tipo: 'VOO', origem: { ator: Z }, destino: { ponto: saida }, altura: 0.6 },
+      { de: 0.92, ate: 1, tipo: 'PARADA', ponto: saida },
     ],
     acoes: [
-      { slot: Z, de: F_RESOLUCAO_DESARME - 0.08, ate: F_RESOLUCAO_DESARME, acao: 'CARRINHO' },
-      { slot: Z, de: F_RESOLUCAO_DESARME + 0.01, ate: F_RESOLUCAO_DESARME + 0.04, acao: 'PASSE' },
+      { slot: F, de: 0.38, ate: 0.5, acao: 'CARRINHO' },
+      { slot: Z, de: chutao - 0.015, ate: chutao + 0.03, acao: 'PASSE' },
     ],
   };
+}
+
+/** No Rebote, quando o primeiro Jogador alcança a bola solta (fração da janela, já curta). */
+export const F_TOQUE_REBOTE = 0.2;
+
+/** T3: a bola solta ainda rola um pouco, para longe do gol, até alguém chegar nela. */
+function rolagem(sobra: Ponto, ataque: Lado): Ponto {
+  return { x: sobra.x, y: sobra.y - sentido(ataque) * 0.014 };
 }
