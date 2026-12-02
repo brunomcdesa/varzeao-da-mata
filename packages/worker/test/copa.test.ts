@@ -113,6 +113,13 @@ describe('Copa A+B na Pré-temporada (ADR-0088)', () => {
     // Até a Final: o campeão aparece no Resumo do último dia.
     for (let k = 0; k < 3; k++) {
       await avancarCopa(banco, t);
+      if (k === 2) {
+        // Resumo do dia de Quartas e Semifinais (ADR-0137): placares com a etapa e a Final da Copa marcada.
+        const d102 = await dadosDoResumo(banco, await rodada(102));
+        expect([...new Set(d102.placares.map((p) => p.etapa))]).toEqual(['QUARTAS', 'SEMIFINAL']);
+        expect(d102.final).toHaveLength(1);
+        expect(d102.proximaEtapa).toBe('FINAL');
+      }
       await jogar((await jogosDaCopa(t)).filter((j) => j.rodada > 101));
     }
     const final = (await jogosDaCopa(t)).find((j) => j.etapa === 'FINAL')!;

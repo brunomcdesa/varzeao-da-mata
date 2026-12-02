@@ -2,7 +2,7 @@
  * Job `resumo` (18h10): fecha a Rodada com os Candidatos a Craque e junta o que o Reels
  * do Resumo da Rodada mostra: placares, tabela, Novos Contratados e Candidatos.
  */
-import { CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { type EtapaDaCopa, CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import type { DadosDoResumo } from '@liga/renderer';
@@ -129,8 +129,8 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   if (!r) throw new Error(`Rodada ${rodadaId} não existe`);
 
   const todosOsPlacares = (
-    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; gols_mandante: number; gols_visitante: number; penaltis: { placar: { mandante: number; visitante: number } } | null; apito_inicial: string | Date; serie: Serie; amistoso: boolean }>(
-      `SELECT mandante_id, visitante_id, gols_mandante, gols_visitante, penaltis, apito_inicial, serie, amistoso
+    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; gols_mandante: number; gols_visitante: number; penaltis: { placar: { mandante: number; visitante: number } } | null; apito_inicial: string | Date; serie: Serie; amistoso: boolean; copa_etapa: EtapaDaCopa | null }>(
+      `SELECT mandante_id, visitante_id, gols_mandante, gols_visitante, penaltis, apito_inicial, serie, amistoso, copa_etapa
        FROM partida WHERE rodada_id = $1 AND gols_mandante IS NOT NULL ORDER BY (copa_etapa IS NULL AND serie = 'B'), apito_inicial`,
       [rodadaId],
     )
@@ -147,6 +147,8 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     penaltis: p.penaltis ? p.penaltis.placar : null,
     hora: horaBrasilia(new Date(p.apito_inicial)),
     serie: p.serie,
+    // Copa (ADR-0137): a etapa de cada jogo, para o Resumo separar Quartas e Semifinais.
+    ...(p.copa_etapa ? { etapa: p.copa_etapa } : {}),
   }));
   // Na Copa (ADR-0088) e na Supercopa (ADR-0118), as duas Séries jogam juntas: o Resumo do dia não se divide por Série.
   const supercopa = etapaDa(r.fase, r.numero) === 'SUPERCOPA';
@@ -220,6 +222,20 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
           )
         ).rows.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaBrasilia(new Date(p.apito_inicial)), ...(comSeries ? { serie: p.serie } : {}) }))
       : [];
+  // Copa (ADR-0137): a Final da Copa (ou as Semifinais, na de 20) já marcada para amanhã ganha a cartela dos Finalistas.
+  const proximosDaCopa =
+    copa && !supercopa
+      ? (
+          await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; copa_etapa: EtapaDaCopa }>(
+            `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.copa_etapa FROM partida p JOIN rodada f ON f.id = p.rodada_id
+             WHERE f.temporada_id = $1 AND f.fase = 'MATA_MATA' AND f.numero = $2 AND p.copa_etapa IN ('SEMIFINAL', 'FINAL') AND p.gols_mandante IS NULL AND NOT p.amistoso
+             ORDER BY p.apito_inicial`,
+            [r.temporada_id, r.numero + 1],
+          )
+        ).rows
+      : [];
+  const etapaSeguinte = proximosDaCopa.length && proximosDaCopa.every((p) => p.copa_etapa === proximosDaCopa[0]!.copa_etapa) ? proximosDaCopa[0]!.copa_etapa : null;
+  if (etapaSeguinte) jogosDaFinal.push(...proximosDaCopa.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaBrasilia(new Date(p.apito_inicial)) })));
   const tabelaA = await tabela(banco, r.temporada_id, 'A');
   // Com Grupos (T2, ADR-0064): uma tabela por Grupo, com os 4 últimos de cada na zona de queda.
   const grupos = await gruposDaTemporada(banco, r.temporada_id);
@@ -236,6 +252,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     ...(campeaoCopa ? { campeaoCopa } : {}),
     ...(campeaoSupercopa ? { campeaoSupercopa } : {}),
     ...(jogosDaFinal.length ? { final: jogosDaFinal } : {}),
+    ...(etapaSeguinte ? { proximaEtapa: etapaSeguinte } : {}),
     ...(amistosos.length ? { amistosos } : {}),
     temporada: r.temporada,
     rodada: r.numero,

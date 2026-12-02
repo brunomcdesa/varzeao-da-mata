@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RoteiroResumo, narracaoDoResumo, type DadosDoResumo } from '../src/resumo.js';
+import { RoteiroResumo, dadosDaSerie, narracaoDoResumo, type DadosDoResumo } from '../src/resumo.js';
 import { exigenciasDaNarracao } from '../src/narracao.js';
 
 const base: DadosDoResumo = {
@@ -121,5 +121,32 @@ describe('Posição na cartela (ADR-0134)', () => {
     expect(posicaoNaCartela({ posicao: 'ATA' })).toBe('atacante');
     expect(posicaoNaCartela({ posicao: 'MEI', posicaoDeOrigem: 'ATA' })).toBe('meia (é atacante)');
     expect(posicaoNaCartela({ posicao: 'ZAG', posicaoDeOrigem: 'ZAG' })).toBe('zagueiro');
+  });
+});
+
+describe('Resumo do dia da Copa com duas etapas (ADR-0137)', () => {
+  const jogo = (mandante: 'ONC' | 'TAT' | 'CAP' | 'ARA', visitante: 'ONC' | 'TAT' | 'CAP' | 'ARA', etapa: 'QUARTAS' | 'SEMIFINAL', hora: number) =>
+    ({ mandante, visitante, golsMandante: 2, golsVisitante: 1, penaltis: null, hora, etapa });
+  const dados: DadosDoResumo = {
+    temporada: 3, rodada: 102, fase: 'MATA_MATA', tabela: [], novosContratados: [], totalNovos: 0, candidatos: [],
+    placares: [jogo('ONC', 'TAT', 'QUARTAS', 11), jogo('CAP', 'ARA', 'QUARTAS', 12), jogo('ONC', 'CAP', 'SEMIFINAL', 15)],
+    final: [{ mandante: 'ONC', visitante: 'TAT', hora: 18 }],
+    proximaEtapa: 'FINAL',
+  };
+
+  it('uma cartela de placares por etapa, e a Final da Copa marcada', () => {
+    const r = new RoteiroResumo(dados);
+    const p = r.segmentos.filter((s) => s.cartela === 'PLACARES');
+    expect(p.map((s) => s.etapa)).toEqual(['QUARTAS', 'SEMIFINAL']);
+    expect(r.segmentos.some((s) => s.cartela === 'FINALISTAS')).toBe(true);
+    expect(dadosDaSerie(dados, undefined, 'SEMIFINAL').placares).toHaveLength(1);
+  });
+
+  it('o Narrador diz a etapa de cada placar e quem vai à Final da Copa', () => {
+    const falas = narracaoDoResumo(new RoteiroResumo(dados)).map((f) => f.texto);
+    expect(falas[0]).toBe('Fim das Quartas de final e das Semifinais da Copa! Bora pro resumo!');
+    expect(falas.some((t) => t.startsWith('Nas Quartas de final: '))).toBe(true);
+    expect(falas.some((t) => t.startsWith('Nas Semifinais: '))).toBe(true);
+    expect(falas.some((t) => t.startsWith('Tá definida a Final da Copa: '))).toBe(true);
   });
 });

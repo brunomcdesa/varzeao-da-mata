@@ -111,7 +111,28 @@ const comAmistosos: DadosDoResumo = {
     { mandante: 'PRE', visitante: 'SAG', golsMandante: 1, golsVisitante: 1, penaltis: null, hora: 12 },
   ],
 };
-const escolhidos = process.argv.includes('--fim') ? fim : process.argv.includes('--amistosos') ? comAmistosos : process.argv.includes('--semis') ? semis : dados;
+// Com --copa (ADR-0137): o dia de Quartas e Semifinais da Copa, uma cartela de placares por etapa e a Final da Copa.
+const jogoDaCopa = (mandante: TimeId, visitante: TimeId, golsMandante: number, golsVisitante: number, hora: number, etapa: 'QUARTAS' | 'SEMIFINAL') =>
+  ({ mandante, visitante, golsMandante, golsVisitante, penaltis: golsMandante === golsVisitante ? { mandante: 4, visitante: 2 } : null, hora, etapa });
+const copa: DadosDoResumo = {
+  ...dados,
+  temporada: 3,
+  rodada: 102,
+  fase: 'MATA_MATA',
+  tabela: [],
+  destaques: [],
+  placares: [
+    jogoDaCopa('ONC', 'TUC', 2, 1, 11, 'QUARTAS'),
+    jogoDaCopa('CAP', 'TAT', 1, 1, 12, 'QUARTAS'),
+    jogoDaCopa('ARA', 'BOT', 0, 2, 13, 'QUARTAS'),
+    jogoDaCopa('LEA', 'COR', 3, 2, 14, 'QUARTAS'),
+    jogoDaCopa('ONC', 'CAP', 2, 0, 16, 'SEMIFINAL'),
+    jogoDaCopa('BOT', 'LEA', 1, 2, 17, 'SEMIFINAL'),
+  ],
+  final: [{ mandante: 'ONC', visitante: 'LEA', hora: 18 }],
+  proximaEtapa: 'FINAL',
+};
+const escolhidos = process.argv.includes('--copa') ? copa : process.argv.includes('--fim') ? fim : process.argv.includes('--amistosos') ? comAmistosos : process.argv.includes('--semis') ? semis : dados;
 // Um quadro no fim de cada cartela (as do Resumo têm todas o mesmo tipo de segmento).
 const fimDasCartelas = new RoteiroResumo(escolhidos).segmentos.map((s) => Math.round((s.inicio + (s.fim - s.inicio) * 0.85) * 10) / 10);
 await gravarResumo(escolhidos, { saida: resolve(pasta, 'resumo.mp4'), previa: pasta, instantes: [2, ...fimDasCartelas] } /* t-002.0 = capa do Reels (CAPA_DO_RESUMO_MS) */);

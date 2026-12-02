@@ -4,7 +4,7 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { CLASSIFICAM_POR_GRUPO, DESTAQUE_DA_POSICAO, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
+import { CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import { apelidoFalavel, type Fala } from './narracao.js';
@@ -18,7 +18,7 @@ export interface DadosDoResumo {
   rodada: number;
   fase: 'LIGA' | 'MATA_MATA';
   /** `serie`: em Temporadas com Série B, de qual Série é o placar (ADR-0017). */
-  placares: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: { mandante: number; visitante: number } | null; hora: number; serie?: Serie }[];
+  placares: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: { mandante: number; visitante: number } | null; hora: number; serie?: Serie; etapa?: EtapaDaCopa }[];
   /** Amistosos do dia (ADR-0129): cartela própria depois dos placares da disputa. */
   amistosos?: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: null; hora: number }[];
   /** Tabela da Série A (ou da Liga inteira, antes das Séries). */
@@ -42,6 +42,11 @@ export interface DadosDoResumo {
    * seguinte. Ganha a cartela "A Final".
    */
   final?: { mandante: TimeId; visitante: TimeId; hora: number; serie?: Serie }[];
+  /**
+   * Na Copa (ADR-0137), a etapa dos jogos de `final`: a Final da Copa, ou as Semifinais da Copa
+   * de 20 Times, marcadas para o dia seguinte.
+   */
+  proximaEtapa?: EtapaDaCopa;
   /** Resumo da Final: o Time campeão ganha uma cartela própria. */
   campeao?: TimeId;
   /** Campeão da Série B, quando existe. */
@@ -98,13 +103,19 @@ export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'FINALISTAS' | 'CA
  * Segmento do Roteiro com a cartela que ele mostra (tipo 'ABERTURA' = trilha cheia na mixagem).
  * `serie`: com Série B, placares, tabela e Candidatos ganham uma cartela por Série (ADR-0017).
  */
-export type SegmentoResumo = Segmento & { cartela: Cartela; serie?: Serie };
+export type SegmentoResumo = Segmento & { cartela: Cartela; serie?: Serie; etapa?: EtapaDaCopa };
 
 /** Cartelas que se repetem por Série quando a Temporada tem Série B. */
 const POR_SERIE: ReadonlySet<Cartela> = new Set(['PLACARES', 'TABELA', 'POSICOES', 'CANDIDATOS']);
 
-/** Com Série B, os dados de uma cartela são só os da Série dela. */
-export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined): Pick<DadosDoResumo, 'placares' | 'tabela' | 'candidatos' | 'destaques'> {
+/** As etapas da Copa nos placares do dia, na ordem em que foram jogadas (ADR-0137). */
+export function etapasDosPlacares(d: Pick<DadosDoResumo, 'placares'>): EtapaDaCopa[] {
+  return [...new Set(d.placares.flatMap((p) => (p.etapa ? [p.etapa] : [])))];
+}
+
+/** Com Série B, os dados de uma cartela são só os da Série dela; na Copa, os placares são só os da etapa dela. */
+export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined, etapa?: EtapaDaCopa): Pick<DadosDoResumo, 'placares' | 'tabela' | 'candidatos' | 'destaques'> {
+  if (etapa) return { ...d, placares: d.placares.filter((p) => p.etapa === etapa) };
   if (!serie) return d;
   return {
     destaques: (d.destaques ?? []).filter((x) => (x.serie ?? 'A') === serie),
@@ -158,7 +169,9 @@ export class RoteiroResumo {
     cartelas.push('CHAMADA', 'COMPARTILHE');
     // Com Série B: cada cartela por Série vira duas, a da A e a da B (se a B tiver o que mostrar).
     const comSeries = !!dados.tabelaB || !!dados.destaques?.some((x) => x.serie === 'B');
-    const lista: { cartela: Cartela; serie?: Serie }[] = cartelas.flatMap((cartela) => {
+    const lista: { cartela: Cartela; serie?: Serie; etapa?: EtapaDaCopa }[] = cartelas.flatMap((cartela) => {
+      // Copa (ADR-0137): uma cartela de placares por etapa, para não misturar Quartas e Semifinais.
+      if (cartela === 'PLACARES' && etapasDosPlacares(dados).length) return etapasDosPlacares(dados).map((etapa) => ({ cartela, etapa }));
       if (!comSeries || !POR_SERIE.has(cartela)) return [{ cartela }];
       return (['A', 'B'] as const).filter((serie) => {
         const x = dadosDaSerie(dados, serie);
@@ -178,10 +191,10 @@ export class RoteiroResumo {
       if (k >= 0) lista[k] = { cartela: 'CRAQUE', serie: 'B' };
     }
     let cursor = 0;
-    this.segmentos = lista.map(({ cartela, serie }, i) => {
+    this.segmentos = lista.map(({ cartela, serie, etapa }, i) => {
       const inicio = cursor;
       cursor += Math.max(DURACAO_BASE[cartela], minimos[i]?.antes ?? 0);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor, ...(serie ? { serie } : {}) };
+      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor, ...(serie ? { serie } : {}), ...(etapa ? { etapa } : {}) };
     });
     this.duracao = cursor;
   }
@@ -207,6 +220,11 @@ export class RoteiroResumo {
 
 const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
+/** "Nas Quartas de final", "Na Semifinal" → falado como "Nas Semifinais" (ADR-0137). */
+const naEtapa = (e: EtapaDaCopa) => (e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
+const dasEtapas = (e: EtapaDaCopa) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ');
+/** Título da cartela de placares de uma etapa da Copa. */
+const tituloDaEtapa = (e: EtapaDaCopa) => (e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
 /** "da Rodada 3", "das Semifinais". */
 const daRodada = (r: { fase: 'LIGA' | 'MATA_MATA'; rodada: number }) => {
   const n = nomeDaRodada(r.fase, r.rodada);
@@ -219,8 +237,8 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
   roteiro.segmentos.forEach((s, i) => {
     let texto = '';
     // Com Série B, a fala de placares, tabela e Candidatos é só da Série da cartela.
-    const x = dadosDaSerie(d, s.serie);
-    const naSerie = s.serie ? `Na Série ${s.serie}, ` : '';
+    const x = dadosDaSerie(d, s.serie, s.etapa);
+    const naSerie = s.etapa ? `${naEtapa(s.etapa)}: ` : s.serie ? `Na Série ${s.serie}, ` : '';
     switch (s.cartela) {
       case 'ABERTURA':
         texto = d.fimDaTemporada
@@ -233,6 +251,8 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
             ? 'Acabou a Final da Copa do Varzeão da Mata!'
           : d.campeao
             ? 'Acabou a Final do Varzeão da Mata!'
+          : etapasDosPlacares(d).length
+            ? `Fim ${etapasDosPlacares(d).map(dasEtapas).join(' e ')} da Copa! Bora pro resumo!`
             : d.final?.length
               ? 'Fim das Semifinais no Varzeão da Mata! Bora pro resumo!'
               : d.fase === 'LIGA'
@@ -243,7 +263,11 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         const jogos = d.final ?? [];
         const confronto = (j: (typeof jogos)[number]) => `${curto(j.mandante)} contra ${curto(j.visitante)}`;
         const quando = `Amanhã, às ${jogos[0]!.hora} horas, no Varzeão!`;
-        texto = jogos.length > 1
+        texto = d.proximaEtapa === 'SEMIFINAL'
+          ? `Tão definidas as Semifinais da Copa: ${jogos.map(confronto).join('; e ')}! ${quando}`
+          : d.proximaEtapa
+          ? `Tá definida a Final da Copa: ${confronto(jogos[0]!)}! ${quando}`
+          : jogos.length > 1
           ? `Tá definida a Final! Na Série A, ${confronto(jogos.find((j) => j.serie !== 'B') ?? jogos[0]!)}. Na Série B, ${confronto(jogos.find((j) => j.serie === 'B') ?? jogos[1]!)}. ${quando}`
           : `Tá definida a Final: ${confronto(jogos[0]!)}! ${quando}`;
         break;
@@ -481,7 +505,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
   // Entrada escalonada dos itens: o item k aparece em `aparece(k)` segundos.
   const aparece = (k: number, passo = 0.35, atraso = 0.5) => entre(q.tempo, atraso + k * passo, atraso + k * passo + 0.35);
   const serie = q.segmento.serie;
-  const ds = dadosDaSerie(d, serie);
+  const ds = dadosDaSerie(d, serie, q.segmento.etapa);
   const titulo = (t: string) => {
     pin.tabua(COLUNAS / 2 - 90, 34, 180, 34);
     pin.texto(t, COLUNAS / 2, 51, pin.caber(t, 160, 24, display), display, COR.amarelo, { contorno: COR.contorno });
@@ -506,7 +530,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'AMISTOSOS':
     case 'PLACARES': {
       const amistosos = q.segmento.cartela === 'AMISTOSOS';
-      titulo(amistosos ? 'Amistosos' : 'Placares');
+      titulo(amistosos ? 'Amistosos' : q.segmento.etapa ? tituloDaEtapa(q.segmento.etapa) : 'Placares');
       const lista = amistosos ? (d.amistosos ?? []) : ds.placares;
       // Até 4 jogos, um por placa grande; com 8 (a Série A com 16 Times, ADR-0058), placas compactas.
       const compacto = lista.length > 4;
@@ -748,7 +772,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'FINALISTAS': {
       // A Final de cada Série: os dois escudos frente a frente e o horário (ADR-0048).
       const jogos = d.final ?? [];
-      titulo('A Final');
+      titulo(d.proximaEtapa === 'SEMIFINAL' ? 'Semis da Copa' : d.proximaEtapa ? 'Final da Copa' : 'A Final');
       const alto = jogos.length > 1 ? 150 : 190;
       jogos.forEach((j, k) => {
         const a = aparece(k, 0.6, 0.4);
