@@ -5432,9 +5432,9 @@ body.com-folha .abas-app {
   color: var(--placa);
 }
 
-/* Copa e Supercopa na História e na Temporada (ADR-0146): taça bronze e prata. */
+/* Copa e Supercopa na História e na Temporada (ADR-0146): taça verde-esmeralda e prata. */
 .trofeu-copa {
-  color: #c9803f;
+  color: #2fc27a;
 }
 .trofeu-supercopa {
   color: #c8cdd6;

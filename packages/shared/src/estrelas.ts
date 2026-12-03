@@ -9,7 +9,7 @@ import type { TimeId } from './index.js';
 export interface Estrelas {
   ouro: number;
   prata: number;
-  /** Copa (ADR-0088): uma bronze por Título da Copa. */
+  /** Copa (ADR-0088): uma por Título da Copa (o campo segue `bronze`, mas a estrela é verde-esmeralda, ADR-0146). */
   bronze?: number;
 }
 
@@ -34,7 +34,7 @@ export function estrelasDosTimes(temporadas: readonly TituloDaTemporada[]): Part
     e[tipo] = (e[tipo] ?? 0) + 1;
   };
   for (const t of temporadas) {
-    // A Copa acaba antes da Fase de Liga: a bronze aparece assim que ela termina.
+    // A Copa acaba antes da Fase de Liga: a estrela da Copa aparece assim que ela termina.
     somar(t.campeaoCopa, 'bronze');
     if (t.numero >= ultima) continue;
     somar(t.campeao, 'ouro');

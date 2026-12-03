@@ -171,7 +171,7 @@ export function narracaoDaAbertura(roteiro: RoteiroAberturaDaTemporada): Fala[] 
       ABERTURA: `Acabou a Temporada ${n - 1}. E já vem aí a Temporada ${n} do Varzeão da Mata!`,
       SERIES: `Agora são duas séries de oito times. Na Série A: ${lista(d.serieA.map(curto))}. E estreia a Série B, com ${lista(d.serieB.map(curto))}.`,
       ACESSO: `Em cada série, todos contra todos, em ${NUMERO_FALADO[d.rodadas.A] ?? d.rodadas.A} rodadas. Os quatro primeiros vão pra semifinal. E no fim, os dois últimos da Série A caem, e os dois finalistas da Série B sobem.`,
-      COPA: `Mas antes, tem Copa! Os dezesseis times juntos, das duas séries, em mata-mata, em três dias. As oitavas são clássicos, como ${curto(p1![0])} contra ${curto(p1![1])}, e ${curto(p2![0])} contra ${curto(p2![1])}. Jogo único, com pênaltis no empate. E o campeão ganha a estrela de bronze no escudo e ${NUMERO_FALADO[c.moedas] ?? c.moedas} moedas pra cada jogador que entrou em campo.`,
+      COPA: `Mas antes, tem Copa! Os dezesseis times juntos, das duas séries, em mata-mata, em três dias. As oitavas são clássicos, como ${curto(p1![0])} contra ${curto(p1![1])}, e ${curto(p2![0])} contra ${curto(p2![1])}. Jogo único, com pênaltis no empate. E o campeão ganha a estrela verde no escudo e ${NUMERO_FALADO[c.moedas] ?? c.moedas} moedas pra cada jogador que entrou em campo.`,
       NOVIDADES: `E tem muita novidade: o técnico, dentro de campo, salário e loja, palpite e conquistas, e pro capitão. ${quando} sai um Reels explicando cada uma.`,
       ENTRAR: `Quer jogar? Comenta ENTRO, o time e a posição. Tipo: ENTRO ${curto(ex.time)} ${POSICAO_FALADA[ex.posicao]}. Vale qualquer time, da Série A ou da B. E quem já joga continua com o seu jogador.`,
       AGENDA: `A Copa começa ${semana === 'sábado' || semana === 'domingo' ? 'no' : 'na'} ${semana}, dia ${NUMERO_FALADO[dia] ?? dia}. E a fase de liga começa ${liga.semana === 'sábado' || liga.semana === 'domingo' ? 'no' : 'na'} ${liga.semana}, dia ${NUMERO_FALADO[liga.dia] ?? liga.dia}: a Série B joga ${faixa(d.horarios.B)}, e a Série A, ${faixa(d.horarios.A)}. Um jogo por hora.`,
@@ -521,10 +521,10 @@ export function desenharQuadroAbertura(ctx: CanvasRenderingContext2D, roteiro: R
       });
       surge(entre(t, 6.2, 6.6), () => {
         pin.tabua(12, 366, 246, 64);
-        // Num quadrinho claro: o bronze some na madeira.
+        // Num quadrinho claro: a estrela da Copa some na madeira.
         pin.placa(22, 374, 38, 48, { fundo: COR.placa, luz: '#FFF8E6', sombra: COR.placaSombra });
         desenharEstrelaSolta(pin.ctx as CanvasRenderingContext2D, 'bronze', 27 * pin.px, 384 * pin.px, 4 * pin.px);
-        pin.texto('Estrela de bronze', 66, 386, pin.caber('Estrela de bronze', 180, 16, display), display, '#E0A060', { alinhar: 'left', contorno: COR.contorno });
+        pin.texto('Estrela verde', 66, 386, pin.caber('Estrela verde', 180, 16, display), display, '#2FC27A', { alinhar: 'left', contorno: COR.contorno });
         const premio = `+ ${d.copa?.moedas ?? 40} Moedas para quem jogou`;
         pin.texto(premio, 66, 410, pin.caber(premio, 184, 11, texto, 700), texto, COR.placa, { alinhar: 'left', peso: 700 });
       });

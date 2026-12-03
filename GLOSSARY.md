@@ -162,7 +162,7 @@ A conquista da Temporada. Conta para o Time campeão e para cada Jogador dele qu
 _Avoid_: taça, troféu (troféu é o nome genérico de qualquer conquista no Card)
 
 **Estrela de Título**:
-A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B e bronze para a Copa (ADR-0088). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
+A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B e verde-esmeralda para a Copa (ADR-0088, ADR-0146). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
 _Avoid_: estrelinha, selo (Selo é o da Temporada 1, do Jogador)
 
 **Temporada**:
@@ -214,7 +214,7 @@ As oitavas da Copa, formadas pelos 8 segundos Clássicos (Onça×Leão, Capivara
 _Avoid_: oitavas, primeira fase
 
 **Título da Copa**:
-A conquista da Copa. Conta para o Time campeão e para cada Jogador dele que entrou em campo na Copa; dá a Estrela de Título bronze e 40 Moedas (ADR-0088).
+A conquista da Copa. Conta para o Time campeão e para cada Jogador dele que entrou em campo na Copa; dá a Estrela de Título verde-esmeralda e 40 Moedas (ADR-0088, ADR-0146).
 _Avoid_: taça da Copa, Título (sozinho é o da Série)
 
 **Expansão**:

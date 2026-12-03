@@ -8,7 +8,7 @@ import type { Pagina } from './tipos.js';
 
 type Placar = { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } };
 
-/** Classe da taça por competição (ADR-0146): dourada na Liga, bronze na Copa, prata na Supercopa. */
+/** Classe da taça por competição (ADR-0146): dourada na Liga, verde-esmeralda na Copa, prata na Supercopa. */
 const CLASSE_DA_TACA: Record<Competicao, string> = { LIGA: 'trofeu', COPA: 'trofeu trofeu-copa', SUPERCOPA: 'trofeu trofeu-supercopa' };
 
 const timeLink = (t: TimeId) => html`<a class="time-link" href="#/time/${t}">${escudoImg(t, 0.75)} ${curto(t)}</a>`;
