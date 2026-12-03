@@ -1,9 +1,32 @@
-/** História da Liga: cada Temporada com campeão, vice, Final, Craque, artilheiro, assistências, melhor goleiro, zagueiro e meia, e a galeria de títulos. */
-import { IDENTIDADE, TIMES, type TemporadaNaHistoria, type TimeId } from '@liga/shared';
+/** História da Liga: cada Temporada com campeão, vice, Copa e Supercopa (ADR-0146), Final, Craque, artilheiro, assistências, melhor goleiro, zagueiro e meia, e a galeria de títulos. */
+import { IDENTIDADE, type TemporadaNaHistoria, type TimeId } from '@liga/shared';
 import { liga } from '../dados.js';
 import { bonecoImg, curto, escudoImg, html, nota, taca, type Html } from '../ui.js';
+import { legendaDosTitulos, titulosPorTime, type Competicao } from '../temporada.js';
 import { tabelaDeClassificacao } from './comum.js';
 import type { Pagina } from './tipos.js';
+
+type Placar = { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } };
+
+/** Classe da taça por competição (ADR-0146): dourada na Liga, bronze na Copa, prata na Supercopa. */
+const CLASSE_DA_TACA: Record<Competicao, string> = { LIGA: 'trofeu', COPA: 'trofeu trofeu-copa', SUPERCOPA: 'trofeu trofeu-supercopa' };
+
+const timeLink = (t: TimeId) => html`<a class="time-link" href="#/time/${t}">${escudoImg(t, 0.75)} ${curto(t)}</a>`;
+
+/** Campeão e vice da Copa ou da Supercopa (ADR-0146): só com campeão; a Final vai como link. */
+function fatosDaTaca(nome: 'Copa' | 'Supercopa', competicao: Competicao, campeao: TimeId | null, final: { partidaId: number; mandante: TimeId; visitante: TimeId; placar: Placar | null } | null): Html[] {
+  if (!campeao) return [];
+  const vice = final ? (final.mandante === campeao ? final.visitante : final.mandante) : null;
+  const pl = final?.placar;
+  return [
+    html`<div class="fato-taca"><dt>${taca(14, CLASSE_DA_TACA[competicao])} Campeão da ${nome}</dt><dd>${timeLink(campeao)}${
+      final && pl
+        ? html`<small><a href="#/partida/${final.partidaId}">${nome === 'Copa' ? 'Final' : 'Jogo'}: ${curto(final.mandante)} ${pl.mandante} × ${pl.visitante} ${curto(final.visitante)}</a>${pl.penaltis ? ` · pênaltis ${pl.penaltis.mandante}–${pl.penaltis.visitante}` : ''}</small>`
+        : ''
+    }</dd></div>`,
+    ...(vice ? [html`<div><dt>Vice da ${nome}</dt><dd>${timeLink(vice)}</dd></div>`] : []),
+  ];
+}
 
 function linhaDaTemporada(t: TemporadaNaHistoria): Html {
   // Antes da estreia (Pré-temporada) não há líder: a tabela está zerada.
@@ -18,6 +41,9 @@ function linhaDaTemporada(t: TemporadaNaHistoria): Html {
     }</dd></div>`);
   }
   if (t.vice) fatos.push(html`<div><dt>Vice</dt><dd><a class="time-link" href="#/time/${t.vice}">${escudoImg(t.vice, 0.75)} ${curto(t.vice)}</a></dd></div>`);
+  // Copa e Supercopa (ADR-0146): logo depois da Liga, só quando já têm campeão.
+  if (t.copa) fatos.push(...fatosDaTaca('Copa', 'COPA', t.copa.campeao, t.copa.final));
+  if (t.supercopa) fatos.push(...fatosDaTaca('Supercopa', 'SUPERCOPA', t.supercopa.campeao, t.supercopa));
   if (t.craque) {
     fatos.push(html`<div><dt>Craque da Temporada</dt><dd><a class="fato-jogador" href="#/jogador/${t.craque.jogadorId}">${bonecoImg(t.craque.time, t.craque.posicao, t.craque.username, 1.5)} ${t.craque.apelido || `@${t.craque.username}`}</a><small>${curto(t.craque.time)}</small></dd></div>`);
   } else if (!andamento) {
@@ -82,17 +108,15 @@ function linhaDaTemporada(t: TemporadaNaHistoria): Html {
 
 export const paginaHistoria: Pagina = async (main) => {
   const l = await liga();
-  const titulos = new Map<TimeId, number[]>();
-  for (const t of l.temporadas) if (t.campeao) titulos.set(t.campeao, [...(titulos.get(t.campeao) ?? []), t.numero]);
-  const ranking = TIMES.filter((t) => titulos.has(t)).sort((a, b) => titulos.get(b)!.length - titulos.get(a)!.length || Math.min(...titulos.get(a)!) - Math.min(...titulos.get(b)!));
+  const ranking = titulosPorTime(l.temporadas);
   main.innerHTML = html`<h1 class="titulo-pagina">História da Liga</h1>
     ${ranking.length
       ? html`<section class="galeria" aria-labelledby="titulo-galeria">
           <h2 id="titulo-galeria" class="secao">Títulos por Time</h2>
           <ul class="galeria-lista">${ranking.map(
-            (t) => html`<li><a href="#/time/${t}">${escudoImg(t, 2)}<span class="galeria-nome">${curto(t)}</span>
-              <span class="galeria-tacas">${titulos.get(t)!.map(() => taca(18, 'trofeu'))}</span>
-              <small>${titulos.get(t)!.map((n) => `T${n}`).join(', ')}</small></a></li>`,
+            ({ time, titulos }) => html`<li><a href="#/time/${time}">${escudoImg(time, 2)}<span class="galeria-nome">${curto(time)}</span>
+              <span class="galeria-tacas">${titulos.map((x) => taca(18, CLASSE_DA_TACA[x.competicao]))}</span>
+              <small>${legendaDosTitulos(titulos)}</small></a></li>`,
           )}</ul>
         </section>`
       : ''}
