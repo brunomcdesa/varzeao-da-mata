@@ -21,6 +21,7 @@
  *   pnpm liga corrigir-trocas-de-posicao            devolve o OVR de quem trocou de posição pela regra antiga (ADR-0030)
  *   pnpm liga corrigir-ovr-fora-de-posicao          devolve o OVR da Posição a quem ficou com o da vaga (ADR-0098)
  *   TIME=jacare USUARIO=jacareacc pnpm liga perfil-do-time [--gravar]  Perfil do Time oficial (ADR-0100); sem USUARIO, tira
+ *   pnpm liga afastar-perfis-do-time [--gravar]     tira do jogo os Jogadores que são Perfil do Time (ADR-0145)
  *   USUARIO=jacareacc pnpm liga testar-colaborador  cria (sem publicar) um Reels com colaborador, para conferir a permissão (ADR-0100)
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
  *   pnpm liga refazer-amistosos [--dia AAAA-MM-DD] [--gravar]  refaz os Amistosos do dia com o rodízio (ADR-0138)
@@ -76,6 +77,8 @@ import {
   rodadaEmVotacao,
   rodarPartida,
   definirPerfilDoTime,
+  afastarPerfisDoTime,
+  type PerfilDoTimeAfastado,
   tirarPerfilDoTime,
   tokenGuardado,
   Instagram,
@@ -338,6 +341,17 @@ async function main(): Promise<void> {
           : await tirarPerfilDoTime(banco, pedido.time, { gravar: args.gravar });
         console.log(`${nomeCurto(r.time)}: Perfil do Time @${r.antes ?? '—'} → @${r.depois ?? '—'}.${r.gravado ? ' Gravado.' : ' SIMULAÇÃO: nada foi gravado.'}`);
         if (r.depois) console.log('Daqui em diante o perfil é convidado como colaborador nos Reels das Partidas do Time e aparece na página do Time.');
+        // ADR-0145: se o perfil já tinha virado Jogador, sai agora.
+        if (r.depois) for (const a of await afastarPerfisDoTime(banco, { gravar: r.gravado, usuario: r.depois })) console.log(linhaDoAfastado(a, r.gravado));
+        break;
+      }
+
+      case 'afastar-perfis-do-time': {
+        // ADR-0145: todo Jogador cujo @ é ou já foi Perfil do Time sai do jogo.
+        const r = await afastarPerfisDoTime(banco, { gravar: !!args.gravar });
+        if (!r.length) console.log('Nenhum Perfil do Time está jogando.');
+        for (const a of r) console.log(linhaDoAfastado(a, !!args.gravar));
+        if (r.length && !args.gravar) console.log('SIMULAÇÃO: nada foi gravado.');
         break;
       }
 
@@ -663,7 +677,7 @@ async function main(): Promise<void> {
         const usos = (await banco.query<{ n: string }>(
           `SELECT (SELECT count(*) FROM escalacao WHERE jogador_id = $1) + (SELECT count(*) FROM candidato WHERE jogador_id = $1) AS n`, [j.id],
         )).rows[0]!.n;
-        if (Number(usos) > 0) throw new Error(`@${j.username} já foi escalado; não dá para remover sem apagar histórico.`);
+        if (Number(usos) > 0) throw new Error(`@${j.username} já foi escalado; não dá para remover sem apagar histórico. Se é Perfil do Time, use o workflow afastar-perfis-do-time.`);
         await banco.transacao(async (b) => {
           await b.query(`DELETE FROM voto WHERE jogador_id = $1`, [j.id]);
           await b.query(`DELETE FROM voto_site WHERE jogador_id = $1`, [j.id]);
@@ -765,3 +779,8 @@ main().catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });
+
+function linhaDoAfastado(a: PerfilDoTimeAfastado, gravado: boolean): string {
+  const feito = a.acao === 'REMOVIDO' ? (gravado ? 'removido' : 'seria removido') : `${gravado ? 'banido' : 'seria banido'} (já jogou: o histórico fica, sai do Elenco)`;
+  return `@${a.username} (${a.posicao} do ${a.time}, id ${a.id}): Perfil do Time, ${feito}.`;
+}

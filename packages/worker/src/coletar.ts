@@ -15,6 +15,7 @@ import { PRIMO_NA_B, seriesAtivas, timesAtivos, type SeriesDaTemporada } from '.
 import { aplicarEscolha } from './temporada2.js';
 import { FOLGA_DE_ELENCO, FORMACAO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, REALOCAR_QUANDO_CHEIO, habilidadesDe, perfilNaPosicao, sortearHabilidadesIniciais, type FaixaDoOvr } from './regras.js';
 import { normalizar } from './vocabulario.js';
+import { jaFoiPerfilDoTime } from './perfilDoTime.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { marcarFundador, temporadaDeFundacao } from './expansao.js';
 import { abrirPedido, aceiteNecessario, entrarNaFila, tecnicoQuerJogar, voltarAJogar, type AvisoDoPedido } from './tecnico.js';
@@ -43,6 +44,8 @@ export type Resultado =
   /** O Time pedido estava cheio: entrou no mais vazio, na mesma posição. */
   | 'REALOCADO'
   | 'NOME_BLOQUEADO'
+  /** ADR-0145: o @ é ou já foi Perfil do Time; não vira Jogador nem vota. */
+  | 'PERFIL_DO_TIME'
   | 'VOTO_REGISTRADO'
   | 'VOTO_ANTIGO'
   | 'VOTACAO_FECHADA'
@@ -145,7 +148,9 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
     if (junto) comando = junto;
   }
   let resultado: Resultado;
-  if (comando.tipo === 'IGNORADO' || (comando.tipo === 'VOTO' && comando.solto && (!ctx.postDaVotacao || c.igMediaId !== ctx.postDaVotacao))) resultado = 'IGNORADO';
+  // ADR-0145: o Perfil do Time comenta para chamar gente; nunca é Inscrição nem voto.
+  if (!daLiga && comando.tipo !== 'IGNORADO' && (await jaFoiPerfilDoTime(b, c.username))) resultado = 'PERFIL_DO_TIME';
+  else if (comando.tipo === 'IGNORADO' || (comando.tipo === 'VOTO' && comando.solto && (!ctx.postDaVotacao || c.igMediaId !== ctx.postDaVotacao))) resultado = 'IGNORADO';
   else if (jogador?.banido) resultado = 'BANIDO';
   else if (comando.tipo === 'INVALIDO') {
     resultado = comando.motivo;
@@ -171,7 +176,7 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
     }
   } else resultado = await votar(b, c, comando, ctx);
 
-  const tipo = resultado === 'IGNORADO' || comando.tipo === 'IGNORADO' ? 'IGNORADO' : comando.tipo === 'INVALIDO' ? 'INVALIDO' : comando.tipo;
+  const tipo = resultado === 'IGNORADO' || resultado === 'PERFIL_DO_TIME' || comando.tipo === 'IGNORADO' ? 'IGNORADO' : comando.tipo === 'INVALIDO' ? 'INVALIDO' : comando.tipo;
   await b.query(`UPDATE comando SET tipo = $2, resultado = $3 WHERE ig_comment_id = $1`, [c.igCommentId, tipo, resultado]);
   return resultado;
 }
@@ -329,6 +334,7 @@ async function naPosicaoPorTime(b: Banco, times: readonly TimeId[], posicao: Pos
 
 async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posicao | undefined, ctx: Contexto): Promise<Resultado> {
   if (await usernameBloqueado(b, c.username)) return 'NOME_BLOQUEADO';
+  if (await jaFoiPerfilDoTime(b, c.username)) return 'PERFIL_DO_TIME';
   // Técnico (ADR-0111): quem nunca jogou entra e perde o cargo; quem pendurou volta numa Janela seguinte.
   const tecnico = await tecnicoQuerJogar(b, c.igUserId, c.comentadoEm);
   if (tecnico && !tecnico.podeVoltar) {

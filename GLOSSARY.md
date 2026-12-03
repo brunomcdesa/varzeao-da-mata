@@ -118,6 +118,7 @@ _Avoid_: equipe, clube, lado, seleção
 
 **Perfil do Time**:
 O Instagram que um Jogador criou para o Time e que o dono reconheceu como oficial, a pedido pela DM. É um por Time: fica o primeiro que pediu. Precisa ter @varzeao_da_mata na bio, usar o nome e o bicho do Time (o escudo pode ser próprio), não se passar pela Liga e respeitar os rivais. Ganha link na página do Time, é seguido pela Liga, pode ter artes repostadas nos Stories e entra como colaborador em todo Reels de Partida do Time. ADR-0100.
+Não é Jogador: o Perfil do Time (o atual e os já trocados) não se inscreve nem vota, e se já tinha virado Jogador sai do Elenco. ADR-0145.
 _Avoid_: perfil oficial da Liga, conta do time, página do time
 
 **Perfil de Torcida**:
