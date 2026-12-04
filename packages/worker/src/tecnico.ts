@@ -880,18 +880,28 @@ export async function responderTroca(
  * Faz a Troca casada: cada um vai para o Time do outro, gastando a troca de cada um. Se cair
  * (por exemplo, durante a Copa), os dois Jogadores são avisados.
  */
-async function fazerTroca(b: Banco, t: TrocaAberta, agora: Date): Promise<{ feita: boolean; avisos: AvisoDoPedido[] }> {
+async function fazerTroca(banco: Banco, t: TrocaAberta, agora: Date): Promise<{ feita: boolean; avisos: AvisoDoPedido[] }> {
+  return banco.transacao((b) => fazerTrocaNaTransacao(b, t, agora));
+}
+
+async function fazerTrocaNaTransacao(b: Banco, t: TrocaAberta, agora: Date): Promise<{ feita: boolean; avisos: AvisoDoPedido[] }> {
   // As vagas se compensam: cada Time perde e ganha um Jogador da mesma Posição. Primeiro um
   // sai (vai temporariamente sem conferir a vaga), depois o outro entra no lugar.
   const ref = `troca:${t.id}`;
-  const ra = await transferirJogador(b, t.jogador_a, { times: [t.time_b], posicao: t.posicao }, { quando: agora, ref, semAceite: true, ignorarLimite: true });
-  if (ra.resultado !== 'TRANSFERIDO') {
+  // Se uma das metades não passar, a troca cai inteira: ninguém muda e ninguém gasta a troca
+  // (ADR-0147). Antes, a segunda metade falhando travava o coletar a cada execução.
+  await b.executar(`SAVEPOINT troca_casada`);
+  const cair = async (r: { resultado: Resultado; mensagem?: string }) => {
+    await b.executar(`ROLLBACK TO SAVEPOINT troca_casada`);
     await b.query(`UPDATE troca_casada SET status = 'CAIU', decidida_em = $2 WHERE id = $1`, [t.id, iso(agora)]);
-    const mensagem = `a Troca casada caiu (${motivoDaQueda(ra.resultado, ra.mensagem)}). Não gastou a sua troca. ⚽`;
+    const motivo = r.resultado === 'TRANSFERENCIA_USADA' ? 'um dos dois já tinha usado a troca' : motivoDaQueda(r.resultado, r.mensagem);
+    const mensagem = `a Troca casada caiu (${motivo}). Não gastou a sua troca. ⚽`;
     return { feita: false, avisos: [t.jogador_a, t.jogador_b].map((jogadorId) => ({ jogadorId, ref, mensagem })) };
-  }
+  };
+  const ra = await transferirJogador(b, t.jogador_a, { times: [t.time_b], posicao: t.posicao }, { quando: agora, ref, semAceite: true, ignorarLimite: true });
+  if (ra.resultado !== 'TRANSFERIDO') return cair(ra);
   const rb = await transferirJogador(b, t.jogador_b, { times: [t.time_a], posicao: t.posicao }, { quando: agora, ref, semAceite: true, ignorarLimite: true });
-  if (rb.resultado !== 'TRANSFERIDO') throw new Error(`Troca casada ${t.id}: a segunda metade não passou (${rb.resultado}).`);
+  if (rb.resultado !== 'TRANSFERIDO') return cair(rb);
   await b.query(`UPDATE troca_casada SET status = 'FEITA', decidida_em = $2 WHERE id = $1`, [t.id, iso(agora)]);
   return {
     feita: true,

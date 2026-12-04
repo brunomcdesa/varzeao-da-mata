@@ -320,6 +320,28 @@ describe('Fila de espera, Convite e Troca casada (ADR-0111)', () => {
   });
 });
 
+describe('Troca casada que não passa inteira (ADR-0147)', () => {
+  it('se o segundo Jogador já usou a troca, ela cai inteira: ninguém muda, ninguém gasta e o prazo não trava', async () => {
+    for (let k = 0; k < 4; k++) await comentar(`onc${k}`, 'ENTRO Onça atacante');
+    for (let k = 0; k < 4; k++) await comentar(`tat${k}`, 'ENTRO Tatu atacante');
+    const [a, b] = [await idDe('onc0'), await idDe('tat0')];
+    const v = new Set([a, b]);
+    expect(await proporTroca(banco, { autorId: a, jogadorA: a, jogadorB: b, agora: PRE, comVinculo: v, trocaUsada: async () => false })).toMatchObject({ ok: true });
+    const t = (await banco.query<{ id: number }>(`SELECT id FROM troca_casada WHERE status = 'ABERTA'`)).rows[0]!;
+    expect(await responderTroca(banco, { pessoaId: b, trocaId: t.id, aceitar: true, agora: PRE, comVinculo: v })).toMatchObject({ ok: true });
+    // Antes do prazo, o segundo Jogador gasta a troca dele indo para outro Time.
+    expect(await comentar('tat0', 'TRANSFERIR Capivara', '2026-11-28T13:00:00Z')).toBe('TRANSFERIDO');
+    const avisos = await banco.transacao((tx) => resolverPrazos(tx, new Date('2026-11-29T13:00:00Z')));
+    expect(await timeDe('onc0')).toBe('ONC');
+    expect(await timeDe('tat0')).toBe('CAP');
+    expect((await banco.query<{ status: string }>(`SELECT status FROM troca_casada WHERE id = $1`, [t.id])).rows[0]!.status).toBe('CAIU');
+    expect((await banco.query(`SELECT 1 FROM transferencia WHERE jogador_id = $1`, [a])).rows).toHaveLength(0);
+    expect(avisos.map((x) => x.mensagem)).toEqual(expect.arrayContaining([expect.stringMatching(/Troca casada caiu \(um dos dois já tinha usado a troca\)/)]));
+    // A próxima passada não tenta de novo nem quebra.
+    await expect(resolverPrazos(banco, new Date('2026-11-29T13:10:00Z'))).resolves.toBeDefined();
+  });
+});
+
 describe('Plano do Time com Técnico (ADRs 0111 e 0112)', () => {
   it('o Técnico decide; com Técnico, o Capitão sugere e a Sugestão vale no que ele não decidiu', async () => {
     const { aplicarEscolha } = await import('../src/temporada2.js');
