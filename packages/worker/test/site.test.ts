@@ -53,6 +53,22 @@ async function exportar(agora: Date) {
 }
 
 describe('dados públicos do site', () => {
+  it('Time sem Técnico mostra quem decide: o Capitão com Vínculo ou ninguém (ADR-0150)', async () => {
+    const agora = new Date(partidas[0]!.apito.getTime() + 4 * 60 * minuto);
+    await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
+    // Vínculo só para os atacantes, menos o do Tatu.
+    const vinculos = new Set(
+      (await banco.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE username LIKE '%-ata' AND username <> 'tat-ata'`)).rows.map((x) => x.id),
+    );
+    const liga = (await exportarSite(banco, agora, { vinculos })).arquivos.get('liga.json') as LigaPublica;
+    const time = (id: string) => liga.times.find((x) => x.id === id)!;
+    expect(time('ONC').decide).toBeUndefined();
+    expect(time('TAT').decide).toEqual({ tipo: 'NINGUEM' });
+    expect(time('CAP').decide).toMatchObject({ tipo: 'CAPITAO', username: 'cap-ata' });
+    // Sem os Vínculos (publicação do fim do Ao Vivo), não afirma nada.
+    expect((await exportar(agora)).liga.times.find((x) => x.id === 'TAT')!.decide).toBeUndefined();
+  });
+
   it('Chance de vitória sai junto com a Escalação, no calendário e na Partida (ADR-0142)', async () => {
     const p = partidas[0]!;
     const antesDoApito = (await exportar(new Date(p.apito.getTime() - 5 * minuto)));
