@@ -57,9 +57,10 @@ Posições e Formações novas.
 - **Expansão por lotação** (ADR-0093) continua, e a régua dos 90% passa a contar as 30 vagas por Time.
 - **Jogadores atuais** continuam na Posição que têm. Na Janela da T4 podem trocar para uma Posição
   nova sem gastar a Transferência.
-- **Câmera**: o Reels e o Ao Vivo ganham duas prévias antes da escolha. Uma câmera acompanha a
-  bola, com o campo maior e os bonecos do mesmo tamanho. A outra mostra o campo inteiro com os
-  bonecos menores.
+- **Câmera** (escolhida em 05/12/2026, depois da prévia): no Reels, no Ao Vivo e no Replay a
+  câmera **segue a bola**, com zoom de cerca de 1,7× e os bonecos do tamanho de hoje
+  (ESCALA_BONECO 1,5). A regra "campo inteiro sem zoom" vale só até a T3. A opção de campo
+  inteiro com bonecos menores foi descartada.
 - **Divulgação**: uma série curta de Reels no fim da T3 (11 contra 11, Posições novas com chamada
   para Inscrição, Formações), postados sozinhos depois da prévia aprovada.
 
