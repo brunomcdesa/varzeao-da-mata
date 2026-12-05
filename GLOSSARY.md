@@ -349,7 +349,7 @@ O Interesse de um Time por um Jogador de outro Time, mandado pelo Técnico (ou p
 _Avoid_: proposta, sondagem, oferta
 
 **Troca casada**:
-Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111).
+Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111). Quem não tem Vínculo só entra numa Troca casada se o Time dele tiver quem possa recusar (ADR-0149).
 _Avoid_: permuta, troca simples
 
 **Fila de espera**:

@@ -3,6 +3,7 @@
  *
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
  *   USUARIO=fulano pnpm liga consultar-jogador     só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas
+ *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
  *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
@@ -96,6 +97,7 @@ import {
 import { registrarApoio, type NivelDeApoio } from '../src/apoiador.js';
 import { trocarDeConta } from '../src/trocaDeConta.js';
 import { consultarJogador } from '../src/consultaJogador.js';
+import { historicoDoJogador } from '../src/historicoDoJogador.js';
 import { bancoLocal } from './banco-local.js';
 
 const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -660,6 +662,11 @@ async function main(): Promise<void> {
 
       case 'consultar-jogador': {
         for (const l of await consultarJogador(banco, process.env.USUARIO ?? '', new Date())) console.log(l);
+        break;
+      }
+
+      case 'historico-do-jogador': {
+        for (const l of await historicoDoJogador(banco, process.env.USUARIO ?? '')) console.log(l);
         break;
       }
 

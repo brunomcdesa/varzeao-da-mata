@@ -294,15 +294,47 @@ describe('Fila de espera, Convite e Troca casada (ADR-0111)', () => {
     for (let k = 0; k < 4; k++) await comentar(`onc${k}`, 'ENTRO Onça atacante');
     for (let k = 0; k < 4; k++) await comentar(`tat${k}`, 'ENTRO Tatu atacante');
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const tecTatu = await aprovarTecnico(banco, { username: 'dona.cida', time: 'TAT', agora: PRE, naJanela: true });
     const [a, b] = [await idDe('onc0'), await idDe('tat0')];
-    // Ninguém além do Técnico tem Vínculo.
-    const v = new Set([tec.jogadorId]);
+    // Ninguém além dos Técnicos tem Vínculo; o do Tatu fica em silêncio.
+    const v = new Set([tec.jogadorId, tecTatu.jogadorId]);
     const r = await proporTroca(banco, { autorId: tec.jogadorId, jogadorA: a, jogadorB: b, agora: PRE, comVinculo: v, trocaUsada: async () => false });
     expect(r).toMatchObject({ ok: true });
     expect(r.mensagem).toMatch(/não têm Vínculo/);
     await resolverPrazos(banco, new Date('2026-11-29T13:00:00Z'));
     expect(await timeDe('onc0')).toBe('TAT');
     expect(await timeDe('tat0')).toBe('ONC');
+  });
+
+  it('Troca casada com quem não tem Vínculo num Time sem ninguém que decida nem nasce (ADR-0149)', async () => {
+    for (let k = 0; k < 4; k++) await comentar(`onc${k}`, 'ENTRO Onça atacante');
+    for (let k = 0; k < 4; k++) await comentar(`tat${k}`, 'ENTRO Tatu atacante');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const [a, b] = [await idDe('onc0'), await idDe('tat0')];
+    // Ninguém do Tatu tem Vínculo: não há quem recuse pelo tat0.
+    const r = await proporTroca(banco, { autorId: tec.jogadorId, jogadorA: a, jogadorB: b, agora: PRE, comVinculo: new Set([tec.jogadorId]), trocaUsada: async () => false });
+    expect(r).toMatchObject({ ok: false });
+    expect(r.mensagem).toMatch(/do Tatu não tem Vínculo/);
+    expect((await banco.query(`SELECT 1 FROM troca_casada`)).rows).toHaveLength(0);
+  });
+
+  it('o Capitão recusa a Troca casada da própria Posição, mas não aceita por ela (ADR-0149)', async () => {
+    for (let k = 0; k < 4; k++) await comentar(`onc${k}`, 'ENTRO Onça atacante');
+    for (let k = 0; k < 4; k++) await comentar(`tat${k}`, 'ENTRO Tatu atacante');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const [a, b] = [await idDe('onc0'), await idDe('tat1')];
+    // Só o Capitão do Tatu (atacante) tem Vínculo no Tatu.
+    const sem = new Set([tec.jogadorId]);
+    const capitao = (await quemDecide(banco, 'TAT', PRE, new Set([...sem, ...(await Promise.all(['tat0', 'tat1', 'tat2', 'tat3'].map(idDe)))])))!.jogadorId;
+    const v = new Set([tec.jogadorId, capitao]);
+    expect(await quemDecide(banco, 'TAT', PRE, v)).toMatchObject({ tipo: 'CAPITAO', posicao: 'ATA' });
+    const outro = capitao === b ? await idDe('tat2') : b;
+    expect(await proporTroca(banco, { autorId: tec.jogadorId, jogadorA: a, jogadorB: outro, agora: PRE, comVinculo: v, trocaUsada: async () => false })).toMatchObject({ ok: true });
+    const t = (await banco.query<{ id: number }>(`SELECT id FROM troca_casada WHERE status = 'ABERTA'`)).rows[0]!;
+    expect(await responderTroca(banco, { pessoaId: capitao, trocaId: t.id, aceitar: true, agora: PRE, comVinculo: v })).toMatchObject({ ok: false, mensagem: expect.stringMatching(/só pode recusar/) });
+    expect(await responderTroca(banco, { pessoaId: capitao, trocaId: t.id, aceitar: false, agora: PRE, comVinculo: v })).toMatchObject({ ok: true });
+    await resolverPrazos(banco, new Date('2026-11-29T13:00:00Z'));
+    expect(await timeDe('onc0')).toBe('ONC');
   });
 
   it('Troca casada: com os dois Jogadores de acordo e os Times em silêncio, acontece no prazo', async () => {
