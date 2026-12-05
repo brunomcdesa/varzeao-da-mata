@@ -27,7 +27,7 @@ Página do site com o panorama da Temporada atual: placar da Temporada, líder d
 _Avoid_: estatísticas, resumo da temporada
 
 **Posição**:
-A função do Jogador em campo, informada na Inscrição: GOL, ZAG, MEI ou ATA.
+A função do Jogador em campo, informada na Inscrição: GOL, ZAG, MEI ou ATA. A partir da T4 entram LAT (lateral), VOL (volante) e PON (ponta), com 11 em campo (ADR-0148).
 _Avoid_: função, papel
 
 **OVR**:
@@ -35,7 +35,7 @@ O resumo da força do Jogador: a média das suas Habilidades com pesos da Posiç
 _Avoid_: overall, nível, rating, força
 
 **Habilidade**:
-Cada uma das cinco notas de 1 a 99 que descrevem o Jogador: Finalização, Passe, Drible, Defesa e Goleiro. São elas que decidem os Duelos e sobem ou descem com as ações do próprio Jogador na Partida (um gol sobe Finalização, ser driblado desce Defesa), no máximo 2 pontos por Habilidade por Partida (4 no Clássico); quem está alto sobe mais devagar e quem está baixo desce mais devagar. Quem não joga não perde nada. Da T3 em diante, Habilidade só sobe: o saldo negativo da Partida é descartado (ADR-0120).
+Cada uma das cinco notas de 1 a 99 que descrevem o Jogador: Finalização, Passe, Drible, Defesa e Goleiro. A partir da T4 são oito, com Cruzamento, Velocidade e Marcação; elas nascem no valor que mantém o OVR de cada Jogador igual (ADR-0148). São elas que decidem os Duelos e sobem ou descem com as ações do próprio Jogador na Partida (um gol sobe Finalização, ser driblado desce Defesa), no máximo 2 pontos por Habilidade por Partida (4 no Clássico); quem está alto sobe mais devagar e quem está baixo desce mais devagar. Quem não joga não perde nada. Da T3 em diante, Habilidade só sobe: o saldo negativo da Partida é descartado (ADR-0120).
 _Avoid_: atributo, status, stat
 
 **Proteção**:
@@ -45,6 +45,18 @@ _Avoid_: escudo, seguro
 **Drible**:
 A Habilidade de passar pelo zagueiro conduzindo a bola; também o lance em que o atacante (ou o meia que finaliza) vence o zagueiro e chuta livre.
 _Avoid_: finta, jogada individual
+
+**Cruzamento**:
+A Habilidade de levantar a bola na área pelos lados. A partir da T4 pesa no OVR do lateral e do ponta (ADR-0148).
+_Avoid_: centro, levantamento
+
+**Velocidade**:
+A Habilidade de arrancar e ganhar na corrida. A partir da T4 pesa no OVR do lateral, do ponta, do atacante, do zagueiro e do meia (ADR-0148).
+_Avoid_: rapidez, pique
+
+**Marcação**:
+A Habilidade de acompanhar o rival e fechar o espaço antes do lance. É a principal do volante a partir da T4 (ADR-0148). Não confundir com a Marcação individual, que é escolha do Capitão.
+_Avoid_: cobertura (é a Jogada do 5-3-2)
 
 **Bloqueio**:
 O lance em que o zagueiro trava o chute do atacante antes de a bola chegar ao goleiro.
@@ -150,7 +162,7 @@ O Candidato a Craque mais votado pelo público em cada Série, revelado no Reels
 _Avoid_: MVP, melhor em campo, destaque (e não confundir com a Seleção da Rodada, que é por Posição e não tem voto)
 
 **Seleção da Rodada**:
-O time ideal da Rodada em cada Série: o Jogador de maior Nota em cada Posição, chamado de Muralha (goleiro), Carrapato (zagueiro), Garçom (meia) e Matador (atacante). Sai automática no Resumo da Rodada, sem voto, e não mexe na Escalação: vira troféu na Carreira. Vale a vaga em que o Jogador jogou (a Nota é por ela): fora de posição, a cartela mostra a vaga e, entre parênteses, a Posição do cadastro (ADR-0134). A Seleção da Temporada usa a maior Nota média (com pelo menos 3 jogos na Posição) e sai no Resumo da Temporada. Desde a Temporada 2. ADR-0041.
+O time ideal da Rodada em cada Série: o Jogador de maior Nota em cada Posição, chamado de Muralha (goleiro), Carrapato (zagueiro), Garçom (meia) e Matador (atacante); a partir da T4 também Motorzinho (lateral), Cão de Guarda (volante) e Liso (ponta) (ADR-0148). Sai automática no Resumo da Rodada, sem voto, e não mexe na Escalação: vira troféu na Carreira. Vale a vaga em que o Jogador jogou (a Nota é por ela): fora de posição, a cartela mostra a vaga e, entre parênteses, a Posição do cadastro (ADR-0134). A Seleção da Temporada usa a maior Nota média (com pelo menos 3 jogos na Posição) e sai no Resumo da Temporada. Desde a Temporada 2. ADR-0041.
 _Avoid_: destaque da rodada, time da rodada, melhores da posição
 
 **Craque da Temporada**:
@@ -218,7 +230,7 @@ A conquista da Copa. Conta para o Time campeão e para cada Jogador dele que ent
 _Avoid_: taça da Copa, Título (sozinho é o da Série)
 
 **Expansão**:
-A entrada de 4 Times novos na Série B quando 90% das vagas da Liga estão ocupadas no fim da Fase de Liga. Naquela virada ninguém cai da A e 2 sobem, e as Séries ficam com 10 Times cada (ADR-0093).
+A entrada de 4 Times novos na Série B quando 90% das vagas da Liga estão ocupadas no fim da Fase de Liga. Naquela virada ninguém cai da A e 2 sobem, e as Séries ficam com 10 Times cada (ADR-0093). A partir da T4 a régua conta 30 vagas por Time (ADR-0148).
 _Avoid_: ampliação, inchaço
 
 **Fase do Clássico**:
@@ -376,11 +388,11 @@ _Avoid_: cobradores, lista de pênaltis
 A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
 
 **Formação**:
-O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. As vagas da Escalação seguem a Formação. ADR-0044.
+O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148).
 _Avoid_: esquema tático, sistema, escalação (a Escalação é quem joga)
 
 **Fora de posição**:
-O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gente numa Posição do que o Time tinha disponível. Joga com o OVR calculado pelos pesos da vaga. ADR-0044.
+O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gente numa Posição do que o Time tinha disponível. Joga com o OVR calculado pelos pesos da vaga. ADR-0044. Na T4 o par vizinho vem primeiro: LAT↔ZAG, VOL↔MEI e PON↔ATA (ADR-0148).
 _Avoid_: improvisado, adaptado
 
 **Jogada da Formação**:
