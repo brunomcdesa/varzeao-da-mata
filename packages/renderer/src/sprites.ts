@@ -211,6 +211,8 @@ export interface Visual {
   comemoracao?: ComemoracaoDaLoja;
   /** Braçadeira de Capitão (ADR-0112): na manga do braço da direita da tela. */
   bracadeira?: boolean;
+  /** Modelo da camisa montado pelo Time (T4, prévia). Sem ele, a camisa de hoje (faixa no meio). */
+  modelo?: ModeloDaCamisa;
   /** Chapéu da Loja (o Gorro de Natal, ADR-0150): cobre o alto da cabeça e a Faixa. */
   chapeu?: ChapeuDaLoja;
 }
@@ -371,6 +373,35 @@ export function comChapeu(grade: string[], chapeu: Visual['chapeu'], pose: Pose)
 /** Põe o gorro nas três primeiras linhas de uma grade 12 de largura. */
 export function comGorro<T extends readonly string[]>(grade: T, f: keyof typeof GORRO = 'FRENTE'): string[] {
   return grade.map((l, y) => (y < 3 ? [...l].map((c, x) => (GORRO[f][y]![x] === '.' ? c : GORRO[f][y]![x])).join('') : l));
+}
+export type ModeloDaCamisa = 'LISA' | 'CLASSICA' | 'LISTRAS_VERTICAIS' | 'LISTRAS_HORIZONTAIS' | 'FAIXA_DIAGONAL' | 'MEIO_A_MEIO' | 'MANGAS';
+/**
+ * Prévia do Montador (T4): repinta a camisa (C e c nas linhas 7 a 10) com o desenho do modelo.
+ * C é a cor principal (a do escudo) e c a segunda cor.
+ */
+export function comModelo(grade: string[], modelo: ModeloDaCamisa | undefined, pose: Pose, comNumero = false): string[] {
+  if (!modelo || modelo === 'CLASSICA' || familia(pose) === 'OUTRA') return grade;
+  // Costas com número: o miolo fica liso na cor principal, para o número ler; o desenho fica nas mangas.
+  const lisoNoMiolo = comNumero && familia(pose) === 'COSTAS';
+  return grade.map((l, y) => {
+    if (y < 7 || y > 10) return l;
+    const xs = [...l].flatMap((c, x) => (c === 'C' || c === 'c' ? [x] : []));
+    const ponta = (x: number) => x === xs[0] || x === xs[xs.length - 1];
+    return [...l]
+      .map((c, x) => {
+        if (c !== 'C' && c !== 'c') return c;
+        if (lisoNoMiolo && !ponta(x)) return 'C';
+        const d =
+          modelo === 'LISTRAS_VERTICAIS' ? x % 2 === 0
+          : modelo === 'LISTRAS_HORIZONTAIS' ? y % 2 === 0
+          : modelo === 'FAIXA_DIAGONAL' ? x - y === -4 || x - y === -3
+          : modelo === 'MEIO_A_MEIO' ? x >= 6
+          : modelo === 'MANGAS' ? (y <= 8 && ponta(x)) || (y === 7 && (x === 5 || x === 6))
+          : false;
+        return d ? 'c' : 'C';
+      })
+      .join('');
+  });
 }
 /** Desloca a cabeça da comemoração (braços para cima nas laterais): o rosto fica igual. */
 const pinta = (g: string[][], y: number, x: number, c: string, so?: string) => {
@@ -535,7 +566,7 @@ export function pontosDoNumero(numero: number): { x: number; y: number }[] {
  */
 export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElement | OffscreenCanvas {
   const numero = numeroNasCostas(pose, v.numero);
-  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}|${v.chapeu ?? ''}`;
+  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}|${v.chapeu ?? ''}|${v.modelo ?? ''}`;
   const pronto = cache.get(k);
   if (pronto) return pronto;
   // A joelhada é a comemoração de braços para cima, dois pixels mais baixa e de joelhos: veste
@@ -544,6 +575,7 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   let grade = comItens(comBarba(comCorte(comPenteado(POSES[base], v.corte ? 'CURTO' : v.penteado, base), v.corte, base), v.barba, base), v.itens, base, v.detalhesDosItens);
   if (v.bracadeira) grade = comBracadeira(grade);
   grade = comChapeu(grade, v.chapeu, base);
+  grade = comModelo(grade, v.modelo, base, numero !== null);
   if (pose === 'JOELHADA') grade = ['............', '............', ...grade.slice(0, 12), '.KMMKBBKMMK.', '.KKKK..KKKK.'];
   // Agachado: a cabeça e o tronco descem dois pixels e as pernas dobram para os lados.
   if (pose === 'AGACHADO') grade = ['............', '............', ...grade.slice(0, 12), '..KMMKKMMK..', '..KKKKKKKK..'];
@@ -566,7 +598,7 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   // Com número, a faixa de detalhe das costas sai e o boneco é pintado em dobro (meio pixel
   // para o número caber). Quem desenha sempre passa o tamanho final, então nada mais muda.
   const passo = numero === null ? 1 : 2;
-  if (numero !== null) grade = grade.map((l) => l.replace(/c/g, 'C'));
+  if (numero !== null && !v.modelo) grade = grade.map((l) => l.replace(/c/g, 'C'));
   const c = novoCanvas(LARGURA_SPRITE * passo, ALTURA_SPRITE * passo);
   const g = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const cores: Record<string, string> = {
