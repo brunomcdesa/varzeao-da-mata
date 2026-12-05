@@ -4,6 +4,7 @@
  * na Temporada atual, saldo e o extrato inteiro (inclusive o que ainda não está visível).
  * Quem é ou foi Técnico (ADR-0143) ganha também o histórico do cargo e, jogo a jogo, se o
  * Técnico decidiu o plano: é o que a regra de inatividade (3 jogos sem decisão) olha.
+ * E as trocas de Time (Transferências, Pedidos, Convites, Trocas casadas), ADR-0148.
  */
 import type { Banco } from './banco.js';
 import { saldo } from './carteira.js';
@@ -53,6 +54,73 @@ export async function consultarJogador(b: Banco, usuario: string, agora: Date): 
       linhas.push(`  ${fmt(l.visivel_em)}  ${l.valor >= 0 ? '+' : ''}${l.valor}  ${l.tipo} ${l.referencia}${l.descricao ? ` — ${l.descricao}` : ''}${futuro}`);
     }
     linhas.push(...(await historicoDeTecnico(b, j.id, agora)));
+    linhas.push(...(await historicoDeTrocas(b, j.id)));
+  }
+  return linhas;
+}
+
+/**
+ * Trocas de Time da pessoa (ADR-0148): Transferências feitas (com o comentário que as pediu,
+ * quando houver), Pedidos de Transferência, Convites e Trocas casadas. Responde "quem me mudou
+ * de Time?" sem abrir o banco.
+ */
+export async function historicoDeTrocas(b: Banco, jogadorId: string): Promise<string[]> {
+  const linhas: string[] = [];
+  const transf = (
+    await b.query<{ feita_em: Date | string; de_time: string; para_time: string; de_posicao: string; para_posicao: string; ig_comment_id: string; janela: boolean; gratis: boolean; autor: string | null; texto: string | null; comentado_em: Date | string | null }>(
+      `SELECT t.feita_em, t.de_time, t.para_time, t.de_posicao, t.para_posicao, t.ig_comment_id, t.janela, t.gratis, c.username AS autor, c.texto, c.comentado_em
+         FROM transferencia t LEFT JOIN comando c ON c.ig_comment_id = t.ig_comment_id WHERE t.jogador_id = $1 ORDER BY t.feita_em, t.id`,
+      [jogadorId],
+    )
+  ).rows;
+  if (transf.length) linhas.push(`Transferências (${transf.length}):`);
+  for (const t of transf) {
+    const tipo = t.gratis ? ' [grátis]' : t.janela ? ' [Janela]' : '';
+    const origem = t.texto !== null ? `comentário de @${t.autor} em ${fmt(t.comentado_em!)}: "${t.texto}"` : `ref ${t.ig_comment_id}`;
+    linhas.push(`  ${fmt(t.feita_em)} ${t.de_posicao} ${t.de_time} → ${t.para_posicao} ${t.para_time}${tipo}; ${origem}`);
+  }
+  const pedidos = (
+    await b.query<{ id: string; pedido_em: Date | string; de_time: string; para_time: string; posicao: string; origem: string; ref: string; status: string; decidido_em: Date | string | null; motivo: string | null; decisor: string | null }>(
+      `SELECT p.id::text AS id, p.pedido_em, p.de_time, p.para_time, p.posicao, p.origem, p.ref, p.status, p.decidido_em, p.motivo, d.username AS decisor
+         FROM pedido_transferencia p LEFT JOIN jogador_todos d ON d.id = p.decisor_id WHERE p.jogador_id = $1 ORDER BY p.pedido_em, p.id`,
+      [jogadorId],
+    )
+  ).rows;
+  if (pedidos.length) linhas.push(`Pedidos de Transferência (${pedidos.length}):`);
+  for (const p of pedidos) {
+    linhas.push(
+      `  #${p.id} ${fmt(p.pedido_em)} ${p.posicao} ${p.de_time} → ${p.para_time} (${p.origem}, ref ${p.ref}): ${p.status}` +
+        `${p.decisor ? `, decide @${p.decisor}` : ''}${p.decidido_em ? ` em ${fmt(p.decidido_em)}` : ''}${p.motivo ? ` (${p.motivo})` : ''}`,
+    );
+  }
+  const convites = (
+    await b.query<{ id: string; criado_em: Date | string; time_id: string; posicao: string; status: string; decidido_em: Date | string | null; autor: string }>(
+      `SELECT c.id::text AS id, c.criado_em, c.time_id, c.posicao, c.status, c.decidido_em, a.username AS autor
+         FROM convite c JOIN jogador_todos a ON a.id = c.autor_id WHERE c.jogador_id = $1 ORDER BY c.criado_em, c.id`,
+      [jogadorId],
+    )
+  ).rows;
+  if (convites.length) linhas.push(`Convites (${convites.length}):`);
+  for (const c of convites) {
+    linhas.push(`  #${c.id} ${fmt(c.criado_em)} de @${c.autor} para ${c.posicao} ${c.time_id}: ${c.status}${c.decidido_em ? ` em ${fmt(c.decidido_em)}` : ''}`);
+  }
+  const trocas = (
+    await b.query<{ id: string; criada_em: Date | string; autor: string; a: string; b: string; time_a: string; time_b: string; posicao: string; aceite_a: boolean; aceite_b: boolean; time_a_ok: boolean | null; time_b_ok: boolean | null; status: string; decidida_em: Date | string | null }>(
+      `SELECT t.id::text AS id, t.criada_em, au.username AS autor, ja.username AS a, jb.username AS b, t.time_a, t.time_b, t.posicao,
+              t.aceite_a, t.aceite_b, t.time_a_ok, t.time_b_ok, t.status, t.decidida_em
+         FROM troca_casada t JOIN jogador_todos au ON au.id = t.autor_id JOIN jogador_todos ja ON ja.id = t.jogador_a JOIN jogador_todos jb ON jb.id = t.jogador_b
+        WHERE t.jogador_a = $1 OR t.jogador_b = $1 ORDER BY t.criada_em, t.id`,
+      [jogadorId],
+    )
+  ).rows;
+  if (trocas.length) linhas.push(`Trocas casadas (${trocas.length}):`);
+  const ok = (v: boolean | null) => (v === null ? '?' : v ? 'sim' : 'não');
+  for (const t of trocas) {
+    linhas.push(
+      `  #${t.id} ${fmt(t.criada_em)} por @${t.autor}: @${t.a} (${t.time_a}) ⇄ @${t.b} (${t.time_b}), ${t.posicao}; ` +
+        `aceites: @${t.a} ${t.aceite_a ? 'sim' : 'não'}, @${t.b} ${t.aceite_b ? 'sim' : 'não'}, ${t.time_a} ${ok(t.time_a_ok)}, ${t.time_b} ${ok(t.time_b_ok)}: ` +
+        `${t.status}${t.decidida_em ? ` em ${fmt(t.decidida_em)}` : ''}`,
+    );
   }
   return linhas;
 }
