@@ -89,6 +89,33 @@ describe('Loja (ADR-0101)', () => {
   });
 });
 
+describe('Gorro de Natal (ADR-0149)', () => {
+  it('à venda só em dezembro (Brasília), para Jogador e Técnico; quem comprou equipa o ano todo', async () => {
+    const { aprovarTecnico } = await import('../src/tecnico.js');
+    await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
+    const id = await inscrever('CAP', 'ATA', 'noel');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'CAP', agora: new Date('2026-11-28T12:00:00Z'), naJanela: true });
+    await dar(id, 100);
+    await dar(tec.jogadorId, 100);
+    const em = (q: string) => new Date(q);
+    const fazer = (quem: string, tipo: 'COMPRA' | 'EQUIPAR', codigo: string, q: Date) => aplicarEscolha(banco, quem, { tipo, valor: codigo }, q, async () => new Set());
+    // 30/11 às 23h de Brasília ainda é novembro.
+    expect((await fazer(id, 'COMPRA', 'CHAPEU_GORRO_NATAL', em('2026-12-01T02:00:00Z'))).mensagem).toBe('Gorro de Natal só fica à venda em dezembro.');
+    expect((await fazer(id, 'COMPRA', 'CHAPEU_GORRO_NATAL', em('2026-12-05T12:00:00Z'))).ok).toBe(true);
+    expect(await saldo(banco, id, em('2026-12-05T12:00:00Z'))).toBe(80);
+    expect((await fazer(tec.jogadorId, 'COMPRA', 'CHAPEU_GORRO_NATAL', em('2026-12-05T12:00:00Z'))).mensagem).toBe('Esse Item é do boneco do Jogador.');
+    // A Loja do Técnico só abre na segunda fase (Rodada 4).
+    expect((await fazer(tec.jogadorId, 'COMPRA', 'BONE_GORRO_NATAL', em('2026-12-20T12:00:00Z'))).ok).toBe(true);
+    // Em janeiro não vende mais, mas quem comprou tira e equipa de novo.
+    expect((await fazer(tec.jogadorId, 'COMPRA', 'BONE_DO_TIME', em('2027-01-10T12:00:00Z'))).ok).toBe(true);
+    expect((await fazer(tec.jogadorId, 'EQUIPAR', 'BONE_GORRO_NATAL', em('2027-01-10T12:00:00Z'))).ok).toBe(true);
+    const outro = await inscrever('CAP', 'MEI', 'atrasado');
+    await dar(outro, 100);
+    expect((await fazer(outro, 'COMPRA', 'CHAPEU_GORRO_NATAL', em('2027-01-10T12:00:00Z'))).ok).toBe(false);
+    expect(await itensEquipadosAtuais(banco)).toMatchObject({ noel: { CHAPEU: 'CHAPEU_GORRO_NATAL' } });
+  });
+});
+
 describe('Limite por Posição com A e B de 8 (T3, ADR-0080)', () => {
   it('posição cheia no Time pedido: entra noutro da mesma Série, na mesma Posição', async () => {
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });

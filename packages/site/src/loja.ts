@@ -2,7 +2,7 @@
  * Loja no painel do dono (ADR-0087 e ADR-0101): os Itens por Encaixe, com o boneco de prévia.
  * Tocar num Item mostra no boneco; o botão compra (se ainda não é do Jogador), equipa ou tira.
  */
-import { ENCAIXES_DO_JOGADOR, ENCAIXES_DO_TECNICO, ENCAIXE_SO_DO_GOLEIRO, ITENS, ITEM_POR_CODIGO, NOME_DO_ENCAIXE, PRECO_DO_ITEM, type Encaixe, type Item, type ItensEquipados } from '@liga/shared';
+import { ENCAIXES_DO_JOGADOR, ENCAIXES_DO_TECNICO, ENCAIXE_SO_DO_GOLEIRO, ITENS, aVendaNoMes, ITEM_POR_CODIGO, NOME_DO_ENCAIXE, PRECO_DO_ITEM, type Encaixe, type Item, type ItensEquipados } from '@liga/shared';
 import { html } from './ui.js';
 
 export interface EstadoDaLoja {
@@ -20,14 +20,15 @@ export interface EstadoDaLoja {
 
 /**
  * Itens que aparecem na prateleira: os à venda na fase aberta e, dos exclusivos (Item de
- * Apoiador, ADR-0108), só os que já são do Jogador.
+ * Apoiador, ADR-0108) e dos de época fora do mês deles (Gorro de Natal, ADR-0149), só os que já
+ * são do Jogador.
  */
-export const itensDaPrateleira = (fase: 1 | 2, donos: readonly string[] = [], tecnico = false): Item[] =>
-  ITENS.filter((i) => i.fase <= fase && !!i.tecnico === tecnico && (!i.exclusivo || donos.includes(i.codigo)));
+export const itensDaPrateleira = (fase: 1 | 2, donos: readonly string[] = [], tecnico = false, agora = new Date()): Item[] =>
+  ITENS.filter((i) => i.fase <= fase && !!i.tecnico === tecnico && ((!i.exclusivo && aVendaNoMes(i, agora)) || donos.includes(i.codigo)));
 
 /** Encaixes que aparecem: a Luva só para o goleiro, e só os que já têm Item na fase aberta. */
-export const encaixesDaLoja = (goleiro: boolean, fase: 1 | 2 = 1, donos: readonly string[] = [], tecnico = false): Encaixe[] =>
-  (tecnico ? ENCAIXES_DO_TECNICO : ENCAIXES_DO_JOGADOR).filter((e) => (goleiro || e !== ENCAIXE_SO_DO_GOLEIRO) && itensDaPrateleira(fase, donos, tecnico).some((i) => i.encaixe === e));
+export const encaixesDaLoja = (goleiro: boolean, fase: 1 | 2 = 1, donos: readonly string[] = [], tecnico = false, agora = new Date()): Encaixe[] =>
+  (tecnico ? ENCAIXES_DO_TECNICO : ENCAIXES_DO_JOGADOR).filter((e) => (goleiro || e !== ENCAIXE_SO_DO_GOLEIRO) && itensDaPrateleira(fase, donos, tecnico, agora).some((i) => i.encaixe === e));
 
 /** O que o botão faz com o Item selecionado. */
 export type AcaoDaLoja = { tipo: 'COMPRAR'; preco: number; podePagar: boolean } | { tipo: 'EQUIPAR' } | { tipo: 'TIRAR' };

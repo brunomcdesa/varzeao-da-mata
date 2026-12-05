@@ -7,7 +7,7 @@
  *          B calção · M meião · L luva/mão do goleiro (cor da camisa)
  *          Itens da Loja (ADR-0101): P chuteira · W munhequeira · F faixa · G luva do goleiro
  */
-import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado } from '@liga/shared';
+import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
 import { contraste } from './pixel.js';
 
@@ -211,8 +211,8 @@ export interface Visual {
   comemoracao?: ComemoracaoDaLoja;
   /** Braçadeira de Capitão (ADR-0112): na manga do braço da direita da tela. */
   bracadeira?: boolean;
-  /** Chapéu da Loja (o Gorro de Natal): cobre o alto da cabeça e a Faixa. */
-  chapeu?: 'GORRO_NATAL';
+  /** Chapéu da Loja (o Gorro de Natal, ADR-0149): cobre o alto da cabeça e a Faixa. */
+  chapeu?: ChapeuDaLoja;
 }
 
 
@@ -229,13 +229,13 @@ export function definirItens(lista: Record<string, ItensEquipados>): void {
   itensAtuais.clear();
   for (const [nome, i] of Object.entries(lista)) itensAtuais.set(chaveDoNome(nome), i);
 }
-/** O que os Itens mudam no Visual: as cores (a Luva só no goleiro), o corte, a barba e a comemoração. */
-export function vestir(itens: ItensEquipados | null | undefined, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao'> {
+/** O que os Itens mudam no Visual: as cores (a Luva só no goleiro), o corte, a barba, a comemoração e o chapéu. */
+export function vestir(itens: ItensEquipados | null | undefined, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu'> {
   const detalhes = detalhesDosItens(itens, goleiro);
   return { itens: coresDosItens(itens, goleiro), ...(Object.keys(detalhes).length ? { detalhesDosItens: detalhes } : {}), ...estilosDosItens(itens) };
 }
 /** Os Itens equipados agora pelo dono do @, prontos para espalhar no Visual. */
-export function itensDe(nome: string, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao'> {
+export function itensDe(nome: string, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu'> {
   return vestir(itensAtuais.get(chaveDoNome(nome)), goleiro);
 }
 
@@ -353,17 +353,23 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
   pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
 /**
- * Gorro de Natal: as três primeiras linhas da cabeça, com a ponta caída e o pompom (n). '.' mantém
- * o que já estava (as mãos levantadas da comemoração). Cobre o corte, o topete e a Faixa.
+ * Gorro de Natal (ADR-0149): as três primeiras linhas da cabeça, R vermelho e r branco (barra e
+ * pompom), com a ponta caída de lado. '.' mantém o que já estava (as mãos levantadas da
+ * comemoração). Cobre o corte, o topete e a Faixa. O Técnico usa a de frente.
  */
-const GORRO: Record<'FRENTE' | 'COSTAS' | 'LADO', string[]> = {
-  FRENTE: ['....KNNK....', '...KNNNNNNn.', '..KnnnnnnK..'],
-  COSTAS: ['....KNNK....', '.nNNNNNNK...', '..KnnnnnnK..'],
-  LADO: ['....KNNNK...', '.nNNNNNNNK..', '..KnnnnnnnK.'],
+export const GORRO: Record<'FRENTE' | 'COSTAS' | 'LADO', string[]> = {
+  FRENTE: ['....KRRK....', '...KRRRRRRr.', '..KrrrrrrK..'],
+  COSTAS: ['....KRRK....', '.rRRRRRRK...', '..KrrrrrrK..'],
+  LADO: ['....KRRRK...', '.rRRRRRRRK..', '..KrrrrrrrK.'],
 };
+export const COR_DO_GORRO = { R: '#D8322A', r: '#F2F2EE' } as const;
 export function comChapeu(grade: string[], chapeu: Visual['chapeu'], pose: Pose): string[] {
   const f = familia(pose);
   if (!chapeu || f === 'OUTRA') return grade;
+  return comGorro(grade, f);
+}
+/** Põe o gorro nas três primeiras linhas de uma grade 12 de largura. */
+export function comGorro<T extends readonly string[]>(grade: T, f: keyof typeof GORRO = 'FRENTE'): string[] {
   return grade.map((l, y) => (y < 3 ? [...l].map((c, x) => (GORRO[f][y]![x] === '.' ? c : GORRO[f][y]![x])).join('') : l));
 }
 /** Desloca a cabeça da comemoração (braços para cima nas laterais): o rosto fica igual. */
@@ -565,7 +571,7 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   const g = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const cores: Record<string, string> = {
     K: CONTORNO, H: v.cabelo, S: v.pele, C: v.camisa, c: v.detalhe, B: v.calcao, M: v.meiao, L: v.detalhe,
-    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, N: '#D8322A', n: '#F2F2EE', Y: corDaBracadeira(v.camisa),
+    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, Y: corDaBracadeira(v.camisa),
   };
   grade.forEach((linha, y) => {
     for (let x = 0; x < linha.length; x++) {

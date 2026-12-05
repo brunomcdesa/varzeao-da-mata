@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { comBarba, comCorte, quadroDaComemoracao } from '../src/sprites.js';
+import { comBarba, comChapeu, comCorte, quadroDaComemoracao } from '../src/sprites.js';
+import { vestirTecnico, GRADES_DO_TECNICO } from '../src/tecnico.js';
 
 const FRENTE = [
   '....KKKK....', '...KHHHHK...', '..KHHHHHHK..', '..KHSSSSHK..', '..KSKSSKSK..', '..KSSSSSSK..', '...KSSSSK...',
@@ -31,5 +32,20 @@ describe('Loja, segunda fase, no boneco (ADR-0101)', () => {
     expect(quadroDaComemoracao('MORTAL', 0.05).pose).toBe('AGACHADO');
     expect(quadroDaComemoracao('MORTAL', 0.95).pose).toBe('FRENTE_COMEMORA');
     expect(quadroDaComemoracao('JOELHADA', 0.5).pose).toBe('JOELHADA');
+  });
+});
+
+describe('Gorro de Natal no boneco (ADR-0149)', () => {
+  it('cobre as três primeiras linhas da cabeça, com a ponta caída de lado; o resto não muda', () => {
+    const g = comChapeu(FRENTE, 'GORRO_NATAL', 'FRENTE_PARADO');
+    expect(g.slice(0, 3)).toEqual(['....KRRK....', '...KRRRRRRr.', '..KrrrrrrK..']);
+    expect(g.slice(3)).toEqual(FRENTE.slice(3));
+    expect(comChapeu(FRENTE, undefined, 'FRENTE_PARADO')).toBe(FRENTE);
+    expect(comChapeu(FRENTE, 'GORRO_NATAL', 'MERGULHO')).toBe(FRENTE);
+  });
+  it('o Técnico usa o gorro no lugar do Boné', () => {
+    const g = vestirTecnico(GRADES_DO_TECNICO.PARADO, 'PARADO', { BONE: 'BONE_GORRO_NATAL' });
+    expect(g[1]).toBe('...KRRRRRRr.');
+    expect(vestirTecnico(GRADES_DO_TECNICO.PARADO, 'PARADO', { BONE: 'BONE_DO_TIME' }).join('')).not.toContain('R');
   });
 });
