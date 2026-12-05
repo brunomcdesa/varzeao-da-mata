@@ -1,5 +1,6 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
-import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { blocoDoUniforme, ligarVisaoDoUniforme } from '../montador.js';
+import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador } from '@liga/shared';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
@@ -312,12 +313,18 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
         <ul class="lista-partidas">${jogos.map((p) => linhaDePartida(p, { comDia: true }))}</ul>
       </section>`,
         },
+        // Uniforme montado (ADR-0153), a partir da T4: todos veem; quem decide monta (ligarPainelDoTime).
+        ...(temMontador(temporadaDoApp(l) ?? 0) && !estreante
+          ? [{ id: 'uniforme', rotulo: 'Uniforme', conteudo: html`<div data-uniforme>${blocoDoUniforme(t, l.times.find((x) => x.id === t)?.uniforme)}</div>` }]
+          : []),
         { id: 'trofeus', rotulo: 'Troféus', conteudo: salaDoTime(l, t) },
       ],
       estreante ? 'elenco' : 'escalacao',
     )}</div>
   </article>`.s;
 
+  const lugarDoUniforme = main.querySelector<HTMLElement>('[data-uniforme]');
+  if (lugarDoUniforme) ligarVisaoDoUniforme(lugarDoUniforme, t, l.times.find((x) => x.id === t)?.uniforme);
   // T3 (ADR-0111): Plano do Time, Contratações e o "Jogar no Time" de quem é de outro Time.
   const vinculado = jogadorVinculado();
   if (!estreante && vinculado && temRegrasT3(temporadaDoApp(l) ?? 0)) {

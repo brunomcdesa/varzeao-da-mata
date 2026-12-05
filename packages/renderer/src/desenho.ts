@@ -5,7 +5,7 @@
  * Linguagem visual: várzea em pixel art. Placar de tábua com plaquinhas penduradas,
  * campo com terrão e cal, mata em volta e faixa de torcida no gol.
  */
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type SituacaoNaBriga, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
@@ -28,6 +28,8 @@ export interface OpcoesDesenho {
   numeros?: Record<Lado, (number | null)[]>;
   /** Itens equipados de cada lugar na hora da Escalação (ADR-0101). Sem isso, os de agora. */
   itens?: Record<Lado, (ItensEquipados | null)[]>;
+  /** Uniforme montado de cada lado, congelado na Escalação (ADR-0153). Sem ele, o de sempre. */
+  uniformes?: Partial<Record<Lado, UniformeDoTime>>;
   /** Fonte dos números e letreiros (precisa estar carregada na página). Padrão: Jersey 10. */
   fonteDisplay?: string;
   /** Fonte dos nomes. Padrão: Pixelify Sans. */
@@ -148,7 +150,7 @@ function visualDe(j: JogadorNoQuadro, o: OpcoesDesenho, e?: EstadoQuadro): Visua
   const quem = j.ocupante ?? j.slot.indice;
   const nome = o.nomes[j.slot.lado][quem] ?? `base-${j.slot.lado}-${quem}`;
   const v = {
-    ...visualDoJogador(o.times[j.slot.lado], j.posicao, nome),
+    ...visualDoJogador(o.times[j.slot.lado], j.posicao, nome, o.uniformes?.[j.slot.lado]),
     numero: o.numeros?.[j.slot.lado][quem] ?? null,
     ...(o.itens ? vestir(o.itens[j.slot.lado][quem], j.posicao === 'GOL') : {}),
     // Braçadeira (ADR-0112): o Capitão da Escalação (reserva que entra não herda).
@@ -156,24 +158,44 @@ function visualDe(j: JogadorNoQuadro, o: OpcoesDesenho, e?: EstadoQuadro): Visua
   };
   // T2: o visitante usa o segundo uniforme quando as camisas se confundem (o goleiro não muda).
   if (e?.t2?.segundoUniforme === j.slot.lado && j.posicao !== 'GOL') {
+    // Uniforme 2 montado (ADR-0153); sem ele, o automático de sempre.
+    const u2 = o.uniformes?.[j.slot.lado]?.uniforme2;
+    if (u2) return { ...v, ...pecasNoBoneco(u2) };
     const rival = o.times[j.slot.lado === 'mandante' ? 'visitante' : 'mandante'];
-    return { ...v, ...segundoUniforme(o.times[j.slot.lado], rival) };
+    return { ...v, ...segundoUniforme(o.times[j.slot.lado], rival), modelo: 'CLASSICA' };
   }
   return v;
 }
 
-/** Uniforme do Time (goleiro com as cores invertidas) e pele/cabelo fixos pelo @ ("@rafa"). */
-export function visualDoJogador(time: TimeId, posicao: Posicao, nome: string): Visual {
+/**
+ * Uniformes montados agora (ADR-0153), por Time: só para os bonecos do site fora da Partida (Card,
+ * Elenco, Loja). A Partida usa o congelado na Escalação (OpcoesDesenho.uniformes), nunca este.
+ */
+const uniformesAgora = new Map<TimeId, UniformeDoTime>();
+export function definirUniformes(lista: Partial<Record<TimeId, UniformeDoTime>>): void {
+  uniformesAgora.clear();
+  for (const [t, u] of Object.entries(lista)) if (u) uniformesAgora.set(t as TimeId, u);
+}
+export const uniformeAgora = (time: TimeId): UniformeDoTime | null => uniformesAgora.get(time) ?? null;
+
+const pecasNoBoneco = (p: PecasDoUniforme): Pick<Visual, 'camisa' | 'detalhe' | 'calcao' | 'meiao' | 'modelo'> => ({ camisa: p.camisa, detalhe: p.detalhe, calcao: p.calcao, meiao: p.meiao, modelo: p.modelo });
+
+/**
+ * Uniforme do Time (goleiro com as cores invertidas) e pele/cabelo fixos pelo @ ("@rafa"). Com o
+ * uniforme montado (ADR-0153), a linha veste o Uniforme 1 e o goleiro a cor dele, sempre lisa,
+ * com a luva na cor principal do Time.
+ */
+export function visualDoJogador(time: TimeId, posicao: Posicao, nome: string, uniforme?: UniformeDoTime | null): Visual {
   const id = IDENTIDADE[time];
   const goleiro = posicao === 'GOL';
-  return {
-    camisa: goleiro ? id.secundaria : id.primaria,
-    detalhe: goleiro ? id.primaria : id.secundaria,
-    calcao: goleiro ? '#2B2B2B' : id.secundaria,
-    meiao: goleiro ? id.secundaria : id.primaria,
-    ...aparencia(nome),
-    ...itensDe(nome, goleiro),
-  };
+  const pecas = !uniforme
+    ? { camisa: goleiro ? id.secundaria : id.primaria, detalhe: goleiro ? id.primaria : id.secundaria, calcao: goleiro ? '#2B2B2B' : id.secundaria, meiao: goleiro ? id.secundaria : id.primaria }
+    : !goleiro
+      ? pecasNoBoneco(uniforme.uniforme1)
+      : uniforme.goleiro
+        ? { camisa: uniforme.goleiro, detalhe: uniforme.uniforme1.camisa, calcao: '#2B2B2B', meiao: uniforme.goleiro, modelo: 'LISA' as const }
+        : { camisa: id.secundaria, detalhe: id.primaria, calcao: '#2B2B2B', meiao: id.secundaria };
+  return { ...pecas, ...aparencia(nome), ...itensDe(nome, goleiro) };
 }
 
 function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase: number, e?: EstadoQuadro): void {

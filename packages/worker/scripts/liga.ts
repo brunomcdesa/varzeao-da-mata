@@ -13,6 +13,7 @@
  *   pnpm liga recompensa-t1 [--gravar]              Selo e Piso da Temporada 1 (ADR-0047); sem --gravar só mostra quem sobe
  *   USUARIO=fulano pnpm liga capitao [--gravar]     Capitão à mão do Time do Jogador (ADR-0079)
  *   TIME=onca pnpm liga capitao [--gravar]          tira o Capitão à mão: a faixa volta à regra de mais Partidas
+ *   TIME=onca pnpm liga vetar-uniforme [--gravar]   volta o uniforme do Time ao de antes da última troca (ADR-0153)
  *   USUARIO=fulano OVR=72 pnpm liga ovr [--gravar]  OVR à mão (ADR-0079): todas as Habilidades na mesma proporção
  *   USUARIO=fulano pnpm liga vincular-conta        liga o Jogador da DM (id provisório) à conta do Instagram
  *   USUARIO=fulano pnpm liga link-de-vinculo       manda na DM um link que vincula o navegador ao Jogador (ADR-0082)
@@ -38,6 +39,7 @@
  * O banco fica em .cache/liga-local (PGlite). Com DATABASE_URL definida, usa esse Postgres.
  * Os vídeos vão para ~/varzeao-videos (mude com --pasta). Chaves de voz vêm do .env da raiz.
  */
+import { vetarUniforme } from '../src/uniforme.js';
 import { corrigirOvrForaDePosicao, trocasDepoisDeJogoFora } from '../src/foraDePosicao.js';
 import { refazerAmistososDoDia } from '../src/amistosos.js';
 import { randomUUID } from 'node:crypto';
@@ -498,6 +500,16 @@ async function main(): Promise<void> {
         }
         console.log(`${nomeCurto(r.time)}: faixa com @${r.antes ?? '—'} → @${r.depois ?? '—'}.${r.gravado ? ' Gravado.' : ' SIMULAÇÃO: nada foi gravado.'}`);
         console.log('Suspenso ou sem Vínculo num jogo, a faixa segue a regra de sempre naquele jogo.');
+        break;
+      }
+
+      case 'vetar-uniforme': {
+        // Veto do uniforme montado (ADR-0153): volta ao de antes da última troca.
+        const timeTexto = (process.env.TIME ?? '').trim();
+        const pedido = interpretar(`ENTRO ${timeTexto} ATA`);
+        if (pedido.tipo !== 'INSCRICAO') throw new Error(`Time "${timeTexto}" não reconhecido. Use: TIME=onca pnpm liga vetar-uniforme`);
+        console.log(await vetarUniforme(banco, pedido.time, args.gravar));
+        if (!args.gravar) console.log('SIMULAÇÃO: nada foi gravado.');
         break;
       }
 

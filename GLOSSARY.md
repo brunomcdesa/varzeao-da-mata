@@ -536,8 +536,24 @@ O tempo da Partida (sol, chuva ou lama), sorteado para cada Partida. Muda o visu
 _Avoid_: tempo, condição do campo
 
 **Segundo uniforme**:
-A camisa alternativa que um Time usa quando as suas cores se confundem com as do adversário.
+A camisa alternativa que um Time usa quando as suas cores se confundem com as do adversário. A partir da T4, se o Time montou, é o Uniforme 2; senão, o automático de sempre (ADR-0153).
 _Avoid_: camisa reserva, uniforme dois
+
+**Montador**:
+Onde o Técnico (sem Técnico, o Capitão) monta o uniforme do Time, na aba Uniforme da página do Time, a partir da T4: o modelo e as cores do Uniforme 1, do Uniforme 2 e do goleiro. Vale a partir do próximo jogo escalado; o dono pode vetar a última troca (ADR-0153).
+_Avoid_: editor de camisa, criador de uniforme
+
+**Uniforme 1**:
+O uniforme principal montado pelo Time: a cor principal é a do escudo e não muda; o Time escolhe o modelo, a 2ª cor, o calção e o meião (ADR-0153).
+_Avoid_: uniforme titular, camisa 1
+
+**Uniforme 2**:
+O Segundo uniforme montado pelo Time: principal livre na paleta, bem diferente da do Uniforme 1 (ADR-0153).
+_Avoid_: camisa reserva
+
+**Modelo da camisa**:
+O desenho da camisa no Montador: Clássica, Lisa, Listras em pé, Listras deitadas, Faixa diagonal, Meio a meio ou Mangas e gola. De costas, com número, o miolo fica liso (ADR-0153).
+_Avoid_: padrão, estampa
 
 **Número da camisa**:
 O número de 1 a 99 que o Jogador escolhe no site, único dentro do Time. Aparece nas costas do boneco, no Reels, no Ao Vivo e no Replay. A Escalação guarda o número da época do jogo; quem não escolheu joga de camisa lisa (ADR-0075).

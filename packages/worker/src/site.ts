@@ -23,6 +23,7 @@ import { classificar } from './tabela.js';
 import { horaDeBrasilia } from './briga.js';
 import { habilidadesDe } from './regras.js';
 import { beirasDasPartidas, bracadeiraDosJogadores } from './beiraDoCampo.js';
+import { uniformesAtuais, uniformesDasPartidas } from './uniforme.js';
 import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades } from '@liga/shared';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
@@ -172,6 +173,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       decisores.set(id, d && p ? { tipo: 'CAPITAO', id: d.jogadorId, username: p.username, apelido: p.apelido } : { tipo: 'NINGUEM' });
     }
   }
+  // Uniforme montado (ADR-0153): o que vale no próximo jogo escalado.
+  const uniformes = await uniformesAtuais(banco);
   const times = TIMES.map((id) => ({
     id,
     nome: IDENTIDADE[id].nome,
@@ -182,6 +185,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ...(tecnicos.has(id) ? { tecnico: { id: tecnicos.get(id)!.jogadorId, username: tecnicos.get(id)!.username, apelido: tecnicos.get(id)!.apelido } } : {}),
     ...(filas.has(id) ? { fila: filas.get(id)! } : {}),
     ...(decisores.has(id) ? { decide: decisores.get(id)! } : {}),
+    ...(uniformes.has(id) ? { uniforme: uniformes.get(id)! } : {}),
   }));
 
   // Todas as Partidas de todas as Temporadas: a carreira dos Jogadores atravessa Temporadas.
@@ -852,6 +856,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   };
   // Beira do campo (ADR-0111): o Técnico congelado em cada Partida escalada da T3.
   const beiras = await beirasDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
+  const uniformesDe = await uniformesDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas)
   for (const p of todas) {
     const linhas = escalacoesDe.get(p.id);
@@ -931,6 +936,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       // Perfil do Juiz (T3, ADR-0094): aparece com a Escalação; sai do id da Partida, igual na simulação.
       ...(linhas && temRegrasT3(temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0) ? { juiz: perfilDoJuiz(p.id) } : {}),
       ...(beiras.get(p.id) ? { tecnicos: beiras.get(p.id)!.tecnicos } : {}),
+      ...(uniformesDe.get(p.id) ? { uniformes: uniformesDe.get(p.id)! } : {}),
       ...(revelada(p) ? marcacoesDaPartida(p, linhas) : {}),
       // Arquibancada (T2): só nas Partidas simuladas com as regras da Temporada 2.
       ...(revelada(p) && (p.resultado as { postura?: unknown } | null)?.postura != null
