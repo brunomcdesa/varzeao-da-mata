@@ -566,7 +566,7 @@ Peça visual comprada na Loja (Chuteira colorida, Acessório, penteado ou barba 
 _Avoid_: skin, cosmético, acessório (para o conjunto)
 
 **Encaixe**:
-O lugar do boneco onde vai um Item: Chuteira, Munhequeira, Faixa na cabeça e Luva do goleiro (Itens de cor) e, na segunda fase, Penteado, Barba e Comemoração de gol (Itens de desenho). Desde dezembro de 2026, também o Chapéu, que cobre o alto da cabeça e a Faixa (ADR-0149). Só um Item equipado por Encaixe; a Luva só aparece no goleiro (ADR-0101).
+O lugar do boneco onde vai um Item: Chuteira, Munhequeira, Faixa na cabeça e Luva do goleiro (Itens de cor) e, na segunda fase, Penteado, Barba e Comemoração de gol (Itens de desenho). Desde dezembro de 2026, também o Chapéu, que cobre o alto da cabeça e a Faixa (ADR-0150). Só um Item equipado por Encaixe; a Luva só aparece no goleiro (ADR-0101).
 _Avoid_: slot, espaço, categoria
 
 **Comemoração de gol**:
@@ -620,11 +620,11 @@ O Item exclusivo de quem teve apoio de R$ 15: a Faixa da Mata, dourada com a fol
 _Avoid_: item pago, item premium
 
 **Item de época**:
-Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0149).
+Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0150).
 _Avoid_: item sazonal, evento
 
 **Gorro de Natal**:
-O primeiro Item de época: gorro vermelho com barra e pompom brancos e a ponta caída de lado, básico (20 Moedas), à venda só em dezembro. O do Jogador vai no Chapéu; o do Técnico vai no lugar do Boné e, como toda a Loja do Técnico, só abre na segunda fase (ADR-0149).
+O primeiro Item de época: gorro vermelho com barra e pompom brancos e a ponta caída de lado, básico (20 Moedas), à venda só em dezembro. O do Jogador vai no Chapéu; o do Técnico vai no lugar do Boné e, como toda a Loja do Técnico, só abre na segunda fase (ADR-0150).
 _Avoid_: touca, gorro do Papai Noel
 
 **Patrocinador**:

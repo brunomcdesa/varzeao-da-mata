@@ -89,7 +89,7 @@ describe('Loja (ADR-0101)', () => {
   });
 });
 
-describe('Gorro de Natal (ADR-0149)', () => {
+describe('Gorro de Natal (ADR-0150)', () => {
   it('à venda só em dezembro (Brasília), para Jogador e Técnico; quem comprou equipa o ano todo', async () => {
     const { aprovarTecnico } = await import('../src/tecnico.js');
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });

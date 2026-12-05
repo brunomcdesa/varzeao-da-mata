@@ -132,7 +132,7 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const { width: w, height: h } = canvas;
-  // Gorro de Natal (ADR-0149), do Jogador ou do Técnico: a cabeça do boneco com o gorro.
+  // Gorro de Natal (ADR-0150), do Jogador ou do Técnico: a cabeça do boneco com o gorro.
   const grade = item.estilo === 'GORRO_NATAL' ? undefined : DESENHOS[item.encaixe];
   // Com segunda cor (Faixa da Mata, ADR-0108): a frente da faixa ganha a folha no centro.
   // O Terno tem a gravata vermelha.

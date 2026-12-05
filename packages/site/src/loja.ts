@@ -20,7 +20,7 @@ export interface EstadoDaLoja {
 
 /**
  * Itens que aparecem na prateleira: os à venda na fase aberta e, dos exclusivos (Item de
- * Apoiador, ADR-0108) e dos de época fora do mês deles (Gorro de Natal, ADR-0149), só os que já
+ * Apoiador, ADR-0108) e dos de época fora do mês deles (Gorro de Natal, ADR-0150), só os que já
  * são do Jogador.
  */
 export const itensDaPrateleira = (fase: 1 | 2, donos: readonly string[] = [], tecnico = false, agora = new Date()): Item[] =>

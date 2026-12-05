@@ -98,7 +98,7 @@ export function vestirTecnico(grade: readonly string[], gesto: GestoDoTecnico, i
   };
   const olhos = OLHOS[gesto];
   if (tem('BONE') && ITEM_POR_CODIGO.get(itens?.BONE ?? '')?.estilo === 'GORRO_NATAL') {
-    // Gorro de Natal (ADR-0149): no lugar do Boné, igual ao do Jogador de frente.
+    // Gorro de Natal (ADR-0150): no lugar do Boné, igual ao do Jogador de frente.
     comGorro(g.map((l) => l.join(''))).slice(0, 3).forEach((l, y) => (g[y] = [...l]));
   } else if (tem('BONE')) {
     // Copa do boné por cima do cabelo e aba na testa (a linha de cima do rosto).

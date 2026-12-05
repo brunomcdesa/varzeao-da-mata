@@ -48,7 +48,7 @@ export interface Item {
   exclusivo?: 'APOIADOR';
   /** Item do boneco do Técnico (ADR-0111): só o Técnico compra e usa. */
   tecnico?: true;
-  /** Item de época (ADR-0149): só à venda nesse mês (1 a 12, horário de Brasília). Quem comprou usa o ano todo. */
+  /** Item de época (ADR-0150): só à venda nesse mês (1 a 12, horário de Brasília). Quem comprou usa o ano todo. */
   mes?: number;
 }
 
@@ -135,7 +135,7 @@ export const ITENS_DO_TECNICO: readonly Item[] = [
   doTecnico('ROUPA', 'TERNO', 'Terno', '#2B2F3A', 'RARO'),
 ];
 /**
- * Gorro de Natal (ADR-0149): Item de época, à venda só em dezembro, básico. O do Jogador vai no
+ * Gorro de Natal (ADR-0150): Item de época, à venda só em dezembro, básico. O do Jogador vai no
  * Encaixe Chapéu (cobre o alto da cabeça e a Faixa); o do Técnico vai no lugar do Boné e, como
  * toda a Loja do Técnico, só abre na segunda fase.
  */

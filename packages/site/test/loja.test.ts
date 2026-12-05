@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ITEM_DE_APOIADOR, ITEM_POR_CODIGO } from '@liga/shared';
 import { acaoDoItem, encaixesDaLoja, itensDaPrateleira, textoDoBotao, type EstadoDaLoja } from '../src/loja.js';
 
-// Fora de dezembro, para o Gorro de Natal (ADR-0149) não entrar nas contas; os testes dele passam a data.
+// Fora de dezembro, para o Gorro de Natal (ADR-0150) não entrar nas contas; os testes dele passam a data.
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-20T12:00:00Z'));
@@ -66,7 +66,7 @@ describe('Loja do Técnico (ADR-0111)', () => {
   });
 });
 
-describe('Gorro de Natal na prateleira (ADR-0149)', () => {
+describe('Gorro de Natal na prateleira (ADR-0150)', () => {
   const dezembro = new Date('2026-12-05T12:00:00Z');
   const janeiro = new Date('2027-01-05T12:00:00Z');
   it('aparece só em dezembro (o do Técnico na segunda fase, como a Loja dele); fora do mês, só para quem já comprou', () => {

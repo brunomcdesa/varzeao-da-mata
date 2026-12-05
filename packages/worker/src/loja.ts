@@ -67,7 +67,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 export async function comprarItem(b: Banco, jogadorId: string, codigo: string, agora: Date): Promise<Resultado> {
   const item = ITEM_POR_CODIGO.get(codigo);
   if (!item || item.exclusivo || item.fase > (await faseDaLoja(b, agora))) return { ok: false, mensagem: 'Esse Item não está na Loja.' };
-  // Item de época (ADR-0149): só no mês dele. Quem já comprou continua equipando o ano todo.
+  // Item de época (ADR-0150): só no mês dele. Quem já comprou continua equipando o ano todo.
   if (!aVendaNoMes(item, agora)) return { ok: false, mensagem: `${item.nome} só fica à venda em ${MESES[item.mes! - 1]}.` };
   return b.transacao(async (t) => {
     // Trava o Jogador: duas compras ao mesmo tempo não passam do saldo.

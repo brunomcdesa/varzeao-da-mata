@@ -35,7 +35,7 @@ describe('Loja, segunda fase, no boneco (ADR-0101)', () => {
   });
 });
 
-describe('Gorro de Natal no boneco (ADR-0149)', () => {
+describe('Gorro de Natal no boneco (ADR-0150)', () => {
   it('cobre as três primeiras linhas da cabeça, com a ponta caída de lado; o resto não muda', () => {
     const g = comChapeu(FRENTE, 'GORRO_NATAL', 'FRENTE_PARADO');
     expect(g.slice(0, 3)).toEqual(['....KRRK....', '...KRRRRRRr.', '..KrrrrrrK..']);

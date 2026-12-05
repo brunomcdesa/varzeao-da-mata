@@ -1,4 +1,4 @@
-# ADR-0149: Gorro de Natal e Itens de época
+# ADR-0150: Gorro de Natal e Itens de época
 
 - **Situação:** aceita (05/12/2026). Vale já na T3, a partir de dezembro de 2026.
 

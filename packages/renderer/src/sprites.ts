@@ -211,7 +211,7 @@ export interface Visual {
   comemoracao?: ComemoracaoDaLoja;
   /** Braçadeira de Capitão (ADR-0112): na manga do braço da direita da tela. */
   bracadeira?: boolean;
-  /** Chapéu da Loja (o Gorro de Natal, ADR-0149): cobre o alto da cabeça e a Faixa. */
+  /** Chapéu da Loja (o Gorro de Natal, ADR-0150): cobre o alto da cabeça e a Faixa. */
   chapeu?: ChapeuDaLoja;
 }
 
@@ -353,7 +353,7 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
   pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
 /**
- * Gorro de Natal (ADR-0149): as três primeiras linhas da cabeça, R vermelho e r branco (barra e
+ * Gorro de Natal (ADR-0150): as três primeiras linhas da cabeça, R vermelho e r branco (barra e
  * pompom), com a ponta caída de lado. '.' mantém o que já estava (as mãos levantadas da
  * comemoração). Cobre o corte, o topete e a Faixa. O Técnico usa a de frente.
  */
