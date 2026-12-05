@@ -5292,6 +5292,10 @@ body.com-folha .abas-app {
   background: var(--tinta);
   color: var(--placa);
 }
+.tecnico-do-time.sem-decisor {
+  font-weight: 400;
+  opacity: 0.85;
+}
 .painel-outro-time > .placa:first-child {
   margin-top: 8px;
 }

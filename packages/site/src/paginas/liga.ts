@@ -1,5 +1,5 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
-import { FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
@@ -198,6 +198,14 @@ function linhaDoElenco(j: JogadorPublico, inscritosAte: string | null = null, pr
  * O Técnico no Elenco (ADR-0122): posição TEC, boneco de agasalho e link para a página dele. Não
  * entra na contagem do Elenco nem na escalação provável.
  */
+/** Time sem Técnico: quem decide os Pedidos, Convites e Trocas casadas (ADR-0150). */
+export function quemDecideNoTime(d: TimePublico['decide']): ReturnType<typeof html> | '' {
+  if (!d) return '';
+  if (d.tipo === 'CAPITAO')
+    return html`<p class="tecnico-do-time"><span class="cargo">Sem Técnico</span> Quem decide é o Capitão, ${d.apelido ?? `@${d.username}`}</p>`;
+  return html`<p class="tecnico-do-time sem-decisor"><span class="cargo">Sem Técnico</span> Nem Capitão com Vínculo: Pedidos e Convites valem no prazo</p>`;
+}
+
 function linhaDoTecnico(t: TimeId, tecnico: { id: string; username: string; apelido: string | null }, itens: ItensEquipados | null | undefined): ReturnType<typeof html> {
   return html`<li><a href="#/jogador/${tecnico.id}" class="elenco-linha linha-tecnico">
     ${bonecoDoTecnicoImg(t, tecnico.username, itens, 2)}
@@ -254,7 +262,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
       <div>
         <h1>${id.nome}</h1>
         <p class="bordao">“${FALA_DO_TIME[t].bordao}”</p>
-        ${tecnicoDoTime ? html`<p class="tecnico-do-time"><span class="cargo">Técnico</span> ${tecnicoDoTime.apelido ?? `@${tecnicoDoTime.username}`}</p>` : ''}
+        ${tecnicoDoTime ? html`<p class="tecnico-do-time"><span class="cargo">Técnico</span> ${tecnicoDoTime.apelido ?? `@${tecnicoDoTime.username}`}</p>` : quemDecideNoTime(l.times.find((x) => x.id === t)?.decide)}
         ${perfil ? html`<p class="perfil-do-time"><a href="https://www.instagram.com/${perfil}/" target="_blank" rel="noopener">${iconeInstagram()}<span>@${perfil.split(/(?<=[._])/).map((parte, i) => (i ? html`<wbr>${parte}` : parte))}</span></a><small>Perfil oficial do Time</small></p>` : ''}
         ${titulosDo(l, t).length
           ? html`<p class="titulos-time">${titulosDo(l, t).map(() => taca(20, 'trofeu'))}<span>${titulosDo(l, t).length === 1 ? 'Campeão' : `${titulosDo(l, t).length} vezes campeão`}: ${titulosDo(l, t).map((n) => `Temporada ${n}`).join(', ')}</span></p>`
