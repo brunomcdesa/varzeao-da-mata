@@ -7,7 +7,7 @@
  *          B calção · M meião · L luva/mão do goleiro (cor da camisa)
  *          Itens da Loja (ADR-0101): P chuteira · W munhequeira · F faixa · G luva do goleiro
  */
-import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado } from '@liga/shared';
+import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
 import { contraste } from './pixel.js';
 
@@ -211,7 +211,7 @@ export interface Visual {
   comemoracao?: ComemoracaoDaLoja;
   /** Braçadeira de Capitão (ADR-0112): na manga do braço da direita da tela. */
   bracadeira?: boolean;
-  /** Modelo da camisa montado pelo Time (T4, prévia). Sem ele, a camisa de hoje (faixa no meio). */
+  /** Modelo da camisa montado pelo Time (ADR-0153). Sem ele, a Clássica (faixa no meio). */
   modelo?: ModeloDaCamisa;
   /** Chapéu da Loja (o Gorro de Natal, ADR-0150): cobre o alto da cabeça e a Faixa. */
   chapeu?: ChapeuDaLoja;
@@ -374,10 +374,9 @@ export function comChapeu(grade: string[], chapeu: Visual['chapeu'], pose: Pose)
 export function comGorro<T extends readonly string[]>(grade: T, f: keyof typeof GORRO = 'FRENTE'): string[] {
   return grade.map((l, y) => (y < 3 ? [...l].map((c, x) => (GORRO[f][y]![x] === '.' ? c : GORRO[f][y]![x])).join('') : l));
 }
-export type ModeloDaCamisa = 'LISA' | 'CLASSICA' | 'LISTRAS_VERTICAIS' | 'LISTRAS_HORIZONTAIS' | 'FAIXA_DIAGONAL' | 'MEIO_A_MEIO' | 'MANGAS';
 /**
- * Prévia do Montador (T4): repinta a camisa (C e c nas linhas 7 a 10) com o desenho do modelo.
- * C é a cor principal (a do escudo) e c a segunda cor.
+ * Uniforme montado (ADR-0153): repinta a camisa (C e c nas linhas 7 a 10) com o desenho do
+ * modelo. C é a cor principal e c a segunda cor. A Clássica é a camisa de sempre (faixa no meio).
  */
 export function comModelo(grade: string[], modelo: ModeloDaCamisa | undefined, pose: Pose, comNumero = false): string[] {
   if (!modelo || modelo === 'CLASSICA' || familia(pose) === 'OUTRA') return grade;
@@ -598,7 +597,7 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   // Com número, a faixa de detalhe das costas sai e o boneco é pintado em dobro (meio pixel
   // para o número caber). Quem desenha sempre passa o tamanho final, então nada mais muda.
   const passo = numero === null ? 1 : 2;
-  if (numero !== null && !v.modelo) grade = grade.map((l) => l.replace(/c/g, 'C'));
+  if (numero !== null && (!v.modelo || v.modelo === 'CLASSICA')) grade = grade.map((l) => l.replace(/c/g, 'C'));
   const c = novoCanvas(LARGURA_SPRITE * passo, ALTURA_SPRITE * passo);
   const g = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const cores: Record<string, string> = {

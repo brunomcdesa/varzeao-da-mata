@@ -4,7 +4,7 @@
  */
 import { ocupanteDoDesempenho } from './substituicao.js';
 import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime } from '@liga/shared';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
@@ -42,6 +42,8 @@ export interface PartidaParaVideo {
   numeros?: Record<Lado, (number | null)[]>;
   /** Itens equipados de cada lugar na hora da Escalação (ADR-0101). Partidas antigas não têm. */
   itens?: Record<Lado, (ItensEquipados | null)[]>;
+  /** Uniforme montado de cada lado, congelado na Escalação (ADR-0153). */
+  uniformes?: Partial<Record<Lado, UniformeDoTime>>;
   /** Itens de agora pelo @ (para quem não está na Escalação); o jogo usa `itens`. */
   itensAtuais?: Record<string, ItensEquipados>;
   subtitulo?: string;
