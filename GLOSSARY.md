@@ -345,7 +345,7 @@ A Transferência que, a partir da T3, espera o aceite do Técnico (ou do Capitã
 _Avoid_: proposta, solicitação
 
 **Convite**:
-O Interesse de um Time por um Jogador de outro Time, mandado pelo Técnico (ou pelo Capitão). Aceito, o Jogador troca na hora (ADR-0111).
+O Interesse de um Time por um Jogador de outro Time, mandado pelo Técnico (ou pelo Capitão). Aceito, o Jogador troca na hora (ADR-0111). Quem não tem Vínculo só pode ser convidado se o Time dele tiver quem possa segurar (ADR-0151).
 _Avoid_: proposta, sondagem, oferta
 
 **Troca casada**:

@@ -676,15 +676,18 @@ export async function convidar(
   if (await posicaoCheia(b, time, alvo.posicao)) return { ok: false, mensagem: 'A Posição dele está cheia no seu Time: proponha uma Troca casada.' };
   const abertos = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM convite WHERE time_id = $1 AND status = 'ABERTO'`, [time])).rows[0]!.n);
   if (abertos >= CONVITES_ABERTOS) return { ok: false, mensagem: `O Time já tem ${CONVITES_ABERTOS} Convites abertos.` };
-  const expira = await prazoDoTime(b, time, o.agora);
   // Sem Vínculo (ADR-0124), ele não responde pelo site: no fim do prazo, o Convite vale como aceito.
   const semAceite = !o.comVinculo.has(o.jogadorId);
+  // Só se o Time dele tiver quem possa segurar (ADR-0151): sem ninguém, o Convite nem nasce.
+  const origem = semAceite ? await quemDecide(b, alvo.time_id, o.agora, o.comVinculo) : null;
+  if (semAceite && !origem)
+    return { ok: false, mensagem: `Ele não tem Vínculo, e o Time dele não tem Técnico nem Capitão com Vínculo para segurar: esse Convite não pode ser feito.` };
+  const expira = await prazoDoTime(b, time, o.agora);
   await b.query(
     `INSERT INTO convite (time_id, autor_id, jogador_id, posicao, criado_em, expira_em, sem_aceite, time_origem) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (time_id, jogador_id) WHERE status = 'ABERTO' DO NOTHING`,
     [time, o.autorId, o.jogadorId, alvo.posicao, iso(o.agora), iso(expira), semAceite, semAceite ? alvo.time_id : null],
   );
   // A trava (ADR-0124): quem decide no Time de origem pode liberar ou segurar até o prazo.
-  const origem = semAceite ? await quemDecide(b, alvo.time_id, o.agora, o.comVinculo) : null;
   if (origem) {
     const nome = (await b.query<{ nome: string }>(`SELECT coalesce(apelido, '@' || username) AS nome FROM jogador WHERE id = $1`, [o.jogadorId])).rows[0]?.nome ?? 'um Jogador';
     await avisarPessoas(b, [origem.jogadorId], {

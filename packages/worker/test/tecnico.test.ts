@@ -247,14 +247,18 @@ describe('Fila de espera, Convite e Troca casada (ADR-0111)', () => {
 
   it('Convite para quem não tem Vínculo vale como aceito no fim do prazo (ADR-0124)', async () => {
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    // Capivara e Tatu têm Técnico (em silêncio): há quem possa segurar (ADR-0151).
+    const cap = await aprovarTecnico(banco, { username: 'dona.cida', time: 'CAP', agora: PRE, naJanela: true });
+    const tat = await aprovarTecnico(banco, { username: 'ze.do.tatu', time: 'TAT', agora: PRE, naJanela: true });
+    const v = new Set([tec.jogadorId, cap.jogadorId, tat.jogadorId]);
     await comentar('nina', 'ENTRO Capivara meia');
     await comentar('rui', 'ENTRO Tatu meia');
     const [nina, rui] = [await idDe('nina'), await idDe('rui')];
-    const r = await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: PRE, comVinculo: new Set() });
+    const r = await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: PRE, comVinculo: v });
     expect(r).toMatchObject({ ok: true });
     expect(r.mensagem).toMatch(/não tem Vínculo/);
     // O rui também é convidado, mas vincula e recusa: fica onde está.
-    await convidar(banco, { autorId: tec.jogadorId, jogadorId: rui, agora: PRE, comVinculo: new Set() });
+    await convidar(banco, { autorId: tec.jogadorId, jogadorId: rui, agora: PRE, comVinculo: v });
     const doRui = (await banco.query<{ id: number }>(`SELECT id FROM convite WHERE jogador_id = $1`, [rui])).rows[0]!;
     expect(await responderConvite(banco, rui, doRui.id, false, PRE)).toMatchObject({ ok: true });
     // Antes do prazo, nada muda.
@@ -264,6 +268,16 @@ describe('Fila de espera, Convite e Troca casada (ADR-0111)', () => {
     expect(await timeDe('nina')).toBe('ONC');
     expect(await timeDe('rui')).toBe('TAT');
     expect((await banco.query<{ status: string }>(`SELECT status FROM convite WHERE jogador_id = $1`, [nina])).rows[0]!.status).toBe('ACEITO');
+  });
+
+  it('Convite para quem não tem Vínculo num Time sem ninguém que segure nem nasce (ADR-0151)', async () => {
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    await comentar('nina', 'ENTRO Capivara meia');
+    const r = await convidar(banco, { autorId: tec.jogadorId, jogadorId: await idDe('nina'), agora: PRE, comVinculo: new Set([tec.jogadorId]) });
+    expect(r).toMatchObject({ ok: false, mensagem: expect.stringMatching(/não pode ser feito/) });
+    expect((await banco.query(`SELECT 1 FROM convite`)).rows).toHaveLength(0);
+    await resolverPrazos(banco, new Date('2026-11-29T13:00:00Z'));
+    expect(await timeDe('nina')).toBe('CAP');
   });
 
   it('a trava: o Time de origem segura (o Convite cai) ou libera (vai na hora); só quem decide lá (ADR-0124)', async () => {
