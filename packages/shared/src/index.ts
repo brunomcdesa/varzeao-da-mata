@@ -513,3 +513,4 @@ export * from './temporada3.js';
 export * from './copa.js';
 export * from './moedas.js';
 export * from './cartoes.js';
+export * from './onze.js';
