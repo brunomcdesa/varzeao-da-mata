@@ -162,7 +162,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   for (const f of (await banco.query<{ time_id: TimeId; posicao: Posicao; n: string }>(`SELECT time_id, posicao, count(*) AS n FROM fila_espera WHERE status = 'ESPERANDO' GROUP BY time_id, posicao`)).rows) {
     filas.set(f.time_id, { ...(filas.get(f.time_id) ?? {}), [f.posicao]: Number(f.n) });
   }
-  // Quem decide no Time sem Técnico (ADR-0150): só quando a exportação conhece os Vínculos.
+  // Quem decide no Time sem Técnico (ADR-0152): só quando a exportação conhece os Vínculos.
   const decisores = new Map<TimeId, NonNullable<TimePublico['decide']>>();
   if (o.vinculos) {
     for (const id of TIMES) {

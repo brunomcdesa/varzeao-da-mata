@@ -22,8 +22,8 @@ export interface TimePublico {
   /** Técnico do Time (ADR-0111): o @ e o Apelido, quando tem. */
   tecnico?: { id: string; username: string; apelido: string | null };
   /**
-   * Quem decide no Time sem Técnico (ADR-0150): o Capitão com Vínculo, ou NINGUEM (Pedidos e
-   * Convites valem no prazo). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
+   * Quem decide no Time sem Técnico (ADR-0152): o Capitão com Vínculo, ou NINGUEM (ninguém responde
+   * pelo Time, ADR-0149 e ADR-0151). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
    */
   decide?: { tipo: 'CAPITAO'; id: string; username: string; apelido: string | null } | { tipo: 'NINGUEM' };
   /** Fila de espera por Posição (ADR-0111): quantos esperam vaga. */

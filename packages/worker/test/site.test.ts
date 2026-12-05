@@ -53,7 +53,7 @@ async function exportar(agora: Date) {
 }
 
 describe('dados públicos do site', () => {
-  it('Time sem Técnico mostra quem decide: o Capitão com Vínculo ou ninguém (ADR-0150)', async () => {
+  it('Time sem Técnico mostra quem decide: o Capitão com Vínculo ou ninguém (ADR-0152)', async () => {
     const agora = new Date(partidas[0]!.apito.getTime() + 4 * 60 * minuto);
     await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
     // Vínculo só para os atacantes, menos o do Tatu.

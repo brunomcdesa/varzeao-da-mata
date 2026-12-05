@@ -1,4 +1,4 @@
-# ADR-0150: A página do Time mostra quem decide
+# ADR-0152: A página do Time mostra quem decide
 
 - **Situação:** proposta (05/12/2026), em prévia no branch `quem-decide-no-time`.
 
@@ -13,7 +13,7 @@ encontravam a informação.
 
 - Time sem Técnico ganha uma linha no cabeçalho, no lugar da linha do Técnico:
   - com Capitão com Vínculo: "Sem Técnico · Quem decide é o Capitão, <Apelido ou @>";
-  - sem ninguém: "Sem Técnico · Nem Capitão com Vínculo: Pedidos e Convites valem no prazo".
+  - sem ninguém: "Sem Técnico · Nem Capitão com Vínculo: ninguém responde pelo Time".
 - O dado sai no `liga.json` (`times[].decide`) só quando a exportação conhece os Vínculos (a do
   coletar). Fora disso, o campo fica ausente e a linha não aparece, para não mostrar "ninguém"
   por engano.
