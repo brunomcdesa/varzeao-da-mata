@@ -94,15 +94,17 @@ export async function historicoDeTrocas(b: Banco, jogadorId: string): Promise<st
     );
   }
   const convites = (
-    await b.query<{ id: string; criado_em: Date | string; time_id: string; posicao: string; status: string; decidido_em: Date | string | null; autor: string }>(
-      `SELECT c.id::text AS id, c.criado_em, c.time_id, c.posicao, c.status, c.decidido_em, a.username AS autor
+    await b.query<{ id: string; criado_em: Date | string; time_id: string; posicao: string; status: string; decidido_em: Date | string | null; autor: string; expira_em: Date | string; sem_aceite: boolean; time_origem: string | null }>(
+      `SELECT c.id::text AS id, c.criado_em, c.time_id, c.posicao, c.status, c.decidido_em, a.username AS autor, c.expira_em, c.sem_aceite, c.time_origem
          FROM convite c JOIN jogador_todos a ON a.id = c.autor_id WHERE c.jogador_id = $1 ORDER BY c.criado_em, c.id`,
       [jogadorId],
     )
   ).rows;
   if (convites.length) linhas.push(`Convites (${convites.length}):`);
   for (const c of convites) {
-    linhas.push(`  #${c.id} ${fmt(c.criado_em)} de @${c.autor} para ${c.posicao} ${c.time_id}: ${c.status}${c.decidido_em ? ` em ${fmt(c.decidido_em)}` : ''}`);
+    // Sem Vínculo (ADR-0124), o Convite vale no prazo ou quando o Time de origem libera.
+    const sem = c.sem_aceite ? `, sem Vínculo (origem ${c.time_origem ?? '?'})` : '';
+    linhas.push(`  #${c.id} ${fmt(c.criado_em)} de @${c.autor} para ${c.posicao} ${c.time_id}, prazo ${fmt(c.expira_em)}${sem}: ${c.status}${c.decidido_em ? ` em ${fmt(c.decidido_em)}` : ''}`);
   }
   const trocas = (
     await b.query<{ id: string; criada_em: Date | string; autor: string; a: string; b: string; time_a: string; time_b: string; posicao: string; aceite_a: boolean; aceite_b: boolean; time_a_ok: boolean | null; time_b_ok: boolean | null; status: string; decidida_em: Date | string | null }>(

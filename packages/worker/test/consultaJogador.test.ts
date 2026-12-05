@@ -90,7 +90,13 @@ describe('consultar-jogador (só leitura)', () => {
       `INSERT INTO transferencia (jogador_id, temporada_id, de_time, para_time, de_posicao, para_posicao, ig_comment_id, feita_em) VALUES ($1, $2, $3, $4, 'GOL', 'GOL', 'c1', '2026-12-01T12:00:00Z')`,
       [a!.id, temporada, a!.time_id, bb!.time_id],
     );
+    await banco.query(
+      `INSERT INTO convite (time_id, autor_id, jogador_id, posicao, criado_em, expira_em, sem_aceite, time_origem, status, decidido_em)
+       VALUES ($1, $2, $3, 'GOL', '2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z', true, $4, 'ACEITO', '2026-12-01T11:02:00Z')`,
+      [bb!.time_id, bb!.id, a!.id, a!.time_id],
+    );
     const linhas = (await consultarJogador(banco, 'goleiro_a', new Date('2026-12-02T00:00:00Z'))).join('\n');
+    expect(linhas).toContain(`de @goleiro_b para GOL ${bb!.time_id}, prazo 2026-12-01 11:00 UTC, sem Vínculo (origem ${a!.time_id}): ACEITO`);
     expect(linhas).toContain('Transferências (1):');
     expect(linhas).toContain(`GOL ${a!.time_id} → GOL ${bb!.time_id}; comentário de @goleiro_a`);
     expect(linhas).toContain('Trocas casadas (1):');
