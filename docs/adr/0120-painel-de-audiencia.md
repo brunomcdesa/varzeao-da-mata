@@ -31,3 +31,15 @@ O Instagram (insights) entra mais tarde, quando a Meta liberar a permissão; o p
   (passo a passo em `docs/painel-de-audiencia.md`).
 - O Worker lê o banco a cada pedido. Para 1 a 3 pessoas isso é irrelevante; se o painel crescer, cabe um cache.
 - A exportação para o media kit fica para um PR seguinte.
+
+## Adendo: ajustes depois do primeiro uso
+
+- As janelas de 7 e 30 dias contam a partir do **último dia coletado** (não de hoje) e os cartões dizem
+  "só N dias de dados, desde DD/MM" enquanto a coleta for mais nova que a janela.
+- Origens se agrupam por canal (Instagram, Facebook, Google, Bing, WhatsApp, X, TikTok, YouTube); o domínio
+  `*.pages.dev` do site também é escondido. Países aparecem pelo nome, via `Intl.DisplayNames` no navegador.
+- Resumo do Ao Vivo é uma consulta de agregado (conta todas as partidas); a tabela mostra as 200 mais recentes,
+  agrupadas por dia de jogo (Brasília) e recolhíveis. Rodadas da Copa usam `nomeDaRodada`.
+- "Engajado" (votou, palpitou, confirmou Presença, comprou, pediu troca ou convidou em 30 dias) ao lado de
+  "escalado". Continua provisório; a definição de "ativo" é do dono.
+- Nova seção "Uso do jogo": moedas e Loja, ações dos Técnicos, movimentos do elenco, Presença/Capitão e Avisos do App.
