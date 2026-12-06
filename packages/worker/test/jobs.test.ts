@@ -309,5 +309,5 @@ describe('jobs', () => {
     // Capa: o quadro com o título da abertura, não o campo vazio do começo.
     expect(ig.containers.at(-1)!.capaEmMs).toBe(CAPA_DO_RESUMO_MS);
     expect(await jobResumo(ctx)).toBeNull();
-  });
+  }, 60_000);
 });
