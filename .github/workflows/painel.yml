@@ -1,0 +1,54 @@
+# Publica o painel de audiência (ADR-0120). Roda quando o código do painel muda, ou à mão.
+# Ambiente PROD:
+#   CF_WORKERS_TOKEN        token da Cloudflare do modelo "Edit Cloudflare Workers"
+#   CF_ACCOUNT_ID           id da conta
+#   DATABASE_URL_LEITURA    (segredo) conexão do Neon, de preferência de um papel só de leitura;
+#                           sem ele, usa DATABASE_URL
+#   CF_ACCESS_EQUIPE        (variável) nome da equipe no Zero Trust
+#   CF_ACCESS_AUD           (variável) AUD do aplicativo no Access
+# Sem as duas variáveis do Access o painel publica, mas responde 503 (fechado). Ver docs/painel-de-audiencia.md.
+name: painel
+on:
+  push:
+    branches: [master]
+    paths: ['packages/admin/**', 'packages/worker/src/painelDeAudiencia.ts', '.github/workflows/painel.yml']
+  workflow_dispatch:
+concurrency: painel
+jobs:
+  painel:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_WORKERS_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - id: config
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "Falta CF_WORKERS_TOKEN no ambiente PROD: nada a fazer."; fi
+      - if: steps.config.outputs.ok == 'true'
+        uses: actions/checkout@v4
+      - if: steps.config.outputs.ok == 'true'
+        uses: ./.github/actions/preparar
+      - name: Deploy
+        if: steps.config.outputs.ok == 'true'
+        env:
+          ACCESS_EQUIPE: ${{ vars.CF_ACCESS_EQUIPE }}
+          ACCESS_AUD: ${{ vars.CF_ACCESS_AUD }}
+        run: |
+          args=()
+          [ -n "$ACCESS_EQUIPE" ] && args+=(--var "ACCESS_EQUIPE:$ACCESS_EQUIPE")
+          [ -n "$ACCESS_AUD" ] && args+=(--var "ACCESS_AUD:$ACCESS_AUD")
+          pnpm --filter @liga/admin exec wrangler deploy "${args[@]}"
+      - name: Conexão do banco (só leitura)
+        if: steps.config.outputs.ok == 'true'
+        env:
+          DATABASE_URL_LEITURA: ${{ secrets.DATABASE_URL_LEITURA }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          url="${DATABASE_URL_LEITURA:-$DATABASE_URL}"
+          if [ -n "$url" ]; then
+            printf '%s' "$url" | pnpm --filter @liga/admin exec wrangler secret put DATABASE_URL
+          else
+            echo "Sem DATABASE_URL_LEITURA nem DATABASE_URL no ambiente PROD: o painel não consegue ler os números."
+          fi

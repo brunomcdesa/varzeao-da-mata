@@ -22,6 +22,7 @@
     "verificar": "pnpm --filter @liga/worker verificar",
     "job": "pnpm --filter @liga/worker job",
     "edge:deploy": "pnpm --filter @liga/edge run deploy",
+    "painel:deploy": "pnpm --filter @liga/admin run deploy",
     "simular": "pnpm --filter @liga/worker simular"
   },
   "devDependencies": {
