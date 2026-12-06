@@ -28,3 +28,8 @@ Rode o workflow **painel** de novo. Abra o endereço: o Access pede o login e o 
 - **503 "Painel desligado"**: faltam `CF_ACCESS_EQUIPE`/`CF_ACCESS_AUD` (passo 3).
 - **403 "Acesso negado"**: o AUD ou a equipe estão errados, ou o Access não está na frente do endereço.
 - **502**: o Worker não leu o banco (confira `DATABASE_URL_LEITURA`).
+
+## Alternativa: variáveis direto na Cloudflare
+Quem não tem acesso para criar variáveis no GitHub pode criá-las no próprio Worker: Workers e Pages →
+`varzeao-admin` → Configurações → Variáveis e segredos → Adicionar variável, com os nomes `ACCESS_EQUIPE` e
+`ACCESS_AUD` (sem o `CF_`). O workflow `painel` usa `--keep-vars`, então o deploy não as apaga.
