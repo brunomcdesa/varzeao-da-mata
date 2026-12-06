@@ -21,5 +21,7 @@ export { trocasDaPartida, ocupanteNoLance, ocupanteDoDesempenho, DURACAO_TROCA, 
 export { todosDaEscalacao } from './partidaPublica.js';
 export { desenharQuadroDoSite, efeitosDoSite, cartaoGiganteEm, TREMOR_DO_GOL, CLARAO_DO_GOL } from './efeitosDoSite.js';
 export { RoteiroMudancaDeEndereco, desenharQuadroMudancaDeEndereco, narracaoDaMudancaDeEndereco, NARRADOR_DA_MUDANCA_DE_ENDERECO } from './mudancaDeEndereco.js';
+export { RoteiroAmistosos, desenharQuadroAmistosos, narracaoDosAmistosos, NARRADOR_DOS_AMISTOSOS } from './anuncioDosAmistosos.js';
 export { RoteiroPerfilDoTime, desenharQuadroPerfilDoTime, narracaoDoPerfilDoTime, NARRADOR_DO_PERFIL_DO_TIME, type DadosDoPerfilDoTime } from './perfilDoTime.js';
 export { cartaoSuspende, penduradosDaEscalacao, type SuspensaoNaPartida } from './suspensao.js';
+export type { JogoDoDia, StoryDoDia, VagasDoTime } from './storiesDoDia.js';

@@ -7,7 +7,7 @@ import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import type { Comentario } from '../src/coletar.js';
 import type { Instagram } from '../src/instagram.js';
-import { CAPA_DO_RESUMO_MS, jobColetar, jobEscalar, jobPartida, jobResumo, refazerNarracoes, sincronizarPublicados, type ContextoDoJob } from '../src/jobs.js';
+import { CAPA_DO_RESUMO_MS, jobColetar, jobEscalar, jobPartida, jobResumo, refazerNarracoes, regravarPartida, regravarResumo, sincronizarPublicados, type ContextoDoJob } from '../src/jobs.js';
 import { AgendaNaMemoria, CHAVE_TOKEN, PastaLocal, type ItemDaAgenda } from '../src/nuvem.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
 import { bancoDeTeste } from './banco-de-teste.js';
@@ -222,6 +222,45 @@ describe('jobs', () => {
     expect(narracoes).toBe(2);
   });
 
+  it('regravar: Reels e narração novos para agora, sem mudar o resultado, e o post novo vale na sincronização (ADR-0133)', async () => {
+    await jobColetar(ctx);
+    ctx.gravarAoVivo = async (_d, saida) => writeFile(saida, 'm4a de mentira');
+    agora = new Date('2026-11-07T14:25:00Z');
+    const [id] = await jobPartida(ctx);
+    const [chaveAntiga] = await agenda.listar('agenda/');
+    const antigo = (await agenda.ler<ItemDaAgenda>(chaveAntiga!))!;
+    await agenda.gravar(chaveAntiga!, { ...antigo, publicadoEm: '2026-11-07T15:06:30Z', mediaId: 'M1' });
+    expect(await sincronizarPublicados(ctx)).toBe(1);
+    const resultadoAntes = (await banco.query<{ resultado: unknown }>(`SELECT resultado FROM partida WHERE id = $1`, [id])).rows[0]!.resultado;
+
+    // Durante o Ao Vivo, não regrava.
+    agora = new Date('2026-11-07T15:02:00Z');
+    await expect(regravarPartida(ctx, id!)).rejects.toThrow(/Ao Vivo ainda não acabou/);
+
+    agora = new Date('2026-11-07T22:00:00Z');
+    const urlAntiga = ig.containers[0]!.videoUrl;
+    let gravacoes = 0;
+    const gravarReels = ctx.gravarReels!;
+    ctx.gravarReels = async (d, saida) => {
+      gravacoes++;
+      await gravarReels(d, saida);
+    };
+    await regravarPartida(ctx, id!);
+    expect(gravacoes).toBe(1);
+    expect(ig.containers).toHaveLength(2);
+    expect(ig.containers[1]!.videoUrl).not.toBe(urlAntiga);
+    const itens = await Promise.all((await agenda.listar('agenda/')).map((k) => agenda.ler<ItemDaAgenda>(k)));
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ tipo: 'PARTIDA', ref: id, containerId: 'C2', publicarEm: '2026-11-07T22:00:00.000Z' });
+    expect((await banco.query<{ resultado: unknown }>(`SELECT resultado FROM partida WHERE id = $1`, [id])).rows[0]!.resultado).toEqual(resultadoAntes);
+    expect(await status(id!)).toBe('AGENDADA');
+    // A borda publica o novo: a Partida fica com o post novo.
+    const [chaveNova] = await agenda.listar('agenda/');
+    await agenda.gravar(chaveNova!, { ...itens[0]!, publicadoEm: '2026-11-07T22:01:00Z', mediaId: 'M2' });
+    expect(await sincronizarPublicados(ctx)).toBe(1);
+    expect((await banco.query<{ ig_media_id: string }>(`SELECT ig_media_id FROM partida WHERE id = $1`, [id])).rows[0]!.ig_media_id).toBe('M2');
+  });
+
   it('escalar: no Corte escala, simula, guarda e publica o site sem gravar; o partida depois só grava (ADR-0038)', async () => {
     await jobColetar(ctx);
     const gravadosAntes = gravados.length;
@@ -309,5 +348,15 @@ describe('jobs', () => {
     // Capa: o quadro com o título da abertura, não o campo vazio do começo.
     expect(ig.containers.at(-1)!.capaEmMs).toBe(CAPA_DO_RESUMO_MS);
     expect(await jobResumo(ctx)).toBeNull();
+
+    // Regravar (ADR-0133): grava de novo, agenda para agora, tira o antigo e não fecha a Rodada outra vez.
+    const moedasAntes = (await banco.query<{ n: string }>(`SELECT count(*) AS n FROM lancamento_moedas`)).rows[0]!.n;
+    agora = new Date('2026-11-07T22:40:00Z');
+    await regravarResumo(ctx);
+    const itens = (await Promise.all((await agenda.listar('agenda/')).map((k) => agenda.ler<ItemDaAgenda>(k)))).filter((i) => i?.tipo === 'RESUMO');
+    expect(itens).toHaveLength(1);
+    expect(itens[0]).toMatchObject({ ref: rodada, publicarEm: '2026-11-07T22:40:00.000Z' });
+    expect(ig.containers.at(-1)!.legenda).toMatch(/só o número/);
+    expect((await banco.query<{ n: string }>(`SELECT count(*) AS n FROM lancamento_moedas`)).rows[0]!.n).toBe(moedasAntes);
   }, 60_000);
 });

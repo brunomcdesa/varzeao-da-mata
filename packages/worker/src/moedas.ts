@@ -33,6 +33,7 @@ interface PartidaPaga {
   temporada: number;
   dia: string | Date;
   resultado: ResultadoPartida | null;
+  amistoso: boolean;
 }
 
 /**
@@ -42,7 +43,7 @@ interface PartidaPaga {
 export async function pagarPartida(b: Banco, partidaId: number): Promise<void> {
   const p = (
     await b.query<PartidaPaga>(
-      `SELECT p.id, p.apito_inicial AS apito, r.fase, t.numero AS temporada, r.data AS dia, p.resultado
+      `SELECT p.id, p.apito_inicial AS apito, r.fase, t.numero AS temporada, r.data AS dia, p.resultado, p.amistoso
        FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`,
       [partidaId],
     )
@@ -50,17 +51,22 @@ export async function pagarPartida(b: Banco, partidaId: number): Promise<void> {
   if (!p?.resultado || !temMoedas(p.temporada)) return;
   const visivelEm = new Date(new Date(p.apito).getTime() + duracaoAoVivoMs(p.fase));
   const ref = `p${p.id}`;
+  // Amistoso (ADR-0129): metade do valor, para premiar mais quem segue na disputa.
+  const valores = p.amistoso
+    ? { gol: MOEDAS.GOL_NO_AMISTOSO, assistencia: MOEDAS.ASSISTENCIA_NO_AMISTOSO, vitoria: MOEDAS.VITORIA_DO_TECNICO_NO_AMISTOSO }
+    : { gol: MOEDAS.GOL, assistencia: MOEDAS.ASSISTENCIA, vitoria: MOEDAS.VITORIA_DO_TECNICO };
+  const noAmistoso = p.amistoso ? ' no Amistoso' : '';
   // Técnico (ADR-0111): 3 por vitória do Time dele (na Copa também).
   if (p.resultado.vencedor) {
     const venceu = p.resultado.times[p.resultado.vencedor];
     const tec = (await b.query<{ id: string }>(`SELECT jogador_id::text AS id FROM tecnico WHERE time_id = $1 AND status = 'ATIVO'`, [venceu])).rows[0];
-    if (tec) await lancar(b, { jogadorId: tec.id, tipo: 'VITORIA', referencia: ref, valor: MOEDAS.VITORIA_DO_TECNICO, descricao: 'Vitória do Time', visivelEm });
+    if (tec) await lancar(b, { jogadorId: tec.id, tipo: 'VITORIA', referencia: ref, valor: valores.vitoria, descricao: `Vitória do Time${noAmistoso}`, visivelEm });
   }
   for (const d of p.resultado.desempenhos) {
     if (!d.jogadorId) continue;
-    if (d.gols > 0) await lancar(b, { jogadorId: d.jogadorId, tipo: 'GOL', referencia: ref, valor: d.gols * MOEDAS.GOL, descricao: d.gols === 1 ? 'Gol' : `${d.gols} gols`, visivelEm });
+    if (d.gols > 0) await lancar(b, { jogadorId: d.jogadorId, tipo: 'GOL', referencia: ref, valor: d.gols * valores.gol, descricao: `${d.gols === 1 ? 'Gol' : `${d.gols} gols`}${noAmistoso}`, visivelEm });
     if (d.assistencias > 0)
-      await lancar(b, { jogadorId: d.jogadorId, tipo: 'ASSISTENCIA', referencia: ref, valor: d.assistencias * MOEDAS.ASSISTENCIA, descricao: d.assistencias === 1 ? 'Assistência' : `${d.assistencias} assistências`, visivelEm });
+      await lancar(b, { jogadorId: d.jogadorId, tipo: 'ASSISTENCIA', referencia: ref, valor: d.assistencias * valores.assistencia, descricao: `${d.assistencias === 1 ? 'Assistência' : `${d.assistencias} assistências`}${noAmistoso}`, visivelEm });
   }
   await pagarPalpites(b, p, visivelEm);
   await atualizarConquistas(b);
@@ -110,7 +116,7 @@ export async function pagarRodada(b: Banco, rodadaId: number): Promise<void> {
   ).rows;
   for (const t of tecnicos) await lancar(b, { jogadorId: t.id, tipo: 'SALARIO', referencia: ref, valor: MOEDAS.SALARIO, descricao: 'Salário de Técnico', visivelEm });
   // Seleção da Rodada: a mesma conta do Resumo (por Série).
-  const partidas = (await b.query<{ resultado: ResultadoPartida; serie: Serie; copa: boolean }>(`SELECT resultado, serie, copa_etapa IS NOT NULL AS copa FROM partida WHERE rodada_id = $1 AND resultado IS NOT NULL`, [rodadaId])).rows;
+  const partidas = (await b.query<{ resultado: ResultadoPartida; serie: Serie; copa: boolean }>(`SELECT resultado, serie, copa_etapa IS NOT NULL AS copa FROM partida WHERE rodada_id = $1 AND resultado IS NOT NULL AND NOT amistoso`, [rodadaId])).rows;
   // Dia da Copa (ADR-0088): uma Seleção só, das duas Séries juntas (igual ao Resumo do dia).
   const diaDaCopa = partidas.some((p) => p.copa);
   for (const d of destaquesDaRodada(desempenhosDasPartidas(partidas, !diaDaCopa))) {
@@ -219,7 +225,7 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
               jsonb_build_object('times', p.resultado->'times', 'gols', p.resultado->'gols', 'vencedor', p.resultado->'vencedor', 'desempenhos', p.resultado->'desempenhos',
                 'lances', coalesce((SELECT jsonb_agg(l) FROM jsonb_array_elements(p.resultado->'lances') l WHERE l ? 'golDePlaca'), '[]'::jsonb)) AS resultado
        FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
-       WHERE p.resultado IS NOT NULL ORDER BY p.apito_inicial, p.id`,
+       WHERE p.resultado IS NOT NULL AND NOT p.amistoso ORDER BY p.apito_inicial, p.id`,
     )
   ).rows;
   const temporadas = (

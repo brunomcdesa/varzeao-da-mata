@@ -122,7 +122,7 @@ export function adiantarEstadoDasEscolhas() {
 /** Tudo o que se escolhe pela borda (`/escolha`). */
 export type TipoDeEscolha =
   | 'POSTURA' | 'FORMACAO' | 'BATEDORES' | 'PALPITE' | 'COMPRA' | 'EQUIPAR' | 'TIRAR'
-  | 'FIXADOS' | 'ESCANTEIO' | 'PEDIDO' | 'CONVIDAR' | 'CONVITE' | 'TROCA_PROPOR' | 'TROCA' | 'SER_TECNICO' | 'MARCACAO' | 'GRITO' | 'SAIR_DO_CARGO' | 'CHAMADA';
+  | 'FIXADOS' | 'ESCANTEIO' | 'PEDIDO' | 'CONVIDAR' | 'CONVITE' | 'CONVITE_ORIGEM' | 'TROCA_PROPOR' | 'TROCA' | 'SER_TECNICO' | 'MARCACAO' | 'GRITO' | 'SAIR_DO_CARGO' | 'CHAMADA';
 
 export function capitaniaGuardada(): { jogadorId: string; capitania: Capitania } | null {
   const g = ler<Guardado>(CHAVE);

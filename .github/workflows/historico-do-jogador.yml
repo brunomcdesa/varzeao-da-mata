@@ -1,0 +1,21 @@
+name: historico-do-jogador
+# Só leitura: Transferências, Convites e Trocas casadas de um Jogador, com quem propôs, prazos,
+# respostas dos Times e Avisos pessoais. Não grava nada.
+on:
+  workflow_dispatch:
+    inputs:
+      usuario:
+        description: '@ do Jogador'
+        required: true
+jobs:
+  historico:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      USUARIO: ${{ inputs.usuario }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - run: pnpm liga historico-do-jogador

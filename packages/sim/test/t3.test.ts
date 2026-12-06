@@ -221,3 +221,53 @@ describe('Capitão em campo (ADR-0112)', () => {
     expect(com(7, { marcacao: { visitante: { marcador: 'R-1', alvo: 'NAO-EXISTE' } } })).toEqual(com(7, {}));
   });
 });
+
+describe('Temporada 3: OVR só sobe (ADR-0120)', () => {
+  const t3 = varias(400);
+  const t2 = varias(400, { t3: false });
+  const deltas = (rs: ResultadoPartida[]) => rs.flatMap((r) => r.desempenhos.flatMap((d) => Object.values(d.deltaHabilidades)));
+
+  it('com `t3`, nenhuma Habilidade desce, e algumas sobem', () => {
+    const d = deltas(t3);
+    expect(d.every((x) => x >= 0)).toBe(true);
+    expect(d.some((x) => x > 0)).toBe(true);
+  });
+
+  it('sem `t3` (T2), a queda continua existindo', () => {
+    expect(deltas(t2).some((x) => x < 0)).toBe(true);
+  });
+});
+
+describe('Amistoso (ADR-0129)', () => {
+  const comAmistoso = (e: EntradaPartida): EntradaPartida => ({ ...e, t3: { ...e.t3!, amistoso: true } });
+  const ganho = (r: ResultadoPartida) => r.desempenhos.reduce((s, d) => s + Object.values(d.deltaHabilidades).reduce((x, v) => x + Math.max(0, v), 0), 0);
+
+  it('mesmo jogo, metade do ganho das Habilidades', () => {
+    const total = { normal: 0, amistoso: 0 };
+    for (let seed = 1; seed <= 20; seed++) {
+      const normal = simularPartida(entrada(seed));
+      const amistoso = simularPartida(comAmistoso(entrada(seed)));
+      expect(amistoso.lances).toEqual(normal.lances);
+      expect(amistoso.versaoSim).toBe(VERSAO_SIM_T3);
+      total.normal += ganho(normal);
+      total.amistoso += ganho(amistoso);
+    }
+    // Metade do ganho bruto; o arredondamento de 0,1 por Habilidade zera os ganhos pequenos.
+    expect(total.amistoso).toBeLessThan(total.normal * 0.55);
+    expect(total.amistoso).toBeGreaterThan(total.normal * 0.2);
+  });
+
+  it('Clássico no Amistoso não dobra as ações, mas segue Clássico na tela', () => {
+    const classico = (seed: number): EntradaPartida => ({ ...entrada(seed), visitante: escalacao('SUC', 70, 'R') });
+    let oficial = 0;
+    let amistoso = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = simularPartida(comAmistoso(classico(seed)));
+      expect(r.classico).toBe(true);
+      amistoso += ganho(r);
+      oficial += ganho(simularPartida(classico(seed)));
+    }
+    // Sem o dobro e com metade do ganho: perto de um quarto do Clássico oficial.
+    expect(amistoso).toBeLessThan(oficial * 0.4);
+  });
+});

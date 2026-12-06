@@ -11,9 +11,10 @@
  *   (Durable Object SalaAoVivo, ADR-0046). Só abre enquanto o Ao Vivo dura.
  * - POST /votos — voto do Craque pelo site, um por aparelho (ADR-0011). O job coletar traz
  *   os votos do KV para o banco e mantém `votacao-aberta` em dia.
+ * - /admin — Painel do Dono (ADR-0121), atrás do Cloudflare Access (admin.varzeaodamata.com.br).
  */
 
-import { dispararProgramadosAgora, serieDoCandidato, type Posicao, type TimeId } from '@liga/shared';
+import { dispararProgramadosAgora, FALA_DO_TIME, serieDoCandidato, type Posicao, type TimeId } from '@liga/shared';
 import { marcarPendencia } from './pendencias.js';
 import { transferirJogador } from '../../worker/src/coletar.js';
 import { aplicarPerfil } from '../../worker/src/perfil.js';
@@ -21,6 +22,9 @@ import { aplicarEscolha, capitaniaDoJogador, type Escolha } from '../../worker/s
 import { mercadoDoJogador, painelDoTime } from '../../worker/src/painel.js';
 import { carteiraDoJogador } from '../../worker/src/carteira.js';
 import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from '../../worker/src/avisosPessoais.js';
+import { aprovarTecnico, janelaDoTecnico, pedidosDeTecnico, recusarPedidoDeTecnico } from '../../worker/src/tecnico.js';
+import { seriesAtivas } from '../../worker/src/series.js';
+import { rotaDoAdmin, type AcoesDoAdmin, type EnvAdmin } from './admin.js';
 import { bancoDeLeitura, comBanco } from './banco.js';
 import { completarMetadadosDasSessoes, jogadoresVinculados, rotasDoVinculo, sessaoDe } from './vinculo.js';
 import { rotaDoWebhook, type EnvWebhook } from './webhook.js';
@@ -29,7 +33,7 @@ import { CABECALHO_FIM, CABECALHO_PARTIDA } from './salaAoVivo.js';
 
 export { SalaAoVivo } from './salaAoVivo.js';
 
-export interface Env extends EnvWebhook {
+export interface Env extends EnvWebhook, EnvAdmin {
   AGENDA: KVNamespace;
   PUBLICO: R2Bucket;
   PRIVADO: R2Bucket;
@@ -161,6 +165,9 @@ const comVinculo = (env: Env) => jogadoresVinculados(env.AGENDA);
 const duracaoAoVivoMs = (fase?: string) => (fase === 'MATA_MATA' ? 7 : 5) * 60_000;
 
 export async function responder(req: Request, env: Env, agora = new Date(), f: Fetch = fetch): Promise<Response> {
+  // Painel do Dono (ADR-0121): antes de tudo, sem CORS; sem o JWT do Access, 404.
+  const admin = await rotaDoAdmin(req, env, () => acoesDoAdmin(env, agora, f), f, agora.getTime());
+  if (admin) return admin;
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   const webhook = await rotaDoWebhook(req, env);
   if (webhook) return webhook;
@@ -356,44 +363,107 @@ export function jobsDoMinuto(agora: Date): string[] {
   else if (m === 5 && h >= 11 && h <= 18) jobs.push('coletar');
   // No mesmo minuto, os dois esperam o Corte (às :30): o escalar é leve e publica as Escalações
   // logo; o partida instala o vídeo e grava os Reels (ADR-0038). Sem jogo na hora, saem sem fazer nada.
-  if (m === 25 && h >= 10 && h <= 17) jobs.push('escalar', 'partida');
+  // Janela de :25 a :29 (ADR-0135): se a borda pular ou atrasar o minuto, os seguintes tentam de
+  // novo; dispararJobs marca na AGENDA o que já saiu na hora e não repete.
+  if (m >= 25 && m <= 29 && h >= 10 && h <= 17) jobs.push(...JOBS_DO_CORTE);
   if (m === 10 && h === 18) jobs.push('resumo');
   // Reels Programados (ADR-0051): 90 e 60 minutos antes do horário de cada um.
   if (dispararProgramadosAgora(agora)) jobs.push('programados');
   return jobs;
 }
 
+/** Jobs de uma vez por hora que não podem se perder (ADR-0135). */
+export const JOBS_DO_CORTE = ['escalar', 'partida'];
+
+/** Chave da AGENDA que marca o job do Corte já disparado nesta hora (Brasília). */
+export function chaveDoDisparo(job: string, agora: Date): string {
+  const local = new Date(agora.getTime() - 3 * 3600_000);
+  return `disparo/${job}/${local.toISOString().slice(0, 13)}`;
+}
+
 export async function dispararJobs(env: Env, agora: Date, f: Fetch = fetch): Promise<string[]> {
   const disparados: string[] = [];
-  for (const job of jobsDoMinuto(agora)) if (await dispararUm(env, job, f)) disparados.push(job);
+  for (const job of jobsDoMinuto(agora)) {
+    const doCorte = JOBS_DO_CORTE.includes(job);
+    const chave = chaveDoDisparo(job, agora);
+    if (doCorte && (await env.AGENDA.get(chave)) !== null) continue;
+    if (!(await dispararUm(env, job, f))) continue;
+    disparados.push(job);
+    if (doCorte) await env.AGENDA.put(chave, agora.toISOString(), { expirationTtl: 3 * 3600 });
+  }
   return disparados;
 }
 
 /** Dispara um workflow (origem=borda: só roda se LIGA_ATIVA=sim). */
 export async function dispararUm(env: Env, job: string, f: Fetch = fetch): Promise<boolean> {
+  // origem=borda: o workflow só roda se LIGA_ATIVA=sim (o "play" manual roda sempre).
+  return dispararWorkflow(env, job, { origem: 'borda' }, f);
+}
+
+/** Dispara um workflow com os inputs dele (o GitHub recusa input que o workflow não declara). */
+export async function dispararWorkflow(env: Env, job: string, inputs: Record<string, string>, f: Fetch = fetch): Promise<boolean> {
   if (!env.GH_DISPARO_TOKEN || !env.GH_REPOSITORIO) return false;
-  {
-    const r = await f(`https://api.github.com/repos/${env.GH_REPOSITORIO}/actions/workflows/${job}.yml/dispatches`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${env.GH_DISPARO_TOKEN}`,
-        accept: 'application/vnd.github+json',
-        'x-github-api-version': '2022-11-28',
-        'user-agent': 'varzeao-edge',
-        'content-type': 'application/json',
-      },
-      // origem=borda: o workflow só roda se LIGA_ATIVA=sim (o "play" manual roda sempre).
-      body: JSON.stringify({ ref: 'master', inputs: { origem: 'borda' } }),
-    });
-    if (!r.ok) console.error(`não disparou ${job}: ${r.status} ${await r.text()}`);
-    return r.ok;
-  }
+  const r = await f(`https://api.github.com/repos/${env.GH_REPOSITORIO}/actions/workflows/${job}.yml/dispatches`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${env.GH_DISPARO_TOKEN}`,
+      accept: 'application/vnd.github+json',
+      'x-github-api-version': '2022-11-28',
+      'user-agent': 'varzeao-edge',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ ref: 'master', inputs }),
+  });
+  if (!r.ok) console.error(`não disparou ${job}: ${r.status} ${await r.text()}`);
+  return r.ok;
+}
+
+/**
+ * O que o Painel do Dono faz (ADR-0121). A regra é a mesma da CLI (`pnpm liga tecnico`): aprovar
+ * roda o aprovarTecnico com a Janela de agora; depois a coleta republica o site e, para quem nunca
+ * jogou (pedido na DM), o workflow link-de-vinculo manda o link na DM (o link nunca passa pela borda).
+ */
+export function acoesDoAdmin(env: Env, agora: Date, f: Fetch = fetch): AcoesDoAdmin {
+  const url = () => {
+    if (!env.DATABASE_URL) throw new Error('A borda está sem DATABASE_URL.');
+    return env.DATABASE_URL;
+  };
+  const marcarAvisos = async () => {
+    if (houveAvisoPessoal()) await env.AGENDA.put(CHAVE_AVISO_PESSOAL, '1', { expirationTtl: 86400 });
+  };
+  return {
+    async pendencias() {
+      const b = bancoDeLeitura(url());
+      const [pedidos, janela, { series }] = await Promise.all([pedidosDeTecnico(b), janelaDoTecnico(b, agora), seriesAtivas(b)]);
+      const times = [...series.A, ...series.B].map((id) => ({ id, nome: FALA_DO_TIME[id].curto })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+      return { janela, times, pedidos };
+    },
+    async aprovarTecnico(usuario, time) {
+      const a = await comBanco(url(), (b) =>
+        b.transacao(async (t) => aprovarTecnico(t, { username: usuario, igUserId: null, time: time as TimeId, agora, naJanela: await janelaDoTecnico(t, agora) })),
+      );
+      await marcarAvisos();
+      const site = await dispararUm(env, 'coletar', f);
+      const link = a.novo ? await dispararWorkflow(env, 'link-de-vinculo', { usuario }, f) : null;
+      const nome = FALA_DO_TIME[time as TimeId]?.curto ?? time;
+      const partes = [`@${usuario} é o Técnico (${nome})${a.pendurou ? ', e pendurou as chuteiras' : ''}.`];
+      partes.push(site ? 'O site atualiza em 1 a 2 minutos.' : 'A coleta não foi disparada: o site atualiza na próxima coleta.');
+      if (a.novo) partes.push(link ? 'O link de Vínculo vai na DM (precisa de mensagem dele nas últimas 24 h).' : 'O link de Vínculo não saiu: rode o workflow link-de-vinculo.');
+      return { mensagem: partes.join(' '), novo: a.novo, pendurou: a.pendurou, site, link };
+    },
+    async recusarTecnico(id) {
+      const r = await comBanco(url(), (b) => b.transacao((t) => recusarPedidoDeTecnico(t, id, agora)));
+      await marcarAvisos();
+      return !!r;
+    },
+  };
 }
 
 export default {
   fetch: (req: Request, env: Env) => responder(req, env),
-  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const agora = new Date();
+  async scheduled(c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // A hora do gatilho, não a de quando o Worker acordou: um atraso de segundos não muda o minuto.
+    const agora = new Date(c.scheduledTime);
     ctx.waitUntil(
       completarMetadadosDasSessoes(env.AGENDA)
         .then((n) => {

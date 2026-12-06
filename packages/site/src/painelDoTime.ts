@@ -42,9 +42,15 @@ export interface PainelDoTime {
   adversarios?: PessoaNoPainel[];
   vagas: Record<Posicao, { ocupadas: number; limite: number; fila: number }>;
   pedidos?: { id: number; jogador: PessoaNoPainel & { de: TimeId }; prazo: string; peloPrazo: boolean }[];
-  convites?: { id: number; jogador: PessoaNoPainel; expira: string }[];
+  convites?: { id: number; jogador: PessoaNoPainel; expira: string; semAceite?: true }[];
+  /** A trava (ADR-0124): Convites de outros Times para quem é deste e não tem Vínculo. */
+  saidas?: { id: number; jogador: PessoaNoPainel; para: TimeId; expira: string }[];
   trocas?: { id: number; a: PessoaNoPainel; b: PessoaNoPainel; aceiteA: boolean; aceiteB: boolean; timeA: boolean | null; timeB: boolean | null; expira: string; euDecido: boolean }[];
   fila?: { posicao: Posicao; lista: { username: string; time: TimeId | null; ovr: number | null }[] }[];
+  /** Só para quem decide (ADR-0123): quem dá para trazer agora, por OVR. */
+  disponiveis?: (PessoaNoPainel & { time: TimeId })[];
+  /** Só para quem decide: quem dos outros Times tem Vínculo. */
+  vinculadosDeFora?: string[];
   grito?: number | null;
 }
 
@@ -200,10 +206,18 @@ export function abaContratacoes(p: PainelDoTime, agora = Date.now()): Html {
             ${x.peloPrazo ? html`<p class="legenda">É da sua Posição: o Capitão não decide, vale o prazo.</p>` : botoes('PEDIDO', x.id)}</li>`,
         )}</ul>`
       : html`<p class="legenda">Nenhum pedido agora.</p>`}
+    ${p.saidas?.length
+      ? html`<h3>Querem levar do seu Time <span class="contador-mercado">· ${p.saidas.length}</span></h3>
+        <ul class="lista-mercado">${p.saidas.map(
+          (x) => html`<li class="cartao-mercado">${pessoa({ ...x.jogador, time: x.para }, `${NOME_DA_POSICAO[x.jogador.posicao]} · Convite ${doTime(x.para)} · sem Vínculo`)}
+            <p class="prazo">Sem resposta, ele vai em <strong>${faltaPara(x.expira, agora)}</strong>.</p>
+            <div class="acoes-mercado"><button type="button" class="botao secundario" data-acao="CONVITE_ORIGEM" data-valor="RECUSAR:${x.id}">Segurar</button><button type="button" class="botao" data-acao="CONVITE_ORIGEM" data-valor="ACEITAR:${x.id}">Liberar</button></div>${estado()}</li>`,
+        )}</ul>`
+      : ''}
     <h3>Convites que você mandou <span class="contador-mercado">· ${convites.length} de 3</span></h3>
     ${convites.length
-      ? html`<ul class="lista-mercado">${convites.map((x) => html`<li class="cartao-mercado">${pessoa(x.jogador, `${NOME_DA_POSICAO[x.jogador.posicao]}${x.jogador.time ? ` · ${curto(x.jogador.time)}` : ''}`)}<p class="prazo">Esperando a resposta · expira em <strong>${faltaPara(x.expira, agora)}</strong></p></li>`)}</ul>`
-      : html`<p class="legenda">Para convidar, abra a página do Time do Jogador.</p>`}
+      ? html`<ul class="lista-mercado">${convites.map((x) => html`<li class="cartao-mercado">${pessoa(x.jogador, `${NOME_DA_POSICAO[x.jogador.posicao]}${x.jogador.time ? ` · ${curto(x.jogador.time)}` : ''}`)}<p class="prazo">${x.semAceite ? html`Sem Vínculo: ele vem para o Time em <strong>${faltaPara(x.expira, agora)}</strong>, sem precisar aceitar` : html`Esperando a resposta · expira em <strong>${faltaPara(x.expira, agora)}</strong>`}</p></li>`)}</ul>`
+      : html`<p class="legenda">Para convidar, use os Jogadores disponíveis em Meu Time.</p>`}
     <h3>Trocas casadas <span class="contador-mercado">· ${p.trocas?.length ?? 0}</span></h3>
     ${p.trocas?.length
       ? html`<ul class="lista-mercado">${p.trocas.map(
@@ -222,10 +236,46 @@ export function abaContratacoes(p: PainelDoTime, agora = Date.now()): Html {
 }
 
 /**
+ * Jogadores disponíveis (ADR-0123), na página Meu Time de quem decide: de outros Times, sem a
+ * troca usada, por OVR. Posição com vaga no Time: Convidar; Posição cheia: Troca casada com alguém
+ * do Time na mesma Posição. Quem não tem Vínculo (ADR-0124) vem marcado: não precisa aceitar.
+ */
+export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fechado: 'COPA' | 'SUPERCOPA' | null = null): Html {
+  const lista = (p.disponiveis ?? []).filter((x) => !filtro || x.posicao === filtro);
+  const convidados = new Set((p.convites ?? []).map((c) => c.jogador.id));
+  const abertos = p.convites?.length ?? 0;
+  const acao = (x: PessoaNoPainel & { time: TimeId }) => {
+    if (fechado) return html``;
+    if (convidados.has(x.id)) return html`<p class="legenda">Convite enviado.</p>`;
+    const v = p.vagas[x.posicao];
+    if (v.ocupadas < v.limite) {
+      return abertos >= 3
+        ? html`<p class="legenda">Você já tem 3 Convites abertos.</p>`
+        : html`<form class="escolha-t2" data-tipo="CONVIDAR"><input type="hidden" name="valor" value="${x.id}" /><div class="acoes-mercado"><button type="submit" class="botao">Convidar</button></div>${estado()}</form>`;
+    }
+    const meus = p.elenco.filter((m) => m.posicao === x.posicao);
+    return meus.length
+      ? html`<form class="escolha-t2" data-tipo="TROCA_PROPOR"><label>Posição cheia: Troca casada por<select name="valor">${meus.map((m) => html`<option value="${m.id}:${x.id}">${m.nome} (OVR ${m.ovr})${m.vinculo === false ? ' · sem Vínculo' : ''}</option>`)}</select></label><div class="acoes-mercado"><button type="submit" class="botao secundario">Propor Troca casada</button></div>${estado()}</form>`
+      : html``;
+  };
+  return html`<section class="placa mesa-do-tecnico" aria-labelledby="titulo-disponiveis">
+    <h2 id="titulo-disponiveis" class="secao">Jogadores disponíveis <small>${lista.length} · por OVR</small></h2>
+    <p class="legenda">De outros Times, com a troca livre: quem dá para trazer agora. Quem não tem Vínculo não responde pelo site: o Convite vale como aceito no fim do prazo (24 horas, ou o Corte), a não ser que o Time dele segure; na Troca casada, o aceite dele já conta.</p>
+    ${fechado ? html`<p>${fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: Convites e Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: Convites e Trocas casadas começam quando ela terminar.'}</p>` : ''}
+    <label class="filtro-disponiveis"><span>Posição</span><select data-filtro-disponiveis><option value="">Todas</option>${ORDEM.map((pos) => html`<option value="${pos}" ${filtro === pos ? 'selected' : ''}>${NOME_DA_POSICAO[pos]}</option>`)}</select></label>
+    ${lista.length
+      ? html`<ul class="lista-mercado">${lista.map(
+          (x) => html`<li class="cartao-mercado disponivel"><div class="quem">${escudoImg(x.time, 1)}<p><a href="#/jogador/${x.id}"><strong>${x.nome}</strong></a><small>${NOME_DA_POSICAO[x.posicao]} · ${curto(x.time)}${x.vinculo === false ? ' · sem Vínculo' : ''}</small></p><span class="ovr">${x.ovr}</span></div>${acao(x)}</li>`,
+        )}</ul>`
+      : html`<p class="legenda">Ninguém disponível${filtro ? ' nessa Posição' : ''} agora.</p>`}
+  </section>`;
+}
+
+/**
  * Para quem tem Vínculo e é de outro Time: as vagas por Posição e o pedido para jogar aqui; para
  * quem decide noutro Time, Convidar e propor Troca casada com o Elenco deste.
  */
-export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPainel: PainelDoTime | null, elenco: JogadorPublico[], filas: Partial<Record<Posicao, number>>, tecnico: string | null, limite: Record<Posicao, number>, fechado: 'COPA' | 'SUPERCOPA' | null = null): Html {
+export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPainel: PainelDoTime | null, elenco: JogadorPublico[], filas: Partial<Record<Posicao, number>>, tecnico: string | null, limite: Record<Posicao, number>, fechado: 'COPA' | 'SUPERCOPA' | null = null, meuElenco: readonly JogadorPublico[] = []): Html {
   // Copa em andamento (ADR-0088): ninguém troca de Time; os pedidos voltam depois da Final da Copa.
   if (fechado && (eu || (meuPainel && meuPainel.pedidos !== undefined))) {
     const texto = fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: pedidos, Convites e Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: pedidos, Convites e Trocas casadas começam quando ela terminar.';
@@ -254,14 +304,40 @@ export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPai
           : ''}
       </section>`
     : html``;
+  // Troca casada de quem decide (ADR-0111): um Jogador deste Time por um do seu, da mesma Posição.
+  // Cada opção já é um par válido, agrupado pelo Jogador deste Time.
+  const nome = (x: JogadorPublico) => x.apelido ?? `@${x.username}`;
+  // Com o painel novo (ADR-0123), só os pares que podem acontecer: o deles com a troca livre.
+  // Quem não tem Vínculo (ADR-0124) entra sem precisar aceitar. Painel antigo: todos da Posição.
+  const livres = meuPainel?.disponiveis ? new Set(meuPainel.disponiveis.map((x) => x.id)) : null;
+  const vinculados = meuPainel?.vinculadosDeFora ? new Set(meuPainel.vinculadosDeFora) : null;
+  const pares = elenco
+    .filter((x) => !livres || livres.has(x.id))
+    .map((x) => ({ deles: x, meus: meuElenco.filter((m) => m.posicao === x.posicao) }))
+    .filter((g) => g.meus.length > 0);
+  const marca = (x: JogadorPublico) => (livres && !livres.has(x.id) ? ' · já usou a troca' : vinculados && !vinculados.has(x.id) ? ' · sem Vínculo: não precisa aceitar' : '');
+  const trocar = decide && pares.length
+    ? html`<form class="escolha-t2" data-tipo="TROCA_PROPOR">
+          <label>Troca casada<select name="valor">${pares.map(
+            (g) => html`<optgroup label="${nome(g.deles)} (${NOME_DA_POSICAO[g.deles.posicao]}, OVR ${g.deles.ovr})">${g.meus.map(
+              (m) => html`<option value="${m.id}:${g.deles.id}">${nome(g.deles)} por ${nome(m)} (OVR ${m.ovr})</option>`,
+            )}</optgroup>`,
+          )}</select></label>
+          <p class="legenda">Para Posição cheia: um por um, da mesma Posição. Quem tem Vínculo aceita pelo site; o aceite de quem não tem já conta. O outro Time pode recusar até o prazo.</p>
+          <p><button type="submit" class="botao secundario">Propor Troca casada</button></p>${estado()}
+        </form>`
+    : html``;
   const convidar = decide
     ? html`<section class="placa jogar-aqui">
         <h2 class="secao">Trazer ${doTime(time)} <small>para ${oTime(meuPainel!.time)}</small></h2>
         <form class="escolha-t2" data-tipo="CONVIDAR">
-          <label>Convidar<select name="valor">${elenco.map((x) => html`<option value="${x.id}">${x.apelido ?? `@${x.username}`} (${NOME_DA_POSICAO[x.posicao]}, OVR ${x.ovr})</option>`)}</select></label>
-          <p class="legenda">Só chega para quem tem Vínculo. Até 3 Convites abertos, cada um vale 24h.</p>
+          <label>Convidar<select name="valor">${[...elenco]
+            .sort((a, b) => Number(!!livres && !livres.has(a.id)) - Number(!!livres && !livres.has(b.id)) || b.ovr - a.ovr)
+            .map((x) => html`<option value="${x.id}">${x.apelido ?? `@${x.username}`} (${NOME_DA_POSICAO[x.posicao]}, OVR ${x.ovr})${marca(x)}</option>`)}</select></label>
+          <p class="legenda">Até 3 Convites abertos, cada um vale 24h. Quem não tem Vínculo não responde pelo site: no fim do prazo, ele vem, a não ser que o Time dele segure.</p>
           <p><button type="submit" class="botao">Convidar</button></p>${estado()}
         </form>
+        ${trocar}
       </section>`
     : html``;
   return html`${pedir}${convidar}`;
@@ -315,7 +391,8 @@ export function valorDoPainel(form: HTMLFormElement): string | string[] | null {
     const a = String(dados.get('alvo') ?? '');
     return m && a ? `${m}:${a}` : '';
   }
-  if (tipo === 'TROCA_PROPOR') return `${form.dataset.eu}:${String(dados.get('valor') ?? '')}`;
+  // Do Jogador: ele mesmo (data-eu) e o escolhido; de quem decide: o par já vem no valor.
+  if (tipo === 'TROCA_PROPOR') return form.dataset.eu ? `${form.dataset.eu}:${String(dados.get('valor') ?? '')}` : String(dados.get('valor') ?? '');
   const v = dados.get('valor');
   return v ? String(v) : null;
 }

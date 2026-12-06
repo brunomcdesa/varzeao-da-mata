@@ -4,7 +4,7 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { CLASSIFICAM_POR_GRUPO, DESTAQUE_DA_POSICAO, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
+import { CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import { apelidoFalavel, type Fala } from './narracao.js';
@@ -18,7 +18,9 @@ export interface DadosDoResumo {
   rodada: number;
   fase: 'LIGA' | 'MATA_MATA';
   /** `serie`: em Temporadas com Série B, de qual Série é o placar (ADR-0017). */
-  placares: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: { mandante: number; visitante: number } | null; hora: number; serie?: Serie }[];
+  placares: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: { mandante: number; visitante: number } | null; hora: number; serie?: Serie; etapa?: EtapaDaCopa }[];
+  /** Amistosos do dia (ADR-0129): cartela própria depois dos placares da disputa. */
+  amistosos?: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: null; hora: number }[];
   /** Tabela da Série A (ou da Liga inteira, antes das Séries). */
   tabela: { time: TimeId; jogos: number; pontos: number; vitorias: number; saldo: number }[];
   /** Quantos Times da Série A caem no fim da Temporada (2 com Série B; 8 na T2, só com a A de 16, ADR-0062). */
@@ -33,12 +35,18 @@ export interface DadosDoResumo {
    * `numero`: o número interno do Candidato (ADR-0011); `rotulo`: o que se comenta para votar
    * ("3", ou "A3" e "B3" com duas Séries); `serie`: a Série do Candidato (ADR-0017).
    */
-  candidatos: { numero?: number; rotulo?: string; serie?: Serie; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; nota: number; gols: number }[];
+  /** `posicao` é a vaga em que jogou; `posicaoDeOrigem`, a do cadastro, quando foi fora dela (ADR-0134). */
+  candidatos: { numero?: number; rotulo?: string; serie?: Serie; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; posicaoDeOrigem?: Posicao; nota: number; gols: number }[];
   /**
    * Resumo das Semifinais (ADR-0048): o jogo da Final de cada Série, já marcado para o dia
    * seguinte. Ganha a cartela "A Final".
    */
   final?: { mandante: TimeId; visitante: TimeId; hora: number; serie?: Serie }[];
+  /**
+   * Na Copa (ADR-0137), a etapa dos jogos de `final`: a Final da Copa, ou as Semifinais da Copa
+   * de 20 Times, marcadas para o dia seguinte.
+   */
+  proximaEtapa?: EtapaDaCopa;
   /** Resumo da Final: o Time campeão ganha uma cartela própria. */
   campeao?: TimeId;
   /** Campeão da Série B, quando existe. */
@@ -65,14 +73,14 @@ export interface DadosDoResumo {
   /** Craque da Temporada da Série B, quando há (ADR-0017): ganha a sua cartela depois do da A. */
   craqueDaTemporadaB?: { username: string; apelido?: string | null; time: TimeId; posicao: Posicao; notaMedia: number; gols: number; jogos: number; votos: number };
   /** Craque da Rodada anterior: a votação fechou no Corte do primeiro jogo e o anúncio abre o Resumo. */
-  craqueDaRodada?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; nota: number; gols: number; votos: number };
+  craqueDaRodada?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; posicaoDeOrigem?: Posicao; nota: number; gols: number; votos: number };
   /** Craque da Rodada anterior na Série B, quando há (ADR-0017). */
-  craqueDaRodadaB?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; nota: number; gols: number; votos: number };
+  craqueDaRodadaB?: { rodada: number; fase: 'LIGA' | 'MATA_MATA'; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; posicaoDeOrigem?: Posicao; nota: number; gols: number; votos: number };
   /**
    * Seleção da Rodada (ADR-0041), da T2 em diante: Muralha, Carrapato, Garçom e Matador,
    * um por Posição em cada Série. No Resumo da Temporada (`fimDaTemporada`), é a Seleção da Temporada.
    */
-  destaques?: { posicao: Posicao; serie?: Serie; username: string; time: TimeId; nota: number; numero: { valor: number; legenda: string } }[];
+  destaques?: { posicao: Posicao; posicaoDeOrigem?: Posicao; serie?: Serie; username: string; time: TimeId; nota: number; numero: { valor: number; legenda: string } }[];
   /**
    * Chances da reta final (ADR-0099): da metade da Fase de Liga até a penúltima Rodada, a
    * chance de cada Time ir às Semifinais e de cair, um bloco por Grupo (ou por Série), na ordem
@@ -89,19 +97,25 @@ export interface DadosDoResumo {
   estrelas?: Partial<Record<TimeId, Estrelas>>;
 }
 
-export type Cartela = 'ABERTURA' | 'PLACARES' | 'FINALISTAS' | 'CAMPEAO' | 'TABELA' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
+export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'FINALISTAS' | 'CAMPEAO' | 'TABELA' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
 
 /**
  * Segmento do Roteiro com a cartela que ele mostra (tipo 'ABERTURA' = trilha cheia na mixagem).
  * `serie`: com Série B, placares, tabela e Candidatos ganham uma cartela por Série (ADR-0017).
  */
-export type SegmentoResumo = Segmento & { cartela: Cartela; serie?: Serie };
+export type SegmentoResumo = Segmento & { cartela: Cartela; serie?: Serie; etapa?: EtapaDaCopa };
 
 /** Cartelas que se repetem por Série quando a Temporada tem Série B. */
 const POR_SERIE: ReadonlySet<Cartela> = new Set(['PLACARES', 'TABELA', 'POSICOES', 'CANDIDATOS']);
 
-/** Com Série B, os dados de uma cartela são só os da Série dela. */
-export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined): Pick<DadosDoResumo, 'placares' | 'tabela' | 'candidatos' | 'destaques'> {
+/** As etapas da Copa nos placares do dia, na ordem em que foram jogadas (ADR-0137). */
+export function etapasDosPlacares(d: Pick<DadosDoResumo, 'placares'>): EtapaDaCopa[] {
+  return [...new Set(d.placares.flatMap((p) => (p.etapa ? [p.etapa] : [])))];
+}
+
+/** Com Série B, os dados de uma cartela são só os da Série dela; na Copa, os placares são só os da etapa dela. */
+export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined, etapa?: EtapaDaCopa): Pick<DadosDoResumo, 'placares' | 'tabela' | 'candidatos' | 'destaques'> {
+  if (etapa) return { ...d, placares: d.placares.filter((p) => p.etapa === etapa) };
   if (!serie) return d;
   return {
     destaques: (d.destaques ?? []).filter((x) => (x.serie ?? 'A') === serie),
@@ -111,7 +125,15 @@ export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined): Pick<D
   };
 }
 
-const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
+/**
+ * A Posição escrita na cartela: a vaga em que jogou (a Nota é pela vaga), com a do cadastro
+ * entre parênteses quando foi fora dela: "meia (é atacante)" (ADR-0134).
+ */
+export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posicao }): string {
+  return j.posicaoDeOrigem && j.posicaoDeOrigem !== j.posicao ? `${POSICAO_FALADA[j.posicao]} (é ${POSICAO_FALADA[j.posicaoDeOrigem]})` : POSICAO_FALADA[j.posicao];
+}
+
+const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
 const CORTE = 0.3;
 
 export class RoteiroResumo {
@@ -133,6 +155,8 @@ export class RoteiroResumo {
     }
     else {
       if (dados.craqueDaRodada || dados.craqueDaRodadaB) cartelas.push('CRAQUE');
+      // Amistosos (ADR-0129): uma cartela só, antes dos placares da disputa, para o jogo que vale fechar o dia (ADR-0139).
+      if (dados.amistosos?.length) cartelas.push('AMISTOSOS');
       if (dados.placares.length) cartelas.push('PLACARES');
       if (dados.final?.length) cartelas.push('FINALISTAS');
       if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa) cartelas.push('CAMPEAO');
@@ -145,7 +169,9 @@ export class RoteiroResumo {
     cartelas.push('CHAMADA', 'COMPARTILHE');
     // Com Série B: cada cartela por Série vira duas, a da A e a da B (se a B tiver o que mostrar).
     const comSeries = !!dados.tabelaB || !!dados.destaques?.some((x) => x.serie === 'B');
-    const lista: { cartela: Cartela; serie?: Serie }[] = cartelas.flatMap((cartela) => {
+    const lista: { cartela: Cartela; serie?: Serie; etapa?: EtapaDaCopa }[] = cartelas.flatMap((cartela) => {
+      // Copa (ADR-0137): uma cartela de placares por etapa, para não misturar Quartas e Semifinais.
+      if (cartela === 'PLACARES' && etapasDosPlacares(dados).length) return etapasDosPlacares(dados).map((etapa) => ({ cartela, etapa }));
       if (!comSeries || !POR_SERIE.has(cartela)) return [{ cartela }];
       return (['A', 'B'] as const).filter((serie) => {
         const x = dadosDaSerie(dados, serie);
@@ -165,10 +191,10 @@ export class RoteiroResumo {
       if (k >= 0) lista[k] = { cartela: 'CRAQUE', serie: 'B' };
     }
     let cursor = 0;
-    this.segmentos = lista.map(({ cartela, serie }, i) => {
+    this.segmentos = lista.map(({ cartela, serie, etapa }, i) => {
       const inicio = cursor;
       cursor += Math.max(DURACAO_BASE[cartela], minimos[i]?.antes ?? 0);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor, ...(serie ? { serie } : {}) };
+      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor, ...(serie ? { serie } : {}), ...(etapa ? { etapa } : {}) };
     });
     this.duracao = cursor;
   }
@@ -194,6 +220,11 @@ export class RoteiroResumo {
 
 const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
+/** "Nas Quartas de final", "Na Semifinal" → falado como "Nas Semifinais" (ADR-0137). */
+const naEtapa = (e: EtapaDaCopa) => (e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
+const dasEtapas = (e: EtapaDaCopa) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ');
+/** Título da cartela de placares de uma etapa da Copa. */
+const tituloDaEtapa = (e: EtapaDaCopa) => (e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
 /** "da Rodada 3", "das Semifinais". */
 const daRodada = (r: { fase: 'LIGA' | 'MATA_MATA'; rodada: number }) => {
   const n = nomeDaRodada(r.fase, r.rodada);
@@ -206,8 +237,8 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
   roteiro.segmentos.forEach((s, i) => {
     let texto = '';
     // Com Série B, a fala de placares, tabela e Candidatos é só da Série da cartela.
-    const x = dadosDaSerie(d, s.serie);
-    const naSerie = s.serie ? `Na Série ${s.serie}, ` : '';
+    const x = dadosDaSerie(d, s.serie, s.etapa);
+    const naSerie = s.etapa ? `${naEtapa(s.etapa)}: ` : s.serie ? `Na Série ${s.serie}, ` : '';
     switch (s.cartela) {
       case 'ABERTURA':
         texto = d.fimDaTemporada
@@ -220,6 +251,8 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
             ? 'Acabou a Final da Copa do Varzeão da Mata!'
           : d.campeao
             ? 'Acabou a Final do Varzeão da Mata!'
+          : etapasDosPlacares(d).length
+            ? `Fim ${etapasDosPlacares(d).map(dasEtapas).join(' e ')} da Copa! Bora pro resumo!`
             : d.final?.length
               ? 'Fim das Semifinais no Varzeão da Mata! Bora pro resumo!'
               : d.fase === 'LIGA'
@@ -230,7 +263,11 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         const jogos = d.final ?? [];
         const confronto = (j: (typeof jogos)[number]) => `${curto(j.mandante)} contra ${curto(j.visitante)}`;
         const quando = `Amanhã, às ${jogos[0]!.hora} horas, no Varzeão!`;
-        texto = jogos.length > 1
+        texto = d.proximaEtapa === 'SEMIFINAL'
+          ? `Tão definidas as Semifinais da Copa: ${jogos.map(confronto).join('; e ')}! ${quando}`
+          : d.proximaEtapa
+          ? `Tá definida a Final da Copa: ${confronto(jogos[0]!)}! ${quando}`
+          : jogos.length > 1
           ? `Tá definida a Final! Na Série A, ${confronto(jogos.find((j) => j.serie !== 'B') ?? jogos[0]!)}. Na Série B, ${confronto(jogos.find((j) => j.serie === 'B') ?? jogos[1]!)}. ${quando}`
           : `Tá definida a Final: ${confronto(jogos[0]!)}! ${quando}`;
         break;
@@ -280,10 +317,11 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         texto = `Valeu ${n === 1 ? 'a quem apoiou' : `aos ${n} apoiadores que bancaram`} o Varzeão nessa Temporada! Quer apoiar também? O link está na bio.`;
         break;
       }
+      case 'AMISTOSOS':
       case 'PLACARES':
         texto =
-          naSerie +
-          x.placares
+          (s.cartela === 'AMISTOSOS' ? 'Nos Amistosos do dia, sem valer pontos: ' : naSerie) +
+          (s.cartela === 'AMISTOSOS' ? d.amistosos ?? [] : x.placares)
             .map((p) => {
               const [a, b, ga, gb] = p.golsMandante >= p.golsVisitante ? [p.mandante, p.visitante, p.golsMandante, p.golsVisitante] : [p.visitante, p.mandante, p.golsVisitante, p.golsMandante];
               if (ga === gb) return p.penaltis ? `${curto(a)} e ${curto(b)} empataram, e a decisão foi nos pênaltis` : `${curto(a)} e ${curto(b)} empataram em ${ga} a ${gb}`;
@@ -467,7 +505,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
   // Entrada escalonada dos itens: o item k aparece em `aparece(k)` segundos.
   const aparece = (k: number, passo = 0.35, atraso = 0.5) => entre(q.tempo, atraso + k * passo, atraso + k * passo + 0.35);
   const serie = q.segmento.serie;
-  const ds = dadosDaSerie(d, serie);
+  const ds = dadosDaSerie(d, serie, q.segmento.etapa);
   const titulo = (t: string) => {
     pin.tabua(COLUNAS / 2 - 90, 34, 180, 34);
     pin.texto(t, COLUNAS / 2, 51, pin.caber(t, 160, 24, display), display, COR.amarelo, { contorno: COR.contorno });
@@ -489,12 +527,15 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       pin.ctx.globalAlpha = 1;
       break;
     }
+    case 'AMISTOSOS':
     case 'PLACARES': {
-      titulo('Placares');
+      const amistosos = q.segmento.cartela === 'AMISTOSOS';
+      titulo(amistosos ? 'Amistosos' : q.segmento.etapa ? tituloDaEtapa(q.segmento.etapa) : 'Placares');
+      const lista = amistosos ? (d.amistosos ?? []) : ds.placares;
       // Até 4 jogos, um por placa grande; com 8 (a Série A com 16 Times, ADR-0058), placas compactas.
-      const compacto = ds.placares.length > 4;
+      const compacto = lista.length > 4;
       const alto = compacto ? 44 : 86;
-      ds.placares.forEach((p, k) => {
+      lista.forEach((p, k) => {
         const a = aparece(k, compacto ? 0.22 : 0.35);
         if (a <= 0) return;
         const y = (compacto ? 90 : 92) + k * alto;
@@ -713,7 +754,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, c.time, 50, y + 4, 0.7);
         const nome = c.apelido || `@${c.username}`;
         pin.texto(nome, 72, y + 20, pin.caber(nome, 128, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        const info = `${POSICAO_FALADA[c.posicao]}, ${curto(c.time)}${c.gols ? `, ${c.gols} gol${c.gols > 1 ? 's' : ''}` : ''}`;
+        const info = `${posicaoNaCartela(c)}, ${curto(c.time)}${c.gols ? `, ${c.gols} gol${c.gols > 1 ? 's' : ''}` : ''}`;
         pin.texto(info, 72, y + 38, pin.caber(info, 128, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         plaquinha(pin, 228, y + 14, 34, 30, c.nota.toFixed(1), display);
         // Número do voto, grande, no canto da figurinha: é o que se comenta ("3", ou "A3"/"B3").
@@ -731,7 +772,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'FINALISTAS': {
       // A Final de cada Série: os dois escudos frente a frente e o horário (ADR-0048).
       const jogos = d.final ?? [];
-      titulo('A Final');
+      titulo(d.proximaEtapa === 'SEMIFINAL' ? 'Semis da Copa' : d.proximaEtapa ? 'Final da Copa' : 'A Final');
       const alto = jogos.length > 1 ? 150 : 190;
       jogos.forEach((j, k) => {
         const a = aparece(k, 0.6, 0.4);
@@ -809,7 +850,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       if (serie) pin.texto(`Série ${serie}`, COLUNAS / 2, 58, 16, display, COR.placa, { contorno: COR.contorno });
       const nome = c.apelido || `@${c.username}`;
       pin.texto(nome, COLUNAS / 2, 232, pin.caber(nome, 150, 18, display), display, cor);
-      pin.texto(`${POSICAO_FALADA[c.posicao]}, ${curto(c.time)}`, COLUNAS / 2, 252, 8, texto, cor, { peso: 600 });
+      pin.texto(`${posicaoNaCartela(c)}, ${curto(c.time)}`, COLUNAS / 2, 252, 8, texto, cor, { peso: 600 });
       pin.ctx.globalAlpha = entre(q.tempo, 1.4, 2.0);
       const numeros: [string, string][] = t
         ? [
@@ -930,7 +971,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, j.time, 50, y + 14, 0.7);
         const nome = `@${j.username}`;
         pin.texto(nome, 72, y + 31, pin.caber(nome, 112, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        const info = `${POSICAO_FALADA[j.posicao]}, ${curto(j.time)}`;
+        const info = `${posicaoNaCartela(j)}, ${curto(j.time)}`;
         pin.texto(info, 72, y + 46, pin.caber(info, 112, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         const nota = `nota ${j.nota.toFixed(1).replace('.', ',')}${d.fimDaTemporada ? ' média' : ''}`;
         pin.texto(nota, 72, y + 61, 7.5, texto, COR.placa, { alinhar: 'left', peso: 600 });

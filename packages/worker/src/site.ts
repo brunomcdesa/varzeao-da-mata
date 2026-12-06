@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
+import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -16,7 +16,7 @@ import { comSeloT1, subiramPeloPiso } from './recompensaT1.js';
 import { ajustesDeOvr } from './aMao.js';
 import { TEMPORADA_DOS_DESTAQUES, desempenhosDasPartidas } from './destaques.js';
 import type { ResultadoPartida } from '@liga/sim';
-import { tecnicosAtivos } from './tecnico.js';
+import { quemDecide, semTime, tecnicosAtivos } from './tecnico.js';
 import type { Banco } from './banco.js';
 import { gruposDaTemporada, seriesAtivas, seriesDaTemporada, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
 import { classificar } from './tabela.js';
@@ -46,6 +46,8 @@ interface LinhaPartida {
   vantagem_do_empate: 'mandante' | 'visitante' | null;
   serie: Serie;
   copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null;
+  amistoso: boolean;
+  chance_de_vitoria: ChanceDaPartida | null;
 }
 
 /** Itens da Escalação (ADR-0101) para a página pública da Partida. */
@@ -82,8 +84,9 @@ interface LinhaEscalacao {
 }
 
 /** De qual conta é a Partida (Cartões, ADR-0088 e ADR-0118): da Série, da Copa ou da Supercopa. */
-type Competicao = 'SERIE' | 'COPA' | 'SUPERCOPA';
-const competicaoDe = (p: { copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null }): Competicao => (!p.copa_etapa ? 'SERIE' : p.copa_etapa === 'SUPERCOPA' ? 'SUPERCOPA' : 'COPA');
+type Competicao = 'SERIE' | 'COPA' | 'SUPERCOPA' | 'AMISTOSO';
+// Amistoso (ADR-0129): o cartão fica nele, como numa competição à parte.
+const competicaoDe = (p: { copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null; amistoso?: boolean }): Competicao => (p.amistoso ? 'AMISTOSO' : !p.copa_etapa ? 'SERIE' : p.copa_etapa === 'SUPERCOPA' ? 'SUPERCOPA' : 'COPA');
 
 export interface ExportacaoDoSite {
   /** Caminho relativo → conteúdo JSON. */
@@ -159,6 +162,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   for (const f of (await banco.query<{ time_id: TimeId; posicao: Posicao; n: string }>(`SELECT time_id, posicao, count(*) AS n FROM fila_espera WHERE status = 'ESPERANDO' GROUP BY time_id, posicao`)).rows) {
     filas.set(f.time_id, { ...(filas.get(f.time_id) ?? {}), [f.posicao]: Number(f.n) });
   }
+  // Quem decide no Time sem Técnico (ADR-0152): só quando a exportação conhece os Vínculos.
+  const decisores = new Map<TimeId, NonNullable<TimePublico['decide']>>();
+  if (o.vinculos) {
+    for (const id of TIMES) {
+      if (tecnicos.has(id)) continue;
+      const d = await quemDecide(banco, id, agora, o.vinculos);
+      const p = d ? (await banco.query<{ username: string; apelido: string | null }>(`SELECT username, apelido FROM jogador WHERE id = $1`, [d.jogadorId])).rows[0] : undefined;
+      decisores.set(id, d && p ? { tipo: 'CAPITAO', id: d.jogadorId, username: p.username, apelido: p.apelido } : { tipo: 'NINGUEM' });
+    }
+  }
   const times = TIMES.map((id) => ({
     id,
     nome: IDENTIDADE[id].nome,
@@ -168,12 +181,13 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ...(perfis.has(id) ? { instagram: perfis.get(id)! } : {}),
     ...(tecnicos.has(id) ? { tecnico: { id: tecnicos.get(id)!.jogadorId, username: tecnicos.get(id)!.username, apelido: tecnicos.get(id)!.apelido } } : {}),
     ...(filas.has(id) ? { fila: filas.get(id)! } : {}),
+    ...(decisores.has(id) ? { decide: decisores.get(id)! } : {}),
   }));
 
   // Todas as Partidas de todas as Temporadas: a carreira dos Jogadores atravessa Temporadas.
   const todas = (
     await banco.query<LinhaPartida & { temporada_id: number; resumo_status: string }>(
-      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa
+      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa, p.amistoso, p.chance_de_vitoria
        FROM partida p JOIN rodada r ON r.id = p.rodada_id ORDER BY p.apito_inicial, p.serie`,
     )
   ).rows;
@@ -249,11 +263,14 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       situacao: situacao(p),
       classico: ehClassico(p.mandante_id, p.visitante_id),
       escalada: escalacoesDe.has(p.id),
+      // Chance de vitória (ADR-0142): junto com a Escalação.
+      ...(escalacoesDe.has(p.id) && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
       ...(p.vantagem_do_empate ? { vantagemDoEmpate: true } : {}),
-      ...(r && p.fase === 'MATA_MATA' && r.vencedor ? { classificado: r.times[r.vencedor] } : {}),
+      ...(r && p.fase === 'MATA_MATA' && r.vencedor && !p.amistoso ? { classificado: r.times[r.vencedor] } : {}),
       ...(r ? { placar: placarDe(r) } : {}),
       ...(temporada && comSeries(temporada.id) ? { serie: p.serie } : {}),
       ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' ? { copa: p.copa_etapa } : {}),
+      ...(p.amistoso ? { amistoso: true as const } : {}),
     };
   });
   const tabelaDa = (ps: LinhaPartida[], temporadaId: number, serie: Serie = 'A') =>
@@ -314,10 +331,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     rodadasPorTemporada.set(base.temporada_id, lista);
   }
 
-  // ---- jogadores
+  // ---- jogadores (e os Técnicos ativos, ADR-0122: a Carreira deles se monta igual; saem no fim
+  // para o tecnicos.json, porque o jogadores.json é só de quem joga)
+  const idsDosTecnicos = new Set([...tecnicos.values()].map((t) => t.jogadorId));
+  // Sem Time (ADR-0140): pendurou, deixou o cargo e não voltou ao Elenco; sai no sem-time.json.
+  const idsSemTime = new Set(await semTime(banco));
   const jogadores = (
     await banco.query<{ id: string; username: string; time_id: TimeId; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; inscrito_em: string | Date; visual: Aparencia | string | null; numero: number | null; itens: ItensEquipados | string | null; apelido: string | null; apelido_em: string | Date | null; especializacao: Especializacao | null; treino: HabilidadeId | null }>(
-      `SELECT id::text AS id, username, time_id, posicao, ovr, habilidades, inscrito_em, visual, numero, itens, apelido, apelido_em, especializacao, treino FROM jogador WHERE NOT banido ORDER BY id`,
+      `SELECT id::text AS id, username, time_id, posicao, ovr, habilidades, inscrito_em, visual, numero, itens, apelido, apelido_em, especializacao, treino FROM jogador_todos
+        WHERE NOT banido AND (papel = 'JOGADOR' OR id = ANY($1::bigint[])) ORDER BY id`,
+      [[...idsDosTecnicos, ...idsSemTime]],
     )
   ).rows;
   // Só a Transferência da Temporada conta: a troca da Janela não gasta (ADR-0022, ADR-0096).
@@ -417,6 +440,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       if (d.jogadorId === null) continue;
       const j = porJogador.get(d.jogadorId);
       if (!j) continue;
+      // Amistoso (ADR-0129): linha própria na Carreira; o OVR do histórico segue valendo.
+      if (p.amistoso) {
+        somar((j.amistosos ??= estatisticasVazias()), d, r);
+        j.historico.push({
+          partidaId: p.id, temporada: numero, rodada: p.rodada, fase: p.fase, nota: d.nota, ovr: ovrNoHistorico(d, escalacoesDe.get(p.id) ?? []), habilidades: d.habilidadesDepois ?? habilidadesDe(d.posicao, d.ovrDepois, null), gols: d.gols,
+          rival: r.times[d.slot.lado === 'mandante' ? 'visitante' : 'mandante'], emCasa: d.slot.lado === 'mandante', pro: r.gols[d.slot.lado], contra: r.gols[d.slot.lado === 'mandante' ? 'visitante' : 'mandante'],
+          time: r.times[d.slot.lado], assistencias: d.assistencias, amistoso: true,
+        });
+        continue;
+      }
       somar(j, d, r);
       if (p.temporada_id === temporada?.id) {
         somar(j.nestaTemporada, d, r);
@@ -437,7 +470,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         ...(d.expulso ? { expulso: true } : {}),
       });
     }
-    if (r.classico && r.decisivo) {
+    if (r.classico && r.decisivo && !p.amistoso) {
       // Com Substituição, o lugar teve dois Jogadores: vale o Jogador do decisivo (ADR-0061).
       const id = r.decisivoJogadorId !== undefined ? r.decisivoJogadorId : r.desempenhos.find((d) => d.slot.lado === r.decisivo!.lado && d.slot.indice === r.decisivo!.indice)?.jogadorId;
       const j = id ? porJogador.get(id) : undefined;
@@ -472,8 +505,10 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // Cartões (ADR-0116): Suspenso ou Pendurado para o próximo jogo do Time, no Elenco e na Carreira.
   if (comRegrasT2 && temporada) {
     for (const j of porJogador.values()) {
+      if (idsDosTecnicos.has(j.id) || idsSemTime.has(j.id)) continue;
       // A conta é a da competição do próximo jogo do Time (Copa ou Séries); sem próximo, a do último.
-      const doTime = partidas.filter((p) => p.mandante_id === j.time || p.visitante_id === j.time);
+      // Amistoso (ADR-0129): não cumpre nem dá Suspensão; vale o próximo jogo oficial.
+      const doTime = partidas.filter((p) => !p.amistoso && (p.mandante_id === j.time || p.visitante_id === j.time));
       const proximo = doTime.find((p) => !encerrada(p));
       const haProximo = !!proximo;
       const referencia = proximo ?? [...doTime].reverse().find((p) => encerrada(p));
@@ -486,8 +521,15 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   }
   const media = (ns: number[]) => (ns.length ? Math.round((ns.reduce((s, n) => s + n, 0) / ns.length) * 100) / 100 : null);
   for (const j of porJogador.values()) {
-    j.notaMedia = media(j.historico.map((h) => h.nota));
-    j.melhorNota = j.historico.length ? Math.max(...j.historico.map((h) => h.nota)) : null;
+    // Amistoso (ADR-0129): as notas dele ficam na linha própria.
+    const oficiais = j.historico.filter((h) => !h.amistoso).map((h) => h.nota);
+    j.notaMedia = media(oficiais);
+    j.melhorNota = oficiais.length ? Math.max(...oficiais) : null;
+    if (j.amistosos) {
+      const notasA = j.historico.filter((h) => h.amistoso).map((h) => h.nota);
+      j.amistosos.notaMedia = media(notasA);
+      j.amistosos.melhorNota = notasA.length ? Math.max(...notasA) : null;
+    }
     const notas = notasDaTemporada.get(j.id) ?? [];
     j.nestaTemporada.notaMedia = media(notas);
     j.nestaTemporada.melhorNota = notas.length ? Math.max(...notas) : null;
@@ -523,7 +565,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   for (const t of temporadas) {
     if (t.numero < TEMPORADA_DOS_DESTAQUES) continue;
     const series = comSeries(t.id);
-    const ps = todas.filter((p) => p.temporada_id === t.id && p.resultado && encerrada(p));
+    // Amistoso (ADR-0129): fora da Seleção.
+    const ps = todas.filter((p) => p.temporada_id === t.id && p.resultado && encerrada(p) && !p.amistoso);
     const dar = (tipo: 'SELECAO_RODADA' | 'SELECAO_TEMPORADA', destaques: Destaque[], desempenhos: ReturnType<typeof desempenhosDasPartidas>, rodada?: Pick<LinhaPartida, 'rodada' | 'fase'>) => {
       for (const d of destaques) {
         const j = porJogador.get(d.jogadorId);
@@ -552,7 +595,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       const r = resumido(id);
       return r ? { ...r, time: timeNaTemporada.get(`${t.id}:${id}`) ?? r.time } : null;
     };
-    const ps = todas.filter((p) => p.temporada_id === t.id);
+    // Amistoso (ADR-0129): fora da história da Temporada (Final, artilheiro, campeões).
+    const ps = todas.filter((p) => p.temporada_id === t.id && !p.amistoso);
     // A Final de cada Série (com duas Séries, as duas no mesmo dia: B às 16h, A às 18h).
     const desfecho = (serie: Serie) => {
       const final = ps.find((p) => etapaDa(p.fase, p.rodada) === 'FINAL' && p.serie === serie);
@@ -758,7 +802,26 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ativa,
   };
   arquivos.set('liga.json', liga);
-  arquivos.set('jogadores.json', [...porJogador.values()]);
+  arquivos.set('jogadores.json', [...porJogador.values()].filter((j) => !idsDosTecnicos.has(j.id) && !idsSemTime.has(j.id)));
+  arquivos.set(
+    'sem-time.json',
+    [...idsSemTime].flatMap((id): JogadorPublico[] => {
+      const j = porJogador.get(id);
+      if (!j) return [];
+      const { capitao: _c, cartoes: _k, ...resto } = j;
+      return [{ ...resto, semTime: true }];
+    }),
+  );
+  // Técnicos (ADR-0122): o boneco, o Time que treinam e a Carreira de quando jogavam.
+  arquivos.set(
+    'tecnicos.json',
+    [...tecnicos.values()].flatMap((t): TecnicoPublico[] => {
+      const j = porJogador.get(t.jogadorId);
+      if (!j) return [];
+      const { capitao: _c, cartoes: _k, ...resto } = j;
+      return [{ ...resto, time: t.time, tecnicoDesde: t.desde }];
+    }),
+  );
 
   const elencos = await tamanhoDosElencos(banco);
   // Grito da Temporada (ADR-0112): opção de cada Time em cada Temporada.
@@ -794,7 +857,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const linhas = escalacoesDe.get(p.id);
     // Cartões (ADR-0116): só nas Temporadas com Cartões (T2 em diante).
     const daCopa = competicaoDe(p);
-    const comCartoes = temRegrasT2(numeroDa.get(p.temporada_id) ?? 0) && daCopa !== 'SUPERCOPA';
+    const comCartoes = temRegrasT2(numeroDa.get(p.temporada_id) ?? 0) && daCopa !== 'SUPERCOPA' && daCopa !== 'AMISTOSO';
     const apitoDaP = apito(p).getTime();
     const pendurado = (e: LinhaEscalacao) => (comCartoes && e.jogador_id && estaPendurado(jogosNaTemporada(e.jogador_id, p.temporada_id, daCopa, apitoDaP)) ? { pendurado: true as const } : {});
     /** Quem cumpre Suspensão nesta Partida: saiu do jogo anterior do Time, já encerrado. */
@@ -838,10 +901,12 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       classico: ehClassico(p.mandante_id, p.visitante_id),
       situacao: situacao(p),
       escalacoes: linhas ? { mandante: de(p.mandante_id), visitante: de(p.visitante_id) } : null,
+      ...(linhas && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
       resultado: revelada(p) ? p.resultado : null,
       video: encerrada(p) && p.video_url?.startsWith('http') ? p.video_url : null,
       narracao: revelada(p) && p.narracao_url?.startsWith('http') ? p.narracao_url : null,
       ...(() => {
+        if (p.amistoso) return { amistoso: true as const };
         const mm = mataMataDaPartida({ fase: p.fase, rodada: p.rodada, temporada: temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0, serie: p.serie, comSeries: comSeries(p.temporada_id), copa: p.copa_etapa });
         return mm ? { mataMata: mm } : {};
       })(),

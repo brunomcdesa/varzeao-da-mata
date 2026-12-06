@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -76,12 +76,16 @@ export interface OpcoesNarracao {
   aoVivo?: boolean;
   /** Última Rodada da Fase de Liga (ADR-0053): quem já garantiu e o que a Partida vale. */
   briga?: BrigaPeloMataMata | null;
+  /** Chance de vitória (ADR-0142): dita na abertura; a zebra é lembrada no fim. */
+  chance?: ChanceDaPartida | null;
   /** Técnico de cada lado (ADR-0111): o Narrador fala dele na Escalação e quando vibra no gol. */
   tecnicos?: Partial<Record<Lado, { apelido?: string | null }>> | null;
   /** Marcação individual (ADR-0112), pelos lugares na Escalação: dita na fala da Escalação. */
   marcacoes?: Partial<Record<Lado, { marcador: number; alvo: number }>> | null;
   /** Cartões (ADR-0116): quem chegou pendurado. O Narrador avisa quando o cartão tira do próximo jogo. */
   suspensao?: SuspensaoNaPartida | null;
+  /** Amistoso (ADR-0129): a abertura diz que é Amistoso, sem valer pontos. */
+  amistoso?: boolean;
 }
 
 /** "Seu Tonho, técnico da Onça" ou "o técnico da Onça" (ADR-0111). */
@@ -171,12 +175,14 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   falas.push({
     id: 'abertura',
     texto: `${narrador.apresentacao} ${
-      o.mataMata
+      o.amistoso
+        ? aberturaDoAmistoso(classico, curto('mandante'), curto('visitante'), !!o.aoVivo)
+        : o.mataMata
         ? `${o.aoVivo ? '' : 'Melhores momentos! '}${aberturaDoMataMata(o.mataMata, r.times.mandante, r.times.visitante, r.seed)}`
         : classico
           ? `${o.aoVivo ? 'É o' : 'Melhores momentos do'} ${classico}! ${curto('mandante')} contra ${curto('visitante')}!`
           : `${o.aoVivo ? 'Bola rolando no' : 'Melhores momentos do'} Varzeão da Mata! ${curto('mandante')} contra ${curto('visitante')}!`
-    }${o.briga ? ` ${aberturaDaBriga(o.briga, r.times)}` : ''}${tl.t2 ? ` ${FALA_DO_CLIMA[tl.t2.clima]}` : ''}${r.juiz ? ` ${FALA_DO_JUIZ[r.juiz]}` : ''}`,
+    }${o.briga ? ` ${aberturaDaBriga(o.briga, r.times)}` : ''}${o.chance ? ` ${falaDaChance(o.chance, r.times)}` : ''}${tl.t2 ? ` ${FALA_DO_CLIMA[tl.t2.clima]}` : ''}${r.juiz ? ` ${FALA_DO_JUIZ[r.juiz]}` : ''}`,
     inicio: 0.25,
     limite: segs[0]!.fim,
     tom: 'animado',
@@ -509,8 +515,10 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   const vencedor = r.penaltis && r.vencedor
     ? `${cap(artigoDe(time(r.vencedor)))} ${curto(r.vencedor)} venceu nos pênaltis!`
     : r.vencedor ? vitoria(r.vencedor) : 'Tudo igual no Varzeão!';
+  // Chance de vitória (ADR-0142): quem venceu com 25% ou menos no tempo normal é zebra.
+  const zebra = ehZebra(o.chance, r);
   const consequencia = o.mataMata && r.vencedor ? ` ${desfechoDoMataMata(o.mataMata, time(r.vencedor))}` : briga ? desfechoDaBriga(briga, r.times, g).map((t) => ` ${t}`).join('') : '';
-  falas.push({ id: 'fim', texto: `Fim de jogo! ${placar}. ${vencedor}${consequencia} ${o.aoVivo ? 'Curtiu? Compartilha com a galera!' : `O jogo completo, Ao Vivo e no Replay, tá ${ONDE_VER_O_JOGO(!!tl.t2)}!`} ${narrador.despedida}`, inicio: fim.inicio + 0.35, limite: fim.fim, tom: 'animado', segmento: segs.length - 1, parte: 'antes' });
+  falas.push({ id: 'fim', texto: `Fim de jogo! ${placar}. ${zebra ? 'Deu zebra! ' : ''}${vencedor}${consequencia} ${o.aoVivo ? 'Curtiu? Compartilha com a galera!' : `O jogo completo, Ao Vivo e no Replay, tá ${ONDE_VER_O_JOGO(!!tl.t2)}!`} ${narrador.despedida}`, inicio: fim.inicio + 0.35, limite: fim.fim, tom: 'animado', segmento: segs.length - 1, parte: 'antes' });
   // Apelidos (ADR-0059): a primeira vez de cada Jogador vem com a posição e o Time.
   const apresentados = new Set<string>();
   for (const f of falas) f.texto = resolverApelidos(f.texto, apresentados, (lado, indice) => ({
@@ -618,6 +626,19 @@ const FALA_DO_CLIMA = {
 } as const;
 const artigoDe = (t: TimeId) => FALA_DO_TIME[t].artigo;
 
+/** "Na conta da Liga, a Onça tem 52 por cento de chance de vitória, o Tatu 25, e o empate 23." */
+export function falaDaChance(c: ChanceDaPartida, times: Record<Lado, TimeId>): string {
+  const t = (l: Lado) => `${artigoDe(times[l])} ${FALA_DO_TIME[times[l]].curto}`;
+  return `Na conta da Liga, ${t('mandante')} tem ${c.mandante} por cento de chance de vitória, ${t('visitante')} ${c.visitante}, e o empate ${c.empate}.`;
+}
+
+/** Zebra (ADR-0142): o vencedor no tempo normal tinha 25% ou menos de chance. */
+export const LIMITE_DA_ZEBRA = 25;
+export function ehZebra(c: ChanceDaPartida | null | undefined, r: { gols: Record<Lado, number> }): boolean {
+  if (!c || r.gols.mandante === r.gols.visitante) return false;
+  return c[r.gols.mandante > r.gols.visitante ? 'mandante' : 'visitante'] <= LIMITE_DA_ZEBRA;
+}
+
 /** "da Série B" quando a Temporada tem duas Séries; vazio com Série única. */
 const daSerie = (m: MataMataDaPartida) => (m.serie ? ` da Série ${m.serie}` : '');
 
@@ -625,6 +646,12 @@ const daSerie = (m: MataMataDaPartida) => (m.serie ? ` da Série ${m.serie}` : '
  * Abertura de uma Partida do Mata-mata (ADR-0048). A tela mostra "Semifinal" ou "Final" no
  * subtítulo da abertura; o Clássico, quando é, também aparece.
  */
+/** Abertura do Amistoso (ADR-0129): o que a tela mostra no selo, e que não vale pontos. */
+export function aberturaDoAmistoso(classico: string | null, mandante: string, visitante: string, aoVivo: boolean): string {
+  const jogo = classico ? `Amistoso com cara de ${classico}` : 'Amistoso no Varzeão da Mata';
+  return `${aoVivo ? 'Bola rolando! É' : 'Melhores momentos! É'} ${jogo}! ${mandante} contra ${visitante}, sem valer pontos!`;
+}
+
 export function aberturaDoMataMata(m: MataMataDaPartida, mandante: TimeId, visitante: TimeId, seed: number): string {
   const rng = criarRng(((seed >>> 0) ^ 0x27d4eb2f) >>> 0);
   const confronto = `${FALA_DO_TIME[mandante].curto} contra ${FALA_DO_TIME[visitante].curto}`;
@@ -669,6 +696,11 @@ const serieDa = (b: BrigaPeloMataMata) => (b.serie ? ` da Série ${b.serie}` : '
  * nenhum dos dois briga pelo Mata-mata e alguém ainda pode cair (ADR-0115).
  */
 export function aberturaDaBriga(b: BrigaPeloMataMata, times?: Times): string {
+  // Reta final (ADR-0141): a tela mostra "Rodada 5 de 7" e o selo "Reta final".
+  if (!ehUltimaRodada(b)) {
+    const briga = times && valeAPermanencia(b, times) ? 'a briga pra não cair' : `a briga pelo Mata-mata${serieDa(b)}`;
+    return `Rodada ${b.rodada} de ${b.ultimaRodada}, reta final da Fase de Liga, e ${briga} esquenta!`;
+  }
   if (times && valeAPermanencia(b, times)) return 'Última Rodada da Fase de Liga, valendo a permanência na Série A!';
   return `Última Rodada da Fase de Liga, valendo vaga no Mata-mata${serieDa(b)}!`;
 }
@@ -738,14 +770,16 @@ export function falasDaNecessidade(b: BrigaPeloMataMata, times: Times): string[]
 export function seAcabarAssim(b: BrigaPeloMataMata, times: Times, placar: Placar, antes?: Placar): string {
   const agora = situacoes(b, times, placar);
   const eraAssim = antes ? situacoes(b, times, antes) : null;
+  const ultima = ehUltimaRodada(b);
   const lados = [...new Set([...emAberto(b, times), ...contraAQueda(b, times)])];
   const partes = porOrdem(lados.filter((l) => !eraAssim || eraAssim.get(times[l]) !== agora.get(times[l])), times, agora).map((l) => {
     const t = times[l];
     const s = agora.get(t);
     const quem = `${artigoDe(t)} ${FALA_DO_TIME[t].curto}`;
-    if (s === 'Q:GARANTIDO') return `${quem} se salva`;
-    if (s === 'Q:ELIMINADO') return `${quem} cai pra Série B`;
+    if (s === 'Q:GARANTIDO') return ultima ? `${quem} se salva` : `${quem} já garante a permanência`;
+    if (s === 'Q:ELIMINADO') return ultima ? `${quem} cai pra Série B` : `${quem} já cai pra Série B`;
     if (s === 'Q:DEPENDE') return `${quem} ainda corre risco de cair`;
+    if (!ultima) return s === 'GARANTIDO' ? `${quem} já garante vaga no Mata-mata` : s === 'ELIMINADO' ? `${quem} fica sem chance de Mata-mata` : `${quem} segue na briga`;
     return s === 'GARANTIDO' ? `${quem} está no Mata-mata` : s === 'ELIMINADO' ? `${quem} está fora` : `${quem} ainda depende ${deQuemDepende(b)}`;
   });
   return partes.length ? `Se terminar assim, ${partes.join(', e ')}!` : '';
@@ -776,6 +810,13 @@ export function desfechoDaBriga(b: BrigaPeloMataMata, times: Times, placar: Plac
   return porOrdem(lados, times, fim).map((l) => {
     const t = times[l];
     const s = fim.get(t);
+    // Reta final (ADR-0141): antes da última Rodada, o que ficou certo com antecedência.
+    if (!ehUltimaRodada(b)) {
+      if (s === 'Q:GARANTIDO') return `${oTime(t)} garantiu a permanência na Série A com antecedência!`;
+      if (s === 'Q:ELIMINADO') return `${oTime(t)} não tem mais como escapar e vai cair pra Série B.`;
+      if (s === 'Q:DEPENDE') return `${oTime(t)} ainda corre risco de cair.`;
+      return s === 'GARANTIDO' ? `${oTime(t)} garantiu vaga no Mata-mata com antecedência!` : s === 'ELIMINADO' ? `${oTime(t)} não tem mais chance de Mata-mata.` : `${oTime(t)} segue na briga pelo Mata-mata${serieDa(b)}.`;
+    }
     // Rebaixamento (ADR-0115).
     if (s === 'Q:GARANTIDO') return `${oTime(t)} se salvou e fica na Série A!`;
     if (s === 'Q:ELIMINADO') return `${oTime(t)} está ${concordar([t], 'rebaixad')} pra Série B.`;

@@ -9,10 +9,11 @@ import { paginaCarreira } from './paginas/carreira.js';
 import { paginaTemporada } from './paginas/temporada.js';
 import { paginaAvisos } from './paginas/avisos.js';
 import { paginaLoja } from './paginas/loja.js';
+import { paginaMeuTime } from './paginas/meuTime.js';
 import { mostrarCarteiraDoTopo } from './carteiraDoTopo.js';
 import { temMoedas } from '@liga/shared';
 import { temporadaDoApp } from './instalacao.js';
-import { adiantarEstadoDasEscolhas, carteiraDoVinculo, jogadorVinculado, paginaVincular } from './meuPersonagem.js';
+import { adiantarEstadoDasEscolhas, carteiraDoVinculo, jogadorVinculado, painelGuardado, paginaVincular } from './meuPersonagem.js';
 import type { Pagina } from './paginas/tipos.js';
 import { html } from './ui.js';
 import { prepararApp } from './appInstalavel.js';
@@ -23,7 +24,7 @@ import { atualizarNavegacaoApp, prepararNavegacaoApp } from './navegacaoApp.js';
 const ROTAS: { padrao: RegExp; pagina: Pagina; secao: string; titulo: string }[] = [
   { padrao: /^\/?$/, pagina: inicio, secao: 'inicio', titulo: '' },
   { padrao: /^\/temporada$/, pagina: paginaTemporada, secao: 'temporada', titulo: 'Temporada' },
-  { padrao: /^\/jogos(?:\/(liga|copa))?$/, pagina: paginaJogos, secao: 'jogos', titulo: 'Jogos' },
+  { padrao: /^\/jogos(?:\/(liga|copa|amistosos))?$/, pagina: paginaJogos, secao: 'jogos', titulo: 'Jogos' },
   { padrao: /^\/tabela$/, pagina: paginaTabela, secao: 'tabela', titulo: 'Tabela' },
   { padrao: /^\/times$/, pagina: paginaTimes, secao: 'times', titulo: 'Times' },
   { padrao: /^\/time\/([A-Za-z]{3})$/, pagina: paginaTime, secao: 'times', titulo: 'Time' },
@@ -35,6 +36,7 @@ const ROTAS: { padrao: RegExp; pagina: Pagina; secao: string; titulo: string }[]
   { padrao: /^\/historia$/, pagina: paginaHistoria, secao: 'historia', titulo: 'História' },
   { padrao: /^\/avisos$/, pagina: paginaAvisos, secao: 'avisos', titulo: 'Avisos de jogo' },
   { padrao: /^\/loja$/, pagina: paginaLoja, secao: 'loja', titulo: 'Loja' },
+  { padrao: /^\/meu-time$/, pagina: paginaMeuTime, secao: 'jogadores', titulo: 'Meu Time' },
   { padrao: /^\/vincular(?:\/([A-Za-z0-9_-]+))?$/, pagina: paginaVincular, secao: 'jogadores', titulo: 'Vincular' },
 ];
 
@@ -91,7 +93,11 @@ window.addEventListener('hashchange', () => {
 });
 document.addEventListener('submit', (e) => e.preventDefault());
 ligarAbas(main);
-prepararNavegacaoApp({ meuJogador: jogadorVinculado });
+// Meu Time (ADR-0123): para quem decide pelo Time; o Técnico não tem "Meu Jogador" (ele não joga).
+prepararNavegacaoApp({ meuJogador: jogadorVinculado, papel: () => {
+  const p = painelGuardado()?.painel;
+  return p?.papel === 'TECNICO' ? 'TECNICO' : p?.disponiveis !== undefined ? 'DECIDE' : null;
+} });
 // Quem tem Vínculo: a capitania começa a vir junto com os dados da página (ADR-0094).
 adiantarEstadoDasEscolhas();
 void navegar();

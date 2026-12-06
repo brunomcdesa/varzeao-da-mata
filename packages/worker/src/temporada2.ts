@@ -34,7 +34,7 @@ import { registrarPalpite } from './carteira.js';
 import { comprarItem, equiparItem, tirarItem } from './loja.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { chamarPresenca, decidirEscanteio, decidirMarcacao, decidirPlano, escolherGrito, planosDaPartida } from './planoDoTime.js';
-import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderTroca, tecnicoDoTime } from './tecnico.js';
+import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderConviteDaOrigem, responderTroca, tecnicoDoTime, voltarDoCargo } from './tecnico.js';
 import type { Agenda } from './nuvem.js';
 
 /** A Partida segue as regras da T2? (pela Temporada dela) */
@@ -60,24 +60,25 @@ async function temporadaAtual(b: Banco): Promise<{ id: number; numero: number; s
  * Suspensos para esta Partida (ADR-0021): quem foi expulso no jogo anterior do Time, ou quem
  * nele completou dois amarelos na Temporada (a cada dois, uma Partida fora). Copa e Séries
  * contam em separado (ADR-0088): o cartão da Copa só vale na Copa, e o da Série, só na Série. Na
- * Supercopa (ADR-0118), cartão não vale nada: ninguém fica suspenso por ela nem nela.
+ * Supercopa (ADR-0118) e no Amistoso (ADR-0129), cartão não vale nada: ninguém fica suspenso
+ * por eles nem neles.
  */
 export async function suspensos(b: Banco, time: TimeId, partidaId: number): Promise<Set<string>> {
   // Uma consulta só (ADR-0094): o jogo anterior do Time na mesma Temporada e os cartões dele.
   const linhas = (
     await b.query<{ jogador_id: string; expulso: boolean; amarelos: number | null; antes: string }>(
       `WITH atual AS (
-         SELECT r.temporada_id, p.apito_inicial, CASE WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END AS comp FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1
+         SELECT r.temporada_id, p.apito_inicial, CASE WHEN p.amistoso THEN 'AMISTOSO' WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END AS comp FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1
        ), anterior AS (
          SELECT p.id, p.apito_inicial, a.temporada_id, a.comp FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN atual a ON r.temporada_id = a.temporada_id
          WHERE (p.mandante_id = $2 OR p.visitante_id = $2) AND p.apito_inicial < a.apito_inicial AND p.resultado IS NOT NULL
-           AND CASE WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp <> 'SUPERCOPA'
+           AND CASE WHEN p.amistoso THEN 'AMISTOSO' WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp NOT IN ('SUPERCOPA', 'AMISTOSO')
          ORDER BY p.apito_inicial DESC LIMIT 1
        )
        SELECT e.jogador_id::text AS jogador_id, e.expulso, e.amarelos,
               (SELECT coalesce(sum(x.amarelos), 0) FROM escalacao x JOIN partida q ON q.id = x.partida_id JOIN rodada s ON s.id = q.rodada_id
                 WHERE x.jogador_id = e.jogador_id AND s.temporada_id = an.temporada_id AND NOT x.expulso AND q.apito_inicial < an.apito_inicial
-                  AND CASE WHEN q.copa_etapa IS NULL THEN 'SERIE' WHEN q.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = an.comp) AS antes
+                  AND CASE WHEN q.amistoso THEN 'AMISTOSO' WHEN q.copa_etapa IS NULL THEN 'SERIE' WHEN q.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = an.comp) AS antes
        FROM escalacao e JOIN anterior an ON an.id = e.partida_id WHERE e.time_id = $2 AND e.jogador_id IS NOT NULL`,
       [partidaId, time],
     )
@@ -100,11 +101,11 @@ export async function penduradosAntesDa(b: Banco, partidaId: number, ids: readon
   const linhas = (
     await b.query<{ jogador_id: string; amarelos: string }>(
       `WITH atual AS (
-         SELECT r.temporada_id, p.apito_inicial, CASE WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END AS comp FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1
+         SELECT r.temporada_id, p.apito_inicial, CASE WHEN p.amistoso THEN 'AMISTOSO' WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END AS comp FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1
        )
        SELECT x.jogador_id::text AS jogador_id, coalesce(sum(x.amarelos), 0) AS amarelos
        FROM escalacao x JOIN partida q ON q.id = x.partida_id JOIN rodada s ON s.id = q.rodada_id JOIN atual a ON s.temporada_id = a.temporada_id
-       WHERE x.jogador_id::text = ANY($2) AND NOT x.expulso AND q.apito_inicial < a.apito_inicial AND CASE WHEN q.copa_etapa IS NULL THEN 'SERIE' WHEN q.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp <> 'SUPERCOPA'
+       WHERE x.jogador_id::text = ANY($2) AND NOT x.expulso AND q.apito_inicial < a.apito_inicial AND CASE WHEN q.amistoso THEN 'AMISTOSO' WHEN q.copa_etapa IS NULL THEN 'SERIE' WHEN q.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp NOT IN ('SUPERCOPA', 'AMISTOSO')
        GROUP BY x.jogador_id`,
       [partidaId, ids],
     )
@@ -309,6 +310,8 @@ export type Escolha =
   /** "<jogador A>:<jogador B>". */
   | { tipo: 'TROCA_PROPOR'; valor: string }
   | { tipo: 'TROCA'; valor: string }
+  /** A trava do Time de origem (ADR-0124): "ACEITAR:<convite>" libera, "RECUSAR:<convite>" segura. */
+  | { tipo: 'CONVITE_ORIGEM'; valor: string }
   /** Pedir para pendurar as chuteiras e treinar este Time. */
   | { tipo: 'SER_TECNICO'; valor: string }
   | { tipo: 'SAIR_DO_CARGO' }
@@ -457,7 +460,7 @@ async function escolhaDoTecnico(
   comVinculo: () => Promise<ReadonlySet<string>>,
   numero: number,
 ): Promise<ResultadoDaEscolha | null> {
-  const novas = ['FIXADOS', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'SAIR_DO_CARGO', 'ESCANTEIO', 'MARCACAO', 'GRITO', 'CHAMADA'];
+  const novas = ['FIXADOS', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'CONVITE_ORIGEM', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'SAIR_DO_CARGO', 'ESCANTEIO', 'MARCACAO', 'GRITO', 'CHAMADA'];
   const cargo = await cargoDe(b, pessoaId);
   if (!cargo && !novas.includes(e.tipo)) return null;
   if (!temRegrasT3(numero)) return { ok: false, mensagem: 'Isso chega na Temporada 3.' };
@@ -484,13 +487,14 @@ async function escolhaDoTecnico(
       const d = decisao(v);
       return d ? responderConvite(b, pessoaId, d.id, d.aceitar, agora) : { ok: false, mensagem: 'Convite não entendido.' };
     }
+    case 'CONVITE_ORIGEM': {
+      const d = decisao(v);
+      return d ? responderConviteDaOrigem(b, { pessoaId, conviteId: d.id, liberar: d.aceitar, agora, comVinculo: await comVinculo() }) : { ok: false, mensagem: 'Convite não entendido.' };
+    }
     case 'TROCA_PROPOR': {
       const [a, bb] = String(v ?? '').split(':');
-      const usada = async (id: string) =>
-        (await b.query(`SELECT 1 FROM transferencia x JOIN temporada t ON t.id = x.temporada_id WHERE x.jogador_id::text = $1 AND t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') AND NOT x.gratis AND x.janela = $2`, [
-          id,
-          await naJanela(b, agora),
-        ])).rows.length > 0;
+      const usadas = await trocasUsadas(b, agora);
+      const usada = async (id: string) => usadas.has(id);
       return proporTroca(b, { autorId: pessoaId, jogadorA: a ?? '', jogadorB: bb ?? '', agora, comVinculo: await comVinculo(), trocaUsada: usada });
     }
     case 'TROCA': {
@@ -504,6 +508,9 @@ async function escolhaDoTecnico(
     case 'SAIR_DO_CARGO': {
       if (!cargo) return { ok: false, mensagem: 'Você não é Técnico.' };
       await deixarCargo(b, cargo.id, 'PEDIU', agora);
+      const v = await voltarDoCargo(b, cargo.jogadorId, agora);
+      if (v?.voltou) return { ok: true, mensagem: 'Você deixou o cargo de Técnico e voltou a jogar no seu Time.' };
+      if (v) return { ok: true, mensagem: 'Você deixou o cargo de Técnico. A sua Posição no Time está cheia: você fica Sem Time até o dono te colocar num Time.' };
       return { ok: true, mensagem: 'Você deixou o cargo de Técnico.' };
     }
     case 'ESCANTEIO':
@@ -531,6 +538,23 @@ async function escolhaDoTecnico(
  * A Janela de Transferências está aberta agora (Pré-temporada até o Corte do primeiro jogo, sem
  * contar a Supercopa; com Supercopa, só depois que ela termina, ADR-0118)?
  */
+/**
+ * Quem já usou a troca que vale agora: a da Janela, na Janela; a da Temporada, depois dela. A
+ * troca de graça para um Time da Expansão (ADR-0093) não conta.
+ */
+export async function trocasUsadas(b: Banco, agora: Date): Promise<Set<string>> {
+  const janela = await naJanela(b, agora);
+  return new Set(
+    (
+      await b.query<{ id: string }>(
+        `SELECT DISTINCT x.jogador_id::text AS id FROM transferencia x JOIN temporada t ON t.id = x.temporada_id
+          WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') AND NOT x.gratis AND x.janela = $1`,
+        [janela],
+      )
+    ).rows.map((r) => r.id),
+  );
+}
+
 async function naJanela(b: Banco, agora: Date): Promise<boolean> {
   const t = (
     await b.query<{ id: number; status: string; primeiro: Date | string | null }>(

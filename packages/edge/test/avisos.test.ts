@@ -50,6 +50,12 @@ describe('avisosDoMinuto', () => {
     expect(avisosDoMinuto([partida()], em(-45), new Map(), new Set())).toEqual([]);
   });
 
+  it('Amistoso (ADR-0129): os mesmos Avisos, com "Amistoso" na frente', () => {
+    const [a] = avisosDoMinuto([partida({ amistoso: true, fase: 'MATA_MATA' })], em(-29), new Map(), new Set());
+    expect(a!.corpo).toBe('Amistoso: Capivara × Onça, às 14h. Veja quem entra em campo.');
+    expect(avisosDoMinuto([partida({ amistoso: true })], em(-5), new Map(), new Set([7]))[0]!.titulo).toBe('Daqui a 5 min: Amistoso: Capivara × Onça');
+  });
+
   it('avisa o jogo 5 min antes do Apito, para pegar o Ao Vivo desde o começo', () => {
     const avisos = avisosDoMinuto([partida()], em(-5), new Map(), new Set([7]));
     expect(avisos.map((a) => a.tipo)).toEqual(['APITO']);

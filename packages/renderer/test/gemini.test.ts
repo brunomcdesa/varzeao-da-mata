@@ -194,3 +194,23 @@ describe('Grafia para a voz', () => {
     expect(paraFalar('Varzeão', 'pt-br-techagent-4')).toBe('Varzeão');
   });
 });
+
+describe('Voz reserva com o filtro de segurança (ADR-0133)', () => {
+  it('lote barrado é dividido; a fala sozinha barrada vira silêncio, sem repetir o pedido', async () => {
+    const { falarVariasGemini, MODELO_RESERVA } = await import('../scripts/gemini.js');
+    const { lerWavMono } = await import('../src/audio.js');
+    vi.stubEnv('GEMINI_TTS_RPM', '10000');
+    let pedidos = 0;
+    vi.stubGlobal('fetch', async () => {
+      pedidos++;
+      return new Response(JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] }));
+    });
+    expect(await falarVariasGemini([{ texto: 'Um.', tom: 'normal' }, { texto: 'Dois.', tom: 'normal' }], 'chave', 'pt-br-storyteller-10', MODELO_RESERVA)).toBeNull();
+    expect(pedidos).toBe(1);
+    const [so] = (await falarVariasGemini([{ texto: 'Carrinho duro na entrada da área!', tom: 'animado' }], 'chave', 'pt-br-storyteller-10', MODELO_RESERVA))!;
+    expect(pedidos).toBe(2);
+    expect(lerWavMono(so!).amostras.every((a) => a === 0)).toBe(true);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+});

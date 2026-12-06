@@ -37,6 +37,8 @@ import { NARRADOR_DO_AGRADECIMENTO, RoteiroAgradecimentoT1, narracaoDoAgradecime
 import { RoteiroAgradecimentoT2, narracaoDoAgradecimentoT2, type DadosDoAgradecimentoT2 } from '../src/agradecimentoT2.js';
 import { NARRADOR_DO_PERFIL_DO_TIME, RoteiroPerfilDoTime, narracaoDoPerfilDoTime, type DadosDoPerfilDoTime } from '../src/perfilDoTime.js';
 import { NARRADOR_DA_MUDANCA_DE_ENDERECO, RoteiroMudancaDeEndereco, narracaoDaMudancaDeEndereco } from '../src/mudancaDeEndereco.js';
+import { NARRADOR_DOS_AMISTOSOS, RoteiroAmistosos, narracaoDosAmistosos } from '../src/anuncioDosAmistosos.js';
+import type { StoryDoDia } from '../src/storiesDoDia.js';
 import { NARRADOR_DO_REBALANCEAMENTO, RoteiroRebalanceamentoT2, narracaoDoRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from '../src/rebalanceamentoT2.js';
 import type { Fala } from '../src/narracao.js';
 import { DESTAQUES, pastaDoDestaque, type CampeaoNoDestaque } from '../src/destaquesDoPerfil.js';
@@ -138,7 +140,7 @@ async function montarPagina(dir: string): Promise<string> {
  */
 async function montarAudio(partida: PartidaParaVideo, dir: string): Promise<{ arquivo: string; roteiro: OpcoesRoteiro }> {
   const timeline = new Timeline(partida.resultado, partida.escalacoes, partida.torcida ? { torcida: partida.torcida } : {});
-  const opcoesNarracao = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null };
+  const opcoesNarracao = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, chance: partida.chance ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
   const narrador = narradorDa(partida.resultado.seed);
   console.log(`  Narrador: ${narrador.nome}`);
   // Teto pelo vídeo final (ADR-0073): entram lances até o Reels, já com a narração, chegar a
@@ -241,13 +243,13 @@ async function codificar(pagina: import('playwright').Page, totalQuadros: number
 }
 
 /** Sintetiza as falas pelo Locutor e devolve as amostras de cada uma (48 kHz mono). */
-async function sintetizar(falas: Fala[], voz?: string, jeito?: string, porPedido?: number): Promise<Map<string, Float32Array>> {
+async function sintetizar(falas: Fala[], voz?: string, jeito?: string, porPedido?: number, exigirVoz = false): Promise<Map<string, Float32Array>> {
   const locutor = criarLocutor(join(raiz, '.cache/locutor'), undefined, voz, jeito);
   if (locutor.modo === 'espeak') console.warn('  Sem chave de voz: usando a voz de teste do espeak-ng.');
   if (locutor.modo === 'mudo') console.warn('  Sem chave de voz nem espeak-ng: o vídeo sai sem a voz do Locutor.');
   const wavs = await locutor.falarTodas(falas, (feitas) => {
     if (process.stdout.isTTY) process.stdout.write(`\r  voz ${feitas}/${falas.length}   `);
-  }, porPedido);
+  }, porPedido, { exigirVoz });
   if (process.stdout.isTTY) process.stdout.write('\r');
   const vozes = new Map<string, Float32Array>();
   const ritmos: number[] = [];
@@ -637,7 +639,7 @@ export async function gravarAgradecimentoT1(dados: DadosDoAgradecimentoT1, o: Op
   }
 }
 
-/** Reels de Fim da Temporada 2 (ADR-0117), narrado pelo Seu Dito. */
+/** Reels de Fim da Temporada 2 (ADR-0126), narrado pelo Seu Dito. */
 export async function gravarAgradecimentoT2(dados: DadosDoAgradecimentoT2, o: OpcoesGravacao): Promise<{ duracao: number }> {
   const inicio = performance.now();
   const fps = o.fps ?? 30;
@@ -829,6 +831,54 @@ export async function gravarMudancaDeEndereco(o: OpcoesGravacao): Promise<{ dura
   }
 }
 
+/** Reels dos Amistosos (ADR-0129), narrado pelo Seu Dito. */
+export async function gravarAmistosos(o: OpcoesGravacao): Promise<{ duracao: number }> {
+  const inicio = performance.now();
+  const fps = o.fps ?? 30;
+  const crf = o.crf ?? 20;
+  await mkdir(dirname(o.saida), { recursive: true });
+  const dir = await mkdtemp(join(tmpdir(), 'varzea-amistosos-'));
+  const navegador = await chromium.launch();
+  try {
+    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
+    pagina.on('pageerror', (e) => console.error('[página]', e.message));
+    await pagina.goto(await montarPagina(dir));
+
+    let minimos: Record<number, { antes?: number }> = {};
+    let audio: string | null = null;
+    if (!o.previa) {
+      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DOS_AMISTOSOS)!;
+      console.log(`Locução (${narrador.nome}):`);
+      const base = new RoteiroAmistosos();
+      const falasBase = narracaoDosAmistosos(base);
+      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
+      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
+      minimos = exigenciasDaNarracao(base, falasBase, duracao);
+      const roteiro = new RoteiroAmistosos(minimos);
+      const falas = narracaoDosAmistosos(roteiro);
+      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
+        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
+        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
+      });
+      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
+      audio = join(dir, 'audio.wav');
+      await writeFile(audio, codificarWav(esq, direita));
+    }
+    const { duracao, totalQuadros } = await pagina.evaluate(([m, f]) => window.varzea.prepararAmistosos(m, f), [minimos, fps] as const);
+    console.log(`Amistosos · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
+    if (o.previa) {
+      await gravarPrevia(pagina, o.previa, fps, o.instantes);
+      return { duracao };
+    }
+    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
+    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
+    return { duracao };
+  } finally {
+    await navegador.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /**
  * Grava um Reels de Novidades da T2 (ADR-0063). Cada fala sai na voz do seu Narrador: a do
  * Reels e, na apresentação dos Narradores, a de cada um.
@@ -941,11 +991,12 @@ export async function gravarReels(partidaOriginal: PartidaParaVideo, o: OpcoesGr
 export async function gravarNarracaoAoVivo(partida: PartidaParaVideo, saida: string): Promise<{ duracao: number; falas: number }> {
   const inicio = performance.now();
   const timeline = new Timeline(partida.resultado, partida.escalacoes, partida.torcida ? { torcida: partida.torcida } : {});
-  const opcoes = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null };
+  const opcoes = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, chance: partida.chance ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
   const narrador = narradorDa(partida.resultado.seed);
   // Pedidos de até 20 falas novas: um pedido só com o jogo inteiro ficaria longo demais para
-  // recortar. Só as que não estão no cache vão (ADR-0059).
-  const falar = (lista: FalaAoVivo[]) => sintetizar(lista.map((f) => ({ id: f.id, texto: f.texto, tom: f.tom }) as Fala), narrador.voz, narrador.jeito, 20);
+  // recortar. Só as que não estão no cache vão (ADR-0059). Sem cota, falha em vez de gravar
+  // um áudio mudo: a narração fica para o job seguinte refazer (ADR-0132).
+  const falar = (lista: FalaAoVivo[]) => sintetizar(lista.map((f) => ({ id: f.id, texto: f.texto, tom: f.tom }) as Fala), narrador.voz, narrador.jeito, 20, true);
   // Primeiro as âncoras: com a duração real delas, o enchimento é escrito para a hora em que
   // vai ser dito, olhando o que a tela mostra ali (ADR-0070). Depois, o enchimento.
   const vozes = await falar(ancorasAoVivo(timeline, partida.apelidos, opcoes));
@@ -1066,4 +1117,41 @@ async function gravarPrevia(pagina: import('playwright').Page, dir: string, fps:
     await writeFile(join(dir, `${nome}.jpg`), Buffer.from(jpeg!, 'base64'));
   }
   console.log(`Prévia: ${momentos.length} quadros em ${dir}`);
+}
+
+/**
+ * Stories do dia (ADR-0126): um JPEG 1080 × 1920 por Story, na ordem dada. Com `comVideo`, cada
+ * um sai também em MP4 de 15 s com a música tema dos Reels (como os destaques, ADR-0110).
+ */
+export async function exportarStoriesDoDia(dir: string, stories: readonly (StoryDoDia & { arquivo: string })[], comVideo = false): Promise<string[]> {
+  await mkdir(dir, { recursive: true });
+  const tmp = await mkdtemp(join(tmpdir(), 'varzea-stories-'));
+  const navegador = await chromium.launch();
+  const feitos: string[] = [];
+  try {
+    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
+    pagina.on('pageerror', (e) => console.error('[página]', e.message));
+    await pagina.goto(await montarPagina(tmp));
+    for (const { arquivo, ...s } of stories) {
+      const jpg = await pagina.evaluate((story) => window.varzea.storyDoDia(story), s as StoryDoDia);
+      const saida = join(dir, arquivo);
+      await writeFile(saida, Buffer.from(jpg, 'base64'));
+      feitos.push(saida);
+      if (comVideo) {
+        const trilha = join(tmp, 'trilha.wav');
+        if (!existsSync(trilha)) {
+          const { esq, dir: direita } = trilhaDoStory();
+          await writeFile(trilha, codificarWav(esq, direita));
+        }
+        const mp4 = saida.replace(/\.jpg$/, '.mp4');
+        await storyEmVideo(saida, trilha, mp4);
+        feitos.push(mp4);
+      }
+    }
+    console.log(`Stories do dia: ${feitos.length} arquivos em ${dir}`);
+    return feitos;
+  } finally {
+    await navegador.close();
+    await rm(tmp, { recursive: true, force: true });
+  }
 }

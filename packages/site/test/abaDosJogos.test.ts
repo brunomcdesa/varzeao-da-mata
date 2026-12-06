@@ -22,3 +22,13 @@ describe('Sub-abas de Jogos: Liga e Copa', () => {
     expect(abaDosJogos(comCopa, undefined, Date.parse('2026-12-02T12:00:00Z'))).toBe('LIGA');
   });
 });
+
+describe('Sub-aba Amistosos (ADR-0129)', () => {
+  const amistoso = { ...partida(102, '2026-12-01T18:00:00Z'), id: 999, fase: 'MATA_MATA', amistoso: true } as PartidaNoCalendario;
+  it('aparece só com Amistoso no calendário e abre pela URL', () => {
+    const l = { rodadas: [], calendario: [partida(1, '2026-12-03T14:00:00Z'), amistoso] } as unknown as LigaPublica;
+    expect(abaDosJogos(l, 'amistosos')).toBe('AMISTOSOS');
+    expect(abaDosJogos(l, 'copa')).toBe('LIGA');
+    expect(abaDosJogos({ rodadas: [], calendario: [partida(1, '2026-12-03T14:00:00Z')] } as unknown as LigaPublica, 'amistosos')).toBeNull();
+  });
+});

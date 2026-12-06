@@ -24,6 +24,10 @@ export const MOEDAS = {
   TITULO_SUPERCOPA: 20,
   /** Técnico (ADR-0111): por vitória do Time dele. */
   VITORIA_DO_TECNICO: 3,
+  /** Amistoso (ADR-0129): metade (arredondada para cima no gol), sem Salário a mais. */
+  GOL_NO_AMISTOSO: 2,
+  ASSISTENCIA_NO_AMISTOSO: 1,
+  VITORIA_DO_TECNICO_NO_AMISTOSO: 2,
   BONUS_POR_TEMPORADA: 20,
   PALPITE_RESULTADO: 2,
   PALPITE_EXATO: 5,

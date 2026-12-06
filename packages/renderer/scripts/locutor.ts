@@ -24,7 +24,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Tom } from '../src/narracao.js';
-import { CotaDiariaEsgotada, MODELO_LITE, MODELO_PADRAO, VOZ_PADRAO, falarGemini, falarVariasGemini, paraFalar } from './gemini.js';
+import { CotaDiariaEsgotada, MODELO_PADRAO, VOZ_PADRAO, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
 
 export interface Locutor {
   /** WAV PCM 16 bits 48 kHz mono. */
@@ -33,7 +33,8 @@ export interface Locutor {
    * Todas as falas de um vídeo, na ordem; pode juntar pedidos para economizar cota.
    * `porPedido`: no máximo quantas falas novas (fora do cache) vão em cada pedido.
    */
-  falarTodas(falas: { texto: string; tom: Tom }[], progresso?: (feitas: number) => void, porPedido?: number): Promise<Uint8Array[]>;
+  /** `exigirVoz`: sem cota, falha (SemVoz) em vez de devolver a voz reserva muda (ADR-0132). */
+  falarTodas(falas: { texto: string; tom: Tom }[], progresso?: (feitas: number) => void, porPedido?: number, opcoes?: { exigirVoz?: boolean }): Promise<Uint8Array[]>;
   readonly modo: 'gemini' | 'azure' | 'espeak' | 'mudo';
 }
 
@@ -72,6 +73,9 @@ export function ssml(texto: string, tom: Tom, voz: string, estilo?: string): str
  * `vozGemini`: a voz do Narrador da Partida (senão GEMINI_TTS_VOZ ou a padrão).
  * `jeito`: o jeito de narrar do Narrador (veja estiloDe em gemini.ts).
  */
+/** A cota acabou e a única voz reserva é a muda: quem exige voz não aceita o áudio em silêncio (ADR-0132). */
+export class SemVoz extends Error {}
+
 export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini?: string, jeito?: string): Locutor {
   const chave = process.env.AZURE_SPEECH_KEY;
   const regiao = process.env.AZURE_SPEECH_REGION;
@@ -131,7 +135,7 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
     return {
       modo: 'gemini',
       falar,
-      async falarTodas(falas, progresso, porPedido = Infinity) {
+      async falarTodas(falas, progresso, porPedido = Infinity, opcoes) {
         const out: (Uint8Array | null)[] = await Promise.all(falas.map((f) => lerCache(chaveDe(f.texto, f.tom))));
         const faltam = out.flatMap((w, i) => (w ? [] : [i]));
         progresso?.(falas.length - faltam.length);
@@ -152,17 +156,19 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
           return out as Uint8Array[];
         } catch (e) {
           if (!(e instanceof CotaDiariaEsgotada)) throw e;
-          // A cota é por modelo (100 pedidos/dia no Tier 1): antes da voz reserva, a mesma voz
-          // no modelo lite, que tem cota própria. O vídeo inteiro vai nele (não mistura).
-          if (modelo !== MODELO_LITE) {
-            console.warn(`\n  ⚠ ${e.message}. Tentando o modelo ${MODELO_LITE}.`);
+          // A cota é por modelo (100 pedidos/dia no Tier 1): antes da voz reserva, o próximo
+          // modelo (principal → lite → reserva, ADR-0133). O vídeo inteiro vai nele (não mistura).
+          const proximo = proximoModelo(modelo);
+          if (proximo) {
+            console.warn(`\n  ⚠ ${e.message}. Tentando o modelo ${proximo}.`);
             const anterior = process.env.GEMINI_TTS_MODELO;
-            process.env.GEMINI_TTS_MODELO = MODELO_LITE;
+            process.env.GEMINI_TTS_MODELO = proximo;
             try {
-              return await criarLocutor(pastaCache, 'gemini', voz, jeito).falarTodas(falas, progresso, porPedido);
+              return await criarLocutor(pastaCache, 'gemini', voz, jeito).falarTodas(falas, progresso, porPedido, opcoes);
             } catch (e2) {
+              if (e2 instanceof SemVoz) throw e2;
               if (!(e2 instanceof CotaDiariaEsgotada) && !/recusou/.test((e2 as Error).message)) throw e2;
-              console.warn(`  ⚠ O modelo lite também falhou: ${(e2 as Error).message.slice(0, 300)}`);
+              console.warn(`  ⚠ O modelo ${proximo} também falhou: ${(e2 as Error).message.slice(0, 300)}`);
             } finally {
               if (anterior === undefined) delete process.env.GEMINI_TTS_MODELO;
               else process.env.GEMINI_TTS_MODELO = anterior;
@@ -170,6 +176,7 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
           }
           // Sem cota hoje: o vídeo inteiro sai com a voz reserva (não mistura vozes no mesmo vídeo).
           const reserva = criarLocutor(pastaCache, process.env.LOCUTOR_RESERVA ?? (chave && regiao ? 'azure' : temEspeak ? 'espeak' : 'mudo'));
+          if (reserva.modo === 'mudo' && opcoes?.exigirVoz) throw new SemVoz(`sem voz: ${e.message}`);
           console.warn(`\n  ⚠ ${e.message}. Este vídeo vai com a voz reserva (${reserva.modo}).`);
           return reserva.falarTodas(falas, progresso);
         }

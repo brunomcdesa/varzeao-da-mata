@@ -101,7 +101,7 @@ export const VERSAO_SIM_T1 = 12;
  * 21 com as ações principais que protegem o OVR (ADR-0105); 19 antes. 22 com o Capitão em campo:
  * cobradores de escanteio, pênalti do primeiro Batedor e Marcação individual (ADR-0112).
  */
-export const VERSAO_SIM_T3 = 22;
+export const VERSAO_SIM_T3 = 23;
 
 export const PARAMETROS_T2 = {
   /**
@@ -229,6 +229,8 @@ export const PESOS_NOTA = {
  * Goleadas ficar perto da T2.
  */
 export const PARAMETROS_T3 = {
+  /** Amistoso (ADR-0129, VERSAO_SIM_T3 23): fração do ganho das Habilidades que fica. */
+  escalaDoGanhoNoAmistoso: 0.5,
   /**
    * Marcação individual (ADR-0112): chance de o marcador ser quem duela com o alvo (quando ele
    * está em campo na mesma linha), a vantagem dele nesses duelos e quanto mais falta ele faz.

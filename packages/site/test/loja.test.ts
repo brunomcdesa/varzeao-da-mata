@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ITEM_DE_APOIADOR, ITEM_POR_CODIGO } from '@liga/shared';
 import { acaoDoItem, encaixesDaLoja, itensDaPrateleira, textoDoBotao, type EstadoDaLoja } from '../src/loja.js';
+
+// Fora de dezembro, para o Gorro de Natal (ADR-0150) não entrar nas contas; os testes dele passam a data.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-20T12:00:00Z'));
+});
+afterAll(() => vi.useRealTimers());
 
 const e: EstadoDaLoja = { saldo: 45, donos: ['LUVA_LARANJA'], equipados: { LUVA: 'LUVA_LARANJA' }, goleiro: true, fase: 1 };
 
@@ -56,5 +63,19 @@ describe('Loja do Técnico (ADR-0111)', () => {
     expect(encaixesDaLoja(false, 1, [], true)).toEqual([]);
     expect(encaixesDaLoja(true, 2, [], false)).not.toContain('BONE');
     expect(itensDaPrateleira(2, [], false).some((i) => i.tecnico)).toBe(false);
+  });
+});
+
+describe('Gorro de Natal na prateleira (ADR-0150)', () => {
+  const dezembro = new Date('2026-12-05T12:00:00Z');
+  const janeiro = new Date('2027-01-05T12:00:00Z');
+  it('aparece só em dezembro (o do Técnico na segunda fase, como a Loja dele); fora do mês, só para quem já comprou', () => {
+    expect(itensDaPrateleira(1, [], false, dezembro).map((i) => i.codigo)).toContain('CHAPEU_GORRO_NATAL');
+    expect(itensDaPrateleira(1, [], true, dezembro).map((i) => i.codigo)).not.toContain('BONE_GORRO_NATAL');
+    expect(itensDaPrateleira(2, [], true, dezembro).map((i) => i.codigo)).toContain('BONE_GORRO_NATAL');
+    expect(itensDaPrateleira(1, [], false, janeiro).map((i) => i.codigo)).not.toContain('CHAPEU_GORRO_NATAL');
+    expect(itensDaPrateleira(1, ['CHAPEU_GORRO_NATAL'], false, janeiro).map((i) => i.codigo)).toContain('CHAPEU_GORRO_NATAL');
+    expect(encaixesDaLoja(false, 1, [], false, janeiro)).not.toContain('CHAPEU');
+    expect(encaixesDaLoja(false, 1, [], false, dezembro)).toContain('CHAPEU');
   });
 });

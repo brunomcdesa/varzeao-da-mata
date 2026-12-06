@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RoteiroResumo, narracaoDoResumo, type DadosDoResumo } from '../src/resumo.js';
+import { RoteiroResumo, dadosDaSerie, narracaoDoResumo, type DadosDoResumo } from '../src/resumo.js';
 import { exigenciasDaNarracao } from '../src/narracao.js';
 
 const base: DadosDoResumo = {
@@ -112,5 +112,54 @@ describe('Créditos dos Apoiadores (ADR-0108)', () => {
     const fala = narracaoDoResumo(r).find((f) => r.segmentos[f.segmento!]?.cartela === 'APOIADORES')!.texto;
     expect(fala).toContain('3 apoiadores');
     expect(fala).not.toMatch(/@|ana_mata|R\$/);
+  });
+});
+
+describe('Posição na cartela (ADR-0134)', () => {
+  it('mostra a vaga e, fora de posição, a Posição do cadastro', async () => {
+    const { posicaoNaCartela } = await import('../src/resumo.js');
+    expect(posicaoNaCartela({ posicao: 'ATA' })).toBe('atacante');
+    expect(posicaoNaCartela({ posicao: 'MEI', posicaoDeOrigem: 'ATA' })).toBe('meia (é atacante)');
+    expect(posicaoNaCartela({ posicao: 'ZAG', posicaoDeOrigem: 'ZAG' })).toBe('zagueiro');
+  });
+});
+
+describe('Resumo do dia da Copa com duas etapas (ADR-0137)', () => {
+  const jogo = (mandante: 'ONC' | 'TAT' | 'CAP' | 'ARA', visitante: 'ONC' | 'TAT' | 'CAP' | 'ARA', etapa: 'QUARTAS' | 'SEMIFINAL', hora: number) =>
+    ({ mandante, visitante, golsMandante: 2, golsVisitante: 1, penaltis: null, hora, etapa });
+  const dados: DadosDoResumo = {
+    temporada: 3, rodada: 102, fase: 'MATA_MATA', tabela: [], novosContratados: [], totalNovos: 0, candidatos: [],
+    placares: [jogo('ONC', 'TAT', 'QUARTAS', 11), jogo('CAP', 'ARA', 'QUARTAS', 12), jogo('ONC', 'CAP', 'SEMIFINAL', 15)],
+    final: [{ mandante: 'ONC', visitante: 'TAT', hora: 18 }],
+    proximaEtapa: 'FINAL',
+  };
+
+  it('uma cartela de placares por etapa, e a Final da Copa marcada', () => {
+    const r = new RoteiroResumo(dados);
+    const p = r.segmentos.filter((s) => s.cartela === 'PLACARES');
+    expect(p.map((s) => s.etapa)).toEqual(['QUARTAS', 'SEMIFINAL']);
+    expect(r.segmentos.some((s) => s.cartela === 'FINALISTAS')).toBe(true);
+    expect(dadosDaSerie(dados, undefined, 'SEMIFINAL').placares).toHaveLength(1);
+  });
+
+  it('o Narrador diz a etapa de cada placar e quem vai à Final da Copa', () => {
+    const falas = narracaoDoResumo(new RoteiroResumo(dados)).map((f) => f.texto);
+    expect(falas[0]).toBe('Fim das Quartas de final e das Semifinais da Copa! Bora pro resumo!');
+    expect(falas.some((t) => t.startsWith('Nas Quartas de final: '))).toBe(true);
+    expect(falas.some((t) => t.startsWith('Nas Semifinais: '))).toBe(true);
+    expect(falas.some((t) => t.startsWith('Tá definida a Final da Copa: '))).toBe(true);
+  });
+});
+
+describe('Amistosos antes dos placares da disputa (ADR-0139)', () => {
+  it('a cartela dos Amistosos vem antes da dos placares, e o jogo que vale fecha o dia', () => {
+    const d: DadosDoResumo = {
+      temporada: 3, rodada: 103, fase: 'MATA_MATA', tabela: [], novosContratados: [], totalNovos: 0, candidatos: [],
+      placares: [{ mandante: 'ONC', visitante: 'LEA', golsMandante: 2, golsVisitante: 1, penaltis: null, hora: 18, etapa: 'FINAL' }],
+      amistosos: [{ mandante: 'TAM', visitante: 'ARA', golsMandante: 3, golsVisitante: 1, penaltis: null, hora: 11 }],
+      campeaoCopa: 'ONC',
+    };
+    const c = new RoteiroResumo(d).segmentos.map((s) => s.cartela);
+    expect(c.slice(0, 4)).toEqual(['ABERTURA', 'AMISTOSOS', 'PLACARES', 'CAMPEAO']);
   });
 });

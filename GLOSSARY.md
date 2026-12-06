@@ -27,7 +27,7 @@ Página do site com o panorama da Temporada atual: placar da Temporada, líder d
 _Avoid_: estatísticas, resumo da temporada
 
 **Posição**:
-A função do Jogador em campo, informada na Inscrição: GOL, ZAG, MEI ou ATA.
+A função do Jogador em campo, informada na Inscrição: GOL, ZAG, MEI ou ATA. A partir da T4 entram LAT (lateral), VOL (volante) e PON (ponta), com 11 em campo (ADR-0148).
 _Avoid_: função, papel
 
 **OVR**:
@@ -35,7 +35,7 @@ O resumo da força do Jogador: a média das suas Habilidades com pesos da Posiç
 _Avoid_: overall, nível, rating, força
 
 **Habilidade**:
-Cada uma das cinco notas de 1 a 99 que descrevem o Jogador: Finalização, Passe, Drible, Defesa e Goleiro. São elas que decidem os Duelos e sobem ou descem com as ações do próprio Jogador na Partida (um gol sobe Finalização, ser driblado desce Defesa), no máximo 2 pontos por Habilidade por Partida (4 no Clássico); quem está alto sobe mais devagar e quem está baixo desce mais devagar. Quem não joga não perde nada.
+Cada uma das cinco notas de 1 a 99 que descrevem o Jogador: Finalização, Passe, Drible, Defesa e Goleiro. A partir da T4 são oito, com Cruzamento, Velocidade e Marcação; elas nascem no valor que mantém o OVR de cada Jogador igual (ADR-0148). São elas que decidem os Duelos e sobem ou descem com as ações do próprio Jogador na Partida (um gol sobe Finalização, ser driblado desce Defesa), no máximo 2 pontos por Habilidade por Partida (4 no Clássico); quem está alto sobe mais devagar e quem está baixo desce mais devagar. Quem não joga não perde nada. Da T3 em diante, Habilidade só sobe: o saldo negativo da Partida é descartado (ADR-0120).
 _Avoid_: atributo, status, stat
 
 **Proteção**:
@@ -45,6 +45,18 @@ _Avoid_: escudo, seguro
 **Drible**:
 A Habilidade de passar pelo zagueiro conduzindo a bola; também o lance em que o atacante (ou o meia que finaliza) vence o zagueiro e chuta livre.
 _Avoid_: finta, jogada individual
+
+**Cruzamento**:
+A Habilidade de levantar a bola na área pelos lados. A partir da T4 pesa no OVR do lateral e do ponta (ADR-0148).
+_Avoid_: centro, levantamento
+
+**Velocidade**:
+A Habilidade de arrancar e ganhar na corrida. A partir da T4 pesa no OVR do lateral, do ponta, do atacante, do zagueiro e do meia (ADR-0148).
+_Avoid_: rapidez, pique
+
+**Marcação**:
+A Habilidade de acompanhar o rival e fechar o espaço antes do lance. É a principal do volante a partir da T4 (ADR-0148). Não confundir com a Marcação individual, que é escolha do Capitão.
+_Avoid_: cobertura (é a Jogada do 5-3-2)
 
 **Bloqueio**:
 O lance em que o zagueiro trava o chute do atacante antes de a bola chegar ao goleiro.
@@ -61,6 +73,10 @@ _Avoid_: cadastro, entrada, marcação
 **Transferência**:
 Troca de Time, de Posição ou dos dois que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"). Vale uma por Temporada, só na Fase de Liga, e só para um Time que não fique desequilibrado. O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
 _Avoid_: troca, mudança de time, empréstimo
+
+**Troca de Conta**:
+O Jogador passa inteiro (mesmo Time, Posição, OVR e todo o histórico) da conta antiga do Instagram do seguidor para a conta nova, pelo workflow `troca-de-conta`. A conta antiga deixa de ser Jogador e fica livre para uma Inscrição nova. ADR-0125.
+_Avoid_: transferência de conta, migração de conta
 
 **Vínculo**:
 Ligação entre um navegador e um Jogador, feita pelo dono, que manda um código na DM da Liga. Com ele, o dono pede a Transferência pelo site. ADR-0013.
@@ -114,6 +130,7 @@ _Avoid_: equipe, clube, lado, seleção
 
 **Perfil do Time**:
 O Instagram que um Jogador criou para o Time e que o dono reconheceu como oficial, a pedido pela DM. É um por Time: fica o primeiro que pediu. Precisa ter @varzeao_da_mata na bio, usar o nome e o bicho do Time (o escudo pode ser próprio), não se passar pela Liga e respeitar os rivais. Ganha link na página do Time, é seguido pela Liga, pode ter artes repostadas nos Stories e entra como colaborador em todo Reels de Partida do Time. ADR-0100.
+Não é Jogador: o Perfil do Time (o atual e os já trocados) não se inscreve nem vota, e se já tinha virado Jogador sai do Elenco. ADR-0145.
 _Avoid_: perfil oficial da Liga, conta do time, página do time
 
 **Perfil de Torcida**:
@@ -145,7 +162,7 @@ O Candidato a Craque mais votado pelo público em cada Série, revelado no Reels
 _Avoid_: MVP, melhor em campo, destaque (e não confundir com a Seleção da Rodada, que é por Posição e não tem voto)
 
 **Seleção da Rodada**:
-O time ideal da Rodada em cada Série: o Jogador de maior Nota em cada Posição, chamado de Muralha (goleiro), Carrapato (zagueiro), Garçom (meia) e Matador (atacante). Sai automática no Resumo da Rodada, sem voto, e não mexe na Escalação: vira troféu na Carreira. A Seleção da Temporada usa a maior Nota média (com pelo menos 3 jogos na Posição) e sai no Resumo da Temporada. Desde a Temporada 2. ADR-0041.
+O time ideal da Rodada em cada Série: o Jogador de maior Nota em cada Posição, chamado de Muralha (goleiro), Carrapato (zagueiro), Garçom (meia) e Matador (atacante); a partir da T4 também Motorzinho (lateral), Cão de Guarda (volante) e Liso (ponta) (ADR-0148). Sai automática no Resumo da Rodada, sem voto, e não mexe na Escalação: vira troféu na Carreira. Vale a vaga em que o Jogador jogou (a Nota é por ela): fora de posição, a cartela mostra a vaga e, entre parênteses, a Posição do cadastro (ADR-0134). A Seleção da Temporada usa a maior Nota média (com pelo menos 3 jogos na Posição) e sai no Resumo da Temporada. Desde a Temporada 2. ADR-0041.
 _Avoid_: destaque da rodada, time da rodada, melhores da posição
 
 **Craque da Temporada**:
@@ -157,7 +174,7 @@ A conquista da Temporada. Conta para o Time campeão e para cada Jogador dele qu
 _Avoid_: taça, troféu (troféu é o nome genérico de qualquer conquista no Card)
 
 **Estrela de Título**:
-A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B e bronze para a Copa (ADR-0088). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
+A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B e verde-esmeralda para a Copa (ADR-0088, ADR-0146). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
 _Avoid_: estrelinha, selo (Selo é o da Temporada 1, do Jogador)
 
 **Temporada**:
@@ -196,6 +213,10 @@ _Avoid_: fase de grupos, classificatória, pontos corridos
 A parte final da Temporada, disputada em cada Série, com semifinais (1º × 4º e 2º × 3º) e final entre os 4 melhores da Fase de Liga. Na Série B, os dois finalistas ganham o Acesso. Empate vai para a Disputa de pênaltis. Só joga o Mata-mata quem já podia jogar o último jogo do Time na Fase de Liga; quem se inscreve depois entra no Elenco e estreia na próxima Temporada. ADR-0057.
 _Avoid_: playoffs, eliminatórias
 
+**Amistoso**:
+Partida fora da competição entre dois Times sem jogo oficial no dia, nos dias da Copa e do Mata-mata: quem já caiu da Copa, quem ficou fora do Mata-mata e, no dia da Final, quem perdeu a Semifinal. Rodízio: quem menos se enfrentou na Temporada joga junto, e o Clássico só tem prioridade se os dois ainda não se enfrentaram na Temporada (ADR-0138). Um por horário livre, nunca junto de jogo oficial. Vale metade para a Habilidade e metade das Moedas de gol e assistência, sem Salário a mais; não conta na Tabela, na Artilharia nem no Craque, e o cartão fica só nele. Empate fica empatado (ADR-0129).
+_Avoid_: jogo-treino, festival, rachão
+
 **Copa**:
 O Mata-mata com os 16 Times das duas Séries, a partir da T3, nos 3 últimos dias da Pré-temporada: Oitavas de Clássico, Quartas e Semifinais, Final. Jogo único, com Disputa de pênaltis no empate. Habilidade, Cartões e Moedas valem; a Suspensão da Copa só vale dentro dela (ADR-0088).
 _Avoid_: copinha, torneio, taça
@@ -205,11 +226,11 @@ As oitavas da Copa, formadas pelos 8 segundos Clássicos (Onça×Leão, Capivara
 _Avoid_: oitavas, primeira fase
 
 **Título da Copa**:
-A conquista da Copa. Conta para o Time campeão e para cada Jogador dele que entrou em campo na Copa; dá a Estrela de Título bronze e 40 Moedas (ADR-0088).
+A conquista da Copa. Conta para o Time campeão e para cada Jogador dele que entrou em campo na Copa; dá a Estrela de Título verde-esmeralda e 40 Moedas (ADR-0088, ADR-0146).
 _Avoid_: taça da Copa, Título (sozinho é o da Série)
 
 **Expansão**:
-A entrada de 4 Times novos na Série B quando 90% das vagas da Liga estão ocupadas no fim da Fase de Liga. Naquela virada ninguém cai da A e 2 sobem, e as Séries ficam com 10 Times cada (ADR-0093).
+A entrada de 4 Times novos na Série B quando 90% das vagas da Liga estão ocupadas no fim da Fase de Liga. Naquela virada ninguém cai da A e 2 sobem, e as Séries ficam com 10 Times cada (ADR-0093). A partir da T4 a régua conta 30 vagas por Time (ADR-0148).
 _Avoid_: ampliação, inchaço
 
 **Fase do Clássico**:
@@ -225,12 +246,19 @@ Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Tempora
 _Avoid_: superfinal, desafio dos campeões
 
 **Briga pelo Mata-mata**:
-Na última Rodada da Fase de Liga, a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.
+Na **Reta final** (as 3 últimas Rodadas da Fase de Liga, ADR-0141), a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.
 _Avoid_: classificado matematicamente, G4
 
 **Briga contra o Rebaixamento**:
-Na última Rodada, a situação de quem pode cair, com a mesma conta da Briga pelo Mata-mata: **Salvo**, **Rebaixado** ou ameaçado. A plaquinha do Time fala dela quando ele já está fora do Mata-mata e ainda não está Salvo; o jogo em que só ela está em jogo "vale a permanência". ADR-0115.
+Na Reta final, a situação de quem pode cair, com a mesma conta da Briga pelo Mata-mata: **Salvo**, **Rebaixado** ou ameaçado. A plaquinha do Time fala dela quando ele já está fora do Mata-mata e ainda não está Salvo; o jogo em que só ela está em jogo "vale a permanência". ADR-0115.
 _Avoid_: briga contra a degola, Z4
+
+**Chance de vitória**:
+Porcentagem de vitória de cada Time e de empate numa Partida, calculada pelo próprio motor com a Escalação (2.000 simulações com sementes próprias, nunca a de verdade). Sai junto com a Escalação, no site e na abertura do Reels. ADR-0142.
+_Avoid_: odds, probabilidade de aposta
+
+**Zebra**:
+Vitória de quem tinha 25% ou menos de Chance de vitória; o Narrador diz "Deu zebra!" no fim. ADR-0142.
 
 **Chances**:
 Cartela do Resumo da Rodada, da metade da Fase de Liga (a Rodada 4 de 7) até a penúltima Rodada: a chance de cada Time ir às Semifinais e de cair, por Grupo (ou por Série). Os jogos que faltam são simulados 20 mil vezes, todos com chances iguais, com os desempates da tabela. Quando é certo de verdade, aparece o selo **Na semi**, **Fora**, **Caiu** ou **Salvo**; sem certeza, nunca 0% nem 100% ("<1%", ">99%"). No Resumo da última Rodada, vira a cartela **Fim da Fase de Liga**, só com os selos. ADR-0099.
@@ -265,6 +293,10 @@ _Avoid_: rating, avaliação, desempenho
 A voz que narra a Partida, no Reels e no Ao Vivo: uma de cinco, sorteada pela semente da Partida. Cada Narrador tem a sua voz e o seu jeito de narrar (ADR-0032). Nunca fala o @ e só comenta o que aparece na tela. Na T1, fala dos Jogadores pela Posição e pelo Time e diz o apelido só nos gols; a partir da T2, diz o apelido em toda fala de Jogador (na primeira vez, junto com a Posição e o Time) e fica pela Posição e pelo Time só com quem não tem apelido falável (ADR-0059).
 _Avoid_: Locutor da Liga, locutor, comentarista, voz
 
+**Voz reserva**:
+A voz que o Narrador usa quando a cota do dia acaba no modelo principal e no lite: uma voz pronta de outro modelo, diferente da sua (ADR-0133). Sem nenhuma cota, a narração do Ao Vivo fica para ser refeita depois, em vez de sair muda (ADR-0132).
+_Avoid_: voz de emergência, voz de backup
+
 **Toque de bola**:
 O trecho entre um lance e outro, em que o Time que vai atacar troca passes até a jogada começar (ADR-0045). Depois de gol, começa com a saída de bola. No Ao Vivo, o Narrador preenche esse trecho com frases de jogo corrido, e as frases de posse só entram quando o toque de bola mostra aquilo na tela (ADR-0070).
 _Avoid_: enchimento (é o nome das frases, não do trecho), posse de bola, troca de passes
@@ -290,11 +322,14 @@ O Jogador com mais Partidas por um Time, que escolhe a Postura e a Formação an
 _Avoid_: líder, dono do time
 
 **Técnico**:
-O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites e a Fila. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111).
+O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites e a Fila. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
 _Avoid_: treinador, professor, comandante
 
+**Sem Time**:
+Quem pendurou as chuteiras para ser Técnico, deixou o cargo e não voltou ao Elenco porque a Posição estava cheia. Aparece na listagem de Jogadores, mas não é escalado. O dono o coloca num Time pelo mover-jogador (ADR-0140).
+
 **Pendurar as chuteiras**:
-Deixar de jogar para virar Técnico. O Jogador sai do Elenco quando o dono aprova, guarda o boneco, a Carreira, as Moedas e os Itens, e pode voltar a jogar na Janela seguinte (ADR-0111).
+Deixar de jogar para virar Técnico. O Jogador sai do Elenco quando o dono aprova, guarda o boneco, a Carreira, as Moedas e os Itens, e pode voltar a jogar na Janela seguinte (ADR-0111). O número da camisa fica livre: o Técnico não veste camisa (ADR-0127).
 _Avoid_: aposentar, parar
 
 **Titular fixado**:
@@ -310,11 +345,11 @@ A Transferência que, a partir da T3, espera o aceite do Técnico (ou do Capitã
 _Avoid_: proposta, solicitação
 
 **Convite**:
-O Interesse de um Time por um Jogador de outro Time, mandado pelo Técnico (ou pelo Capitão). Aceito, o Jogador troca na hora (ADR-0111).
+O Interesse de um Time por um Jogador de outro Time, mandado pelo Técnico (ou pelo Capitão). Aceito, o Jogador troca na hora (ADR-0111). Quem não tem Vínculo só pode ser convidado se o Time dele tiver quem possa segurar (ADR-0151).
 _Avoid_: proposta, sondagem, oferta
 
 **Troca casada**:
-Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111).
+Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111). Quem não tem Vínculo só entra numa Troca casada se o Time dele tiver quem possa recusar (ADR-0149).
 _Avoid_: permuta, troca simples
 
 **Fila de espera**:
@@ -353,11 +388,11 @@ _Avoid_: cobradores, lista de pênaltis
 A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
 
 **Formação**:
-O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. As vagas da Escalação seguem a Formação. ADR-0044.
+O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148).
 _Avoid_: esquema tático, sistema, escalação (a Escalação é quem joga)
 
 **Fora de posição**:
-O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gente numa Posição do que o Time tinha disponível. Joga com o OVR calculado pelos pesos da vaga. ADR-0044.
+O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gente numa Posição do que o Time tinha disponível. Joga com o OVR calculado pelos pesos da vaga. ADR-0044. Na T4 o par vizinho vem primeiro: LAT↔ZAG, VOL↔MEI e PON↔ATA (ADR-0148).
 _Avoid_: improvisado, adaptado
 
 **Jogada da Formação**:
@@ -458,7 +493,11 @@ Quando os dois zagueiros vão juntos no mesmo finalizador. O Duelo fica mais dif
 
 **Destaque do perfil**:
 Cada bolinha fixa no perfil do Instagram da Liga (Como entrar, Como funciona, Site e App, Times, Perfis dos Times e Campeões), com capa própria e Stories estáticos que explicam a Liga. ADR-0109.
+
 _Avoid_: highlight, story fixo (e não confundir com a Seleção da Rodada nem com o Craque da Rodada)
+
+**Stories do dia**:
+Artes de Stories geradas à mão pelo workflow `stories-do-dia`: Jogos de hoje, um Próximo jogo por Partida e as Vagas abertas por Posição de cada Grupo ou Série. ADR-0126.
 
 **App**:
 O site da Liga instalado no celular (PWA), com ícone na tela inicial e tela cheia. É o mesmo site, não um aplicativo de loja (ADR-0040).
@@ -527,7 +566,7 @@ Peça visual comprada na Loja (Chuteira colorida, Acessório, penteado ou barba 
 _Avoid_: skin, cosmético, acessório (para o conjunto)
 
 **Encaixe**:
-O lugar do boneco onde vai um Item: Chuteira, Munhequeira, Faixa na cabeça e Luva do goleiro (Itens de cor) e, na segunda fase, Penteado, Barba e Comemoração de gol (Itens de desenho). Só um Item equipado por Encaixe; a Luva só aparece no goleiro (ADR-0101).
+O lugar do boneco onde vai um Item: Chuteira, Munhequeira, Faixa na cabeça e Luva do goleiro (Itens de cor) e, na segunda fase, Penteado, Barba e Comemoração de gol (Itens de desenho). Desde dezembro de 2026, também o Chapéu, que cobre o alto da cabeça e a Faixa (ADR-0150). Só um Item equipado por Encaixe; a Luva só aparece no goleiro (ADR-0101).
 _Avoid_: slot, espaço, categoria
 
 **Comemoração de gol**:
@@ -579,6 +618,14 @@ _Avoid_: selo VIP, selo pago
 **Item de Apoiador**:
 O Item exclusivo de quem teve apoio de R$ 15: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador depois que o apoio acaba. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108).
 _Avoid_: item pago, item premium
+
+**Item de época**:
+Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0150).
+_Avoid_: item sazonal, evento
+
+**Gorro de Natal**:
+O primeiro Item de época: gorro vermelho com barra e pompom brancos e a ponta caída de lado, básico (20 Moedas), à venda só em dezembro. O do Jogador vai no Chapéu; o do Técnico vai no lugar do Boné e, como toda a Loja do Técnico, só abre na segunda fase (ADR-0150).
+_Avoid_: touca, gorro do Papai Noel
 
 **Patrocinador**:
 Marca que paga um pacote por Temporada para aparecer na Liga, a partir da T4: Placa, quadro "oferecido por" no Resumo ou camisa de um Time (uma marca por Time). Bets, álcool, cigarro, política e clubes reais ficam de fora. Quem fecha no meio de uma Temporada só aparece na seguinte, e a Escalação guarda os Patrocinadores da época (ADR-0108).

@@ -22,6 +22,8 @@ export interface TemporadaDaCarreira {
   amarelos: number;
   expulsoes: number;
   trofeus: [TipoTrofeu, number][];
+  /** Amistosos (ADR-0129): linha à parte, fora dos números acima. */
+  amistosos?: { jogos: number; gols: number; assistencias: number; notaMedia: number | null };
 }
 
 /** Agrupa o histórico por Temporada (a mais recente primeiro). Exportada para os testes. */
@@ -32,9 +34,12 @@ export function temporadasDaCarreira(j: JogadorPublico): TemporadaDaCarreira[] {
   return [...numeros]
     .sort((a, b) => b - a)
     .map((numero) => {
-      const jogos = porNumero.get(numero) ?? [];
+      const todos = porNumero.get(numero) ?? [];
+      // Amistoso (ADR-0129): mexe no OVR, mas os números ficam na linha dele.
+      const jogos = todos.filter((h) => !h.amistoso);
+      const amistosos = todos.filter((h) => h.amistoso);
       const times: TemporadaDaCarreira['times'] = [];
-      for (const h of jogos) {
+      for (const h of todos) {
         const time = h.time;
         if (time && times.at(-1)?.time !== time) times.push({ time, serie: h.serie });
       }
@@ -46,7 +51,7 @@ export function temporadasDaCarreira(j: JogadorPublico): TemporadaDaCarreira[] {
       // OVR do começo: o primeiro jogo menos o que ele mexeu não existe no histórico; usa o
       // OVR inicial da Carreira na primeira Temporada e o fim da anterior nas outras.
       const anteriores = j.historico.filter((h) => h.temporada < numero);
-      const ovrInicio = jogos.length ? (anteriores.at(-1)?.ovr ?? j.ovrInicial) : null;
+      const ovrInicio = todos.length ? (anteriores.at(-1)?.ovr ?? j.ovrInicial) : null;
       const notas = jogos.map((h) => h.nota);
       const contagem = new Map<TipoTrofeu, number>();
       for (const t of j.trofeus) if (t.temporada === numero) contagem.set(t.tipo, (contagem.get(t.tipo) ?? 0) + 1);
@@ -61,10 +66,20 @@ export function temporadasDaCarreira(j: JogadorPublico): TemporadaDaCarreira[] {
         assistencias: jogos.reduce((s, h) => s + (h.assistencias ?? 0), 0),
         notaMedia: notas.length ? notas.reduce((s, n) => s + n, 0) / notas.length : null,
         ovrInicio,
-        ovrFim: jogos.at(-1)?.ovr ?? null,
+        ovrFim: todos.at(-1)?.ovr ?? null,
         amarelos: jogos.reduce((s, h) => s + (h.amarelos ?? 0), 0),
         expulsoes: jogos.filter((h) => h.expulso).length,
         trofeus: ORDEM_DOS_TROFEUS.filter((t) => contagem.has(t)).map((t) => [t, contagem.get(t)!]),
+        ...(amistosos.length
+          ? {
+              amistosos: {
+                jogos: amistosos.length,
+                gols: amistosos.reduce((s, h) => s + h.gols, 0),
+                assistencias: amistosos.reduce((s, h) => s + (h.assistencias ?? 0), 0),
+                notaMedia: amistosos.reduce((s, h) => s + h.nota, 0) / amistosos.length,
+              },
+            }
+          : {}),
       };
     });
 }

@@ -2,8 +2,11 @@
  * A Liga rodando no seu computador, sem Instagram e sem servidor.
  *
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
+ *   USUARIO=fulano pnpm liga consultar-jogador     só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas
+ *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
+ *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
  *   pnpm liga rebalancear [--gravar]                Rebalanceamento da T2 (ADR-0036); sem --gravar só mostra o plano
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
  *   USUARIO=fulano NIVEL=15 pnpm liga apoiador [--gravar]   Apoiador (ADR-0108): abre o apoio (5 ou 15); NIVEL vazio encerra
@@ -19,8 +22,11 @@
  *   pnpm liga corrigir-trocas-de-posicao            devolve o OVR de quem trocou de posição pela regra antiga (ADR-0030)
  *   pnpm liga corrigir-ovr-fora-de-posicao          devolve o OVR da Posição a quem ficou com o da vaga (ADR-0098)
  *   TIME=jacare USUARIO=jacareacc pnpm liga perfil-do-time [--gravar]  Perfil do Time oficial (ADR-0100); sem USUARIO, tira
+ *   pnpm liga afastar-perfis-do-time [--gravar]     tira do jogo os Jogadores que são Perfil do Time (ADR-0145)
  *   USUARIO=jacareacc pnpm liga testar-colaborador  cria (sem publicar) um Reels com colaborador, para conferir a permissão (ADR-0100)
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
+ *   pnpm liga refazer-amistosos [--dia AAAA-MM-DD] [--gravar]  refaz os Amistosos do dia com o rodízio (ADR-0138)
+ *   pnpm liga stories-do-dia [--dia AAAA-MM-DD] [--video] --previa pasta   artes de Stories: jogos do dia e Vagas (ADR-0126)
  *   pnpm liga mudar-inicio --inicio 2026-11-08      antecipa/adia a Temporada (antes do 1º jogo)
  *   pnpm liga inscricoes-de-teste [--quantidade 40]  "comentários" ENTRO de seguidores fictícios
  *   pnpm liga comentar --de rafa "ENTRO CAPIVARA ATA"
@@ -33,14 +39,14 @@
  * Os vídeos vão para ~/varzeao-videos (mude com --pasta). Chaves de voz vêm do .env da raiz.
  */
 import { corrigirOvrForaDePosicao, trocasDepoisDeJogoFora } from '../src/foraDePosicao.js';
+import { refazerAmistososDoDia } from '../src/amistosos.js';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CORTE_MINUTOS, FALA_DO_TIME, IDENTIDADE, TIMES, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, TIMES, type Posicao, type TimeId } from '@liga/shared';
 import { trocasFechadasAgora } from '../src/coletar.js';
-import { antesDoFimDaSupercopa } from '../src/supercopa.js';
 import { criarRng } from '@liga/sim';
 import {
   conectar,
@@ -72,18 +78,26 @@ import {
   rodadaEmVotacao,
   rodarPartida,
   definirPerfilDoTime,
+  afastarPerfisDoTime,
+  type PerfilDoTimeAfastado,
   tirarPerfilDoTime,
   tokenGuardado,
   Instagram,
   tabela,
   aprovarTecnico,
+  janelaDoTecnico,
   tecnicoDoTime,
   deixarCargo,
+  voltarDoCargo,
+  desfazerTecnico,
   citacoes,
   type Banco,
   type DadosDoVideo,
 } from '../src/index.js';
 import { registrarApoio, type NivelDeApoio } from '../src/apoiador.js';
+import { trocarDeConta } from '../src/trocaDeConta.js';
+import { consultarJogador } from '../src/consultaJogador.js';
+import { historicoDoJogador } from '../src/historicoDoJogador.js';
 import { bancoLocal } from './banco-local.js';
 
 const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -105,6 +119,8 @@ const { values: args, positionals } = parseArgs({
     pasta: { type: 'string', default: join(homedir(), 'varzeao-videos') },
     previa: { type: 'string' },
     agora: { type: 'string' },
+    dia: { type: 'string' },
+    video: { type: 'boolean', default: false },
     gravar: { type: 'boolean', default: false },
   },
 });
@@ -295,6 +311,26 @@ async function main(): Promise<void> {
         break;
       }
 
+      case 'stories-do-dia': {
+        // Stories do dia (ADR-0126): só lê o banco e gera as imagens; nada é postado.
+        const dia = args.dia ?? hojeEmBrasilia();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new Error('Use: pnpm liga stories-do-dia --dia AAAA-MM-DD --previa pasta');
+        const { storiesDoDia } = await import('../src/storiesDoDia.js');
+        const stories = await storiesDoDia(banco, dia);
+        for (const s of stories) {
+          if (s.tipo === 'PROXIMO_JOGO') console.log(`  ${s.jogo.hora}h ${nomeCurto(s.jogo.mandante)} × ${nomeCurto(s.jogo.visitante)}${s.jogo.classico ? ` (${s.jogo.classico})` : ''} [${s.jogo.fase ?? ''}]`);
+          if (s.tipo === 'VAGAS') {
+            console.log(`Vagas · ${s.rotulo}`);
+            for (const v of s.times) console.log(`  ${nomeCurto(v.time).padEnd(16)} ${Object.entries(v.livres).map(([p, n]) => `${p} ${n}`).join('  ')}`);
+          }
+        }
+        const total = stories.flatMap((s) => (s.tipo === 'VAGAS' ? s.times : [])).reduce((t, v) => t + Object.values(v.livres).reduce((a, b) => a + b, 0), 0);
+        console.log(`Vagas livres na Liga: ${total}`);
+        const { exportarStoriesDoDia } = await import('@liga/renderer/gravacao');
+        await exportarStoriesDoDia(args.previa ?? join(args.pasta, `stories-${dia}`), stories, args.video);
+        break;
+      }
+
       case 'perfil-do-time': {
         // Perfil do Time (ADR-0100): reconhece o Instagram do Time pedido pela DM. Com USUARIO,
         // vira oficial; sem USUARIO, tira. TROCAR=true passa por cima de quem pediu primeiro.
@@ -307,6 +343,17 @@ async function main(): Promise<void> {
           : await tirarPerfilDoTime(banco, pedido.time, { gravar: args.gravar });
         console.log(`${nomeCurto(r.time)}: Perfil do Time @${r.antes ?? '—'} → @${r.depois ?? '—'}.${r.gravado ? ' Gravado.' : ' SIMULAÇÃO: nada foi gravado.'}`);
         if (r.depois) console.log('Daqui em diante o perfil é convidado como colaborador nos Reels das Partidas do Time e aparece na página do Time.');
+        // ADR-0145: se o perfil já tinha virado Jogador, sai agora.
+        if (r.depois) for (const a of await afastarPerfisDoTime(banco, { gravar: r.gravado, usuario: r.depois })) console.log(linhaDoAfastado(a, r.gravado));
+        break;
+      }
+
+      case 'afastar-perfis-do-time': {
+        // ADR-0145: todo Jogador cujo @ é ou já foi Perfil do Time sai do jogo.
+        const r = await afastarPerfisDoTime(banco, { gravar: !!args.gravar });
+        if (!r.length) console.log('Nenhum Perfil do Time está jogando.');
+        for (const a of r) console.log(linhaDoAfastado(a, !!args.gravar));
+        if (r.length && !args.gravar) console.log('SIMULAÇÃO: nada foi gravado.');
         break;
       }
 
@@ -343,6 +390,23 @@ async function main(): Promise<void> {
         if (!process.env.IG_USER_ID || !token) throw new Error('Instagram não configurado (IG_USER_ID e token).');
         const id = await new Instagram({ userId: process.env.IG_USER_ID, token }).responder(comentario, texto);
         console.log(`Respondido: ${comentario} → resposta ${id}`);
+        break;
+      }
+
+      case 'troca-de-conta': {
+        // Troca de Conta (ADR-0125): o Jogador passa inteiro (mesmo id, todo o histórico) para a
+        // conta nova do seguidor. A antiga deixa de ser Jogador e fica livre.
+        const de = (process.env.DE ?? '').replace(/^@/, '').trim();
+        const para = (process.env.PARA ?? '').replace(/^@/, '').trim();
+        if (!de || !para) throw new Error('Use: DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]');
+        const token = (await tokenGuardado(banco))?.token ?? process.env.IG_ACCESS_TOKEN;
+        const ig = process.env.IG_USER_ID && token ? new Instagram({ userId: process.env.IG_USER_ID, token }) : null;
+        const igNovo = (await ig?.idNaDm(para).catch(() => null)) ?? null;
+        const r = await trocarDeConta(banco, de, para, { gravar: args.gravar, igUserIdNovo: igNovo, ...(process.env.ID ? { id: process.env.ID } : {}) });
+        console.log(`@${r.de} → @${r.para}: ${r.posicao} do ${r.time}, OVR ${r.ovr}, Jogador ${r.jogadorId} (mesmo id, todo o histórico vai junto).`);
+        console.log(r.idProvisorio ? `@${r.para} não achado na DM: fica com id provisório e o primeiro comentário do @ novo assume o Jogador.` : `Conta nova achada na DM (id ${igNovo}).`);
+        if (r.apoios) console.log(`${r.apoios} período(s) de Apoio vão junto para @${r.para}.`);
+        console.log(r.gravado ? `Gravado. @${r.de} deixou de ser Jogador e pode se inscrever de novo como novato.` : 'SIMULAÇÃO: nada foi gravado. Rode de novo com "gravar" marcado.');
         break;
       }
 
@@ -478,18 +542,37 @@ async function main(): Promise<void> {
         const time = citacoes(process.env.TIME ?? '').times[0];
         if (!time) throw new Error('Use: USUARIO=fulano TIME=onca pnpm liga tecnico [--gravar]  (sem USUARIO, tira o Técnico do Time)');
         const atual = await tecnicoDoTime(banco, time);
+        if (process.env.DESFAZER === 'true') {
+          // Aprovado sem querer (ADR-0130): volta a jogar na hora, na mesma Posição, e o Time fica sem Técnico.
+          if (!atual) throw new Error(`O ${nomeCurto(time)} não tem Técnico.`);
+          const capitao = process.env.CAPITAO === 'true';
+          if (!args.gravar) {
+            console.log(`Desfaria: @${atual.username} volta a jogar no ${nomeCurto(time)} (mesma Posição)${capitao ? ' com a faixa de Capitão' : ''}, e o Time fica sem Técnico. Rode com --gravar.`);
+            break;
+          }
+          const d = await banco.transacao((b) => desfazerTecnico(b, { time, agora: new Date(), capitao }));
+          console.log(
+            `@${d.username} voltou a jogar no ${nomeCurto(time)} (${d.posicao}${d.numero !== null ? `, camisa ${d.numero}` : ', sem número: escolhe no site'})${d.capitao ? ', com a faixa de Capitão' : ''}. O ${nomeCurto(time)} está sem Técnico.`,
+          );
+          if (d.acimaDoLimite) console.log(`Aviso: o ${nomeCurto(time)} ficou acima do Limite por Posição em ${d.posicao}.`);
+          break;
+        }
         if (!usuario) {
           if (!atual) throw new Error(`O ${nomeCurto(time)} não tem Técnico.`);
           console.log(`${args.gravar ? 'Tirando' : 'Tiraria'} @${atual.username} do cargo de Técnico do ${nomeCurto(time)}.`);
-          if (args.gravar) await banco.transacao((b) => deixarCargo(b, atual.id, 'TIRADO', new Date()));
+          if (args.gravar) {
+            const v = await banco.transacao(async (b) => {
+              await deixarCargo(b, atual.id, 'TIRADO', new Date());
+              return voltarDoCargo(b, atual.jogadorId, new Date());
+            });
+            // ADR-0140: quem pendurou volta ao Time de onde saiu, se a Posição tiver vaga; senão fica Sem Time.
+            if (v?.voltou) console.log(`@${v.username} voltou a jogar no ${nomeCurto(v.time)} (${v.posicao}${v.numero !== null ? `, camisa ${v.numero}` : ''}).`);
+            else if (v) console.log(`@${v.username} ficou Sem Time (${v.posicao} cheia no ${nomeCurto(v.time)}): use o mover-jogador.`);
+          }
           break;
         }
-        const t = (await banco.query<{ id: number; status: string; primeiro: Date | string | null }>(
-          `SELECT t.id, t.status, (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND p.copa_etapa IS DISTINCT FROM 'SUPERCOPA') AS primeiro
-             FROM temporada t WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY t.status = 'EM_ANDAMENTO' DESC, t.numero LIMIT 1`,
-        )).rows[0];
         // Com Supercopa (ADR-0118), a Janela só abre quando ela termina.
-        const naJanela = !!t && !(await antesDoFimDaSupercopa(banco, t.id, new Date())) && (t.primeiro ? Date.now() < new Date(t.primeiro).getTime() - CORTE_MINUTOS * 60_000 : t.status === 'PRE_TEMPORADA');
+        const naJanela = await janelaDoTecnico(banco, new Date());
         const token = (await tokenGuardado(banco))?.token ?? process.env.IG_ACCESS_TOKEN;
         const ig = process.env.IG_USER_ID && token ? new Instagram({ userId: process.env.IG_USER_ID, token }) : null;
         const ultima = ig ? await ig.ultimaMensagemDe(usuario).catch(() => null) : null;
@@ -577,6 +660,16 @@ async function main(): Promise<void> {
         break;
       }
 
+      case 'consultar-jogador': {
+        for (const l of await consultarJogador(banco, process.env.USUARIO ?? '', new Date())) console.log(l);
+        break;
+      }
+
+      case 'historico-do-jogador': {
+        for (const l of await historicoDoJogador(banco, process.env.USUARIO ?? '')) console.log(l);
+        break;
+      }
+
       case 'remover': {
         // Remove um Jogador que ainda não jogou (cadastro feito por engano).
         const usuario = (process.env.USUARIO ?? '').replace(/^@/, '').toLowerCase();
@@ -591,13 +684,31 @@ async function main(): Promise<void> {
         const usos = (await banco.query<{ n: string }>(
           `SELECT (SELECT count(*) FROM escalacao WHERE jogador_id = $1) + (SELECT count(*) FROM candidato WHERE jogador_id = $1) AS n`, [j.id],
         )).rows[0]!.n;
-        if (Number(usos) > 0) throw new Error(`@${j.username} já foi escalado; não dá para remover sem apagar histórico.`);
+        if (Number(usos) > 0) throw new Error(`@${j.username} já foi escalado; não dá para remover sem apagar histórico. Se é Perfil do Time, use o workflow afastar-perfis-do-time.`);
         await banco.transacao(async (b) => {
           await b.query(`DELETE FROM voto WHERE jogador_id = $1`, [j.id]);
           await b.query(`DELETE FROM voto_site WHERE jogador_id = $1`, [j.id]);
           await b.query(`DELETE FROM jogador WHERE id = $1`, [j.id]);
         });
         console.log(`Removido: @${j.username} (${j.posicao} do ${j.time_id}).`);
+        break;
+      }
+
+      case 'refazer-amistosos': {
+        // Amistosos (ADR-0138): apaga os do dia (todos ainda antes do Corte) e cria de novo com o rodízio.
+        const agora = new Date();
+        const dia = typeof args.dia === 'string' && args.dia ? args.dia : new Date(agora.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+        const r = await refazerAmistososDoDia(banco, dia, agora, { gravar: !!args.gravar });
+        const linha = (a: { hora: number; mandante: TimeId; visitante: TimeId }) => `  ${a.hora}h ${nomeCurto(a.mandante)} × ${nomeCurto(a.visitante)}`;
+        console.log(`Amistosos de ${dia} antes:`);
+        r.antes.forEach((a) => console.log(linha(a)));
+        if (r.recusa) {
+          console.log(r.recusa);
+          process.exitCode = 1;
+          break;
+        }
+        console.log(`Depois${args.gravar ? '' : ' (SIMULAÇÃO: nada foi gravado)'}:`);
+        r.depois.forEach((a) => console.log(linha(a)));
         break;
       }
 
@@ -675,3 +786,8 @@ main().catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });
+
+function linhaDoAfastado(a: PerfilDoTimeAfastado, gravado: boolean): string {
+  const feito = a.acao === 'REMOVIDO' ? (gravado ? 'removido' : 'seria removido') : `${gravado ? 'banido' : 'seria banido'} (já jogou: o histórico fica, sai do Elenco)`;
+  return `@${a.username} (${a.posicao} do ${a.time}, id ${a.id}): Perfil do Time, ${feito}.`;
+}

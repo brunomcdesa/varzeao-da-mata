@@ -71,8 +71,8 @@ export interface OpcoesDestaque {
   campeao?: CampeaoNoDestaque;
 }
 
-const VERDE = '#9FE08A';
-const DOURADO = '#F2B705';
+export const VERDE = '#9FE08A';
+export const DOURADO = '#F2B705';
 
 /** Clássicos de um Grupo da T2, na ordem da lista oficial. */
 export function classicosDoGrupo(g: Grupo): { a: TimeId; b: TimeId; nome: string }[] {
@@ -99,7 +99,7 @@ function quebrar(pin: Pincel, txt: string, largura: number, tamanho: number, fon
 }
 
 /** Parágrafo centralizado (ou à esquerda), devolve o y logo abaixo. */
-function paragrafo(pin: Pincel, txt: string, x: number, y: number, largura: number, tamanho: number, cor: string, o: { alinhar?: CanvasTextAlign; peso?: number; fonte?: string; entre?: number } = {}): number {
+export function paragrafo(pin: Pincel, txt: string, x: number, y: number, largura: number, tamanho: number, cor: string, o: { alinhar?: CanvasTextAlign; peso?: number; fonte?: string; entre?: number } = {}): number {
   const fonte = o.fonte ?? FONTE_TEXTO;
   const linhas = quebrar(pin, txt, largura, tamanho, fonte, o.peso ?? 600);
   const passo = tamanho * (o.entre ?? 1.3);
@@ -107,14 +107,14 @@ function paragrafo(pin: Pincel, txt: string, x: number, y: number, largura: numb
   return y + linhas.length * passo;
 }
 
-function fundo(pin: Pincel): void {
+export function fundo(pin: Pincel): void {
   pin.ctx.imageSmoothingEnabled = false;
   pin.ctx.drawImage(cenario(), 0, 0, COLUNAS * pin.px, 480 * pin.px);
   veu(pin, 0.88);
 }
 
 /** Topo comum: escudo da Liga, título e a página (1/4). Devolve o y livre. */
-function topo(pin: Pincel, titulo: string, pagina: string, o: OpcoesDestaque): number {
+export function topo(pin: Pincel, titulo: string, pagina: string, o: OpcoesDestaque): number {
   const cx = COLUNAS / 2;
   // O topo fica abaixo da barra do Story (nome e progresso) e tudo termina antes da linha 405,
   // onde o Instagram põe a caixa de resposta.
@@ -148,7 +148,7 @@ function item(pin: Pincel, marca: string, titulo: string, texto: string, y: numb
   return paragrafo(pin, texto, 46, fim + (titulo ? 3 : 7), 206, 10, COR.placa, { alinhar: 'left' }) + 6;
 }
 
-function nomeCurto(t: TimeId): string {
+export function nomeCurto(t: TimeId): string {
   return FALA_DO_TIME[t].curto;
 }
 

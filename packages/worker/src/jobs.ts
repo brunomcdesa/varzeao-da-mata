@@ -31,6 +31,7 @@ import { Instagram, ErroInstagram } from './instagram.js';
 import { CHAVE_TOKEN, gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
 import { avancarMataMata, estrelasNoBanco, estruturaDaTemporada } from './mataMata.js';
 import { avancarCopaPendente } from './copa.js';
+import { criarAmistososPendentes } from './amistosos.js';
 import { fecharSupercopaPendente, haveraSupercopa, supercopaDaTemporada } from './supercopa.js';
 import { pagarRodada, pagarTitulos } from './moedas.js';
 import { rebalancear } from './rebalanceamento.js';
@@ -286,7 +287,7 @@ export function legendaDaPartida(d: DadosDoVideo, rodada: number): string {
     autores.length ? `Gols: ${[...new Set(autores)].join(', ')}` : '',
     'Replay e escalações no site (link na bio).',
     '',
-    `#varzeaodamata ${ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
+    `#varzeaodamata ${d.amistoso ? '#amistoso' : ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
   ];
   return linhas.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
@@ -434,6 +435,9 @@ export async function jobEscalar(c: ContextoDoJob, o: { janelaMin?: number; espe
   // Copa (ADR-0088): a etapa seguinte nasce assim que a anterior termina (Semifinais no mesmo dia das Quartas).
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') logDe(c)(`Copa: ${copa}.`);
+  // Amistosos (ADR-0129): o dia novo da Copa ou do Mata-mata ganha os seus.
+  const amistosos = await criarAmistososPendentes(c.banco, agoraDe(c));
+  if (amistosos) logDe(c)(`Amistosos: ${amistosos} criados.`);
   const supercopa = await c.banco.transacao((b) => fecharSupercopaPendente(b));
   if (supercopa) logDe(c)(`Supercopa: campeão ${supercopa}.`);
   const pendentes = await partidasPendentes(c.banco, agoraDe(c), o.janelaMin ?? 60);
@@ -506,6 +510,69 @@ export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
     }
   }
   return feitas;
+}
+
+/**
+ * Regrava o Reels e a narração do Ao Vivo de uma Partida já jogada (ADR-0133), quando
+ * saíram sem voz. O resultado não muda: a Partida não é simulada de novo. O Reels novo é
+ * agendado para agora; o antigo sai da agenda (apagar o post antigo no Instagram é com o dono).
+ */
+export async function regravarPartida(c: ContextoDoJob, partidaId: number): Promise<void> {
+  const log = logDe(c);
+  const p = (
+    await c.banco.query<LinhaJob>(
+      `SELECT p.id, p.rodada_id, r.numero AS rodada, r.fase, p.apito_inicial, p.status, p.video_url, p.ig_container_id, p.serie
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`,
+      [partidaId],
+    )
+  ).rows[0];
+  if (!p) throw new Error(`Partida ${partidaId} não existe`);
+  if (!['AGENDADA', 'PUBLICADA'].includes(p.status)) throw new Error(`Partida ${partidaId} ainda não foi jogada (${p.status})`);
+  if (!c.gravarReels) throw new Error('regravar precisa do gravador');
+  const apito = new Date(p.apito_inicial);
+  if (agoraDe(c).getTime() < apito.getTime() + duracaoAoVivoMs(p.fase)) throw new Error(`Partida ${partidaId}: o Ao Vivo ainda não acabou`);
+  await c.banco.query(`UPDATE partida SET narracao_url = NULL, ig_container_id = NULL WHERE id = $1`, [partidaId]);
+  const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-'));
+  try {
+    const saida = join(pasta, 'reels.mp4');
+    const craque = await craqueDaVez(c.banco, p);
+    // A Partida já passou de RENDERIZADA: o rodarPartida não grava de novo, então o gravador é chamado aqui.
+    const r = await rodarPartida(c.banco, p.id, { craque: craque?.id ?? null, vinculos: await jogadoresComVinculo(c.agenda) });
+    await c.gravarReels(r.dados, saida);
+    const local = saida;
+    const nome = `videos/${randomUUID()}`;
+    await c.armazenamento.enviar('publico', `${nome}.mp4`, new Uint8Array(await readFile(local)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
+    const videoUrl = c.armazenamento.urlPublica(`${nome}.mp4`);
+    await c.banco.query(`UPDATE partida SET video_url = $2 WHERE id = $1`, [p.id, videoUrl]);
+    let capaUrl: string | undefined;
+    const capa = local.replace(/\.mp4$/, '-capa.jpg');
+    if (await existe(capa)) {
+      await c.armazenamento.enviar('publico', `${nome}-capa.jpg`, new Uint8Array(await readFile(capa)), { tipo: 'image/jpeg', cache: 'public, max-age=31536000, immutable' });
+      capaUrl = c.armazenamento.urlPublica(`${nome}-capa.jpg`);
+    }
+    if (!(await gravarNarracao(c, p.id, apito, r.dados, pasta))) log(`Partida ${p.id}: a narração do Ao Vivo fica para a próxima rodada do job partida.`);
+    // O item antigo sai da agenda: senão a sincronização marcaria a Partida com o post antigo.
+    for (const chave of await c.agenda.listar('agenda/')) {
+      const item = await c.agenda.ler<ItemDaAgenda>(chave);
+      if (item?.tipo === 'PARTIDA' && item.ref === p.id) await c.agenda.apagar(chave);
+    }
+    const lados = (await c.banco.query<{ mandante_id: TimeId; visitante_id: TimeId }>(`SELECT mandante_id, visitante_id FROM partida WHERE id = $1`, [p.id])).rows[0]!;
+    const item = await agendar(c, {
+      tipo: 'PARTIDA',
+      ref: p.id,
+      videoUrl,
+      ...(capaUrl ? { capaUrl } : {}),
+      legenda: legendaDaPartida(r.dados, p.rodada),
+      colaboradores: colaboradoresDaPartida(await perfisDosTimes(c.banco), lados.mandante_id, lados.visitante_id),
+      containerAtual: null,
+      publicarEm: agoraDe(c),
+      salvarContainer: (id) => c.banco.query(`UPDATE partida SET ig_container_id = $2 WHERE id = $1`, [p.id, id]).then(() => {}),
+    });
+    if (item) await c.banco.query(`UPDATE partida SET status = 'AGENDADA' WHERE id = $1`, [p.id]);
+    log(`Partida ${p.id}: regravada${item ? `, Reels novo agendado para ${item.publicarEm}` : ''}.`);
+  } finally {
+    await rm(pasta, { recursive: true, force: true });
+  }
 }
 
 export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; esperarCorte?: boolean } = {}): Promise<number[]> {
@@ -921,6 +988,9 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   // Depois da 7ª Rodada cria as Semifinais; depois delas, a Final; depois dela, encerra.
   const passo = await avancarMataMata(c.banco, r.temporada_id);
   if (passo !== 'NADA') log(`Mata-mata: ${passo}.`);
+  // Amistosos (ADR-0129): depois de a Copa e o Mata-mata criarem o dia seguinte.
+  const amistosos = await criarAmistososPendentes(c.banco, agora);
+  if (amistosos) log(`Amistosos: ${amistosos} criados.`);
   if (passo === 'TEMPORADA_ENCERRADA') await c.banco.transacao((b) => pagarTitulos(b, r.temporada_id));
   const dados = await dadosDoResumo(c.banco, r.id);
   const dia = typeof r.data === 'string' ? r.data.slice(0, 10) : r.data.toISOString().slice(0, 10);
@@ -955,6 +1025,53 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   }
   await publicarSite(c);
   return r.id;
+}
+
+/**
+ * Regrava o Reels do Resumo de uma Rodada que já saiu sem voz (ADR-0133). Sem RODADA, a
+ * última Rodada com o Resumo agendado ou publicado. Não fecha a Rodada nem paga de novo: só
+ * grava, sobe e agenda para agora; o item antigo sai da agenda. Apagar o post antigo é com o dono.
+ */
+export async function regravarResumo(c: ContextoDoJob, rodadaId?: number): Promise<void> {
+  const log = logDe(c);
+  if (!c.gravarResumo) throw new Error('regravar precisa do gravador');
+  const r = (
+    await c.banco.query<{ id: number; numero: number; resumo_status: string }>(
+      `SELECT id, numero, resumo_status FROM rodada
+       WHERE ${rodadaId ? 'id = $1' : `resumo_status IN ('AGENDADO', 'PUBLICADO')`}
+       ORDER BY data DESC, numero DESC LIMIT 1`,
+      rodadaId ? [rodadaId] : [],
+    )
+  ).rows[0];
+  if (!r) throw new Error('nenhuma Rodada com Resumo para regravar');
+  if (!['AGENDADO', 'PUBLICADO'].includes(r.resumo_status)) throw new Error(`Rodada ${r.id}: o Resumo ainda não saiu (${r.resumo_status})`);
+  const dados = await dadosDoResumo(c.banco, r.id);
+  const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-resumo-'));
+  try {
+    const saida = join(pasta, 'resumo.mp4');
+    await c.gravarResumo({ ...dados, aparencias: await aparenciasEscolhidas(c.banco), itens: await itensEquipadosAtuais(c.banco), estrelas: await estrelasNoBanco(c.banco) }, saida);
+    const chave = `videos/${randomUUID()}.mp4`;
+    await c.armazenamento.enviar('publico', chave, new Uint8Array(await readFile(saida)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
+    for (const k of await c.agenda.listar('agenda/')) {
+      const item = await c.agenda.ler<ItemDaAgenda>(k);
+      if (item?.tipo === 'RESUMO' && item.ref === r.id) await c.agenda.apagar(k);
+    }
+    const item = await agendar(c, {
+      tipo: 'RESUMO',
+      ref: r.id,
+      videoUrl: c.armazenamento.urlPublica(chave),
+      capaEmMs: CAPA_DO_RESUMO_MS,
+      legenda: legendaDoResumo(dados),
+      containerAtual: null,
+      publicarEm: agoraDe(c),
+      salvarContainer: async () => {},
+    });
+    // AGENDADO de novo: quando o post novo sair, a votação do Craque passa a ler os comentários dele.
+    if (item) await c.banco.query(`UPDATE rodada SET resumo_status = 'AGENDADO' WHERE id = $1`, [r.id]);
+    log(`Resumo ${nomeDaRodada(dados.fase, r.numero)}: regravado${item ? `, Reels novo agendado para ${item.publicarEm}` : ''}.`);
+  } finally {
+    await rm(pasta, { recursive: true, force: true });
+  }
 }
 
 export { ErroInstagram };

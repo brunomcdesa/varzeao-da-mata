@@ -88,17 +88,59 @@ export interface ConfigKV {
   namespaceId: string;
   token: string;
   fetch?: typeof fetch;
+  /** Espera entre as tentativas (nos testes, sem esperar de verdade). */
+  dormir?: (ms: number) => Promise<void>;
 }
 
+/** Chamadas ao KV ao mesmo tempo (ADR-0136): uma rajada de ~70 leituras levou um 401 da API. */
+export const KV_EM_PARALELO = 6;
+
+/**
+ * Respostas do KV que passam se repetir: 5xx, 429 e o 401 "Authentication error" (código 10000)
+ * que a API da Cloudflare devolve numa rajada mesmo com o token certo (job partida de 01/12).
+ */
+const kvRepete = (status: number) => status >= 500 || status === 429 || status === 401;
+
 export class KV implements Agenda {
+  private ativas = 0;
+  private readonly fila: (() => void)[] = [];
   constructor(private readonly c: ConfigKV) {}
   private url(resto: string): string {
     return `https://api.cloudflare.com/client/v4/accounts/${this.c.contaId}/storage/kv/namespaces/${this.c.namespaceId}/${resto}`;
   }
+  private async vaga(): Promise<void> {
+    if (this.ativas < KV_EM_PARALELO) {
+      this.ativas++;
+      return;
+    }
+    await new Promise<void>((ok) => this.fila.push(ok));
+  }
+  private soltar(): void {
+    const proxima = this.fila.shift();
+    if (proxima) proxima();
+    else this.ativas--;
+  }
   private async chamar(url: string, init: RequestInit = {}): Promise<Response> {
-    const r = await (this.c.fetch ?? fetch)(url, { ...init, headers: { authorization: `Bearer ${this.c.token}`, ...(init.headers ?? {}) } });
-    if (!r.ok && r.status !== 404) throw new Error(`KV ${r.status}: ${(await r.text()).slice(0, 300)}`);
-    return r;
+    const dormir = this.c.dormir ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
+    await this.vaga();
+    try {
+      for (let tentativa = 0; ; tentativa++) {
+        const ultima = tentativa >= ESPERAS_DO_ENVIO_MS.length;
+        let r: Response;
+        try {
+          r = await (this.c.fetch ?? fetch)(url, { ...init, headers: { authorization: `Bearer ${this.c.token}`, ...(init.headers ?? {}) } });
+        } catch (e) {
+          if (ultima) throw e;
+          await dormir(ESPERAS_DO_ENVIO_MS[tentativa]!);
+          continue;
+        }
+        if (r.ok || r.status === 404) return r;
+        if (ultima || !kvRepete(r.status)) throw new Error(`KV ${r.status}: ${(await r.text()).slice(0, 300)}`);
+        await dormir(ESPERAS_DO_ENVIO_MS[tentativa]!);
+      }
+    } finally {
+      this.soltar();
+    }
   }
   async gravar(chave: string, valor: unknown, o: { validadeS?: number } = {}): Promise<void> {
     const ttl = o.validadeS ? `?expiration_ttl=${Math.max(60, Math.round(o.validadeS))}` : '';

@@ -603,7 +603,7 @@ const LADO_DA_ESTRELA = 7;
 const PASSO_DA_ESTRELA = 6;
 /** Altura da faixa de estrelas acima do escudo, em pixels do escudo (estrela + 1 de folga). */
 export const ALTURA_DAS_ESTRELAS = 8;
-const MIOLO = { ouro: '#F2C230', prata: '#C8CDD6', bronze: '#C9803F' } as const;
+const MIOLO = { ouro: '#F2C230', prata: '#C8CDD6', bronze: '#2FC27A' } as const;
 
 const estrelasDe = new Map<TimeId, Estrelas>();
 const cacheDasEstrelas = new Map<string, HTMLCanvasElement | OffscreenCanvas>();
@@ -618,7 +618,7 @@ export function definirEstrelas(lista: Partial<Record<TimeId, Estrelas>>): void 
 export function filaDeEstrelas(time: TimeId): ('ouro' | 'prata' | 'bronze')[] {
   const e = estrelasDe.get(time);
   if (!e) return [];
-  // Ouro (Série A), prata (Série B) e bronze (Copa, ADR-0088), nessa ordem.
+  // Ouro (Série A), prata (Série B) e a da Copa (ADR-0088; verde-esmeralda, ADR-0146), nessa ordem.
   return [...Array<'ouro'>(e.ouro).fill('ouro'), ...Array<'prata'>(e.prata).fill('prata'), ...Array<'bronze'>(e.bronze ?? 0).fill('bronze')].slice(0, MAXIMO_DE_ESTRELAS);
 }
 

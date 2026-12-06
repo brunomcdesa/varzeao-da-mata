@@ -24,6 +24,18 @@ describe('Página de Carreira', () => {
   });
 });
 
+describe('Amistosos na Carreira (ADR-0129)', () => {
+  it('linha à parte: fora dos números da Temporada, mas o OVR conta', () => {
+    const j = {
+      ovrInicial: 60,
+      historico: [jogo(3, { time: 'CAP', ovr: 61, gols: 1, nota: 7 }), jogo(3, { time: 'CAP', ovr: 63, gols: 2, assistencias: 1, nota: 8, amistoso: true })],
+      trofeus: [],
+    } as unknown as JogadorPublico;
+    const [t3] = temporadasDaCarreira(j);
+    expect(t3).toMatchObject({ jogos: 1, gols: 1, notaMedia: 7, ovrFim: 63, amistosos: { jogos: 1, gols: 2, assistencias: 1, notaMedia: 8 } });
+  });
+});
+
 describe('Selo de Apoiador (ADR-0108)', () => {
   it('"Apoiador" com o apoio aberto; depois, as Temporadas em que apoiou', () => {
     expect(textoDoSeloDeApoiador({ ativo: true, temporadas: [3] })).toBe('Apoiador');

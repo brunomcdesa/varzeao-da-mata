@@ -101,16 +101,22 @@ export interface RegrasDaEscalacao {
 export { QUEM_COBRE };
 
 /**
- * Ordem do rodízio, por Posição: Craque da Rodada anterior primeiro; depois quem tem
- * prioridade (Limite de Partidas Fora, ADR-0043; na T2 também Presença, ADR-0023, ou Resenha no
- * Clássico, ADR-0039), no mesmo nível; depois
+ * Ordem do rodízio, por Posição: Craque da Rodada anterior primeiro; depois quem estourou o
+ * Limite de Partidas Fora (ADR-0043, acima da Presença pelo ADR-0131); depois quem tem
+ * prioridade (na T2, Presença, ADR-0023, Resenha no Clássico, ADR-0039, ou corte da Formação,
+ * ADR-0044), no mesmo nível; depois
  * quem jogou menos na Temporada; empate, quem jogou há mais tempo (ou nunca); depois quem
  * se inscreveu antes.
  */
-export function ordemDoRodizio(a: Disponivel, b: Disponivel, craque: string | null, prioridade?: ReadonlySet<string>): number {
+export function ordemDoRodizio(a: Disponivel, b: Disponivel, craque: string | null, prioridade?: ReadonlySet<string>, limite?: ReadonlySet<string>): number {
   if (craque) {
     if (a.id === craque && b.id !== craque) return -1;
     if (b.id === craque && a.id !== craque) return 1;
+  }
+  if (limite) {
+    const la = limite.has(a.id);
+    const lb = limite.has(b.id);
+    if (la !== lb) return la ? -1 : 1;
   }
   if (prioridade) {
     const pa = prioridade.has(a.id);
@@ -180,9 +186,10 @@ export async function montarEscalacao(
     }),
   ).filter((d) => !o.t2?.suspensos.has(d.id));
 
-  // Prioridade no rodízio, mesmo nível: Limite de Partidas Fora (ADR-0043); na T2, Presença sempre e Resenha só no Clássico (ADR-0039).
+  // Limite de Partidas Fora (ADR-0043): acima da Presença (ADR-0131), logo depois do Craque.
+  const limite = new Set(disponiveis.filter((d) => (d.fora ?? 0) >= LIMITE_FORA).map((d) => d.id));
+  // Prioridade no rodízio, mesmo nível: na T2, Presença sempre e Resenha só no Clássico (ADR-0039).
   const prioridade = new Set([
-    ...disponiveis.filter((d) => (d.fora ?? 0) >= LIMITE_FORA).map((d) => d.id),
     ...(o.classico ? (o.resenha ?? []) : []),
     ...(o.t2?.confirmados ?? []),
     ...(o.t2?.cortados ?? []),
@@ -191,7 +198,7 @@ export async function montarEscalacao(
   for (const d of disponiveis) porPosicao.set(d.posicao, [...(porPosicao.get(d.posicao) ?? []), d]);
   // Fixados (ADR-0111) primeiro, mesmo sem Presença; o resto segue o rodízio.
   const fixados = o.t2?.fixados ?? new Set<string>();
-  const comFixados = (a: Disponivel, b: Disponivel) => Number(fixados.has(b.id)) - Number(fixados.has(a.id)) || ordemDoRodizio(a, b, o.craque ?? null, prioridade);
+  const comFixados = (a: Disponivel, b: Disponivel) => Number(fixados.has(b.id)) - Number(fixados.has(a.id)) || ordemDoRodizio(a, b, o.craque ?? null, prioridade, limite);
   for (const lista of porPosicao.values()) lista.sort(comFixados);
   const resenha = o.resenha ?? new Set<string>();
   const bonusT1 = o.bonusT1 ?? new Set<string>();
@@ -255,7 +262,7 @@ export async function montarEscalacao(
   const cortados = formacao ? [...noPadrao].filter((id) => !emCampo.has(id)) : [];
   // Banco (T2, ADR-0061): todos que sobraram da Escalação, na ordem da fila do rodízio.
   const reservas = formacao
-    ? (['GOL', 'ZAG', 'MEI', 'ATA'] as const).flatMap((p) => porPosicao.get(p) ?? []).sort((a, b) => ordemDoRodizio(a, b, o.craque ?? null, prioridade))
+    ? (['GOL', 'ZAG', 'MEI', 'ATA'] as const).flatMap((p) => porPosicao.get(p) ?? []).sort((a, b) => ordemDoRodizio(a, b, o.craque ?? null, prioridade, limite))
     : [];
   const doBanco = reservas.map((r) => ({
     jogadorId: r.id,
@@ -377,8 +384,8 @@ export async function fimDaInscricaoNoMataMata(b: Banco, temporadaId: number, ti
 export async function escalarPartida(banco: Banco, partidaId: number, o: { craque?: string | null; vinculos?: ReadonlySet<string> } = {}): Promise<PartidaEscalada> {
   return banco.transacao(async (b) => {
     const p = (
-      await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; status: string; temporada_id: number; numero: number; rodada: number; fase: 'LIGA' | 'MATA_MATA' }>(
-        `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.status, r.temporada_id, t.numero, r.numero AS rodada, r.fase
+      await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; status: string; temporada_id: number; numero: number; rodada: number; fase: 'LIGA' | 'MATA_MATA'; amistoso: boolean }>(
+        `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.status, r.temporada_id, t.numero, r.numero AS rodada, r.fase, p.amistoso
          FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1 FOR UPDATE OF p`,
         [partidaId],
       )
@@ -415,7 +422,8 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
     const regrasM = await regras(p.mandante_id, formacoes?.mandante);
     const regrasV = await regras(p.visitante_id, formacoes?.visitante);
     // Resenha (ADRs 0034 e 0039): a evolução vale nas duas Temporadas; a prioridade no rodízio, só no Clássico da T2.
-    const classico = temRegrasT2(p.numero) && ehClassico(p.mandante_id, p.visitante_id);
+    // Amistoso (ADR-0129): o Clássico fica só na tela, sem a prioridade da Resenha.
+    const classico = temRegrasT2(p.numero) && !p.amistoso && ehClassico(p.mandante_id, p.visitante_id);
     const apito = new Date(p.apito_inicial);
     const resenhaM = await comResenha(b, p.mandante_id, apito, corte);
     const resenhaV = await comResenha(b, p.visitante_id, apito, corte);

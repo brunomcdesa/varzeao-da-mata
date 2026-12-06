@@ -27,19 +27,20 @@ const linhas = (times: readonly TimeId[]) =>
 const placares = (times: readonly TimeId[], serie: Serie) =>
   (soA ? [11, 12, 13, 14, 15, 16, 17, 18] : times.length > 8 ? [15, 15, 16, 16, 17, 17, 18, 18] : [12, 14, 16, 18]).map((hora, k) => ({ mandante: times[k * 2]!, visitante: times[k * 2 + 1]!, golsMandante: (k + 2) % 4, golsVisitante: k % 3, penaltis: null, hora, serie }));
 const nomes = ['rafa.gol', 'bia_mata', 'duda10', 'leo.varzea', 'malu_fc', 'gui_oficial', 'nanda.jr', 'pedrinho', 'lari_gol', 'thiago.10'];
-const posicoes: Posicao[] = ['ATA', 'MEI', 'GOL', 'ZAG', 'ATA'];
+// O primeiro é um atacante que jogou na vaga de meia (ADR-0134): aparece pela vaga.
+const posicoes: Posicao[] = ['MEI', 'MEI', 'GOL', 'ZAG', 'ATA'];
 const candidatos = (times: readonly TimeId[], serie: Serie, base: number) =>
   posicoes.map((posicao, k) => {
     const numero = base + k + 1;
-    return { numero, rotulo: rotuloDoCandidato(numero, comSeries), serie, username: nomes[numero - 1]!, time: times[k]!, posicao, nota: 9.1 - k * 0.4, gols: posicao === 'ATA' ? 2 : 0 };
+    return { numero, rotulo: rotuloDoCandidato(numero, comSeries), serie, username: nomes[numero - 1]!, time: times[k]!, posicao, ...(k === 0 ? { posicaoDeOrigem: 'ATA' as const } : {}), nota: k === 0 ? 10 : 9.1 - k * 0.4, gols: k === 0 ? 3 : posicao === 'ATA' ? 2 : 0 };
   });
 
 // Destaques por Posição (ADR-0041): um por Posição em cada Série.
 const destaques = (times: readonly TimeId[], serie: Serie): NonNullable<DadosDoResumo['destaques']> => [
   { posicao: 'GOL', serie, username: serie === 'A' ? 'muralha_da_onca' : 'goleirao.jac', time: times[1]!, nota: 9.3, numero: { valor: 7, legenda: 'defesas' } },
   { posicao: 'ZAG', serie, username: serie === 'A' ? 'ze.zagueiro' : 'xandao_zag', time: times[2]!, nota: 8.4, numero: { valor: 5, legenda: 'desarmes' } },
-  { posicao: 'MEI', serie, username: serie === 'A' ? 'bia_mata' : 'meio.campo', time: times[0]!, nota: 7.9, numero: { valor: 2, legenda: 'assistências' } },
-  { posicao: 'ATA', serie, username: serie === 'A' ? 'rafa.gol' : 'fa_do_jacare', time: times[4]!, nota: 8.8, numero: { valor: 3, legenda: 'gols' } },
+  { posicao: 'MEI', serie, username: serie === 'A' ? 'rafa.gol' : 'meio.campo', time: times[0]!, nota: 10, numero: { valor: 1, legenda: 'assistência' }, ...(serie === 'A' ? { posicaoDeOrigem: 'ATA' as const } : {}) },
+  { posicao: 'ATA', serie, username: serie === 'A' ? 'thiago.10' : 'fa_do_jacare', time: times[4]!, nota: 8.6, numero: { valor: 3, legenda: 'gols' } },
 ];
 
 const dados: DadosDoResumo = {
@@ -102,7 +103,36 @@ const semis: DadosDoResumo = {
   final: [{ mandante: 'ONC', visitante: 'CAP', hora: 18, ...(comSeries ? { serie: 'A' as Serie } : {}) }, ...(comSeries ? [{ mandante: 'JAC' as TimeId, visitante: 'SUC' as TimeId, hora: 18, serie: 'B' as Serie }] : [])],
 };
 
-const escolhidos = process.argv.includes('--fim') ? fim : process.argv.includes('--semis') ? semis : dados;
+// Com --amistosos (ADR-0129): o Resumo das Semifinais com a cartela dos Amistosos do dia.
+const comAmistosos: DadosDoResumo = {
+  ...semis,
+  amistosos: [
+    { mandante: 'TAM', visitante: 'ARA', golsMandante: 3, golsVisitante: 1, penaltis: null, hora: 11 },
+    { mandante: 'PRE', visitante: 'SAG', golsMandante: 1, golsVisitante: 1, penaltis: null, hora: 12 },
+  ],
+};
+// Com --copa (ADR-0137): o dia de Quartas e Semifinais da Copa, uma cartela de placares por etapa e a Final da Copa.
+const jogoDaCopa = (mandante: TimeId, visitante: TimeId, golsMandante: number, golsVisitante: number, hora: number, etapa: 'QUARTAS' | 'SEMIFINAL') =>
+  ({ mandante, visitante, golsMandante, golsVisitante, penaltis: golsMandante === golsVisitante ? { mandante: 4, visitante: 2 } : null, hora, etapa });
+const copa: DadosDoResumo = {
+  ...dados,
+  temporada: 3,
+  rodada: 102,
+  fase: 'MATA_MATA',
+  tabela: [],
+  destaques: [],
+  placares: [
+    jogoDaCopa('ONC', 'TUC', 2, 1, 11, 'QUARTAS'),
+    jogoDaCopa('CAP', 'TAT', 1, 1, 12, 'QUARTAS'),
+    jogoDaCopa('ARA', 'BOT', 0, 2, 13, 'QUARTAS'),
+    jogoDaCopa('LEA', 'COR', 3, 2, 14, 'QUARTAS'),
+    jogoDaCopa('ONC', 'CAP', 2, 0, 16, 'SEMIFINAL'),
+    jogoDaCopa('BOT', 'LEA', 1, 2, 17, 'SEMIFINAL'),
+  ],
+  final: [{ mandante: 'ONC', visitante: 'LEA', hora: 18 }],
+  proximaEtapa: 'FINAL',
+};
+const escolhidos = process.argv.includes('--copa') ? copa : process.argv.includes('--fim') ? fim : process.argv.includes('--amistosos') ? comAmistosos : process.argv.includes('--semis') ? semis : dados;
 // Um quadro no fim de cada cartela (as do Resumo têm todas o mesmo tipo de segmento).
 const fimDasCartelas = new RoteiroResumo(escolhidos).segmentos.map((s) => Math.round((s.inicio + (s.fim - s.inicio) * 0.85) * 10) / 10);
 await gravarResumo(escolhidos, { saida: resolve(pasta, 'resumo.mp4'), previa: pasta, instantes: [2, ...fimDasCartelas] } /* t-002.0 = capa do Reels (CAPA_DO_RESUMO_MS) */);

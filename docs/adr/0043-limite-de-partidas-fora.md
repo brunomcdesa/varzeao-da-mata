@@ -9,5 +9,5 @@ O rodízio da Escalação põe na frente quem jogou menos na Temporada. Quem se 
 - Vale nas duas Temporadas e no Mata-mata, a partir da próxima Partida escalada. Não é mudança na simulação: não sobe a VERSAO_SIM.
 
 ## Consequências
-- Ninguém fica mais de 2 Partidas seguidas fora, salvo quando há mais Jogadores com prioridade do que vagas na Posição.
+- Ninguém fica mais de 2 Partidas seguidas fora, salvo quando há mais Jogadores com prioridade do que vagas na Posição. (Revisto no ADR-0131: o Limite passou a vir antes da Presença.)
 - O critério "jogou menos" continua valendo para quem não estourou o limite.

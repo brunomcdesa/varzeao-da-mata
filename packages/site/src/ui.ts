@@ -1,6 +1,6 @@
 /** Peças pequenas de interface: HTML seguro, escudos e bonecos em pixel art, rótulos. */
-import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, ALTURA_SPRITE, LARGURA_ESCUDO, LARGURA_SPRITE, escudo, estrelasDoEscudo, filaDeEstrelas, sprite, visualDoJogador, type Pose } from '@liga/renderer';
-import { FALA_DO_TIME, IDENTIDADE, nomeDoClassico, type ForcaDoTime, type Posicao, type TimeId, type SituacaoDosCartoes } from '@liga/shared';
+import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, ALTURA_SPRITE, LARGURA_ESCUDO, LARGURA_SPRITE, escudo, estrelasDoEscudo, filaDeEstrelas, sprite, spriteDoTecnico, visualDoJogador, aparencia, type Pose } from '@liga/renderer';
+import { FALA_DO_TIME, IDENTIDADE, nomeDoClassico, type ForcaDoTime, type ItensEquipados, type Posicao, type TimeId, type SituacaoDosCartoes } from '@liga/shared';
 
 /** Trecho de HTML já escapado. */
 export class Html {
@@ -79,6 +79,18 @@ export function bonecoImg(time: TimeId, posicao: Posicao, username: string | nul
   const v = visualDoJogador(time, posicao, nome);
   const src = paraDataUrl(`boneco-${pose}-${time}-${posicao}-${nome}-${v.pele}-${v.cabelo}-${v.penteado ?? ''}`, () => sprite(pose, v), LARGURA_SPRITE, ALTURA_SPRITE);
   return html`<img class="pixel boneco ${classe}" src="${src}" width="${LARGURA_SPRITE * escala}" height="${ALTURA_SPRITE * escala}" alt="" />`;
+}
+
+/**
+ * O boneco do Técnico (ADR-0122): o mesmo da beira do campo, de agasalho do Time (ou Terno) e com
+ * os Itens da Loja do Técnico, parado.
+ */
+export function bonecoDoTecnicoImg(time: TimeId, username: string, itens: ItensEquipados | null | undefined, escala = 3, classe = ''): Html {
+  const nome = `@${username}`;
+  const a = aparencia(nome);
+  const chaveItens = itens ? Object.entries(itens).sort().map(([k, v]) => `${k}:${v}`).join(',') : '';
+  const src = paraDataUrl(`tecnico-${time}-${nome}-${a.pele}-${a.cabelo}-${chaveItens}`, () => spriteDoTecnico('PARADO', time, nome, itens), LARGURA_SPRITE, ALTURA_SPRITE);
+  return html`<img class="pixel boneco boneco-tecnico ${classe}" src="${src}" width="${LARGURA_SPRITE * escala}" height="${ALTURA_SPRITE * escala}" alt="" />`;
 }
 
 export const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'Goleiro', ZAG: 'Zagueiro', MEI: 'Meia', ATA: 'Atacante' };

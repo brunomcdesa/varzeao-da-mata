@@ -5,6 +5,7 @@
  */
 import type { Habilidades, Posicao, TimeId } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
+import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { soltarFaixa } from './aMao.js';
@@ -14,6 +15,7 @@ import { PRIMO_NA_B, seriesAtivas, timesAtivos, type SeriesDaTemporada } from '.
 import { aplicarEscolha } from './temporada2.js';
 import { FOLGA_DE_ELENCO, FORMACAO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, REALOCAR_QUANDO_CHEIO, habilidadesDe, perfilNaPosicao, sortearHabilidadesIniciais, type FaixaDoOvr } from './regras.js';
 import { normalizar } from './vocabulario.js';
+import { jaFoiPerfilDoTime } from './perfilDoTime.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { marcarFundador, temporadaDeFundacao } from './expansao.js';
 import { abrirPedido, aceiteNecessario, entrarNaFila, tecnicoQuerJogar, voltarAJogar, type AvisoDoPedido } from './tecnico.js';
@@ -42,6 +44,8 @@ export type Resultado =
   /** O Time pedido estava cheio: entrou no mais vazio, na mesma posição. */
   | 'REALOCADO'
   | 'NOME_BLOQUEADO'
+  /** ADR-0145: o @ é ou já foi Perfil do Time; não vira Jogador nem vota. */
+  | 'PERFIL_DO_TIME'
   | 'VOTO_REGISTRADO'
   | 'VOTO_ANTIGO'
   | 'VOTACAO_FECHADA'
@@ -98,6 +102,8 @@ export async function processarComentario(banco: Banco, c: Comentario, ctx: Cont
       // TIME_ESTREANTE também: quando a Temporada do Time novo começa, a pessoa entra nele.
       const releitura = antes?.tipo === 'IGNORADO' || ['SEM_POSICAO', 'SEM_TIME', 'TIME_CHEIO', 'TIME_ESTREANTE', 'SEM_CANDIDATO'].includes(antes?.resultado ?? '');
       if (!releitura || `@${c.username}`.toUpperCase() === CONTA_DA_LIGA) return 'REPETIDO';
+      // Conta antiga de uma Troca de Conta (ADR-0125): comentário de antes da troca não é relido.
+      if (await comentarioDeAntesDaTroca(b, c.igUserId, c.comentadoEm)) return 'REPETIDO';
       // Voto que o leitor antigo não entendeu ("Craque da Temporada 1", "vou de 3"): volta a ser
       // lido, mas só no post da votação aberta, para não puxar voto de outra Rodada (ADR-0076).
       const votoRelido = interpretar(c.texto).tipo === 'VOTO' && !!ctx.postDaVotacao && c.igMediaId === ctx.postDaVotacao;
@@ -142,7 +148,9 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
     if (junto) comando = junto;
   }
   let resultado: Resultado;
-  if (comando.tipo === 'IGNORADO' || (comando.tipo === 'VOTO' && comando.solto && (!ctx.postDaVotacao || c.igMediaId !== ctx.postDaVotacao))) resultado = 'IGNORADO';
+  // ADR-0145: o Perfil do Time comenta para chamar gente; nunca é Inscrição nem voto.
+  if (!daLiga && comando.tipo !== 'IGNORADO' && (await jaFoiPerfilDoTime(b, c.username))) resultado = 'PERFIL_DO_TIME';
+  else if (comando.tipo === 'IGNORADO' || (comando.tipo === 'VOTO' && comando.solto && (!ctx.postDaVotacao || c.igMediaId !== ctx.postDaVotacao))) resultado = 'IGNORADO';
   else if (jogador?.banido) resultado = 'BANIDO';
   else if (comando.tipo === 'INVALIDO') {
     resultado = comando.motivo;
@@ -168,7 +176,7 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
     }
   } else resultado = await votar(b, c, comando, ctx);
 
-  const tipo = resultado === 'IGNORADO' || comando.tipo === 'IGNORADO' ? 'IGNORADO' : comando.tipo === 'INVALIDO' ? 'INVALIDO' : comando.tipo;
+  const tipo = resultado === 'IGNORADO' || resultado === 'PERFIL_DO_TIME' || comando.tipo === 'IGNORADO' ? 'IGNORADO' : comando.tipo === 'INVALIDO' ? 'INVALIDO' : comando.tipo;
   await b.query(`UPDATE comando SET tipo = $2, resultado = $3 WHERE ig_comment_id = $1`, [c.igCommentId, tipo, resultado]);
   return resultado;
 }
@@ -326,6 +334,7 @@ async function naPosicaoPorTime(b: Banco, times: readonly TimeId[], posicao: Pos
 
 async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posicao | undefined, ctx: Contexto): Promise<Resultado> {
   if (await usernameBloqueado(b, c.username)) return 'NOME_BLOQUEADO';
+  if (await jaFoiPerfilDoTime(b, c.username)) return 'PERFIL_DO_TIME';
   // Técnico (ADR-0111): quem nunca jogou entra e perde o cargo; quem pendurou volta numa Janela seguinte.
   const tecnico = await tecnicoQuerJogar(b, c.igUserId, c.comentadoEm);
   if (tecnico && !tecnico.podeVoltar) {
@@ -669,12 +678,30 @@ export async function moverJogador(
   posicaoPedida?: Posicao,
   id?: string,
 ): Promise<{ de: TimeId; para: TimeId; posicao: Posicao; ovr: number; perdeuCamisa: boolean }> {
-  const achados = (
-    await b.query<{ id: string; time_id: TimeId; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; numero: number | null }>(
-      `SELECT id::text AS id, time_id, posicao, ovr, habilidades, numero FROM jogador WHERE lower(username) = lower($1) AND NOT banido AND ($2::text IS NULL OR id::text = $2)`,
-      [username.replace(/^@/, '').trim(), id ?? null],
-    )
-  ).rows;
+  const buscar = async () =>
+    (
+      await b.query<{ id: string; time_id: TimeId; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; numero: number | null }>(
+        `SELECT id::text AS id, time_id, posicao, ovr, habilidades, numero FROM jogador WHERE lower(username) = lower($1) AND NOT banido AND ($2::text IS NULL OR id::text = $2)`,
+        [username.replace(/^@/, '').trim(), id ?? null],
+      )
+    ).rows;
+  let achados = await buscar();
+  if (achados.length === 0) {
+    // Sem Time (ADR-0140): quem pendurou e deixou o cargo volta a ser Jogador pelo mover-jogador.
+    const semTime = (
+      await b.query<{ id: string }>(
+        `SELECT j.id::text AS id FROM jogador_todos j WHERE lower(j.username) = lower($1) AND ($2::text IS NULL OR j.id::text = $2) AND j.papel = 'TECNICO'
+           AND NOT j.nunca_jogou AND NOT j.banido AND NOT EXISTS (SELECT 1 FROM tecnico t WHERE t.jogador_id = j.id AND t.status = 'ATIVO')`,
+        [username.replace(/^@/, '').trim(), id ?? null],
+      )
+    ).rows;
+    if (semTime.length === 1) {
+      if (!(await timesAtivos(b)).includes(destino)) throw new Error(`O time ${destino} não joga esta Temporada.`);
+      await voltarAJogar(b, semTime[0]!.id, new Date());
+      await b.query(`UPDATE jogador SET numero = NULL WHERE id = $1`, [semTime[0]!.id]);
+      achados = await buscar();
+    }
+  }
   if (achados.length > 1) throw new Error(`Há ${achados.length} Jogadores @${username} (ids ${achados.map((x) => x.id).join(', ')}): informe o ID.`);
   const j = achados[0];
   if (!j) throw new Error(`Nenhum Jogador @${username}.`);

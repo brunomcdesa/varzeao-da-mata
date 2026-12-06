@@ -205,4 +205,29 @@ describe('relógio dos jobs', () => {
     expect(chamadas.map((c) => c.url)).toEqual(['escalar', 'partida'].map((j) => `https://api.github.com/repos/dono/repo/actions/workflows/${j}.yml/dispatches`));
     expect(JSON.parse(chamadas[0]!.corpo)).toEqual({ ref: 'master', inputs: { origem: 'borda' } });
   });
+
+  it('o Corte não se perde se a borda pular o :25: tenta até o :29, uma vez por hora (ADR-0135)', async () => {
+    const { env } = montar();
+    const comToken = { ...env, GH_DISPARO_TOKEN: 'x', GH_REPOSITORIO: 'dono/repo' } as Env;
+    let falhar = true;
+    const urls: string[] = [];
+    const f = (async (url: string) => {
+      urls.push(url);
+      return new Response(null, { status: falhar ? 500 : 204 });
+    }) as typeof fetch;
+    expect(jobsDoMinuto(new Date('2026-12-01T13:28:00Z'))).toEqual(['escalar', 'partida']); // 10h28
+    expect(jobsDoMinuto(new Date('2026-12-01T13:30:00Z'))).toEqual([]); // 10h30
+    // 10h25: o GitHub recusa; nada fica marcado.
+    expect(await dispararJobs(comToken, new Date('2026-12-01T13:25:00Z'), f)).toEqual([]);
+    // 10h26 (ou o :25 pulado): sai.
+    falhar = false;
+    expect(await dispararJobs(comToken, new Date('2026-12-01T13:26:00Z'), f)).toEqual(['escalar', 'partida']);
+    // 10h27 a 10h29: já saiu nesta hora, não repete.
+    const antes = urls.length;
+    expect(await dispararJobs(comToken, new Date('2026-12-01T13:27:00Z'), f)).toEqual(['coletar']);
+    expect(await dispararJobs(comToken, new Date('2026-12-01T13:29:00Z'), f)).toEqual([]);
+    expect(urls.length).toBe(antes + 1);
+    // 11h25: hora nova, sai de novo.
+    expect(await dispararJobs(comToken, new Date('2026-12-01T14:25:00Z'), f)).toEqual(['escalar', 'partida']);
+  });
 });

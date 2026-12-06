@@ -48,7 +48,7 @@ export function chaveamento(l: LigaPublica, o: { titulo?: boolean; serie?: Serie
   const serie = o.serie ?? 'A';
   const comSeries = temSeries(l);
   // A Copa (ADR-0088) tem chave própria (chaveDaCopa).
-  const mm = l.calendario.filter((p) => p.fase === 'MATA_MATA' && !p.copa && serieDaPartida(p) === serie);
+  const mm = l.calendario.filter((p) => p.fase === 'MATA_MATA' && !p.copa && !p.amistoso && serieDaPartida(p) === serie);
   const semis = mm.filter((p) => etapaDa(p.fase, p.rodada) === 'SEMIFINAL').sort((a, b) => a.apito.localeCompare(b.apito));
   const final = mm.find((p) => etapaDa(p.fase, p.rodada) === 'FINAL');
   const tabela = tabelaDaSerie(l, serie);

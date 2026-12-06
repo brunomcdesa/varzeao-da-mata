@@ -24,6 +24,7 @@
     "testar-grito": "tsx scripts/testar-grito.ts",
     "perfil-do-time": "tsx scripts/perfil-do-time.ts",
     "mudanca-de-endereco": "tsx scripts/mudanca-de-endereco.ts",
+    "amistosos": "tsx scripts/amistosos.ts",
     "destaques-do-perfil": "tsx scripts/destaques-do-perfil.ts"
   },
   "dependencies": {

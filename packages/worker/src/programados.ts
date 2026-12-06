@@ -52,6 +52,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t3-capitao': { temporada: 3, estreia: '2026-11-30' },
   'novidades-t3-loja2': { temporada: 3, estreia: '2026-11-30' },
   'novidades-t3-tecnico': { temporada: 3, estreia: '2026-11-30' },
+  'amistosos': { temporada: 3, estreia: '2026-11-30' },
 };
 
 /** Legenda de cada Programado. */
@@ -67,6 +68,7 @@ async function legendaDe(banco: Banco, p: ReelsProgramado, temporada: number, es
   if (p.id === 'rebalanceamento-t2') return legendaDoRebalanceamentoT2(await dadosDoRebalanceamentoT2(banco, estreia));
   if (p.id === 'perfil-do-time') return legendaDoPerfilDoTime(await dadosDoPerfilDoTime(banco));
   if (p.id === 'mudanca-de-endereco') return legendaDaMudancaDeEndereco();
+  if (p.id === 'amistosos') return legendaDosAmistosos();
   return legendaDaAbertura(temporada, estreia);
 }
 
@@ -167,7 +169,7 @@ export function legendaDaAberturaT3(serieA: readonly TimeId[], serieB: readonly 
     'Todos contra todos em 7 rodadas. Os 4 primeiros vão pra semifinal. No fim, os 2 últimos da A caem e os 2 finalistas da B sobem.',
     '',
     '🏆 Mas antes tem Copa! Os 16 times juntos, em mata-mata, em 3 dias. As oitavas são clássicos. Jogo único, pênaltis no empate.',
-    `🥉 O campeão ganha a estrela de bronze no escudo e ${MOEDAS.TITULO_COPA} Moedas pra cada jogador que entrou em campo.`,
+    `💚 O campeão ganha a estrela verde no escudo e ${MOEDAS.TITULO_COPA} Moedas pra cada jogador que entrou em campo.`,
     '',
     'Pra jogar, comente:',
     '👉 ENTRO + TIME + POSIÇÃO',
@@ -534,6 +536,23 @@ export function legendaDoPerfilDoTime(d: DadosDoPerfilDoTime): string {
 }
 
 /** Legenda do Reels da Mudança de Endereço (ADR-0104). */
+/** Legenda do Reels dos Amistosos (ADR-0129). */
+export function legendaDosAmistosos(): string {
+  return [
+    '🤝 Novidade: Amistosos no Varzeão da Mata!',
+    '',
+    'Nos dias da Copa e do Mata-mata, todo time sem jogo oficial no dia faz um Amistoso. Caiu na Copa? Ficou fora do Mata-mata? Seu time segue em campo.',
+    '',
+    `✅ Habilidades sobem (metade do jogo oficial), gol vale ${MOEDAS.GOL_NO_AMISTOSO} Moedas e assistência ${MOEDAS.ASSISTENCIA_NO_AMISTOSO}, e o Palpite vale`,
+    '❌ Não conta na Tabela, na Artilharia nem no Craque, e o cartão fica no Amistoso',
+    '📺 Ao Vivo e Replay no site e no App, Reels de cada Amistoso e a aba Amistosos em Jogos',
+    '',
+    'Os primeiros já são amanhã. Link na bio.',
+    '',
+    '#varzeaodamata #amistoso #futebol #varzea',
+  ].join('\n');
+}
+
 export function legendaDaMudancaDeEndereco(): string {
   return [
     '📍 O Varzeão da Mata tem endereço novo: varzeaodamata.com.br',

@@ -21,6 +21,11 @@ export interface TimePublico {
   instagram?: string;
   /** Técnico do Time (ADR-0111): o @ e o Apelido, quando tem. */
   tecnico?: { id: string; username: string; apelido: string | null };
+  /**
+   * Quem decide no Time sem Técnico (ADR-0152): o Capitão com Vínculo, ou NINGUEM (ninguém responde
+   * pelo Time, ADR-0149 e ADR-0151). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
+   */
+  decide?: { tipo: 'CAPITAO'; id: string; username: string; apelido: string | null } | { tipo: 'NINGUEM' };
   /** Fila de espera por Posição (ADR-0111): quantos esperam vaga. */
   fila?: Partial<Record<'GOL' | 'ZAG' | 'MEI' | 'ATA', number>>;
 }
@@ -40,6 +45,13 @@ export interface LinhaTabelaPublica {
 /** AGENDADA: antes do Apito. AO_VIVO: até ~5 min depois. ENCERRADA: daí em diante. */
 export type SituacaoPartida = 'AGENDADA' | 'AO_VIVO' | 'ENCERRADA';
 
+/** Chance de vitória (ADR-0142): porcentagens inteiras que somam 100, a partir da Escalação. */
+export interface ChanceDaPartida {
+  mandante: number;
+  empate: number;
+  visitante: number;
+}
+
 export interface PartidaNoCalendario {
   id: number;
   rodada: number;
@@ -53,6 +65,8 @@ export interface PartidaNoCalendario {
   placar?: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } };
   /** Já existe Escalação (a partir do Corte). */
   escalada: boolean;
+  /** Chance de vitória (ADR-0142), a partir da Escalação. */
+  chance?: ChanceDaPartida;
   /** Legado (regra antiga da Vantagem do Empate); hoje o Mata-mata vai para os pênaltis. */
   vantagemDoEmpate?: boolean;
   /** Mata-mata encerrado: quem avançou (ou foi campeão). */
@@ -61,6 +75,8 @@ export interface PartidaNoCalendario {
   serie?: Serie;
   /** Copa (ADR-0088): a etapa da Partida; sem o campo, não é da Copa. */
   copa?: import('./copa.js').EtapaDaCopa;
+  /** Amistoso (ADR-0129): fora da competição; bloco próprio na Rodada e opção em Jogos. */
+  amistoso?: true;
 }
 
 export interface RodadaPublica {
@@ -217,6 +233,8 @@ export interface JogadorPublico {
   apelido?: string | null;
   /** Quando o apelido foi trocado pela última vez (uma troca por Rodada, ADR-0014). */
   apelidoTrocadoEm?: string | null;
+  /** Sem Time (ADR-0140): fora do Elenco (pendurou e deixou o cargo de Técnico); `time` é o de antes. */
+  semTime?: true;
   time: TimeId;
   posicao: Posicao;
   /** OVR visível: não muda antes do Apito da Partida que o alterou. */
@@ -279,6 +297,8 @@ export interface JogadorPublico {
   reiDoClassico: number;
   temporadas: number;
   nestaTemporada: Estatisticas;
+  /** Amistosos (ADR-0129): linha separada na Carreira, fora dos números oficiais. Ausente sem Amistoso. */
+  amistosos?: Estatisticas;
   trofeus: Trofeu[];
   /** OVR depois de cada Partida já revelada, em ordem (todas as Temporadas). */
   historico: {
@@ -290,12 +310,24 @@ export interface JogadorPublico {
     /** Temporada 2 (ADR-0021): cartões. Ausentes nas Partidas da T1. */
     amarelos?: number;
     expulso?: boolean;
+    /** Amistoso (ADR-0129): o OVR conta, os números não. */
+    amistoso?: true;
   }[];
   /** Temporada 2 (ADR-0020): é o Capitão atual do Time. Ausente na T1 e para os outros. */
   capitao?: true;
   /** Temporada 2 (ADR-0023): Especialização e Treino escolhidos. Ausentes na T1. */
   especializacao?: Especializacao | null;
   treino?: HabilidadeId | null;
+}
+
+/**
+ * Técnico no site (ADR-0122): fora do Elenco, mas com boneco, posição TEC no Elenco do Time e
+ * linha na listagem de Jogadores. Vem em tecnicos.json, separado do jogadores.json (que é só de
+ * quem joga), com a Carreira de quando jogava. `time` é o Time que ele treina.
+ */
+export interface TecnicoPublico extends JogadorPublico {
+  /** Quando virou Técnico do Time (a aprovação do dono). */
+  tecnicoDesde: string;
 }
 
 export interface EscalacaoPublica {
@@ -322,6 +354,8 @@ export interface PartidaPublica {
   classico: boolean;
   situacao: SituacaoPartida;
   escalacoes: { mandante: EscalacaoPublica; visitante: EscalacaoPublica } | null;
+  /** Chance de vitória (ADR-0142), a partir da Escalação. */
+  chance?: ChanceDaPartida;
   /** ResultadoPartida completo (lances, desempenhos), só depois do Apito Inicial. */
   resultado: unknown | null;
   video: string | null;
@@ -344,6 +378,8 @@ export interface PartidaPublica {
   briga?: import('./briga.js').BrigaPeloMataMata;
   /** Só no arquivo privado (job partida): quando cada gol aparece no Ao Vivo, para os Avisos do App (ADR-0042). */
   momentos?: MomentosDoAoVivo;
+  /** Amistoso (ADR-0129): fora da competição; o Mata-mata e a Briga não se aplicam. */
+  amistoso?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;
   /** T3 (ADR-0089): a Partida aceita Palpite (até o Corte, pelo Vínculo). */

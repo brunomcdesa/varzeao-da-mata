@@ -3,7 +3,7 @@ import { ITENS, ITEM_POR_CODIGO, PRECO_DO_ITEM, coresDosItens, estilosDosItens, 
 
 describe('Itens da Loja (ADR-0101)', () => {
   it('cada Encaixe de cor tem 7 cores básicas e uma dourada rara, na primeira fase', () => {
-    expect(ITENS.filter((i) => i.fase === 1)).toHaveLength(32);
+    expect(ITENS.filter((i) => i.fase === 1 && i.mes === undefined)).toHaveLength(32);
     expect(ITENS.filter((i) => i.raridade === 'RARO' && i.fase === 1).map((i) => i.codigo)).toEqual(['CHUTEIRA_DOURADA', 'MUNHEQUEIRA_DOURADA', 'FAIXA_DOURADA', 'LUVA_DOURADA']);
     expect(PRECO_DO_ITEM).toEqual({ BASICO: 20, RARO: 100 });
     expect(ITEM_POR_CODIGO.get('FAIXA_VERDE')?.nome).toBe('Faixa na cabeça verde-limão');

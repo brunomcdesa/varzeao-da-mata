@@ -1,7 +1,7 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
-import { FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
-import { avisoDaPreTemporada, diaLongo, jogadores, liga, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
-import { bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
+import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
+import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
 import { blocoDoPlano, planoDaCapitania, valorDoFormulario, type Capitania } from '../planoDoTime.js';
 import { chaveDaCopa, chaveamento } from './chave.js';
@@ -65,12 +65,26 @@ export const paginaJogos: Pagina = async (main, params) => {
   const rodadas = [...new Set(l.calendario.filter((p) => p.fase === 'LIGA' && !p.copa).map((p) => p.rodada))];
   const daVez = rodadaAtual(l);
   const aba = abaDosJogos(l, params[0]);
+  const amistosos = l.calendario.filter((p) => p.amistoso);
   const competicao = aba
     ? html`<nav class="sub-abas" aria-label="Competição">
         <a href="#/jogos/liga" ${aba === 'LIGA' ? html`aria-current="page"` : ''}>Liga</a>
-        <a href="#/jogos/copa" ${aba === 'COPA' ? html`aria-current="page"` : ''}>Copa</a>
+        ${l.calendario.some((p) => p.copa) ? html`<a href="#/jogos/copa" ${aba === 'COPA' ? html`aria-current="page"` : ''}>Copa</a>` : ''}
+        ${amistosos.length ? html`<a href="#/jogos/amistosos" ${aba === 'AMISTOSOS' ? html`aria-current="page"` : ''}>Amistosos</a>` : ''}
       </nav>`
     : '';
+  if (aba === 'AMISTOSOS') {
+    // Amistosos (ADR-0129): por dia, do mais recente para o mais antigo.
+    const dias = [...new Set(amistosos.map((p) => p.apito.slice(0, 10)))].sort().reverse();
+    main.innerHTML = html`<h1 class="titulo-pagina">Jogos da Temporada ${l.temporada?.numero ?? ''}</h1>
+      ${competicao}
+      <p class="legenda">Nos dias da Copa e do Mata-mata, quem está sem jogo oficial faz Amistoso: vale para a Habilidade e dá Moedas, mas não conta na Tabela.</p>
+      ${dias.map((d) => {
+        const doDia = amistosos.filter((p) => p.apito.slice(0, 10) === d);
+        return html`<section class="rodada-bloco"><h2 class="secao">Amistosos <small>${diaLongo(doDia[0]!.apito)}</small></h2><ul class="lista-partidas">${doDia.map((p) => linhaDePartida(p))}</ul></section>`;
+      })}`.s;
+    return;
+  }
   if (aba === 'COPA') {
     main.innerHTML = html`<h1 class="titulo-pagina">Jogos da Temporada ${l.temporada?.numero ?? ''}</h1>
       ${preTemporada(l) ? html`<p class="placa aviso-temporada">${avisoDaPreTemporada(l)}</p>` : ''}
@@ -105,7 +119,7 @@ export const paginaJogos: Pagina = async (main, params) => {
             }),
           ],
           // Depois da Fase de Liga, o Mata-mata é o que importa; antes, a Rodada da vez.
-          rodadas.includes(daVez ?? -1) ? `r${daVez}` : l.calendario.some((p) => p.fase === 'MATA_MATA' && !p.copa) ? 'chave' : `r${rodadas[0]}`,
+          rodadas.includes(daVez ?? -1) ? `r${daVez}` : l.calendario.some((p) => p.fase === 'MATA_MATA' && !p.copa && !p.amistoso) ? 'chave' : `r${rodadas[0]}`,
         )}</div>`
       : html`<p class="placa vazio">A Temporada ainda não tem jogos marcados.</p>`}`.s;
   // No computador, a página desce até a Rodada da vez (no celular, ela é a subaba aberta).
@@ -180,6 +194,27 @@ function linhaDoElenco(j: JogadorPublico, inscritosAte: string | null = null, pr
   </a></li>`;
 }
 
+/**
+ * O Técnico no Elenco (ADR-0122): posição TEC, boneco de agasalho e link para a página dele. Não
+ * entra na contagem do Elenco nem na escalação provável.
+ */
+/** Time sem Técnico: quem decide os Pedidos, Convites e Trocas casadas (ADR-0152). */
+export function quemDecideNoTime(d: TimePublico['decide']): ReturnType<typeof html> | '' {
+  if (!d) return '';
+  if (d.tipo === 'CAPITAO')
+    return html`<p class="tecnico-do-time"><span class="cargo">Sem Técnico</span> Quem decide é o Capitão, ${d.apelido ?? `@${d.username}`}</p>`;
+  return html`<p class="tecnico-do-time sem-decisor"><span class="cargo">Sem Técnico</span> Nem Capitão com Vínculo: ninguém responde pelo Time</p>`;
+}
+
+function linhaDoTecnico(t: TimeId, tecnico: { id: string; username: string; apelido: string | null }, itens: ItensEquipados | null | undefined): ReturnType<typeof html> {
+  return html`<li><a href="#/jogador/${tecnico.id}" class="elenco-linha linha-tecnico">
+    ${bonecoDoTecnicoImg(t, tecnico.username, itens, 2)}
+    <span class="quem">${tecnico.apelido || `@${tecnico.username}`}</span>
+    <span class="dado">Técnico</span>
+    <span class="ovr pos-tec" title="Técnico">TEC</span>
+  </a></li>`;
+}
+
 /** Ícone do Instagram em traço, na cor do texto. */
 function iconeInstagram(): ReturnType<typeof html> {
   return html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`;
@@ -191,7 +226,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
     main.innerHTML = html`<p class="placa vazio">Esse Time não existe. <a href="#/times">Ver os Times</a>.</p>`.s;
     return;
   }
-  const [l, js] = await Promise.all([liga(), jogadores()]);
+  const [l, js, tecs] = await Promise.all([liga(), jogadores(), tecnicos()]);
   const id = IDENTIDADE[t];
   // Perfil do Time (ADR-0100): o Instagram que os Jogadores criaram e a Liga reconheceu.
   const perfil = l.times.find((x) => x.id === t)?.instagram ?? null;
@@ -208,11 +243,11 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
   const inscritosAte = inscritosAteNoProximoJogo(l.calendario, t);
   const novatos = elenco.filter((j) => foraDoMataMata(j, inscritosAte));
   // Com o Plano do Capitão (ADR-0086), a escalação provável sai na Formação escolhida.
-  const provavel = (formacao: Formacao | null) =>
+  const provavel = (formacao: Formacao | null, fixados: readonly string[] = []) =>
     html`<h2 class="secao">Escalação provável <small>${inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${formacao}` : ''}</small></h2>
       ${campinho(
         // Sem Formação escolhida, a T2 em diante escala no 2-2-2 com fora de posição, como a Escalação (ADR-0044).
-        escalacaoProvavel(elenco, inscritosAte, formacao ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null)).map((x) => ({
+        escalacaoProvavel(elenco, inscritosAte, formacao ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null), fixados).map((x) => ({
           posicao: x.posicao,
           time: t,
           username: x.jogador?.username ?? null,
@@ -227,7 +262,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
       <div>
         <h1>${id.nome}</h1>
         <p class="bordao">“${FALA_DO_TIME[t].bordao}”</p>
-        ${tecnicoDoTime ? html`<p class="tecnico-do-time"><span class="cargo">Técnico</span> ${tecnicoDoTime.apelido ?? `@${tecnicoDoTime.username}`}</p>` : ''}
+        ${tecnicoDoTime ? html`<p class="tecnico-do-time"><span class="cargo">Técnico</span> ${tecnicoDoTime.apelido ?? `@${tecnicoDoTime.username}`}</p>` : quemDecideNoTime(l.times.find((x) => x.id === t)?.decide)}
         ${perfil ? html`<p class="perfil-do-time"><a href="https://www.instagram.com/${perfil}/" target="_blank" rel="noopener">${iconeInstagram()}<span>@${perfil.split(/(?<=[._])/).map((parte, i) => (i ? html`<wbr>${parte}` : parte))}</span></a><small>Perfil oficial do Time</small></p>` : ''}
         ${titulosDo(l, t).length
           ? html`<p class="titulos-time">${titulosDo(l, t).map(() => taca(20, 'trofeu'))}<span>${titulosDo(l, t).length === 1 ? 'Campeão' : `${titulosDo(l, t).length} vezes campeão`}: ${titulosDo(l, t).map((n) => `Temporada ${n}`).join(', ')}</span></p>`
@@ -256,7 +291,10 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
           id: 'elenco',
           rotulo: `Elenco (${elenco.length})`,
           conteudo: html`<section aria-labelledby="titulo-elenco">
-        <h2 id="titulo-elenco" class="secao">Elenco <small>${elenco.length} inscritos · ordenado por OVR</small></h2>
+        <h2 id="titulo-elenco" class="secao">Elenco <small>${elenco.length} inscritos${tecnicoDoTime ? ' + Técnico' : ''} · ordenado por OVR</small></h2>
+        ${tecnicoDoTime
+          ? html`<div class="grupo-posicao"><h3>Técnico</h3><ul class="elenco">${linhaDoTecnico(t, tecnicoDoTime, tecs.find((x) => x.id === tecnicoDoTime.id)?.itens)}</ul></div>`
+          : ''}
         ${elenco.length
           ? POSICOES_EM_ORDEM.map((pos) => {
               const da = elenco.filter((j) => j.posicao === pos);
@@ -288,9 +326,10 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
       l,
       elenco,
       todos: js,
-      aoMudarFormacao: (f) => {
+      // O Plano do Time (só para quem é dele): Formação e titulares fixados mudam a escalação provável.
+      aoMudarPlano: (f, fixados) => {
         const prov = main.querySelector<HTMLElement>('[data-provavel]');
-        if (prov && f) prov.innerHTML = provavel(f as Formacao).s;
+        if (prov && (f || fixados.length)) prov.innerHTML = provavel(f as Formacao | null, fixados).s;
       },
     });
     return;

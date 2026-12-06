@@ -5,7 +5,7 @@
  * Linguagem visual: várzea em pixel art. Placar de tábua com plaquinhas penduradas,
  * campo com terrão e cal, mata em volta e faixa de torcida no gol.
  */
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type SituacaoNaBriga, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type SituacaoNaBriga, type TimeId } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
@@ -541,7 +541,8 @@ export function plaquinhasDaBriga(
   const quedaAntes = situacoesNoRebaixamento(b, times, null);
   const quedaAgora = situacoesNoRebaixamento(b, times, placar);
   const hora = b.depois.length === 1 ? `das ${b.depois[0]!.hora}h` : null;
-  const depende = hora ? `Depende ${hora}` : 'Depende dos outros';
+  // Reta final (ADR-0141): antes da última Rodada, no apito final quem não decidiu segue na briga.
+  const depende = !ehUltimaRodada(b) ? 'Segue na briga' : hora ? `Depende ${hora}` : 'Depende dos outros';
   const queda = (lado: Lado) => {
     const t = times[lado];
     const qa = quedaAntes!.get(t)!;
@@ -576,8 +577,9 @@ export function faixaDaBriga(b: BrigaPeloMataMata, times: Record<Lado, TimeId>):
   const garantidos = [...antes].filter(([, s]) => s === 'GARANTIDO').map(([t]) => FALA_DO_TIME[t].curto);
   const serie = b.grupo ? ` · ${NOME_DO_GRUPO[b.grupo]}` : b.serie ? ` da Série ${b.serie}` : '';
   // Jogo que só vale a permanência (ADR-0115): a viga lembra quantos caem.
-  if (valeAPermanencia(b, times)) return `Última Rodada${serie} · Caem os ${POR_EXTENSO[b.caem!] ?? b.caem} últimos`;
-  return garantidos.length ? `Última Rodada${serie} · Garantidos: ${garantidos.join(', ')}` : `Última Rodada${serie} · ${b.vagas ?? 4} primeiros vão pro Mata-mata`;
+  const rodada = nomeDaRodadaDaBriga(b);
+  if (valeAPermanencia(b, times)) return `${rodada}${serie} · Caem os ${POR_EXTENSO[b.caem!] ?? b.caem} últimos`;
+  return garantidos.length ? `${rodada}${serie} · Garantidos: ${garantidos.join(', ')}` : `${rodada}${serie} · ${b.vagas ?? 4} primeiros vão pro Mata-mata`;
 }
 
 const COR_DA_BRIGA: Record<TipoDaPlaquinhaDaBriga, { fundo: string; sombra: string; tinta: string }> = {

@@ -9,7 +9,8 @@ import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO } from './coletar.js';
 import { fixadosNoJogoAnterior, planosDaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
-import { capitaoDaPartida, proximaPartidaDoTime } from './temporada2.js';
+import { seriesAtivas } from './series.js';
+import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
 
 export interface PessoaNoPainel {
   id: string;
@@ -43,9 +44,20 @@ export interface PainelDoTime {
   vagas: Record<Posicao, { ocupadas: number; limite: number; fila: number }>;
   /** Só para quem decide. */
   pedidos?: { id: number; jogador: PessoaNoPainel & { de: TimeId }; prazo: string; peloPrazo: boolean }[];
-  convites?: { id: number; jogador: PessoaNoPainel; expira: string }[];
+  /** A trava (ADR-0124): Convites de outros Times para quem é deste e não tem Vínculo. */
+  saidas?: { id: number; jogador: PessoaNoPainel; para: TimeId; expira: string }[];
+  /** `semAceite` (ADR-0124): o Jogador não tem Vínculo, e o Convite vale como aceito no prazo. */
+  convites?: { id: number; jogador: PessoaNoPainel; expira: string; semAceite?: true }[];
   trocas?: { id: number; a: PessoaNoPainel; b: PessoaNoPainel; aceiteA: boolean; aceiteB: boolean; timeA: boolean | null; timeB: boolean | null; expira: string; euDecido: boolean }[];
   fila?: { posicao: Posicao; lista: { username: string; time: TimeId | null; ovr: number | null }[] }[];
+  /**
+   * Só para quem decide (ADR-0123): quem dá para trazer agora, por OVR. De outros Times da
+   * Temporada, sem a troca usada. Quem não tem Vínculo (ADR-0124) vem marcado: o Convite para ele
+   * vale como aceito no fim do prazo.
+   */
+  disponiveis?: (PessoaNoPainel & { time: TimeId })[];
+  /** Só para quem decide: quem dos outros Times tem Vínculo (para marcar no Convidar). */
+  vinculadosDeFora?: string[];
   grito?: number | null;
 }
 
@@ -144,10 +156,29 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
       return j ? [{ id: Number(x.id), jogador: { ...j, posicao: x.posicao, de: x.de_time }, prazo: new Date(x.prazo).toISOString(), peloPrazo: x.decisor_id === null }] : [];
     });
     const convites = (
-      await b.query<{ id: number; jogador_id: string; expira_em: Date | string }>(`SELECT id, jogador_id::text AS jogador_id, expira_em FROM convite WHERE time_id = $1 AND status = 'ABERTO' ORDER BY expira_em`, [time])
+      await b.query<{ id: number; jogador_id: string; expira_em: Date | string; sem_aceite: boolean }>(`SELECT id, jogador_id::text AS jogador_id, expira_em, sem_aceite FROM convite WHERE time_id = $1 AND status = 'ABERTO' ORDER BY expira_em`, [time])
     ).rows;
     const convidados = new Map((await pessoas(b, `id::text = ANY($1)`, [convites.map((x) => x.jogador_id)])).map((x) => [x.id, x]));
-    painel.convites = convites.flatMap((x) => (convidados.get(x.jogador_id) ? [{ id: Number(x.id), jogador: convidados.get(x.jogador_id)!, expira: new Date(x.expira_em).toISOString() }] : []));
+    painel.convites = convites.flatMap((x) =>
+      convidados.get(x.jogador_id) ? [{ id: Number(x.id), jogador: convidados.get(x.jogador_id)!, expira: new Date(x.expira_em).toISOString(), ...(x.sem_aceite ? { semAceite: true as const } : {}) }] : [],
+    );
+    const { series } = await seriesAtivas(b);
+    const outros = [...series.A, ...series.B].filter((x) => x !== time);
+    const usadas = await trocasUsadas(b, agora);
+    const deFora = (await pessoas(b, `time_id = ANY($1) AND papel = 'JOGADOR' AND NOT banido ORDER BY ovr DESC, username`, [outros])).map((x) => ({ ...x, vinculo: comVinculo.has(x.id) }));
+    painel.vinculadosDeFora = deFora.filter((x) => x.vinculo).map((x) => x.id);
+    painel.disponiveis = deFora.filter((x) => !usadas.has(x.id));
+    const saidas = (
+      await b.query<{ id: number; jogador_id: string; time_id: TimeId; expira_em: Date | string }>(
+        `SELECT c.id, c.jogador_id::text AS jogador_id, c.time_id, c.expira_em FROM convite c JOIN jogador j ON j.id = c.jogador_id
+          WHERE c.time_origem = $1 AND j.time_id = $1 AND c.status = 'ABERTO' AND c.sem_aceite AND c.expira_em > $2 ORDER BY c.expira_em`,
+        [time, agora.toISOString()],
+      )
+    ).rows;
+    painel.saidas = saidas.flatMap((x) => {
+      const j = elenco.find((e) => e.id === x.jogador_id);
+      return j ? [{ id: Number(x.id), jogador: j, para: x.time_id, expira: new Date(x.expira_em).toISOString() }] : [];
+    });
     painel.fila = (['GOL', 'ZAG', 'MEI', 'ATA'] as const)
       .map((pos) => ({ posicao: pos, lista: filas.filter((f) => f.posicao === pos).map((f) => ({ username: f.username, time: f.time_id, ovr: f.ovr })) }))
       .filter((f) => f.lista.length);

@@ -21,6 +21,22 @@ export const MODELO_PADRAO = 'gemini-3.8-flash-tts';
 /** Modelo de reserva, com cota diária própria (a cota é por modelo). */
 export const MODELO_LITE = 'gemini-3.8-flash-lite-tts';
 export const VOZ_PADRAO = 'Lumi';
+/**
+ * Terceira reserva (ADR-0133): outro modelo, com cota própria, pela API antiga
+ * (generateContent, áudio PCM). Ele não tem as vozes da biblioteca pt-BR: cada Narrador fala
+ * com uma voz pronta do modelo, e o estilo vai como instrução no texto.
+ */
+export const MODELO_RESERVA = 'gemini-3.1-flash-tts-preview';
+export const VOZ_RESERVA: Record<string, string> = {
+  'pt-br-storyteller-10': 'Charon',
+  'pt-br-assistant-9': 'Sadachbia',
+  'pt-br-techagent-4': 'Fenrir',
+  'pt-br-training-7': 'Kore',
+  Lumi: 'Achird',
+};
+export const vozReservaDe = (voz: string) => VOZ_RESERVA[voz] ?? 'Charon';
+/** O próximo modelo quando a cota do dia acaba: principal → lite → reserva → nenhum. */
+export const proximoModelo = (modelo: string): string | null => (modelo === MODELO_RESERVA ? null : modelo === MODELO_LITE ? MODELO_RESERVA : MODELO_LITE);
 
 const BASE = 'Narrador de futebol de várzea brasileiro, voz de rádio, sotaque brasileiro';
 export const ESTILO: Record<Tom, string> = {
@@ -98,6 +114,18 @@ export function extrairAudio(resposta: RespostaGemini): Uint8Array {
 /** Converte um WAV (qualquer taxa, 16 bits) para WAV 48 kHz mono, por interpolação linear. */
 export function para48k(wav: Uint8Array): Uint8Array {
   const { amostras, taxa } = lerWavMono(wav);
+  return amostrasPara48k(amostras, taxa);
+}
+
+/** PCM 16 bits little-endian mono (o áudio da API antiga) para WAV 48 kHz. */
+export function pcmPara48k(pcm: Uint8Array, taxa = 24000): Uint8Array {
+  const v = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const amostras = new Float32Array(Math.floor(pcm.byteLength / 2));
+  for (let i = 0; i < amostras.length; i++) amostras[i] = v.getInt16(i * 2, true) / 32768;
+  return amostrasPara48k(amostras, taxa);
+}
+
+function amostrasPara48k(amostras: Float32Array, taxa: number): Uint8Array {
   if (taxa === 48000) return codificarWav(amostras, amostras);
   const n = Math.floor((amostras.length * 48000) / taxa);
   const saida = new Float32Array(n);
@@ -145,16 +173,29 @@ export class CotaDiariaEsgotada extends Error {
 const ESPERA_MAXIMA = 120;
 
 /** Faz um pedido à API, respeitando o limite por minuto; devolve WAV 48 kHz. */
-async function pedir(corpo: unknown, chave: string, descricao: string): Promise<Uint8Array> {
+async function pedir(corpo: unknown, chave: string, descricao: string, modeloAntigo?: string): Promise<Uint8Array> {
   let ultimoErro = '';
+  const url = modeloAntigo
+    ? `https://generativelanguage.googleapis.com/v1beta/models/${modeloAntigo}:generateContent`
+    : 'https://generativelanguage.googleapis.com/v1beta/interactions';
   for (let tentativa = 1; tentativa <= 6; tentativa++) {
     await aguardarVez();
-    const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    const resp = await fetch(url, {
       method: 'POST',
       headers: { 'x-goog-api-key': chave, 'Content-Type': 'application/json' },
       body: JSON.stringify(corpo),
     });
-    if (resp.ok) return para48k(extrairAudio((await resp.json()) as RespostaGemini));
+    if (resp.ok) {
+      const json = await resp.json();
+      if (!modeloAntigo) return para48k(extrairAudio(json as RespostaGemini));
+      try {
+        return pcmPara48k(extrairAudioAntigo(json as RespostaAntiga));
+      } catch (e) {
+        if (!(e instanceof SemAudio) || e.seguranca || tentativa >= 3) throw e;
+        console.log(`  … ${e.message}; tentando de novo`);
+        continue;
+      }
+    }
     ultimoErro = `${resp.status} ${await resp.text()}`;
     if (resp.status !== 429 && resp.status < 500) break;
     const espera = esperaPedida(ultimoErro);
@@ -168,7 +209,49 @@ async function pedir(corpo: unknown, chave: string, descricao: string): Promise<
 }
 
 export function falarGemini(texto: string, tom: Tom, chave: string, voz: string, modelo: string, jeito?: string): Promise<Uint8Array> {
+  if (modelo === MODELO_RESERVA) return pedir(pedidoAntigo([{ texto, tom }], voz, jeito), chave, `a fala "${texto}"`, modelo);
   return pedir(pedidoGemini(texto, tom, voz, modelo, jeito), chave, `a fala "${texto}"`);
+}
+
+interface RespostaAntiga {
+  candidates?: { finishReason?: string; content?: { parts?: { inlineData?: { data?: string }; text?: string }[] } }[];
+}
+
+/** Tira o áudio PCM (base64) da resposta da API antiga: candidates[0].content.parts[].inlineData. */
+export function extrairAudioAntigo(resposta: RespostaAntiga): Uint8Array {
+  for (const parte of resposta.candidates?.[0]?.content?.parts ?? []) {
+    if (parte.inlineData?.data) return Uint8Array.from(Buffer.from(parte.inlineData.data, 'base64'));
+  }
+  const c = resposta.candidates?.[0];
+  const texto = c?.content?.parts?.find((p) => p.text)?.text;
+  throw new SemAudio(`a resposta do Gemini (reserva) não trouxe áudio (${c?.finishReason ?? 'sem motivo'}${texto ? `: ${texto.slice(0, 120)}` : ''})`, c?.finishReason === 'SAFETY');
+}
+
+/**
+ * A API respondeu 200 sem áudio. Às vezes o modelo devolve texto (vale tentar de novo); com
+ * SAFETY, o filtro barrou alguma fala do lote, e repetir o mesmo pedido não adianta.
+ */
+export class SemAudio extends Error {
+  constructor(
+    mensagem: string,
+    readonly seguranca = false,
+  ) {
+    super(mensagem);
+  }
+}
+
+/**
+ * Pedido da reserva (ADR-0133): a API antiga não tem o estilo por trecho, então a instrução
+ * vai no começo do texto e as falas seguem separadas por pausas longas, para o corte.
+ */
+export function pedidoAntigo(falas: { texto: string; tom: Tom }[], voz: string, jeito?: string): unknown {
+  const grito = falas.some((f) => f.tom === 'grito') ? ' Nos gols, grite com emoção, esticando o "gol".' : '';
+  const instrucao = `Narre em português do Brasil, como ${jeito ?? BASE.toLowerCase()}.${grito} Leia só as falas a seguir, na ordem, com uma pausa longa entre elas:`;
+  const texto = `${instrucao}\n\n${falas.map((f) => paraFalar(f.texto, voz)).join(SEPARADOR)}`;
+  return {
+    contents: [{ parts: [{ text: texto }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozReservaDe(voz) } } } },
+  };
 }
 
 /**
@@ -284,7 +367,24 @@ export async function falarVariasGemini(
   diagnostico?: (wav: Uint8Array, motivo: string) => Promise<void>,
   jeito?: string,
 ): Promise<Uint8Array[] | null> {
-  const wav = await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, `um lote de ${falas.length} falas`);
+  const descricao = `um lote de ${falas.length} falas`;
+  let wav: Uint8Array;
+  try {
+    wav = modelo === MODELO_RESERVA
+      ? await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)
+      : await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, descricao);
+  } catch (e) {
+    if (!(e instanceof SemAudio)) throw e;
+    // Reserva sem áudio (ADR-0133): o lote é dividido ao meio; uma fala sozinha que o filtro
+    // barrou vira um silêncio do tamanho dela, para o jogo não parar por uma frase.
+    if (falas.length > 1) {
+      console.log(`  … ${e.message}; dividindo o lote`);
+      return null;
+    }
+    console.warn(`  ⚠ ${e.message}; a fala "${falas[0]!.texto}" fica em silêncio`);
+    const silencio = new Float32Array(Math.round(48000 * Math.max(0.6, falas[0]!.texto.length / 14)));
+    return [codificarWav(silencio, silencio)];
+  }
   if (falas.length === 1) {
     const { amostras } = lerWavMono(wav);
     const [unica] = dividirPorSilencio(amostras, 1)!;

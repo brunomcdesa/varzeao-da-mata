@@ -16,6 +16,7 @@ import type { PerfilDoJuiz, TimeId } from '@liga/shared';
 import type { PartidaParaVideo } from '../src/video.js';
 import { Roteiro } from '../src/roteiro.js';
 import { Timeline } from '../src/timeline.js';
+import { chanceDeVitoria } from '@liga/sim';
 import { exportarEscudos, gravarReels, partidaDeTeste } from './gravacao.js';
 
 try {
@@ -58,8 +59,13 @@ const { values: args } = parseArgs({
     serie: { type: 'string' },
     /** Última Rodada (ADR-0053): usa a Briga de exemplo (Arara e Capivara garantidas, 16h e 18h depois). */
     briga: { type: 'boolean' },
+    // Reta final (ADR-0141): a Briga na Rodada 5 de 7. Chance de vitória (ADR-0142).
+    reta: { type: 'boolean' },
+    chance: { type: 'boolean' },
     /** Última Rodada com Rebaixamento (ADR-0115): Grupo do Barro, Tamanduá × Sucuri brigando para não cair. */
     queda: { type: 'boolean' },
+    /** Prévia do Amistoso (ADR-0129): selo e abertura sem valer pontos. */
+    amistoso: { type: 'boolean' },
     /** Grupo da Partida (CHAO = Barro, COPA = Galho), mostrado na capa (ADR-0106). */
     grupo: { type: 'string' },
   },
@@ -128,6 +134,26 @@ async function main(): Promise<void> {
       ],
     };
     partida.subtitulo ??= 'Última Rodada, jogo das 14h';
+  }
+  if (args.reta) {
+    const l = (time: TimeId, pontos: number, vitorias: number, saldo: number) => ({ time, pontos, vitorias, saldo, golsPro: 10 + saldo });
+    partida.briga = {
+      serie: 'A', rodada: 5, ultimaRodada: 7, caem: 2,
+      tabela: [l('ARA', 12, 4, 8), l('CAP', 10, 3, 5), l('ONC', 7, 2, 2), l('TAT', 6, 2, 1), l('TAM', 5, 1, 0), l('PRE', 4, 1, -2), l('SAG', 3, 1, -6), l('TUC', 1, 0, -8)],
+      depois: 'ARA TUC,PRE SAG,TAM TAT,ARA CAP,ONC TUC,TAT PRE,SAG TAM,CAP TUC,ARA ONC,PRE TAM,SAG TAT'.split(',').map((s, k) => {
+        const [mandante, visitante] = s.split(' ') as [TimeId, TimeId];
+        return { mandante, visitante, hora: 15 + (k % 4) };
+      }),
+    };
+    partida.subtitulo = 'Rodada 5 de 7, jogo das 14h';
+  }
+  if (args.chance) {
+    const { mandante, visitante } = partida.escalacoes;
+    partida.chance = chanceDeVitoria({ mandante, visitante, fase: 'LIGA' });
+  }
+  if (args.amistoso) {
+    partida.amistoso = true;
+    partida.subtitulo = 'Amistoso, jogo das 15h';
   }
   if (args.queda) {
     const l = (time: TimeId, pontos: number, vitorias: number, saldo: number) => ({ time, pontos, vitorias, saldo, golsPro: 10 + saldo });

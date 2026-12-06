@@ -11,6 +11,7 @@ import type { Timeline } from '@liga/renderer';
 import { bonecoImg, campinho, curto, duelaDeForcas, escudoImg, html, jogadorLink, nota, NOME_DA_POSICAO, rotuloClassico, type Html, comCamisa, comFaixa, cartaozinho } from '../ui.js';
 import type { Pagina } from './tipos.js';
 import { abas, mostrarAba } from '../abas.js';
+import { barraDaChance } from './comum.js';
 
 const CORTE_MIN = 30;
 
@@ -200,7 +201,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
   main.innerHTML = html`
     <article class="pagina-partida">
       <header class="tabua tabua-partida ${s === 'AO_VIVO' ? 'rolando' : ''}">
-        <p class="tabua-titulo">${nomeDaEtapa(p.fase, p.rodada)} · ${diaLongo(p.apito)}, ${hora(p.apito)}</p>
+        <p class="tabua-titulo">${p.amistoso ? "Amistoso · sem valer pontos" : nomeDaEtapa(p.fase, p.rodada)} · ${diaLongo(p.apito)}, ${hora(p.apito)}</p>
         <h1 class="sr">${IDENTIDADE[p.mandante].nome} contra ${IDENTIDADE[p.visitante].nome}</h1>
         <div class="tabua-confronto">
           <a class="tabua-time" href="#/time/${p.mandante}">${escudoImg(p.mandante, 3)}<span>${curto(p.mandante)}</span></a>
@@ -219,6 +220,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
           </div>
           <a class="tabua-time" href="#/time/${p.visitante}">${escudoImg(p.visitante, 3)}<span>${curto(p.visitante)}</span></a>
         </div>
+        ${p.chance ? barraDaChance(p.mandante, p.visitante, p.chance) : ''}
       </header>
 
       ${abas('partida', [
