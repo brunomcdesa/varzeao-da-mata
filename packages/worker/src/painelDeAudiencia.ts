@@ -1,20 +1,24 @@
 /**
- * Números do painel de audiência (ADR-0120): tudo que o painel mostra, lido do banco numa
- * leitura só. O site (Cloudflare), o Ao Vivo (Durable Object) e a participação (Jogadores e
- * votos) já estão aqui; o Instagram entra depois, quando o job de insights existir.
+ * Números do painel de audiência (ADR-0120): tudo que o painel mostra, lido do banco.
+ * O site (Cloudflare), o Ao Vivo (Durable Object), a participação (Jogadores e votos) e o uso do
+ * jogo (moedas, Técnicos, presença...) já estão aqui; o Instagram entra depois, quando o job de
+ * insights existir.
  *
  * Só leitura e só agregados: nada que identifique alguém sai daqui (LGPD).
  */
+import { nomeDaRodada } from '@liga/shared';
 import type { Banco } from './banco.js';
 
 const DIA_MS = 86_400_000;
 const DIAS_DA_SERIE = 90;
-const DIAS_DOS_RANKINGS = 30;
+/** Janela dos resumos, contada para trás a partir do último dia coletado. */
+const DIAS_DOS_RESUMOS = 30;
 const SEMANAS_DE_INSCRICAO = 12;
-/** "Jogador ativo" provisório até o dono definir: jogou (foi escalado) ou votou neste período. */
+const PARTIDAS_NA_TABELA = 200;
+/** Período dos números de uso do jogo e de "ativos". */
 export const DIAS_DO_JOGADOR_ATIVO = 30;
-/** O site se mede a si mesmo: cliques internos não são origem. */
-export const DOMINIOS_PROPRIOS = ['varzeaodamata.com.br', 'www.varzeaodamata.com.br'];
+/** O site se mede a si mesmo: cliques internos e o endereço antigo não são origem. */
+export const DOMINIOS_PROPRIOS = ['varzeaodamata.com.br', 'www.varzeaodamata.com.br', 'varzeao-da-mata.pages.dev'];
 
 export interface DiaDoSite {
   dia: string;
@@ -28,35 +32,48 @@ export interface LinhaDeRanking {
   nome: string;
   paginas: number;
   visitas: number;
+  /** Quando a linha junta vários endereços (Instagram, Google...), quais são. */
+  hosts?: string[];
 }
 
 export interface PartidaAoVivo {
   partida: number;
   temporada: number | null;
   rodada: number | null;
-  fase: string | null;
+  nomeRodada: string | null;
   mandante: string | null;
   visitante: string | null;
   pico: number;
   entradas: number;
   media: number;
   fim: string;
+  /** Dia do jogo no horário de Brasília (AAAA-MM-DD), para agrupar. */
+  dia: string;
 }
 
 export interface VotosDaRodada {
   temporada: number;
   rodada: number;
-  fase: string;
+  nomeRodada: string;
   votos: number;
   pelaInstagram: number;
   peloSite: number;
+}
+
+export interface UsoDoJogo {
+  dias: number;
+  moedas: { ganhas: number; gastas: number; compras: number; compradores: number; palpites: number; palpitadores: number; conquistas: number; itensComprados: number; jogadoresComItens: number; topItens: { item: string; jogadores: number }[] };
+  tecnicos: { ativos: number; times: number; pedidosParaSerTecnico: number; decisoesDePedidos: number; convitesFeitos: number; trocasCasadasFeitas: number };
+  elenco: { pedidosDeTransferencia: number; transferenciasAceitas: number; convites: number; convitesAceitos: number; trocasCasadas: number; trocasCasadasFeitas: number; transferenciasPeloComentario: number; filaDeEspera: number };
+  capitao: { jogadoresConfirmaramPresenca: number; confirmacoesDePresenca: number; posturasEscolhidas: number; chamadasDaPresenca: number; gritosEscolhidos: number };
+  app: { aparelhosComAvisos: number; aparelhosComJogador: number };
 }
 
 export interface PainelDeAudiencia {
   geradoEm: string;
   site: {
     serie: DiaDoSite[];
-    resumo: { visitas7d: number; visitas30d: number; paginas30d: number; melhorDia: DiaDoSite | null; ultimoDia: string | null };
+    resumo: { visitas7d: number; visitas30d: number; paginas30d: number; diasCobertos: number; primeiroDia: string | null; ultimoDia: string | null; melhorDia: DiaDoSite | null };
     origens: LinhaDeRanking[];
     paises: LinhaDeRanking[];
   };
@@ -66,59 +83,141 @@ export interface PainelDeAudiencia {
   };
   participacao: {
     jogadores: number;
-    /** Provisório: a definição ainda é do dono (ver DIAS_DO_JOGADOR_ATIVO). */
+    /** Provisório: a definição ainda é do dono. "Escalado": jogou (a liga escala os Jogadores sozinha). */
     ativos: { dias: number; jogadores: number; provisorio: true };
+    /** Provisório: fez ao menos uma ação (votou, palpitou, confirmou Presença, comprou, pediu troca...). */
+    engajados: { dias: number; jogadores: number; provisorio: true };
     inscricoesPorSemana: { semana: string; jogadores: number }[];
     votos: VotosDaRodada[];
   };
+  uso: UsoDoJogo;
   instagram: { disponivel: false; motivo: string };
 }
 
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 const soma = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const somaDias = (d: string, n: number) => dia(new Date(Date.parse(`${d}T00:00:00Z`) + n * DIA_MS));
+const n0 = (v: unknown) => Number(v ?? 0);
 
-/** Origem vazia é acesso direto; o próprio domínio não conta; nomes iguais se somam. */
+/** As origens que valem juntar: o mesmo canal chega por vários endereços. */
+const FAMILIAS: [RegExp, string][] = [
+  [/(^|\.)instagram\.com$/, 'Instagram'],
+  [/(^|\.)facebook\.com$|^fb\.com$|(^|\.)fb\.me$/, 'Facebook'],
+  [/(^|\.)google\.[a-z.]+$|googlequicksearchbox/, 'Google'],
+  [/(^|\.)bing\.com$/, 'Bing'],
+  [/(^|\.)whatsapp\.com$|^wa\.me$/, 'WhatsApp'],
+  [/(^|\.)(t\.co|twitter\.com|x\.com)$/, 'X (Twitter)'],
+  [/(^|\.)tiktok\.com$/, 'TikTok'],
+  [/(^|\.)youtube\.com$|^youtu\.be$/, 'YouTube'],
+];
+
+/** Origem vazia é acesso direto; o próprio site some; endereços do mesmo canal se juntam. */
 export function arrumarOrigens(linhas: LinhaDeRanking[], proprios: string[] = DOMINIOS_PROPRIOS): LinhaDeRanking[] {
   const somados = new Map<string, LinhaDeRanking>();
   for (const l of linhas) {
     const bruto = l.nome.trim().toLowerCase();
     if (proprios.includes(bruto)) continue;
-    const nome = bruto === '' || bruto === '(sem valor)' ? 'Direto' : l.nome.trim();
-    const atual = somados.get(nome) ?? { nome, paginas: 0, visitas: 0 };
-    somados.set(nome, { nome, paginas: atual.paginas + l.paginas, visitas: atual.visitas + l.visitas });
+    const direto = bruto === '' || bruto === '(sem valor)';
+    const familia = direto ? undefined : FAMILIAS.find(([re]) => re.test(bruto))?.[1];
+    const nome = direto ? 'Direto' : (familia ?? l.nome.trim());
+    const atual = somados.get(nome) ?? { nome, paginas: 0, visitas: 0, hosts: [] as string[] };
+    const hosts = familia ? [...(atual.hosts ?? []), l.nome.trim()] : atual.hosts;
+    somados.set(nome, { nome, paginas: atual.paginas + l.paginas, visitas: atual.visitas + l.visitas, ...(hosts?.length ? { hosts } : {}) });
   }
   return [...somados.values()].sort((a, b) => b.visitas - a.visitas || b.paginas - a.paginas);
 }
 
-async function ranking(banco: Banco, recorte: 'origem' | 'pais', desde: string): Promise<LinhaDeRanking[]> {
+/** Recorte do site nos últimos 30 dias coletados (a partir do último dia que existe no banco). */
+async function ranking(banco: Banco, recorte: 'origem' | 'pais'): Promise<LinhaDeRanking[]> {
   const r = await banco.query<{ nome: string; paginas: number; visitas: number }>(
     `SELECT valor AS nome, sum(paginas)::int AS paginas, sum(visitas)::int AS visitas
-       FROM audiencia_site_dia WHERE recorte = $1 AND dia >= $2::date GROUP BY valor`,
-    [recorte, desde],
+       FROM audiencia_site_dia
+      WHERE recorte = $1 AND dia > (SELECT max(dia) FROM audiencia_site_dia WHERE recorte = 'total') - $2::int
+      GROUP BY valor`,
+    [recorte, DIAS_DOS_RESUMOS],
   );
-  return r.rows.map((l) => ({ nome: l.nome, paginas: Number(l.paginas), visitas: Number(l.visitas) }));
+  return r.rows.map((l) => ({ nome: l.nome, paginas: n0(l.paginas), visitas: n0(l.visitas) }));
 }
+
+function nomeDaRodadaSeguro(fase: string | null, numero: number | null): string | null {
+  if (!fase || numero === null || (fase !== 'LIGA' && fase !== 'MATA_MATA')) return null;
+  try {
+    return nomeDaRodada(fase, numero);
+  } catch {
+    return `Rodada ${numero}`;
+  }
+}
+
+/** Jogadores que fizeram ao menos uma ação no período (cada tabela é uma ação que exige querer fazer). */
+const ENGAJADOS = `
+  SELECT count(*)::int AS n FROM jogador j
+   WHERE NOT j.banido AND j.id IN (
+     SELECT j2.id FROM jogador j2 JOIN voto v ON v.ig_user_id = j2.ig_user_id WHERE v.votado_em >= $1::timestamptz
+     UNION SELECT jogador_id FROM palpite WHERE feito_em >= $1::timestamptz
+     UNION SELECT jogador_id FROM presenca WHERE confirmado_em >= $1::timestamptz
+     UNION SELECT jogador_id FROM transferencia WHERE feita_em >= $1::timestamptz
+     UNION SELECT jogador_id FROM lancamento_moedas WHERE tipo = 'COMPRA' AND criado_em >= $1::timestamptz
+     UNION SELECT jogador_id FROM pedido_transferencia WHERE pedido_em >= $1::timestamptz
+     UNION SELECT autor_id FROM convite WHERE criado_em >= $1::timestamptz
+     UNION SELECT autor_id FROM troca_casada WHERE criada_em >= $1::timestamptz
+   )`;
+
+/** Todo o uso do jogo numa consulta só (um pedido ao banco). */
+const USO = `
+  SELECT
+    (SELECT coalesce(sum(valor), 0) FROM lancamento_moedas WHERE tipo <> 'COMPRA' AND valor > 0 AND criado_em >= $1::timestamptz)::int AS moedas_ganhas,
+    (SELECT coalesce(sum(abs(valor)), 0) FROM lancamento_moedas WHERE tipo = 'COMPRA' AND criado_em >= $1::timestamptz)::int AS moedas_gastas,
+    (SELECT count(*) FROM lancamento_moedas WHERE tipo = 'COMPRA' AND criado_em >= $1::timestamptz)::int AS compras,
+    (SELECT count(DISTINCT jogador_id) FROM lancamento_moedas WHERE tipo = 'COMPRA' AND criado_em >= $1::timestamptz)::int AS compradores,
+    (SELECT count(*) FROM palpite WHERE feito_em >= $1::timestamptz)::int AS palpites,
+    (SELECT count(DISTINCT jogador_id) FROM palpite WHERE feito_em >= $1::timestamptz)::int AS palpitadores,
+    (SELECT count(*) FROM conquista WHERE em >= $1::timestamptz)::int AS conquistas,
+    (SELECT count(*) FROM item_do_jogador)::int AS itens_comprados,
+    (SELECT count(DISTINCT jogador_id) FROM item_do_jogador)::int AS jogadores_com_itens,
+    (SELECT count(*) FROM tecnico WHERE status = 'ATIVO')::int AS tecnicos_ativos,
+    (SELECT count(*) FROM time)::int AS times,
+    (SELECT count(*) FROM tecnico WHERE pedido_em >= $1::timestamptz)::int AS pedidos_tecnico,
+    (SELECT count(*) FROM pedido_transferencia WHERE decidido_em >= $1::timestamptz AND decisor_id IN (SELECT jogador_id FROM tecnico WHERE status IN ('ATIVO', 'SAIU')))::int AS decisoes_tecnico,
+    (SELECT count(*) FROM convite WHERE criado_em >= $1::timestamptz AND autor_id IN (SELECT jogador_id FROM tecnico WHERE status IN ('ATIVO', 'SAIU')))::int AS convites_tecnico,
+    (SELECT count(*) FROM troca_casada WHERE criada_em >= $1::timestamptz AND autor_id IN (SELECT jogador_id FROM tecnico WHERE status IN ('ATIVO', 'SAIU')))::int AS trocas_tecnico,
+    (SELECT count(*) FROM pedido_transferencia WHERE pedido_em >= $1::timestamptz)::int AS pedidos_transferencia,
+    (SELECT count(*) FROM pedido_transferencia WHERE pedido_em >= $1::timestamptz AND status = 'ACEITO')::int AS transferencias_aceitas,
+    (SELECT count(*) FROM convite WHERE criado_em >= $1::timestamptz)::int AS convites,
+    (SELECT count(*) FROM convite WHERE criado_em >= $1::timestamptz AND status = 'ACEITO')::int AS convites_aceitos,
+    (SELECT count(*) FROM troca_casada WHERE criada_em >= $1::timestamptz)::int AS trocas,
+    (SELECT count(*) FROM troca_casada WHERE criada_em >= $1::timestamptz AND status = 'FEITA')::int AS trocas_feitas,
+    (SELECT count(*) FROM transferencia WHERE feita_em >= $1::timestamptz)::int AS transferencias_comentario,
+    (SELECT count(*) FROM fila_espera WHERE status = 'ESPERANDO')::int AS fila,
+    (SELECT count(DISTINCT jogador_id) FROM presenca WHERE confirmado_em >= $1::timestamptz)::int AS presenca_jogadores,
+    (SELECT count(*) FROM presenca WHERE confirmado_em >= $1::timestamptz)::int AS presenca_confirmacoes,
+    (SELECT count(*) FROM postura WHERE escolhida_em >= $1::timestamptz)::int AS posturas,
+    (SELECT count(*) FROM chamada_da_presenca WHERE feita_em >= $1::timestamptz)::int AS chamadas,
+    (SELECT count(*) FROM grito_da_temporada WHERE escolhido_em >= $1::timestamptz)::int AS gritos,
+    (SELECT count(*) FROM aviso_aparelho)::int AS aparelhos,
+    (SELECT count(*) FROM aviso_aparelho WHERE jogador_id IS NOT NULL)::int AS aparelhos_com_jogador`;
 
 export async function lerPainelDeAudiencia(banco: Banco, agora: Date = new Date(), proprios: string[] = DOMINIOS_PROPRIOS): Promise<PainelDeAudiencia> {
   const desdeSerie = dia(new Date(agora.getTime() - DIAS_DA_SERIE * DIA_MS));
-  const desdeRankings = dia(new Date(agora.getTime() - DIAS_DOS_RANKINGS * DIA_MS));
-  const desdeAtivos = new Date(agora.getTime() - DIAS_DO_JOGADOR_ATIVO * DIA_MS).toISOString();
+  const desdeUso = new Date(agora.getTime() - DIAS_DO_JOGADOR_ATIVO * DIA_MS).toISOString();
   const desdeInscricoes = new Date(agora.getTime() - SEMANAS_DE_INSCRICAO * 7 * DIA_MS).toISOString();
 
-  const [serieBruta, origensBrutas, paisesBrutos, partidasBrutas, jogadores, ativos, inscricoes, votos] = await Promise.all([
+  const [serieBruta, origensBrutas, paisesBrutos, resumoAoVivo, partidasBrutas, jogadores, escalados, engajados, inscricoes, votos, uso, itens] = await Promise.all([
     banco.query<{ dia: string; paginas: number; visitas: number; fechado: boolean }>(
       `SELECT dia::text AS dia, paginas, visitas, fechado FROM audiencia_site_dia WHERE recorte = 'total' AND dia >= $1::date ORDER BY dia`,
       [desdeSerie],
     ),
-    ranking(banco, 'origem', desdeRankings),
-    ranking(banco, 'pais', desdeRankings),
+    ranking(banco, 'origem'),
+    ranking(banco, 'pais'),
+    banco.query<{ partidas: number; maior: number; media: string; entradas: number }>(
+      `SELECT count(*)::int AS partidas, coalesce(max(pico), 0)::int AS maior, coalesce(round(avg(pico)::numeric, 1), 0) AS media, coalesce(sum(entradas), 0)::int AS entradas FROM audiencia_ao_vivo`,
+    ),
     banco.query<{ partida: number; pico: number; entradas: number; media: string; fim: Date | string; mandante: string | null; visitante: string | null; rodada: number | null; fase: string | null; temporada: number | null }>(
       `SELECT a.partida_id AS partida, a.pico, a.entradas, a.media, a.fim, p.mandante_id AS mandante, p.visitante_id AS visitante, r.numero AS rodada, r.fase, t.numero AS temporada
          FROM audiencia_ao_vivo a
          LEFT JOIN partida p ON p.id = a.partida_id
          LEFT JOIN rodada r ON r.id = p.rodada_id
          LEFT JOIN temporada t ON t.id = r.temporada_id
-        ORDER BY a.fim DESC LIMIT 60`,
+        ORDER BY a.fim DESC LIMIT ${PARTIDAS_NA_TABELA}`,
     ),
     banco.query<{ n: number }>(`SELECT count(*)::int AS n FROM jogador WHERE NOT banido`),
     banco.query<{ n: number }>(
@@ -127,8 +226,9 @@ export async function lerPainelDeAudiencia(banco: Banco, agora: Date = new Date(
           EXISTS (SELECT 1 FROM escalacao e JOIN partida p ON p.id = e.partida_id
                    WHERE e.jogador_id = j.id AND p.apito_inicial >= $1::timestamptz AND p.apito_inicial <= $2::timestamptz)
           OR EXISTS (SELECT 1 FROM voto v WHERE v.ig_user_id = j.ig_user_id AND v.votado_em >= $1::timestamptz))`,
-      [desdeAtivos, agora.toISOString()],
+      [desdeUso, agora.toISOString()],
     ),
+    banco.query<{ n: number }>(ENGAJADOS, [desdeUso]),
     banco.query<{ semana: string; jogadores: number }>(
       `SELECT date_trunc('week', inscrito_em AT TIME ZONE 'America/Sao_Paulo')::date::text AS semana, count(*)::int AS jogadores
          FROM jogador WHERE NOT banido AND inscrito_em >= $1::timestamptz GROUP BY 1 ORDER BY 1`,
@@ -140,62 +240,89 @@ export async function lerPainelDeAudiencia(banco: Banco, agora: Date = new Date(
          FROM voto_total v JOIN rodada r ON r.id = v.rodada_id JOIN temporada t ON t.id = r.temporada_id
         GROUP BY t.numero, r.id, r.numero, r.fase ORDER BY r.id DESC LIMIT 20`,
     ),
+    banco.query<Record<string, number>>(USO, [desdeUso]),
+    banco.query<{ item: string; jogadores: number }>(`SELECT codigo AS item, count(*)::int AS jogadores FROM item_do_jogador GROUP BY codigo ORDER BY count(*) DESC, codigo LIMIT 6`),
   ]);
 
-  const serie: DiaDoSite[] = serieBruta.rows.map((l) => ({ dia: l.dia, paginas: Number(l.paginas), visitas: Number(l.visitas), fechado: l.fechado }));
-  const visitasDesde = (d: string) => soma(serie.filter((l) => l.dia >= d).map((l) => l.visitas));
+  // ---- Site: as janelas contam a partir do último dia que existe (hoje e ontem ainda não foram coletados).
+  const serie: DiaDoSite[] = serieBruta.rows.map((l) => ({ dia: l.dia, paginas: n0(l.paginas), visitas: n0(l.visitas), fechado: l.fechado }));
+  const ultimoDia = serie.at(-1)?.dia ?? null;
+  const janela = (dias: number) => (ultimoDia ? serie.filter((l) => l.dia > somaDias(ultimoDia, -dias)) : []);
   const melhorDia = serie.reduce<DiaDoSite | null>((m, l) => (m === null || l.visitas > m.visitas ? l : m), null);
+  const trintaDias = janela(DIAS_DOS_RESUMOS);
 
-  const partidas: PartidaAoVivo[] = partidasBrutas.rows.map((l) => ({
-    partida: l.partida,
-    temporada: l.temporada,
-    rodada: l.rodada,
-    fase: l.fase,
-    mandante: l.mandante,
-    visitante: l.visitante,
-    pico: l.pico,
-    entradas: l.entradas,
-    media: Number(l.media),
-    fim: new Date(l.fim).toISOString(),
-  }));
-  const picos = partidas.map((p) => p.pico);
+  // ---- Ao Vivo
+  const r = resumoAoVivo.rows[0];
+  const partidas: PartidaAoVivo[] = partidasBrutas.rows.map((l) => {
+    const fim = new Date(l.fim);
+    return {
+      partida: l.partida,
+      temporada: l.temporada,
+      rodada: l.rodada,
+      nomeRodada: nomeDaRodadaSeguro(l.fase, l.rodada),
+      mandante: l.mandante,
+      visitante: l.visitante,
+      pico: l.pico,
+      entradas: l.entradas,
+      media: n0(l.media),
+      fim: fim.toISOString(),
+      dia: dia(new Date(fim.getTime() - 3 * 3_600_000)),
+    };
+  });
+
+  // ---- Uso do jogo
+  const u = uso.rows[0] ?? {};
+  const x = (k: string) => n0(u[k]);
 
   return {
     geradoEm: agora.toISOString(),
     site: {
       serie,
       resumo: {
-        visitas7d: visitasDesde(dia(new Date(agora.getTime() - 7 * DIA_MS))),
-        visitas30d: visitasDesde(desdeRankings),
-        paginas30d: soma(serie.filter((l) => l.dia >= desdeRankings).map((l) => l.paginas)),
+        visitas7d: soma(janela(7).map((l) => l.visitas)),
+        visitas30d: soma(trintaDias.map((l) => l.visitas)),
+        paginas30d: soma(trintaDias.map((l) => l.paginas)),
+        diasCobertos: trintaDias.length,
+        primeiroDia: serie[0]?.dia ?? null,
+        ultimoDia,
         melhorDia,
-        ultimoDia: serie.at(-1)?.dia ?? null,
       },
       origens: arrumarOrigens(origensBrutas, proprios).slice(0, 15),
-      paises: paisesBrutosArrumados(paisesBrutos),
+      paises: [...paisesBrutos]
+        .map((l) => ({ ...l, nome: l.nome.trim() === '' ? '(sem valor)' : l.nome }))
+        .sort((a, b) => b.visitas - a.visitas || b.paginas - a.paginas)
+        .slice(0, 15),
     },
     aoVivo: {
-      resumo: {
-        partidasMedidas: partidas.length,
-        maiorPico: picos.length ? Math.max(...picos) : 0,
-        mediaDosPicos: picos.length ? Math.round((soma(picos) / picos.length) * 10) / 10 : 0,
-        entradas: soma(partidas.map((p) => p.entradas)),
-      },
+      resumo: { partidasMedidas: n0(r?.partidas), maiorPico: n0(r?.maior), mediaDosPicos: n0(r?.media), entradas: n0(r?.entradas) },
       partidas,
     },
     participacao: {
       jogadores: jogadores.rows[0]?.n ?? 0,
-      ativos: { dias: DIAS_DO_JOGADOR_ATIVO, jogadores: ativos.rows[0]?.n ?? 0, provisorio: true },
+      ativos: { dias: DIAS_DO_JOGADOR_ATIVO, jogadores: escalados.rows[0]?.n ?? 0, provisorio: true },
+      engajados: { dias: DIAS_DO_JOGADOR_ATIVO, jogadores: engajados.rows[0]?.n ?? 0, provisorio: true },
       inscricoesPorSemana: inscricoes.rows,
-      votos: votos.rows.map((v) => ({ temporada: v.temporada, rodada: v.rodada, fase: v.fase, votos: v.votos, pelaInstagram: v.ig, peloSite: v.site })),
+      votos: votos.rows.map((v) => ({ temporada: v.temporada, rodada: v.rodada, nomeRodada: nomeDaRodadaSeguro(v.fase, v.rodada) ?? `Rodada ${v.rodada}`, votos: v.votos, pelaInstagram: v.ig, peloSite: v.site })),
+    },
+    uso: {
+      dias: DIAS_DO_JOGADOR_ATIVO,
+      moedas: {
+        ganhas: x('moedas_ganhas'),
+        gastas: x('moedas_gastas'),
+        compras: x('compras'),
+        compradores: x('compradores'),
+        palpites: x('palpites'),
+        palpitadores: x('palpitadores'),
+        conquistas: x('conquistas'),
+        itensComprados: x('itens_comprados'),
+        jogadoresComItens: x('jogadores_com_itens'),
+        topItens: itens.rows.map((i) => ({ item: i.item, jogadores: n0(i.jogadores) })),
+      },
+      tecnicos: { ativos: x('tecnicos_ativos'), times: x('times'), pedidosParaSerTecnico: x('pedidos_tecnico'), decisoesDePedidos: x('decisoes_tecnico'), convitesFeitos: x('convites_tecnico'), trocasCasadasFeitas: x('trocas_tecnico') },
+      elenco: { pedidosDeTransferencia: x('pedidos_transferencia'), transferenciasAceitas: x('transferencias_aceitas'), convites: x('convites'), convitesAceitos: x('convites_aceitos'), trocasCasadas: x('trocas'), trocasCasadasFeitas: x('trocas_feitas'), transferenciasPeloComentario: x('transferencias_comentario'), filaDeEspera: x('fila') },
+      capitao: { jogadoresConfirmaramPresenca: x('presenca_jogadores'), confirmacoesDePresenca: x('presenca_confirmacoes'), posturasEscolhidas: x('posturas'), chamadasDaPresenca: x('chamadas'), gritosEscolhidos: x('gritos') },
+      app: { aparelhosComAvisos: x('aparelhos'), aparelhosComJogador: x('aparelhos_com_jogador') },
     },
     instagram: { disponivel: false, motivo: 'Falta liberar a permissão de insights do Instagram na Meta.' },
   };
-}
-
-function paisesBrutosArrumados(linhas: LinhaDeRanking[]): LinhaDeRanking[] {
-  return [...linhas]
-    .map((l) => ({ ...l, nome: l.nome.trim() === '' ? '(sem valor)' : l.nome }))
-    .sort((a, b) => b.visitas - a.visitas || b.paginas - a.paginas)
-    .slice(0, 15);
 }
