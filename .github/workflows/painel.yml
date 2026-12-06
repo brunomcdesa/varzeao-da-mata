@@ -6,7 +6,9 @@
 #                           sem ele, usa DATABASE_URL
 #   CF_ACCESS_EQUIPE        (variável) nome da equipe no Zero Trust
 #   CF_ACCESS_AUD           (variável) AUD do aplicativo no Access
-# Sem as duas variáveis do Access o painel publica, mas responde 503 (fechado). Ver docs/painel-de-audiencia.md.
+# As duas variáveis do Access podem vir do GitHub (acima) ou ser criadas no próprio Worker, na Cloudflare
+# (ACCESS_EQUIPE e ACCESS_AUD); o deploy não apaga as que estão lá (--keep-vars).
+# Sem elas o painel publica, mas responde 503 (fechado). Ver docs/painel-de-audiencia.md.
 name: painel
 on:
   push:
@@ -39,7 +41,9 @@ jobs:
           args=()
           [ -n "$ACCESS_EQUIPE" ] && args+=(--var "ACCESS_EQUIPE:$ACCESS_EQUIPE")
           [ -n "$ACCESS_AUD" ] && args+=(--var "ACCESS_AUD:$ACCESS_AUD")
-          pnpm --filter @liga/admin exec wrangler deploy "${args[@]}"
+          # --keep-vars: o que foi criado na Cloudflare (ACCESS_EQUIPE, ACCESS_AUD) sobrevive ao deploy;
+          # o que vem das variáveis do GitHub (CF_ACCESS_*) vale por cima.
+          pnpm --filter @liga/admin exec wrangler deploy --keep-vars "${args[@]}"
       - name: Conexão do banco (só leitura)
         if: steps.config.outputs.ok == 'true'
         env:
