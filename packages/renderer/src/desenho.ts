@@ -5,6 +5,7 @@
  * Linguagem visual: várzea em pixel art. Placar de tábua com plaquinhas penduradas,
  * campo com terrão e cal, mata em volta e faixa de torcida no gol.
  */
+import { COR_DO_EFEITO } from './comemoracoesT4.js';
 import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
@@ -113,7 +114,11 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   const bolaChao = noCampo(estado.bola);
   pin.r(bolaChao.x - 3, bolaChao.y, 6, 2, 'rgba(0,0,0,0.35)');
   if (cam) for (const j of ordem) if (j.acao === 'CARRINHO') desenharPoeira(pin, j, estado.t);
-  if (o.rastro) desenharRastro(pin, o.rastro);
+  if (o.rastro) {
+    // Rastro de fogo (ADR-0155): só no chute que vira gol, de quem tem o Item.
+    const autor = estado.golDe ? estado.jogadores.find((j) => j.slot.lado === estado.golDe!.lado && j.slot.indice === estado.golDe!.indice) : undefined;
+    desenharRastro(pin, o.rastro, !!autor && !!visualDe(autor, o, estado).rastroDeFogo);
+  }
 
   const bolaAlta = estado.bolaAltura > 0.08;
   if (!bolaAlta) desenharBola(pin, bolaChao, 0);
@@ -205,7 +210,7 @@ function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase
   // Comemoração de gol da Loja (ADR-0101): só quem marcou, no começo do destaque do gol.
   const gol = e?.destaque?.tipo === 'GOL' && !e.destaque.penalti ? e.destaque : null;
   const comemora = visual.comemoracao && gol && j.acao === 'COMEMORANDO' && gol.protagonista.lado === j.slot.lado && gol.protagonista.indice === j.slot.indice && gol.progresso < FIM_DA_COMEMORACAO;
-  if (comemora) return desenharComemoracao(pin, j, visual, gol.progresso / FIM_DA_COMEMORACAO);
+  if (comemora) return desenharComemoracao(pin, j, visual, gol.progresso / FIM_DA_COMEMORACAO, o.times[j.slot.lado]);
   const escolha = escolherPose(j.acao, j.vel, olhar, fase + j.slot.indice);
   const { pose, pulo } = escolha;
   // De costas, com número, o sprite já vem virado: espelhar o canvas inverteria o número.
@@ -231,8 +236,8 @@ function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase
 /** Parte do destaque do gol que a comemoração da Loja ocupa (o destaque dura 75 s de jogo: uns 20 s, cerca de 1 s no vídeo). */
 const FIM_DA_COMEMORACAO = 0.27;
 
-function desenharComemoracao(pin: Pincel, j: JogadorNoQuadro, visual: Visual, f: number): void {
-  const q = quadroDaComemoracao(visual.comemoracao!, f);
+function desenharComemoracao(pin: Pincel, j: JogadorNoQuadro, visual: Visual, f: number, time: TimeId): void {
+  const q = quadroDaComemoracao(visual.comemoracao!, f, time);
   const p = noCampo(j.pos);
   const img = sprite(q.pose, visual);
   const s = pin.px * ESCALA_BONECO;
@@ -242,7 +247,16 @@ function desenharComemoracao(pin: Pincel, j: JogadorNoQuadro, visual: Visual, f:
   c.translate(Math.round(p.x * pin.px), Math.round((p.y + 1) * pin.px - (ALTURA_SPRITE / 2) * s - q.pulo * s));
   if (q.angulo) c.rotate(q.angulo);
   if (q.espelhar) c.scale(-1, 1);
+  // Imitar o bicho (ADR-0155): o efeito em volta, em pixels do boneco a partir do canto dele.
+  const efeito = (pontos: readonly (readonly [number, number, string])[]) => {
+    for (const [x, y, cor] of pontos) {
+      c.fillStyle = COR_DO_EFEITO[cor] ?? '#ffffff';
+      c.fillRect((x - LARGURA_SPRITE / 2) * s, (y - ALTURA_SPRITE / 2) * s, s, s);
+    }
+  };
+  if (q.efeito) efeito(q.efeito.atras);
   c.drawImage(img, (-LARGURA_SPRITE / 2) * s, (-ALTURA_SPRITE / 2) * s, LARGURA_SPRITE * s, ALTURA_SPRITE * s);
+  if (q.efeito) efeito(q.efeito.frente);
   c.restore();
 }
 
@@ -348,13 +362,22 @@ function desenharCartoesNoPlacar(pin: Pincel, e: EstadoQuadro): void {
 }
 
 /** Reels (ADR-0072): rastro curto da bola quando ela anda rápido (passe longo, chute). */
-function desenharRastro(pin: Pincel, rastro: { pos: Ponto; altura: number }[]): void {
+/** Do mais velho (rabo, vermelho-escuro) ao mais novo (perto da bola, amarelo-claro). */
+const FOGO = ['#7A1F2B', '#D8322A', '#F08A1C', '#F7C531', '#FFF2A8'];
+function desenharRastro(pin: Pincel, rastro: { pos: Ponto; altura: number }[], fogo = false): void {
   for (let k = 1; k < rastro.length; k++) {
     const a = noCampo(rastro[k - 1]!.pos);
     const b = noCampo(rastro[k]!.pos);
     if (Math.hypot(b.x - a.x, b.y - a.y) < 2.5) continue;
-    const alpha = 0.12 + (0.3 * k) / rastro.length;
     const h = rastro[k]!.altura * 34;
+    if (fogo) {
+      // Rastro de fogo: maior e cheio, com uma brasa no meio do caminho.
+      const cor = FOGO[Math.min(FOGO.length - 1, Math.floor((k * FOGO.length) / rastro.length))]!;
+      pin.r(b.x - 2.5, b.y - 5.5 - h, 5, 5, cor);
+      pin.r((a.x + b.x) / 2 - 1.5, (a.y + b.y) / 2 - 4.5 - h, 3, 3, FOGO[Math.max(0, Math.floor((k * FOGO.length) / rastro.length) - 1)]!);
+      continue;
+    }
+    const alpha = 0.12 + (0.3 * k) / rastro.length;
     pin.r(b.x - 1.5, b.y - 4.5 - h, 3, 3, `rgba(255,255,255,${alpha.toFixed(2)})`);
   }
 }

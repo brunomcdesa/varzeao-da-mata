@@ -115,6 +115,8 @@ export interface EstadoQuadro {
   destaque: Destaque | null;
   /** Lance em andamento (índice em `lances`), ou -1. */
   lanceAtual: number;
+  /** T4 (ADR-0155): o lance em andamento é um gol; quem chutou (para o Rastro de fogo). */
+  golDe?: SlotRef;
   /** Estilo da jogada em andamento, se houver. */
   estilo: EstiloJogada | null;
   encerrada: boolean;
@@ -633,6 +635,7 @@ export class Timeline {
       jogadores,
       destaque,
       lanceAtual: indice,
+      ...(indice >= 0 && this.resultado.lances[indice]?.tipo === 'GOL' && this.resultado.lances[indice]!.finalizador ? { golDe: this.resultado.lances[indice]!.finalizador! } : {}),
       estilo: indice >= 0 ? this.planos[indice]!.estilo : null,
       encerrada: t >= DURACAO_JOGO && !this.disputa,
       penaltis: null,

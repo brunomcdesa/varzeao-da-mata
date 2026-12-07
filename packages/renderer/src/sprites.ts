@@ -7,8 +7,9 @@
  *          B calção · M meião · L luva/mão do goleiro (cor da camisa)
  *          Itens da Loja (ADR-0101): P chuteira · W munhequeira · F faixa · G luva do goleiro
  */
-import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado } from '@liga/shared';
+import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
+import { QUADROS_DA_T4, QUADROS_DO_BICHO, type ComemoracaoDaT4, type QuadroDoBicho } from './comemoracoesT4.js';
 import { contraste } from './pixel.js';
 
 export type Direcao = 'FRENTE' | 'COSTAS' | 'LADO';
@@ -18,7 +19,9 @@ export type Pose =
   | 'LADO_PARADO' | 'LADO_CORRE_A' | 'LADO_CORRE_B' | 'LADO_CHUTE'
   | 'MERGULHO'
   | 'FRENTE_APITO'
-  | 'FRENTE_AVIAO' | 'JOELHADA' | 'AGACHADO' | 'GRUPADO';
+  | 'FRENTE_AVIAO' | 'JOELHADA' | 'AGACHADO' | 'GRUPADO'
+  /** Comemorações da T4 (ADR-0155): quadros de comemoracoesT4.ts. */
+  | `T4_${string}`;
 
 const CABECA_FRENTE = [
   '....KKKK....',
@@ -219,6 +222,8 @@ export interface Visual {
   meiaoArriado?: boolean;
   cordao?: boolean;
   calca?: boolean;
+  /** T4 (ADR-0155): o chute que vira gol deixa rastro de fogo. */
+  rastroDeFogo?: boolean;
 }
 
 
@@ -236,11 +241,11 @@ export function definirItens(lista: Record<string, ItensEquipados>): void {
   for (const [nome, i] of Object.entries(lista)) itensAtuais.set(chaveDoNome(nome), i);
 }
 /** O que os Itens mudam no Visual: as cores (a Luva só no goleiro), o corte, a barba, a comemoração e o chapéu. */
-type Vestido = Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu' | 'meiaoArriado' | 'cordao' | 'calca'> & { cabelo?: string };
+type Vestido = Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu' | 'meiaoArriado' | 'cordao' | 'calca' | 'rastroDeFogo'> & { cabelo?: string };
 export function vestir(itens: ItensEquipados | null | undefined, goleiro: boolean): Vestido {
   const detalhes = detalhesDosItens(itens, goleiro);
   const cores = coresDosItens(itens, goleiro);
-  const { meiao, cordao, calca, ...estilos } = estilosDosItens(itens, goleiro);
+  const { meiao, cordao, calca, rastro, ...estilos } = estilosDosItens(itens, goleiro);
   return {
     itens: cores,
     ...(Object.keys(detalhes).length ? { detalhesDosItens: detalhes } : {}),
@@ -250,6 +255,7 @@ export function vestir(itens: ItensEquipados | null | undefined, goleiro: boolea
     ...(meiao ? { meiaoArriado: true } : {}),
     ...(cordao ? { cordao: true } : {}),
     ...(calca ? { calca: true } : {}),
+    ...(rastro ? { rastroDeFogo: true } : {}),
   };
 }
 /** Os Itens equipados agora pelo dono do @, prontos para espalhar no Visual. */
@@ -374,7 +380,19 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 /** Cortes (por cima da grade, nas 7 linhas da cabeça) e barbas (na cor do cabelo, de frente e de lado) da Loja, segunda fase (ADR-0101). */
 
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
-  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
+  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
+
+/**
+ * Quadros das comemorações da T4 (ADR-0155): "T4_CORACAO_2" é o 3º quadro do Coraçãozinho e
+ * "T4_BICHO_ONC_1" o 2º quadro do bicho da Onça. As grades vêm de comemoracoesT4.ts.
+ */
+export function gradeDaT4(pose: Pose): readonly string[] | null {
+  if (!pose.startsWith('T4_')) return null;
+  const partes = pose.split('_');
+  const i = Number(partes.at(-1));
+  if (partes[1] === 'BICHO') return QUADROS_DO_BICHO[partes[2] as TimeId]?.[i]?.grade ?? null;
+  return QUADROS_DA_T4[partes[1] as ComemoracaoDaT4]?.[i] ?? null;
+}
 /**
  * Gorro de Natal (ADR-0150): as três primeiras linhas da cabeça, R vermelho e r branco (barra e
  * pompom), com a ponta caída de lado. '.' mantém o que já estava (as mãos levantadas da
@@ -556,9 +574,27 @@ export function comBarba(grade: string[], barba: BarbaDaLoja | undefined, pose: 
  * a pose, o giro (radianos), o pulo (pixels do boneco) e se espelha. O deslocamento no campo
  * continua sendo o da corrida de comemoração.
  */
-export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number): { pose: Pose; angulo: number; pulo: number; espelhar: boolean } {
+export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: TimeId): { pose: Pose; angulo: number; pulo: number; espelhar: boolean; efeito?: QuadroDoBicho } {
   const x = Math.min(1, Math.max(0, f));
   switch (c) {
+    case 'CORACAO':
+    case 'SILENCIO':
+    case 'CONTINENCIA':
+    case 'ARQUEIRO': {
+      // T4 (ADR-0155): 4 quadros, o último segura até o fim.
+      const i = x < 0.15 ? 0 : x < 0.35 ? 1 : x < 0.65 ? 2 : 3;
+      return { pose: `T4_${c}_${i}`, angulo: 0, pulo: 0, espelhar: false };
+    }
+    case 'BICHO': {
+      // Imitar o bicho (ADR-0155): o gesto do Time de quem marcou, com o efeito em volta. Time sem
+      // gesto desenhado (os que ainda não estão na Liga) comemora de braços para cima.
+      const quadros = time ? QUADROS_DO_BICHO[time] : undefined;
+      if (!quadros) return { pose: 'FRENTE_COMEMORA', angulo: 0, pulo: 0, espelhar: false };
+      const i = x < 0.2 ? 0 : x < 0.45 ? 1 : 2;
+      // O pulinho do Sagui e o salto do Boto sobem de verdade.
+      const pulo = (time === 'SAG' || time === 'BOT') && i > 0 ? Math.abs(Math.sin(x * Math.PI * 6)) * (time === 'BOT' ? 6 : 2) : 0;
+      return { pose: `T4_BICHO_${time}_${i}`, angulo: 0, pulo, espelhar: false, efeito: quadros[i]! };
+    }
     case 'AVIAOZINHO':
       // Braços abertos, balançando as asas.
       return { pose: 'FRENTE_AVIAO', angulo: Math.sin(x * Math.PI * 4) * 0.25, pulo: Math.abs(Math.sin(x * Math.PI * 4)) * 1, espelhar: false };
@@ -661,9 +697,14 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   // A joelhada é a comemoração de braços para cima, dois pixels mais baixa e de joelhos: veste
   // tudo como a comemoração e só depois desce e troca as pernas.
   const base = pose === 'JOELHADA' ? 'FRENTE_COMEMORA' : pose === 'AGACHADO' || pose === 'GRUPADO' ? 'FRENTE_PARADO' : pose;
-  let grade = comItens(comBarba(comCorte(comPenteado(POSES[base], v.corte ? 'CURTO' : v.penteado, base), v.corte, base), v.barba, base), v.itens, base, v.detalhesDosItens);
+  // Quadros da T4: a cabeça só é vestida (corte, barba) quando está no alto da grade, como no boneco de sempre.
+  const daT4 = gradeDaT4(base);
+  const bruta = daT4 ? [...daT4] : POSES[base] ?? POSES.FRENTE_PARADO;
+  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...';
+  const vestida = cabecaNoAlto ? comBarba(comCorte(comPenteado(bruta, v.corte ? 'CURTO' : v.penteado, base), v.corte, base), v.barba, base) : bruta;
+  let grade = comItens(vestida, v.itens, base, v.detalhesDosItens);
   if (v.bracadeira) grade = comBracadeira(grade);
-  grade = comChapeu(grade, v.chapeu, base);
+  if (cabecaNoAlto) grade = comChapeu(grade, v.chapeu, base);
   grade = comVestuario(grade, v, base);
   grade = comModelo(grade, v.modelo, base, numero !== null);
   if (pose === 'JOELHADA') grade = ['............', '............', ...grade.slice(0, 12), '.KMMKBBKMMK.', '.KKKK..KKKK.'];
@@ -693,7 +734,7 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   const g = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const cores: Record<string, string> = {
     K: CONTORNO, H: v.cabelo, S: v.pele, C: v.camisa, c: v.detalhe, B: v.calcao, M: v.meiao, L: v.detalhe,
-    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, Q: v.detalhesDosItens?.CHUTEIRA ?? CONTORNO, g: v.detalhesDosItens?.LUVA ?? v.pele, V: v.itens?.MANGA ?? v.pele, O: '#E7B73C', h: escurecerPele(v.pele), Z: v.camisa, z: v.detalhe, Y: corDaBracadeira(v.camisa),
+    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, o: '#F08A1C', t: '#8B5A2B', w: '#F2F2EE', Q: v.detalhesDosItens?.CHUTEIRA ?? CONTORNO, g: v.detalhesDosItens?.LUVA ?? v.pele, V: v.itens?.MANGA ?? v.pele, O: '#E7B73C', h: escurecerPele(v.pele), Z: v.camisa, z: v.detalhe, Y: corDaBracadeira(v.camisa),
   };
   grade.forEach((linha, y) => {
     for (let x = 0; x < linha.length; x++) {

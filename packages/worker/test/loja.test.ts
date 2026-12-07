@@ -145,6 +145,29 @@ describe('Loja da abertura da T4 (ADR-0154)', () => {
   });
 });
 
+describe('Segunda fase da Loja da T4 (ADR-0155)', () => {
+  it('na Rodada 4 da T4: comemorações raras, Rastro de fogo épico e Item de Conquista só para quem tem a Conquista', async () => {
+    const { faseDaLoja, comprarItem } = await import('../src/loja.js');
+    await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
+    const id = await inscrever('CAP', 'ATA', 'artilheiro4');
+    await dar(id, 1000);
+    const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2026-12-20', seed: 5, series });
+    const dia = (await banco.query<{ d: string }>(`SELECT to_char(data, 'YYYY-MM-DD') AS d FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA' AND numero = 4`, [t4])).rows[0]!.d;
+    const antes = new Date('2026-12-18T12:00:00Z');
+    const depois = new Date(`${dia}T15:00:00Z`);
+    expect(await faseDaLoja(banco, antes)).toBe(3);
+    expect((await comprarItem(banco, id, 'COMEMORACAO_BICHO', antes)).mensagem).toBe('Esse Item não está na Loja.');
+    expect(await faseDaLoja(banco, depois)).toBe(4);
+    expect((await comprarItem(banco, id, 'COMEMORACAO_BICHO', depois)).ok).toBe(true);
+    expect((await comprarItem(banco, id, 'RASTRO_FOGO', depois)).ok).toBe(true);
+    expect(await saldo(banco, id, depois)).toBe(1000 - 100 - 200);
+    expect((await comprarItem(banco, id, 'CHUTEIRA_ARTILHEIRO', depois)).mensagem).toBe('Só para quem tem a Conquista Artilheiro de raiz.');
+    await banco.query(`INSERT INTO conquista (jogador_id, codigo, temporada, pagou, em) VALUES ($1, 'VINTE_GOLS', 4, true, now())`, [id]);
+    expect((await comprarItem(banco, id, 'CHUTEIRA_ARTILHEIRO', depois)).ok).toBe(true);
+    expect(await saldo(banco, id, depois)).toBe(1000 - 100 - 200 - 200);
+  });
+});
+
 describe('Limite por Posição com A e B de 8 (T3, ADR-0080)', () => {
   it('posição cheia no Time pedido: entra noutro da mesma Série, na mesma Posição', async () => {
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });

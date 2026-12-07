@@ -124,7 +124,7 @@ function desenharGrade(ctx: CanvasRenderingContext2D, grade: string[], cor: stri
 }
 
 /** Momento da comemoração que melhor a resume parada. */
-const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2 };
+const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2, CORACAO: 0.7, SILENCIO: 0.7, CONTINENCIA: 0.7, ARQUEIRO: 0.5, BICHO: 0.8 };
 
 /** Desenha o ícone de uma peça. `base` é o boneco do dono (ou o de exemplo). */
 /** Linhas do boneco que o ícone mostra, por Encaixe (T4, ADR-0154): cabeça, tronco ou pernas. */
@@ -136,7 +136,20 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const { width: w, height: h } = canvas;
   // Itens da T4 (ADR-0154): o próprio boneco vestindo a peça, recortado onde ela fica.
-  if (item.fase >= 3 && item.encaixe !== 'FAIXA') {
+  // Rastro de fogo (ADR-0155): a bola com o fogo atrás.
+  if (item.encaixe === 'RASTRO') {
+    const u = Math.floor(Math.min(w / 12, h / 6));
+    ['#7A1F2B', '#D8322A', '#F08A1C', '#F7C531', '#FFF2A8'].forEach((cor, k) => {
+      ctx.fillStyle = cor;
+      ctx.fillRect((1 + k * 1.6) * u, (2.5 - (k % 2) * 0.5) * u, 1.6 * u, 1.6 * u);
+    });
+    ctx.fillStyle = '#15110E';
+    ctx.fillRect(9 * u, 1.5 * u, 3 * u, 3 * u);
+    ctx.fillStyle = '#F2F2EE';
+    ctx.fillRect(9.5 * u, 2 * u, 2 * u, 2 * u);
+    return;
+  }
+  if (item.fase >= 3 && item.encaixe !== 'FAIXA' && item.encaixe !== 'COMEMORACAO') {
     const img = (item.tecnico
       ? spriteDoTecnico('PARADO', tecnico?.time ?? 'ONC', tecnico?.nome ?? '@exemplo', { [item.encaixe]: item.codigo })
       : sprite('FRENTE_PARADO', { ...base, numero: null, ...vestir({ [item.encaixe]: item.codigo }, true) })) as CanvasImageSource;
@@ -152,7 +165,8 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
   // O Boné do Técnico sai na cor do Time (a camisa do boneco de base).
   if (grade) return desenharGrade(ctx, item.detalhe && item.encaixe === 'FAIXA' ? comFolha(grade) : grade, item.encaixe === 'BONE' ? base.camisa : item.cor, w, h, item.encaixe === 'ROUPA' ? '#D8322A' : item.detalhe);
   if (item.encaixe === 'COMEMORACAO') {
-    const q = quadroDaComemoracao(item.estilo as never, PARADA[item.estilo!] ?? 0.5);
+    // Imitar o bicho: o ícone mostra o gesto da Onça (cada Time tem o seu no jogo).
+    const q = quadroDaComemoracao(item.estilo as never, PARADA[item.estilo!] ?? 0.5, 'ONC');
     const img = sprite(q.pose, base) as CanvasImageSource;
     const esc = Math.floor(h / 16);
     ctx.save();

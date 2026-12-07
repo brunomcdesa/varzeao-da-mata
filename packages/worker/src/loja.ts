@@ -3,7 +3,7 @@
  * A compra é um lançamento negativo no extrato (referência = código do Item), então o mesmo Item
  * nunca é cobrado duas vezes. O equipado fica em `jogador.itens`; a Escalação guarda uma cópia.
  */
-import { ENCAIXES, ITEM_POR_CODIGO, aVendaNaFase, aVendaNoMes, itemSoDoGoleiro, NOME_DO_ENCAIXE, PRECO_DO_ITEM, itensValidos, type Encaixe, type ItensEquipados, type LojaDoJogador, type Posicao } from '@liga/shared';
+import { CONQUISTA_POR_CODIGO, ENCAIXES, ITEM_POR_CODIGO, aVendaNaFase, aVendaNoMes, itemSoDoGoleiro, NOME_DO_ENCAIXE, PRECO_DO_ITEM, itensValidos, type Encaixe, type ItensEquipados, type LojaDoJogador, type Posicao } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { ITEM_DE_APOIADOR } from '@liga/shared';
 import { temItemDeApoiador } from './apoiador.js';
@@ -76,6 +76,9 @@ export async function comprarItem(b: Banco, jogadorId: string, codigo: string, a
     if (!!item.tecnico !== (j.papel === 'TECNICO')) return { ok: false, mensagem: item.tecnico ? 'Esse Item é do boneco do Técnico.' : 'Esse Item é do boneco do Jogador.' };
     if (itemSoDoGoleiro(item) && j.posicao !== 'GOL') return { ok: false, mensagem: item.encaixe === 'LUVA' ? 'A Luva é só para goleiro.' : `${item.nome}: só para goleiro.` };
     if ((await donos(t, jogadorId, agora)).includes(codigo)) return { ok: false, mensagem: 'Esse Item já é seu. Dá para equipar sem pagar de novo.' };
+    // Item de Conquista (ADR-0155): só para quem já tem a Conquista.
+    if (item.conquista && !(await t.query(`SELECT 1 FROM conquista WHERE jogador_id = $1 AND codigo = $2`, [jogadorId, item.conquista])).rows.length)
+      return { ok: false, mensagem: `Só para quem tem a Conquista ${CONQUISTA_POR_CODIGO.get(item.conquista)?.nome ?? item.conquista}.` };
     const preco = PRECO_DO_ITEM[item.raridade];
     const tem = await saldo(t, jogadorId, agora);
     if (tem < preco) return { ok: false, mensagem: `Faltam ${preco - tem} Moedas para esse Item.` };

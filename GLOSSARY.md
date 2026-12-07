@@ -651,6 +651,18 @@ _Avoid_: manga longa, manguinha
 O Encaixe do Técnico para o que ele segura na beira do campo: a Garrafa de café ou o Megafone. Com prancheta, vai na outra mão (ADR-0154).
 _Avoid_: acessório de mão
 
+**Item de Conquista**:
+Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (Artilheiro de raiz), Faixa do Campeão (Campeão) e Luva da Muralha (Muralha), a partir da Rodada 4 da T4 (ADR-0155).
+_Avoid_: item bloqueado, recompensa
+
+**Rastro de fogo**:
+Item épico: o chute que vira gol de quem tem o Item deixa fogo atrás da bola, no Reels, no Ao Vivo e no Replay. Nos outros chutes, o rastro de sempre (ADR-0155).
+_Avoid_: chute de fogo, efeito
+
+**Imitar o bicho**:
+Comemoração de gol rara em que o Jogador faz o gesto do bicho do Time dele, com um efeito em volta (a garra e o arranhão da Onça, o Zzz da Preguiça, o respingo do Jacaré...). Vale o Time de quem marcou naquela Partida (ADR-0155).
+_Avoid_: dança do mascote
+
 **Item de época**:
 Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0150).
 _Avoid_: item sazonal, evento

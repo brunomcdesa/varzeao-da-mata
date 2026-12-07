@@ -2,7 +2,7 @@
  * Loja no painel do dono (ADR-0087 e ADR-0101): os Itens por Encaixe, com o boneco de prévia.
  * Tocar num Item mostra no boneco; o botão compra (se ainda não é do Jogador), equipa ou tira.
  */
-import { ENCAIXES_DO_JOGADOR, ENCAIXES_DO_TECNICO, ITENS, aVendaNaFase, aVendaNoMes, itemSoDoGoleiro, ITEM_POR_CODIGO, NOME_DO_ENCAIXE, PRECO_DO_ITEM, type Encaixe, type Item, type ItensEquipados } from '@liga/shared';
+import { CONQUISTA_POR_CODIGO, ENCAIXES_DO_JOGADOR, ENCAIXES_DO_TECNICO, ITENS, aVendaNaFase, aVendaNoMes, itemSoDoGoleiro, ITEM_POR_CODIGO, NOME_DO_ENCAIXE, PRECO_DO_ITEM, type Encaixe, type Item, type ItensEquipados } from '@liga/shared';
 import { html } from './ui.js';
 
 export interface EstadoDaLoja {
@@ -72,7 +72,7 @@ export function corpoDaLoja(e: EstadoDaLoja, selecionado: string | null) {
       <div class="balcao" aria-live="polite">
         ${item && acao
           ? html`<p class="balcao-peca">${item.nome}</p>
-              <p class="balcao-detalhe">${item.raridade === 'RARO' ? 'Peça rara' : 'Peça básica'}${acao.tipo === 'COMPRAR' ? `, ${acao.preco} Moedas` : acao.tipo === 'TIRAR' ? ', no seu boneco agora' : ', já é sua'}</p>
+              <p class="balcao-detalhe">${item.raridade === 'EPICO' ? 'Peça épica' : item.raridade === 'RARO' ? 'Peça rara' : 'Peça básica'}${item.conquista ? ` de Conquista (${CONQUISTA_POR_CODIGO.get(item.conquista)?.nome ?? item.conquista})` : ''}${acao.tipo === 'COMPRAR' ? `, ${acao.preco} Moedas` : acao.tipo === 'TIRAR' ? ', no seu boneco agora' : ', já é sua'}</p>
               <button type="button" class="botao" data-acao-loja="${acao.tipo}" ${acao.tipo === 'COMPRAR' && !acao.podePagar ? 'disabled' : ''}>${textoDoBotao(item, acao)}</button>
               ${faltam ? html`<p class="balcao-falta">Faltam ${faltam} Moedas. O Salário entra a cada Rodada.</p>` : ''}`
           : html`<p class="balcao-peca">Escolha uma peça</p>
