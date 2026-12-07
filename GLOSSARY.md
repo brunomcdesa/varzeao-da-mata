@@ -635,6 +635,22 @@ _Avoid_: selo VIP, selo pago
 O Item exclusivo de quem teve apoio de R$ 15: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador depois que o apoio acaba. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108).
 _Avoid_: item pago, item premium
 
+**Fase da Loja**:
+O momento em que um lote de Itens entra na Loja. Cada Temporada tem duas, a da abertura e a da Rodada 4, contadas desde a T3 (T3 = 1 e 2, T4 = 3 e 4). O Item fica à venda dali em diante, a não ser que tenha data para sair, como a Faixa da T4 (ADR-0154).
+_Avoid_: lote, temporada da Loja
+
+**Cabelo pintado**:
+O Encaixe da Loja que troca a cor do cabelo do boneco (platinado, vermelho, azul, verde ou rosa), a partir da T4 (ADR-0154).
+_Avoid_: tinta, luzes
+
+**Segunda pele**:
+O Encaixe da Loja que pinta os braços do boneco na cor da manga comprida, a partir da T4 (ADR-0154).
+_Avoid_: manga longa, manguinha
+
+**Na mão**:
+O Encaixe do Técnico para o que ele segura na beira do campo: a Garrafa de café ou o Megafone. Com prancheta, vai na outra mão (ADR-0154).
+_Avoid_: acessório de mão
+
 **Item de época**:
 Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0150).
 _Avoid_: item sazonal, evento

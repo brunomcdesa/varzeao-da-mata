@@ -3,17 +3,18 @@
  * A compra é um lançamento negativo no extrato (referência = código do Item), então o mesmo Item
  * nunca é cobrado duas vezes. O equipado fica em `jogador.itens`; a Escalação guarda uma cópia.
  */
-import { ENCAIXES, ENCAIXE_SO_DO_GOLEIRO, ITEM_POR_CODIGO, aVendaNoMes, NOME_DO_ENCAIXE, PRECO_DO_ITEM, itensValidos, type Encaixe, type ItensEquipados, type LojaDoJogador, type Posicao } from '@liga/shared';
+import { ENCAIXES, ITEM_POR_CODIGO, aVendaNaFase, aVendaNoMes, itemSoDoGoleiro, NOME_DO_ENCAIXE, PRECO_DO_ITEM, itensValidos, type Encaixe, type ItensEquipados, type LojaDoJogador, type Posicao } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { ITEM_DE_APOIADOR } from '@liga/shared';
 import { temItemDeApoiador } from './apoiador.js';
 import { lancar, saldo } from './carteira.js';
 
 /**
- * Fase da Loja aberta (ADRs 0087 e 0101): a segunda (cortes, barbas e comemorações) abre no dia da
- * Rodada 4 da Fase de Liga da T3 (horário de Brasília) e fica aberta dali em diante.
+ * Fase da Loja aberta (ADRs 0087, 0101 e 0154), contada desde a T3: cada Temporada tem duas, a da
+ * abertura e a que abre no dia da Rodada 4 da Fase de Liga (horário de Brasília). T3 = 1 e 2,
+ * T4 = 3 e 4, e assim por diante. Cada Item entra numa fase e fica à venda dali em diante.
  */
-export async function faseDaLoja(b: Banco, agora: Date): Promise<1 | 2> {
+export async function faseDaLoja(b: Banco, agora: Date): Promise<number> {
   const r = (
     await b.query<{ numero: number; dia: string | null }>(
       `SELECT t.numero, (SELECT to_char(r.data, 'YYYY-MM-DD') FROM rodada r WHERE r.temporada_id = t.id AND r.fase = 'LIGA' AND r.numero = 4) AS dia
@@ -21,9 +22,8 @@ export async function faseDaLoja(b: Banco, agora: Date): Promise<1 | 2> {
     )
   ).rows[0];
   if (!r) return 1;
-  if (r.numero > 3) return 2;
   const hoje = new Date(agora.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
-  return r.dia !== null && r.dia <= hoje ? 2 : 1;
+  return (r.numero - 3) * 2 + (r.dia !== null && r.dia <= hoje ? 2 : 1);
 }
 
 interface Resultado {
@@ -66,7 +66,7 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 /** Compra o Item e já equipa. Recusa sem Moedas, Item repetido, fora da fase, fora do mês e Luva de quem não é goleiro. */
 export async function comprarItem(b: Banco, jogadorId: string, codigo: string, agora: Date): Promise<Resultado> {
   const item = ITEM_POR_CODIGO.get(codigo);
-  if (!item || item.exclusivo || item.fase > (await faseDaLoja(b, agora))) return { ok: false, mensagem: 'Esse Item não está na Loja.' };
+  if (!item || item.exclusivo || !aVendaNaFase(item, await faseDaLoja(b, agora))) return { ok: false, mensagem: 'Esse Item não está na Loja.' };
   // Item de época (ADR-0150): só no mês dele. Quem já comprou continua equipando o ano todo.
   if (!aVendaNoMes(item, agora)) return { ok: false, mensagem: `${item.nome} só fica à venda em ${MESES[item.mes! - 1]}.` };
   return b.transacao(async (t) => {
@@ -74,7 +74,7 @@ export async function comprarItem(b: Banco, jogadorId: string, codigo: string, a
     const j = await jogadorDaLoja(t, jogadorId, true);
     if (!j || j.banido) return { ok: false, mensagem: 'Jogador não encontrado.' };
     if (!!item.tecnico !== (j.papel === 'TECNICO')) return { ok: false, mensagem: item.tecnico ? 'Esse Item é do boneco do Técnico.' : 'Esse Item é do boneco do Jogador.' };
-    if (item.encaixe === ENCAIXE_SO_DO_GOLEIRO && j.posicao !== 'GOL') return { ok: false, mensagem: 'A Luva é só para goleiro.' };
+    if (itemSoDoGoleiro(item) && j.posicao !== 'GOL') return { ok: false, mensagem: item.encaixe === 'LUVA' ? 'A Luva é só para goleiro.' : `${item.nome}: só para goleiro.` };
     if ((await donos(t, jogadorId, agora)).includes(codigo)) return { ok: false, mensagem: 'Esse Item já é seu. Dá para equipar sem pagar de novo.' };
     const preco = PRECO_DO_ITEM[item.raridade];
     const tem = await saldo(t, jogadorId, agora);

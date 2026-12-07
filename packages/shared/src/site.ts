@@ -128,7 +128,7 @@ export interface LigaPublica {
   /** Copa em andamento (ADR-0088): da hora em que a Janela fecha até a Copa ter campeão, ninguém troca de Time. */
   trocasFechadasNaCopa?: boolean;
   /** Fase da Loja agora (ADR-0101), para quem vê a Loja sem Vínculo (sem a Carteira). */
-  faseDaLoja?: 1 | 2;
+  faseDaLoja?: number;
   /** Antes da Supercopa (ADR-0118): a Janela só abre quando ela termina. */
   trocasFechadasAteASupercopa?: boolean;
   rodadas: RodadaPublica[];

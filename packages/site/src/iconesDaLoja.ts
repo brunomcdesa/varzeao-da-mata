@@ -3,8 +3,8 @@
  * munhequeira, faixa e luva) têm um desenho próprio na cor do Item; penteado e barba mostram a
  * cabeça do próprio boneco com a peça; a comemoração mostra o boneco no meio dela.
  */
-import { ITEM_POR_CODIGO, type Item } from '@liga/shared';
-import { quadroDaComemoracao, sprite, type Visual } from '@liga/renderer';
+import { ITEM_POR_CODIGO, type Item, type TimeId } from '@liga/shared';
+import { quadroDaComemoracao, sprite, spriteDoTecnico, vestir, type Visual } from '@liga/renderer';
 
 const CONTORNO = '#20140b';
 
@@ -127,11 +127,24 @@ function desenharGrade(ctx: CanvasRenderingContext2D, grade: string[], cor: stri
 const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2 };
 
 /** Desenha o ícone de uma peça. `base` é o boneco do dono (ou o de exemplo). */
-export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visual): void {
+/** Linhas do boneco que o ícone mostra, por Encaixe (T4, ADR-0154): cabeça, tronco ou pernas. */
+const RECORTE: Partial<Record<Item['encaixe'], [number, number]>> = { CORTE: [0, 7], BARBA: [0, 7], CHAPEU: [0, 7], TINTA: [0, 7], MANGA: [6, 7], CORDAO: [6, 6], MEIAO: [10, 6], CALCA: [10, 6], CHUTEIRA: [10, 6], LUVA: [6, 7] };
+
+export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visual, tecnico?: { time: TimeId; nome: string }): void {
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const { width: w, height: h } = canvas;
+  // Itens da T4 (ADR-0154): o próprio boneco vestindo a peça, recortado onde ela fica.
+  if (item.fase >= 3 && item.encaixe !== 'FAIXA') {
+    const img = (item.tecnico
+      ? spriteDoTecnico('PARADO', tecnico?.time ?? 'ONC', tecnico?.nome ?? '@exemplo', { [item.encaixe]: item.codigo })
+      : sprite('FRENTE_PARADO', { ...base, numero: null, ...vestir({ [item.encaixe]: item.codigo }, true) })) as CanvasImageSource;
+    const [y0, altura] = item.tecnico ? [0, 12] : (RECORTE[item.encaixe] ?? [0, 16]);
+    const esc = Math.floor(Math.min(h / altura, w / 12));
+    ctx.drawImage(img, 0, y0, 12, altura, Math.floor((w - 12 * esc) / 2), Math.floor((h - altura * esc) / 2), 12 * esc, altura * esc);
+    return;
+  }
   // Gorro de Natal (ADR-0150), do Jogador ou do Técnico: a cabeça do boneco com o gorro.
   const grade = item.estilo === 'GORRO_NATAL' ? undefined : DESENHOS[item.encaixe];
   // Com segunda cor (Faixa da Mata, ADR-0108): a frente da faixa ganha a folha no centro.
@@ -162,9 +175,9 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
 }
 
 /** Desenha todos os ícones de peça dentro de `raiz`. */
-export function desenharIcones(raiz: ParentNode, base: Visual): void {
+export function desenharIcones(raiz: ParentNode, base: Visual, tecnico?: { time: TimeId; nome: string }): void {
   for (const c of raiz.querySelectorAll<HTMLCanvasElement>('canvas[data-icone]')) {
     const item = ITEM_POR_CODIGO.get(c.dataset.icone ?? '');
-    if (item) desenharIcone(c, item, base);
+    if (item) desenharIcone(c, item, base, tecnico);
   }
 }

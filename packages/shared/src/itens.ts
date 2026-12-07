@@ -4,15 +4,15 @@
  * trocado sem pagar de novo. A primeira fase da T3 traz a Chuteira colorida e os Acessórios.
  */
 
-export type EncaixeDoJogador = 'CHUTEIRA' | 'MUNHEQUEIRA' | 'FAIXA' | 'LUVA' | 'CORTE' | 'BARBA' | 'COMEMORACAO' | 'CHAPEU';
+export type EncaixeDoJogador = 'CHUTEIRA' | 'MUNHEQUEIRA' | 'FAIXA' | 'LUVA' | 'CORTE' | 'BARBA' | 'COMEMORACAO' | 'CHAPEU' | 'TINTA' | 'MANGA' | 'MEIAO' | 'CORDAO' | 'CALCA';
 /** Loja do Técnico (ADR-0111): o boneco à beira do campo tem os seus próprios Encaixes. */
-export type EncaixeDoTecnico = 'BONE' | 'OCULOS' | 'PRANCHETA' | 'APITO' | 'ROUPA';
+export type EncaixeDoTecnico = 'BONE' | 'OCULOS' | 'PRANCHETA' | 'APITO' | 'ROUPA' | 'MAO';
 export type Encaixe = EncaixeDoJogador | EncaixeDoTecnico;
-export const ENCAIXES_DO_JOGADOR: readonly EncaixeDoJogador[] = ['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA', 'CORTE', 'BARBA', 'COMEMORACAO', 'CHAPEU'];
-export const ENCAIXES_DO_TECNICO: readonly EncaixeDoTecnico[] = ['BONE', 'OCULOS', 'PRANCHETA', 'APITO', 'ROUPA'];
+export const ENCAIXES_DO_JOGADOR: readonly EncaixeDoJogador[] = ['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA', 'CORTE', 'BARBA', 'COMEMORACAO', 'CHAPEU', 'TINTA', 'MANGA', 'MEIAO', 'CORDAO', 'CALCA'];
+export const ENCAIXES_DO_TECNICO: readonly EncaixeDoTecnico[] = ['BONE', 'OCULOS', 'PRANCHETA', 'APITO', 'ROUPA', 'MAO'];
 export const ENCAIXES: readonly Encaixe[] = [...ENCAIXES_DO_JOGADOR, ...ENCAIXES_DO_TECNICO];
 /** Encaixes de cor (o Item pinta uma parte do boneco); os outros mudam o desenho. */
-export const ENCAIXES_DE_COR: readonly Encaixe[] = ['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA'];
+export const ENCAIXES_DE_COR: readonly Encaixe[] = ['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA', 'TINTA', 'MANGA'];
 export const NOME_DO_ENCAIXE: Record<Encaixe, string> = {
   CHUTEIRA: 'Chuteira',
   MUNHEQUEIRA: 'Munhequeira',
@@ -22,11 +22,17 @@ export const NOME_DO_ENCAIXE: Record<Encaixe, string> = {
   BARBA: 'Barba',
   COMEMORACAO: 'Comemoração de gol',
   CHAPEU: 'Chapéu',
+  TINTA: 'Cabelo pintado',
+  MANGA: 'Segunda pele',
+  MEIAO: 'Meião',
+  CORDAO: 'Cordão',
+  CALCA: 'Calça do goleiro',
   BONE: 'Boné',
   OCULOS: 'Óculos',
   PRANCHETA: 'Prancheta',
   APITO: 'Apito',
   ROUPA: 'Roupa',
+  MAO: 'Na mão',
 };
 
 export type Raridade = 'BASICO' | 'RARO';
@@ -38,8 +44,15 @@ export interface Item {
   nome: string;
   cor: string;
   raridade: Raridade;
-  /** Fase da T3 em que o Item entra na Loja (1 na abertura, 2 no meio da Temporada). */
-  fase: 1 | 2;
+  /**
+   * Fase em que o Item entra na Loja, contada desde a T3 (ADR-0154): 1 e 2 na T3 (abertura e
+   * Rodada 4), 3 e 4 na T4, e assim por diante.
+   */
+  fase: number;
+  /** Última fase em que o Item é vendido (a Faixa da T4 só na T4). Quem comprou usa para sempre. */
+  ateFase?: number;
+  /** Só o goleiro compra e usa (além da Luva e da Calça, que já são do goleiro pelo Encaixe). */
+  soGoleiro?: true;
   /** Itens de desenho (corte, barba, comemoração): qual. A `cor` é só a da amostra na Loja. */
   estilo?: string;
   /** Segunda cor, no centro da peça (a folha verde da Faixa da Mata, ADR-0108). */
@@ -68,13 +81,14 @@ const DOURADO = '#E7B73C';
 /** O nome do Encaixe é feminino (chuteira, munhequeira, faixa, luva): a cor concorda com ele. */
 const nomeDoItem = (encaixe: Encaixe, cor: string) => `${NOME_DO_ENCAIXE[encaixe]} ${NOME_DA_COR[cor]}`;
 
-const ITENS_DE_COR: readonly Item[] = ENCAIXES_DE_COR.flatMap((encaixe) => [
+// As cores da T3: só os quatro Encaixes de cor da abertura (Tinta e Manga têm as suas, ADR-0154).
+const ITENS_DE_COR: readonly Item[] = (['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA'] as const).flatMap((encaixe) => [
   ...CORES_BASICAS.map(([cor, hex]): Item => ({ codigo: `${encaixe}_${cor}`, encaixe, nome: nomeDoItem(encaixe, cor), cor: hex, raridade: 'BASICO', fase: 1 })),
   { codigo: `${encaixe}_DOURADA`, encaixe, nome: nomeDoItem(encaixe, 'DOURADA'), cor: DOURADO, raridade: 'RARO', fase: 1 } as Item,
 ]);
 /** Segunda fase (ADR-0101): cortes e barbas básicos, comemorações raras. */
-export type CorteDaLoja = 'LONGO' | 'RASPADO' | 'TRANCAS' | 'TOPETE';
-export type BarbaDaLoja = 'BIGODE' | 'CAVANHAQUE' | 'CHEIA';
+export type CorteDaLoja = 'LONGO' | 'RASPADO' | 'TRANCAS' | 'TOPETE' | CorteDaT4;
+export type BarbaDaLoja = 'BIGODE' | 'CAVANHAQUE' | 'CHEIA' | BarbaDaT4;
 export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA';
 const deDesenho = (encaixe: Encaixe, estilo: string, nome: string, raridade: Raridade): Item => ({
   codigo: `${encaixe}_${estilo}`,
@@ -139,7 +153,7 @@ export const ITENS_DO_TECNICO: readonly Item[] = [
  * Encaixe Chapéu (cobre o alto da cabeça e a Faixa); o do Técnico vai no lugar do Boné e, como
  * toda a Loja do Técnico, só abre na segunda fase.
  */
-export type ChapeuDaLoja = 'GORRO_NATAL';
+export type ChapeuDaLoja = 'GORRO_NATAL' | 'BONE_GOLEIRO';
 const GORRO = { nome: 'Gorro de Natal', cor: '#D8322A', detalhe: '#F2F2EE', raridade: 'BASICO', fase: 1, estilo: 'GORRO_NATAL', mes: 12 } as const;
 export const ITENS_DE_EPOCA: readonly Item[] = [
   { codigo: 'CHAPEU_GORRO_NATAL', encaixe: 'CHAPEU', ...GORRO },
@@ -151,7 +165,46 @@ export const mesDeBrasilia = (agora: Date): number => new Date(agora.getTime() -
 /** O Item está à venda neste mês? Os de época só no mês deles; os outros sempre. */
 export const aVendaNoMes = (item: Item, agora: Date): boolean => item.mes === undefined || item.mes === mesDeBrasilia(agora);
 
-export const ITENS: readonly Item[] = [...ITENS_DE_COR, ...ITENS_DE_DESENHO, ITEM_DE_APOIADOR, ...ITENS_DO_TECNICO, ...ITENS_DE_EPOCA];
+/**
+ * Abertura da T4 (ADR-0154, fase 3): cabelo pintado, cortes, barbas, meião arriado, segunda pele,
+ * cordão, chuteira bicolor, Faixa da T4, Itens do goleiro e do Técnico.
+ */
+export type CorteDaT4 = 'MOICANO' | 'BLACK_POWER' | 'COQUE' | 'MULLET' | 'DREADS';
+export type BarbaDaT4 = 'COSTELETA' | 'POR_FAZER';
+const T4 = 3;
+const daT4 = (encaixe: Encaixe, estilo: string, nome: string, cor: string, raridade: Raridade = 'BASICO', extra: Partial<Item> = {}): Item => ({ codigo: `${encaixe}_${estilo}`, encaixe, nome, cor, raridade, fase: T4, estilo, ...extra });
+const TINTAS: readonly [string, string, string][] = [['PLATINADO', 'platinado', '#E8E2C8'], ['VERMELHO', 'vermelho', '#C8302A'], ['AZUL', 'azul', '#2F6FE0'], ['VERDE', 'verde', '#7BD43A'], ['ROSA', 'rosa', '#F06AB0']];
+export const ITENS_DA_T4: readonly Item[] = [
+  ...TINTAS.map(([e, n, c]) => daT4('TINTA', e, `Cabelo ${n}`, c)),
+  daT4('CORTE', 'MOICANO', 'Moicano', '#4A2E19'),
+  daT4('CORTE', 'BLACK_POWER', 'Black power', '#4A2E19'),
+  daT4('CORTE', 'COQUE', 'Coque', '#4A2E19'),
+  daT4('CORTE', 'MULLET', 'Mullet', '#4A2E19'),
+  daT4('CORTE', 'DREADS', 'Dreads', '#4A2E19'),
+  daT4('BARBA', 'COSTELETA', 'Costeleta', '#4A2E19'),
+  daT4('BARBA', 'POR_FAZER', 'Barba por fazer', '#6E4630'),
+  daT4('MEIAO', 'ARRIADO', 'Meião arriado', '#F2EFE6'),
+  ...CORES_BASICAS.map(([cor, hex]) => daT4('MANGA', cor, `Segunda pele ${NOME_DA_COR[cor]}`, hex)),
+  daT4('CORDAO', 'OURO', 'Cordão de ouro', DOURADO, 'RARO'),
+  daT4('CHUTEIRA', 'BICOLOR_ROSA', 'Chuteira rosa e preta', '#F06AB0', 'RARO', { detalhe: '#1E1E1E' }),
+  daT4('CHUTEIRA', 'BICOLOR_AZUL', 'Chuteira azul e branca', '#2F6FE0', 'RARO', { detalhe: '#F2F2EE' }),
+  daT4('CHUTEIRA', 'BICOLOR_LARANJA', 'Chuteira laranja e preta', '#F08A1C', 'RARO', { detalhe: '#1E1E1E' }),
+  daT4('FAIXA', 'T4', 'Faixa da T4', '#1B2A55', 'BASICO', { detalhe: DOURADO, ateFase: 4 }),
+  daT4('CALCA', 'COMPRIDA', 'Calça de goleiro', '#2B2B2B'),
+  daT4('CHAPEU', 'BONE_GOLEIRO', 'Boné de goleiro', '#1E1E1E', 'BASICO', { soGoleiro: true }),
+  daT4('LUVA', 'BICOLOR_ROSA', 'Luva rosa e preta', '#F06AB0', 'RARO', { detalhe: '#1E1E1E' }),
+  daT4('LUVA', 'BICOLOR_AZUL', 'Luva azul e branca', '#2F6FE0', 'RARO', { detalhe: '#F2F2EE' }),
+  daT4('BONE', 'PALHA', 'Chapéu de palha', '#E2C46A', 'BASICO', { tecnico: true }),
+  daT4('BONE', 'VISEIRA', 'Viseira', '#F2EFE6', 'BASICO', { tecnico: true }),
+  daT4('ROUPA', 'RETRO', 'Agasalho retrô', '#F2EFE6', 'BASICO', { tecnico: true }),
+  daT4('MAO', 'CAFE', 'Garrafa de café', '#C8CCD2', 'BASICO', { tecnico: true }),
+  daT4('MAO', 'MEGAFONE', 'Megafone', '#F2EFE6', 'RARO', { tecnico: true }),
+];
+
+/** O Item está à venda nesta fase da Loja (entrou e ainda não saiu)? */
+export const aVendaNaFase = (item: Item, fase: number): boolean => item.fase <= fase && (item.ateFase === undefined || fase <= item.ateFase);
+
+export const ITENS: readonly Item[] = [...ITENS_DE_COR, ...ITENS_DE_DESENHO, ITEM_DE_APOIADOR, ...ITENS_DO_TECNICO, ...ITENS_DE_EPOCA, ...ITENS_DA_T4];
 /** Os Itens que a Loja vende (sem os exclusivos). Os do Técnico só aparecem para o Técnico. */
 export const ITENS_A_VENDA: readonly Item[] = ITENS.filter((i) => !i.exclusivo);
 export const ITEM_POR_CODIGO: ReadonlyMap<string, Item> = new Map(ITENS.map((i) => [i.codigo, i]));
@@ -161,6 +214,10 @@ export type ItensEquipados = Partial<Record<Encaixe, string>>;
 
 /** Só a Luva depende da Posição: ela aparece só no goleiro. */
 export const ENCAIXE_SO_DO_GOLEIRO: Encaixe = 'LUVA';
+/** Encaixes que só o goleiro usa: a Luva e a Calça (ADR-0154). */
+export const ENCAIXES_SO_DO_GOLEIRO: readonly Encaixe[] = ['LUVA', 'CALCA'];
+/** O Item é só do goleiro (pelo Encaixe ou pelo próprio Item, como o Boné de goleiro)? */
+export const itemSoDoGoleiro = (item: Item): boolean => ENCAIXES_SO_DO_GOLEIRO.includes(item.encaixe) || !!item.soGoleiro;
 
 /** Cores dos Itens equipados, prontas para o desenho. Códigos desconhecidos são ignorados. */
 export function coresDosItens(itens: ItensEquipados | null | undefined, goleiro: boolean): Partial<Record<Encaixe, string>> {
@@ -169,7 +226,7 @@ export function coresDosItens(itens: ItensEquipados | null | undefined, goleiro:
   for (const encaixe of ENCAIXES_DE_COR) {
     const item = ITEM_POR_CODIGO.get(itens[encaixe] ?? '');
     if (!item || item.encaixe !== encaixe) continue;
-    if (encaixe === ENCAIXE_SO_DO_GOLEIRO && !goleiro) continue;
+    if (itemSoDoGoleiro(item) && !goleiro) continue;
     cores[encaixe] = item.cor;
   }
   return cores;
@@ -182,7 +239,7 @@ export function detalhesDosItens(itens: ItensEquipados | null | undefined, golei
   for (const encaixe of ENCAIXES_DE_COR) {
     const item = ITEM_POR_CODIGO.get(itens[encaixe] ?? '');
     if (!item?.detalhe || item.encaixe !== encaixe) continue;
-    if (encaixe === ENCAIXE_SO_DO_GOLEIRO && !goleiro) continue;
+    if (itemSoDoGoleiro(item) && !goleiro) continue;
     detalhes[encaixe] = item.detalhe;
   }
   return detalhes;
@@ -196,15 +253,39 @@ export function itensValidos(v: unknown): v is ItensEquipados {
   );
 }
 
-/** Os Itens de desenho equipados: o corte (que troca o penteado), a barba, a comemoração e o chapéu. */
-export function estilosDosItens(itens: ItensEquipados | null | undefined): { corte?: CorteDaLoja; barba?: BarbaDaLoja; comemoracao?: ComemoracaoDaLoja; chapeu?: ChapeuDaLoja } {
+export interface EstilosDosItens {
+  corte?: CorteDaLoja;
+  barba?: BarbaDaLoja;
+  comemoracao?: ComemoracaoDaLoja;
+  chapeu?: ChapeuDaLoja;
+  /** T4 (ADR-0154). */
+  meiao?: 'ARRIADO';
+  cordao?: 'OURO';
+  calca?: 'COMPRIDA';
+}
+/**
+ * Os Itens de desenho equipados: o corte (que troca o penteado), a barba, a comemoração, o
+ * chapéu e, na T4, o meião arriado, o cordão e a calça. O que é só do goleiro some de quem não é.
+ */
+export function estilosDosItens(itens: ItensEquipados | null | undefined, goleiro = true): EstilosDosItens {
   const de = (e: Encaixe) => {
     const item = ITEM_POR_CODIGO.get(itens?.[e] ?? '');
-    return item && item.encaixe === e ? item.estilo : undefined;
+    return item && item.encaixe === e && (goleiro || !itemSoDoGoleiro(item)) ? item.estilo : undefined;
   };
   const corte = de('CORTE') as CorteDaLoja | undefined;
   const barba = de('BARBA') as BarbaDaLoja | undefined;
   const comemoracao = de('COMEMORACAO') as ComemoracaoDaLoja | undefined;
   const chapeu = de('CHAPEU') as ChapeuDaLoja | undefined;
-  return { ...(corte ? { corte } : {}), ...(barba ? { barba } : {}), ...(comemoracao ? { comemoracao } : {}), ...(chapeu ? { chapeu } : {}) };
+  const meiao = de('MEIAO') as EstilosDosItens['meiao'];
+  const cordao = de('CORDAO') as EstilosDosItens['cordao'];
+  const calca = de('CALCA') as EstilosDosItens['calca'];
+  return {
+    ...(corte ? { corte } : {}),
+    ...(barba ? { barba } : {}),
+    ...(comemoracao ? { comemoracao } : {}),
+    ...(chapeu ? { chapeu } : {}),
+    ...(meiao ? { meiao } : {}),
+    ...(cordao ? { cordao } : {}),
+    ...(calca ? { calca } : {}),
+  };
 }
