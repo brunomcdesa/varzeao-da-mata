@@ -6,8 +6,9 @@
  * Legenda: . vazio · K contorno · H cabelo · S pele · C camisa · c detalhe da camisa
  *          B calção · M meião · L luva/mão do goleiro (cor da camisa)
  *          Itens da Loja (ADR-0101): P chuteira · W munhequeira · F faixa · G luva do goleiro
+ *          Boneco feminino (ADR-0156): u boca
  */
-import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId } from '@liga/shared';
+import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
 import { QUADROS_DA_T4, QUADROS_DO_BICHO, type ComemoracaoDaT4, type QuadroDoBicho } from './comemoracoesT4.js';
 import { contraste } from './pixel.js';
@@ -189,6 +190,89 @@ const POSES: Record<Pose, string[]> = {
   ],
 };
 
+/**
+ * Boneco feminino (ADR-0156): ombros mais estreitos, cintura fina e quadril um pouco mais largo.
+ * Só o tronco muda; a cabeça e as pernas são as mesmas, e o rosto ganha cílios e boca em
+ * `comRostoFeminino`. As poses que faltam aqui (mergulho, apito) ficam como as do masculino.
+ */
+const CORPO_FRENTE_F = [
+  '...KCCCCK...',
+  '..KCCccCCK..',
+  '.KSKCccCKSK.',
+  '.KSKCCCCKSK.',
+  '..KBBBBBBK..',
+  '...KBBBBK...',
+];
+const CORPO_COSTAS_F = [
+  '...KCCCCK...',
+  '..KCccccCK..',
+  '.KSKCccCKSK.',
+  '.KSKCCCCKSK.',
+  '..KBBBBBBK..',
+  '...KBBBBK...',
+];
+const LADO_CORPO_F = [
+  '....KCCCK...',
+  '...KCCCCK...',
+  '....KCSCK...',
+  '....KCSCK...',
+  '...KBBBBK...',
+  '...KBBBBK...',
+];
+const POSES_FEMININAS: Partial<Record<Pose, string[]>> = {
+  FRENTE_PARADO: [...CABECA_FRENTE, ...CORPO_FRENTE_F, ...PERNAS_PARADO],
+  FRENTE_CORRE_A: [...CABECA_FRENTE, ...CORPO_FRENTE_F, ...PERNAS_CORRE_A],
+  FRENTE_CORRE_B: [...CABECA_FRENTE, ...CORPO_FRENTE_F, ...PERNAS_CORRE_B],
+  FRENTE_COMEMORA: [
+    ...POSES.FRENTE_COMEMORA.slice(0, 7),
+    '..KCCCCCCK..',
+    '..KCCccCCK..',
+    '...KCccCK...',
+    '...KCCCCK...',
+    '..KBBBBBBK..',
+    '...KBBBBK...',
+    ...PERNAS_PARADO,
+  ],
+  COSTAS_PARADO: [...CABECA_COSTAS, ...CORPO_COSTAS_F, ...PERNAS_PARADO],
+  COSTAS_CORRE_A: [...CABECA_COSTAS, ...CORPO_COSTAS_F, ...PERNAS_CORRE_A],
+  COSTAS_CORRE_B: [...CABECA_COSTAS, ...CORPO_COSTAS_F, ...PERNAS_CORRE_B],
+  LADO_PARADO: [...LADO_CABECA, ...LADO_CORPO_F, ...POSES.LADO_PARADO.slice(13)],
+  LADO_CORRE_A: [...LADO_CABECA, ...LADO_CORPO_F, ...POSES.LADO_CORRE_A.slice(13)],
+  LADO_CORRE_B: [...LADO_CABECA, ...LADO_CORPO_F, ...POSES.LADO_CORRE_B.slice(13)],
+  LADO_CHUTE: [...LADO_CABECA, '....KCCCK...', ...POSES.LADO_CHUTE.slice(8, 10), '....KCCCK...', ...POSES.LADO_CHUTE.slice(11)],
+  FRENTE_AVIAO: [
+    ...CABECA_FRENTE,
+    '...KCCCCK...',
+    'KKKCCccCCKKK',
+    'SCCCCccCCCCS',
+    '..KKCCCCKK..',
+    '..KBBBBBBK..',
+    '...KBBBBK...',
+    ...PERNAS_PARADO,
+  ],
+};
+
+/** A grade da pose para o Boneco: a feminina, quando existe; senão, a de sempre. */
+export function gradeDaPose(pose: Pose, boneco: Boneco | undefined): string[] {
+  return (boneco === 'FEMININO' ? POSES_FEMININAS[pose] : undefined) ?? POSES[pose] ?? POSES.FRENTE_PARADO;
+}
+
+/**
+ * Rosto do Boneco feminino (ADR-0156): cílios (contorno) logo acima dos olhos e a boca (u).
+ * De frente, os olhos ficam na linha 4 e a boca no meio da linha 5; de lado, o olho e a boca
+ * ficam à direita.
+ */
+export function comRostoFeminino(grade: string[], pose: Pose): string[] {
+  const f = familia(pose);
+  if (f === 'OUTRA' || f === 'COSTAS') return grade;
+  const g = grade.map((l) => [...l]);
+  const olhos = [...grade[4]!].flatMap((c, x) => (c === 'K' && noRosto(grade, x, 4) ? [x] : []));
+  for (const x of olhos) pinta(g, 3, x, 'K', 'S');
+  if (f === 'FRENTE') for (const x of [5, 6]) pinta(g, 5, x, 'u', 'SK');
+  else pinta(g, 5, (olhos[olhos.length - 1] ?? 8) + 1, 'u', 'S');
+  return g.map((l) => l.join(''));
+}
+
 export const LARGURA_SPRITE = 12;
 export const ALTURA_SPRITE = 16;
 
@@ -224,6 +308,8 @@ export interface Visual {
   calca?: boolean;
   /** T4 (ADR-0155): o chute que vira gol deixa rastro de fogo. */
   rastroDeFogo?: boolean;
+  /** Boneco (ADR-0156): o feminino tem silhueta e rosto próprios e não usa a Barba. */
+  boneco?: Boneco;
 }
 
 
@@ -276,6 +362,7 @@ export function aparencia(nome: string): Aparencia {
 /** Troca o cabelo da grade: careca (H vira pele), moicano (só o meio), black (cabelo mais largo). */
 function comPenteado(grade: string[], penteado: Penteado | undefined, pose: Pose): string[] {
   if (!penteado || penteado === 'CURTO' || pose === 'MERGULHO') return grade;
+  if (penteado === 'RABO' || penteado === 'COQUE' || penteado === 'SOLTO' || penteado === 'TRANCADO') return comCabeloComprido(grade, penteado, pose);
   if (penteado === 'CARECA') return grade.map((l) => l.replace(/H/g, 'S'));
   if (penteado === 'MOICANO') return grade.map((l) => [...l].map((c, x) => (c === 'H' && (x < 5 || x > 6) ? 'S' : c)).join(''));
   // BLACK: as três primeiras linhas da cabeça ganham uma coluna de cabelo de cada lado.
@@ -476,6 +563,88 @@ const pinta = (g: string[][], y: number, x: number, c: string, so?: string) => {
   l[x] = c;
 };
 
+/**
+ * Penteados do ADR-0156 (grátis, para qualquer Boneco), desenhados por cima do Curto:
+ * - Rabo de cavalo: de frente, a ponta aparece à direita da cabeça; de costas, desce pela nuca;
+ *   de lado, sai para trás.
+ * - Coque: um pixel de cabelo acima da cabeça, preso por uma linha de contorno.
+ * - Longo solto: dos lados do rosto até o peito; de costas, cobre a nuca e as costas.
+ * - Tranças longas: duas tranças (cabelo e contorno alternados) até a cintura.
+ * Só pinta onde está vazio ou no boneco, nunca por cima das mãos levantadas da comemoração.
+ */
+function comCabeloComprido(grade: string[], penteado: 'RABO' | 'COQUE' | 'SOLTO' | 'TRANCADO', pose: Pose): string[] {
+  const f = familia(pose);
+  if (f === 'OUTRA') return grade;
+  const g = grade.map((l) => [...l]);
+  const trancado = (y: number) => (y % 2 ? 'H' : 'K');
+  if (penteado === 'RABO') {
+    if (f === 'FRENTE' && grade[2]![10] === '.') {
+      pinta(g, 1, 9, 'K', '.');
+      pinta(g, 2, 9, 'H', 'K');
+      pinta(g, 2, 10, 'K', '.');
+      pinta(g, 3, 10, 'H', '.');
+      pinta(g, 3, 11, 'K', '.');
+      pinta(g, 4, 10, 'K', '.');
+    }
+    if (f === 'COSTAS') {
+      for (let y = 6; y <= 8; y++) for (const x of [5, 6]) pinta(g, y, x, 'H', 'SKCc');
+      for (const x of [5, 6]) pinta(g, 9, x, 'K', 'SKCc');
+    }
+    if (f === 'LADO') {
+      for (let y = 2; y <= 5; y++) {
+        pinta(g, y, 1, 'H', '.K');
+        pinta(g, y, 0, 'K', '.');
+      }
+      pinta(g, 3, 2, 'H', 'K');
+      pinta(g, 6, 1, 'K', '.');
+    }
+  }
+  if (penteado === 'COQUE') {
+    if (f === 'FRENTE' || f === 'COSTAS') {
+      [...'KHHK'].forEach((c, i) => pinta(g, 0, 4 + i, c));
+      for (let x = 3; x <= 8; x++) pinta(g, 1, x, 'K', 'HK.');
+    }
+    if (f === 'LADO') {
+      for (const x of [2, 3]) pinta(g, 0, x, 'K', '.');
+      pinta(g, 1, 2, 'H', '.K');
+      pinta(g, 1, 1, 'K', '.');
+      pinta(g, 2, 1, 'K', '.');
+    }
+  }
+  if (penteado === 'SOLTO') {
+    if (f === 'FRENTE') {
+      for (let y = 3; y <= 9; y++) {
+        pinta(g, y, 2, 'H', 'SKCcB');
+        pinta(g, y, 9, 'H', 'SKCcB');
+        pinta(g, y, 1, 'K', '.K');
+        pinta(g, y, 10, 'K', '.K');
+      }
+      pinta(g, 10, 2, 'K', '.SKCc');
+      pinta(g, 10, 9, 'K', '.SKCc');
+    }
+    if (f === 'COSTAS') {
+      for (let y = 5; y <= 9; y++) for (let x = 3; x <= 8; x++) pinta(g, y, x, 'H', 'SKCc');
+      for (let x = 3; x <= 8; x++) pinta(g, 10, x, 'K', 'SKCc');
+    }
+    if (f === 'LADO') {
+      for (let y = 3; y <= 9; y++) {
+        pinta(g, y, 3, 'H', 'SK.C');
+        pinta(g, y, 2, 'K', '.KS');
+      }
+      pinta(g, 10, 3, 'K', 'C.');
+    }
+  }
+  if (penteado === 'TRANCADO') {
+    if (f === 'FRENTE') {
+      for (let y = 4; y <= 10; y++) for (const x of [1, 10]) pinta(g, y, x, trancado(y), '.K');
+      for (const x of [1, 10]) pinta(g, 11, x, 'K', '.');
+    }
+    if (f === 'COSTAS') for (let y = 6; y <= 10; y++) for (const x of [4, 7]) pinta(g, y, x, trancado(y), 'SKCc');
+    if (f === 'LADO') for (let y = 4; y <= 10; y++) pinta(g, y, 2, trancado(y), '.K');
+  }
+  return g.map((l) => l.join(''));
+}
+
 export function comCorte(grade: string[], corte: CorteDaLoja | undefined, pose: Pose): string[] {
   const f = familia(pose);
   if (!corte || f === 'OUTRA') return grade;
@@ -622,6 +791,8 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
 }
 
 const CONTORNO = '#15110E';
+/** Boca do Boneco feminino (ADR-0156). */
+export const COR_DA_BOCA = '#B04A4A';
 const cache = new Map<string, HTMLCanvasElement | OffscreenCanvas>();
 
 function novoCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
@@ -685,28 +856,27 @@ export function pontosDoNumero(numero: number): { x: number; y: number }[] {
   return pontos;
 }
 
-/**
- * `espelhado` vira o boneco já no desenho, para quem corre para a esquerda sem inverter o
- * número (quem desenha não espelha o canvas nesse caso; veja precisaEspelharNoDesenho).
- */
-export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElement | OffscreenCanvas {
-  const numero = numeroNasCostas(pose, v.numero);
-  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}|${v.chapeu ?? ''}|${v.meiaoArriado ? 'A' : ''}${v.cordao ? 'O' : ''}${v.calca ? 'L' : ''}|${v.modelo ?? ''}`;
-  const pronto = cache.get(k);
-  if (pronto) return pronto;
+/** A grade do boneco já vestido (Boneco, penteado, corte, rosto, Itens, chapéu, modelo), antes de espelhar e pintar. */
+export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[] {
   // A joelhada é a comemoração de braços para cima, dois pixels mais baixa e de joelhos: veste
   // tudo como a comemoração e só depois desce e troca as pernas.
   const base = pose === 'JOELHADA' ? 'FRENTE_COMEMORA' : pose === 'AGACHADO' || pose === 'GRUPADO' ? 'FRENTE_PARADO' : pose;
   // Quadros da T4: a cabeça só é vestida (corte, barba) quando está no alto da grade, como no boneco de sempre.
   const daT4 = gradeDaT4(base);
-  const bruta = daT4 ? [...daT4] : POSES[base] ?? POSES.FRENTE_PARADO;
+  const bruta = daT4 ? [...daT4] : gradeDaPose(base, v.boneco);
   const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...';
-  const vestida = cabecaNoAlto ? comBarba(comCorte(comPenteado(bruta, v.corte ? 'CURTO' : v.penteado, base), v.corte, base), v.barba, base) : bruta;
-  let grade = comItens(vestida, v.itens, base, v.detalhesDosItens);
+  const feminino = v.boneco === 'FEMININO';
+  let grade = bruta;
+  if (cabecaNoAlto) {
+    grade = comCorte(comPenteado(bruta, v.corte ? 'CURTO' : v.penteado, base), v.corte, base);
+    // O Boneco feminino ganha cílios e boca e não usa a Barba (ADR-0156).
+    grade = feminino ? comRostoFeminino(grade, base) : comBarba(grade, v.barba, base);
+  }
+  grade = comItens(grade, v.itens, base, v.detalhesDosItens);
   if (v.bracadeira) grade = comBracadeira(grade);
   if (cabecaNoAlto) grade = comChapeu(grade, v.chapeu, base);
   grade = comVestuario(grade, v, base);
-  grade = comModelo(grade, v.modelo, base, numero !== null);
+  grade = comModelo(grade, v.modelo, base, comNumero);
   if (pose === 'JOELHADA') grade = ['............', '............', ...grade.slice(0, 12), '.KMMKBBKMMK.', '.KKKK..KKKK.'];
   // Agachado: a cabeça e o tronco descem dois pixels e as pernas dobram para os lados.
   if (pose === 'AGACHADO') grade = ['............', '............', ...grade.slice(0, 12), '..KMMKKMMK..', '..KKKKKKKK..'];
@@ -725,6 +895,19 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
       '............',
       '............',
     ];
+  return grade;
+}
+
+/**
+ * `espelhado` vira o boneco já no desenho, para quem corre para a esquerda sem inverter o
+ * número (quem desenha não espelha o canvas nesse caso; veja precisaEspelharNoDesenho).
+ */
+export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElement | OffscreenCanvas {
+  const numero = numeroNasCostas(pose, v.numero);
+  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}|${v.chapeu ?? ''}|${v.meiaoArriado ? 'A' : ''}${v.cordao ? 'O' : ''}${v.calca ? 'L' : ''}|${v.modelo ?? ''}|${v.boneco ?? ''}`;
+  const pronto = cache.get(k);
+  if (pronto) return pronto;
+  let grade = gradeDoBoneco(pose, v, numero !== null);
   if (espelhado) grade = grade.map((l) => [...l].reverse().join(''));
   // Com número, a faixa de detalhe das costas sai e o boneco é pintado em dobro (meio pixel
   // para o número caber). Quem desenha sempre passa o tamanho final, então nada mais muda.
@@ -734,7 +917,7 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   const g = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const cores: Record<string, string> = {
     K: CONTORNO, H: v.cabelo, S: v.pele, C: v.camisa, c: v.detalhe, B: v.calcao, M: v.meiao, L: v.detalhe,
-    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, o: '#F08A1C', t: '#8B5A2B', w: '#F2F2EE', Q: v.detalhesDosItens?.CHUTEIRA ?? CONTORNO, g: v.detalhesDosItens?.LUVA ?? v.pele, V: v.itens?.MANGA ?? v.pele, O: '#E7B73C', h: escurecerPele(v.pele), Z: v.camisa, z: v.detalhe, Y: corDaBracadeira(v.camisa),
+    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, o: '#F08A1C', t: '#8B5A2B', w: '#F2F2EE', Q: v.detalhesDosItens?.CHUTEIRA ?? CONTORNO, g: v.detalhesDosItens?.LUVA ?? v.pele, V: v.itens?.MANGA ?? v.pele, O: '#E7B73C', h: escurecerPele(v.pele), Z: v.camisa, z: v.detalhe, u: COR_DA_BOCA, Y: corDaBracadeira(v.camisa),
   };
   grade.forEach((linha, y) => {
     for (let x = 0; x < linha.length; x++) {

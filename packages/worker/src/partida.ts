@@ -32,6 +32,8 @@ export interface DadosDoVideo {
   numeros?: Record<Lado, (number | null)[]>;
   /** Itens equipados na hora da Escalação (ADR-0101). */
   itens?: Record<Lado, (ItensEquipados | null)[]>;
+  /** Boneco feminino na hora da Escalação (ADR-0156): o Narrador diz "a goleira", "a atacante". */
+  femininas?: Record<Lado, boolean[]>;
   subtitulo?: string;
   /** Aparências escolhidas pelos donos (ADR-0013), pelo @. */
   aparencias?: Record<string, Aparencia>;
@@ -247,6 +249,7 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
     apelidos: { mandante: [...escalada.apelidos.mandante, ...(escalada.banco?.mandante.map((x) => x.apelido) ?? [])], visitante: [...escalada.apelidos.visitante, ...(escalada.banco?.visitante.map((x) => x.apelido) ?? [])] },
     numeros: { mandante: [...escalada.numeros.mandante, ...(escalada.banco?.mandante.map((x) => x.numero) ?? [])], visitante: [...escalada.numeros.visitante, ...(escalada.banco?.visitante.map((x) => x.numero) ?? [])] },
     // Itens da Loja (ADR-0101): os equipados no Corte, do jeito que a Escalação guardou.
+    femininas: { mandante: [...(escalada.femininas?.mandante ?? escalada.nomes.mandante.map(() => false)), ...(escalada.banco?.mandante.map((x) => x.feminina ?? false) ?? [])], visitante: [...(escalada.femininas?.visitante ?? escalada.nomes.visitante.map(() => false)), ...(escalada.banco?.visitante.map((x) => x.feminina ?? false) ?? [])] },
     itens: { mandante: [...escalada.itens.mandante, ...(escalada.banco?.mandante.map((x) => x.itens ?? null) ?? [])], visitante: [...escalada.itens.visitante, ...(escalada.banco?.visitante.map((x) => x.itens ?? null) ?? [])] },
     subtitulo: p.amistoso ? subtituloDoAmistoso(new Date(p.apito_inicial)) : subtituloDaPartida(p.rodada, p.fase, new Date(p.apito_inicial), briga === null ? false : ehUltimaRodada(briga) || (briga.ultimaRodada ?? true), p.copa_etapa),
     aparencias: await aparenciasEscolhidas(banco),

@@ -44,6 +44,8 @@ export interface PartidaParaVideo {
   itens?: Record<Lado, (ItensEquipados | null)[]>;
   /** Uniforme montado de cada lado, congelado na Escalação (ADR-0153). */
   uniformes?: Partial<Record<Lado, UniformeDoTime>>;
+  /** Boneco feminino de cada ocupante, congelado na Escalação (ADR-0156): o Narrador diz "a goleira". */
+  femininas?: Record<Lado, boolean[]>;
   /** Itens de agora pelo @ (para quem não está na Escalação); o jogo usa `itens`. */
   itensAtuais?: Record<string, ItensEquipados>;
   subtitulo?: string;

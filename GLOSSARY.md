@@ -560,8 +560,12 @@ O número de 1 a 99 que o Jogador escolhe no site, único dentro do Time. Aparec
 _Avoid_: dorsal, número do jogador
 
 **Aparência**:
-A pele, a cor do cabelo e o penteado do boneco do Jogador, que o dono escolhe de graça no site. Sem escolha, vale a sorteada pelo @ (sempre a mesma).
+O Boneco, a pele, a cor do cabelo e o penteado do boneco do Jogador, que o dono escolhe de graça no site. Sem escolha, vale a sorteada pelo @ (sempre a mesma) e o Boneco masculino.
 _Avoid_: visual, skin, avatar
+
+**Boneco**:
+Masculino ou Feminino, escolhido na Aparência. O feminino tem silhueta e rosto próprios, não mostra a Barba, e o Narrador fala dele no feminino ("a goleira", "a atacante da Onça"). A Escalação guarda o Boneco da época do jogo para a narração (ADR-0156).
+_Avoid_: gênero, sexo, modelo feminino
 
 ### Economia
 
