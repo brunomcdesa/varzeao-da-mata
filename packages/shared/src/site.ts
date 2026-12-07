@@ -5,6 +5,7 @@ import type { MomentosDoAoVivo } from './avisos.js';
  */
 import type { Aparencia } from './aparencia.js';
 import type { ItensEquipados } from './itens.js';
+import type { UniformeDoTime } from './uniforme.js';
 import type { Estrelas } from './estrelas.js';
 import type { MotivoDaSuspensao, SituacaoDosCartoes } from './cartoes.js';
 import type { Especializacao, Grupo, Posicao, Serie, TimeId } from './index.js';
@@ -21,8 +22,15 @@ export interface TimePublico {
   instagram?: string;
   /** Técnico do Time (ADR-0111): o @ e o Apelido, quando tem. */
   tecnico?: { id: string; username: string; apelido: string | null };
+  /**
+   * Quem decide no Time sem Técnico (ADR-0152): o Capitão com Vínculo, ou NINGUEM (ninguém responde
+   * pelo Time, ADR-0149 e ADR-0151). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
+   */
+  decide?: { tipo: 'CAPITAO'; id: string; username: string; apelido: string | null } | { tipo: 'NINGUEM' };
   /** Fila de espera por Posição (ADR-0111): quantos esperam vaga. */
   fila?: Partial<Record<'GOL' | 'ZAG' | 'MEI' | 'ATA', number>>;
+  /** Uniforme montado (ADR-0153), a partir da T4: o que vale no próximo jogo escalado. */
+  uniforme?: UniformeDoTime;
 }
 
 export interface LinhaTabelaPublica {
@@ -365,6 +373,8 @@ export interface PartidaPublica {
    * do campo, o nome na cartela e as falas do Narrador.
    */
   tecnicos?: Partial<Record<'mandante' | 'visitante', { nome: string; apelido: string | null; itens?: ItensEquipados | null }>>;
+  /** Uniforme de cada lado congelado na Escalação (ADR-0153), a partir da T4. */
+  uniformes?: Partial<Record<'mandante' | 'visitante', UniformeDoTime>>;
   /** Marcação individual de cada lado (ADR-0112): sai depois do Apito, como a Postura (ids dos Jogadores). */
   marcacoes?: Partial<Record<'mandante' | 'visitante', { marcador: string; alvo: string }>>;
   /** Mata-mata (ADR-0048): Semifinal ou Final, Temporada e Série. No fim mostra quem foi pra Final ou o campeão. */

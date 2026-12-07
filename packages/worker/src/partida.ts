@@ -3,6 +3,8 @@
  * status da Partida. Reexecutar retoma de onde parou e nunca refaz uma etapa concluída:
  * uma Partida simulada nunca é simulada de novo (o resultado é o que está no banco).
  */
+import { uniformesDasPartidas } from './uniforme.js';
+import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
@@ -44,6 +46,8 @@ export interface DadosDoVideo {
   /** Cartões (ADR-0116): quem chegou pendurado (titulares + Banco), para "fora do próximo jogo". */
   suspensao?: { pendurados: Partial<Record<Lado, number[]>>; semProximoJogo?: boolean };
   capitaes?: BeiraDoCampo['capitaes'];
+  /** Uniforme montado de cada lado, congelado na Escalação (ADR-0153). */
+  uniformes?: Partial<Record<Lado, UniformeDoTime>>;
   /** Mata-mata (ADR-0048): o Narrador e o fim do Reels falam da Semifinal ou da Final. */
   mataMata?: MataMataDaPartida | null;
   /** Última Rodada da Fase de Liga (ADR-0053): quem já está Garantido e o que vale a Partida. */
@@ -297,6 +301,8 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
     }
     dados.suspensao = { pendurados, ...(mataMata?.etapa === 'FINAL' ? { semProximoJogo: true } : {}) };
   }
+  const uniformes = (await uniformesDasPartidas(banco, [p.id])).get(p.id);
+  if (uniformes) dados.uniformes = uniformes;
   const beira = await beiraDaPartida(banco, p.id);
   if (beira) {
     dados.tecnicos = beira.tecnicos;

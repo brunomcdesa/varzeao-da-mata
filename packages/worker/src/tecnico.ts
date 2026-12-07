@@ -676,15 +676,18 @@ export async function convidar(
   if (await posicaoCheia(b, time, alvo.posicao)) return { ok: false, mensagem: 'A Posição dele está cheia no seu Time: proponha uma Troca casada.' };
   const abertos = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM convite WHERE time_id = $1 AND status = 'ABERTO'`, [time])).rows[0]!.n);
   if (abertos >= CONVITES_ABERTOS) return { ok: false, mensagem: `O Time já tem ${CONVITES_ABERTOS} Convites abertos.` };
-  const expira = await prazoDoTime(b, time, o.agora);
   // Sem Vínculo (ADR-0124), ele não responde pelo site: no fim do prazo, o Convite vale como aceito.
   const semAceite = !o.comVinculo.has(o.jogadorId);
+  // Só se o Time dele tiver quem possa segurar (ADR-0151): sem ninguém, o Convite nem nasce.
+  const origem = semAceite ? await quemDecide(b, alvo.time_id, o.agora, o.comVinculo) : null;
+  if (semAceite && !origem)
+    return { ok: false, mensagem: `Ele não tem Vínculo, e o Time dele não tem Técnico nem Capitão com Vínculo para segurar: esse Convite não pode ser feito.` };
+  const expira = await prazoDoTime(b, time, o.agora);
   await b.query(
     `INSERT INTO convite (time_id, autor_id, jogador_id, posicao, criado_em, expira_em, sem_aceite, time_origem) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (time_id, jogador_id) WHERE status = 'ABERTO' DO NOTHING`,
     [time, o.autorId, o.jogadorId, alvo.posicao, iso(o.agora), iso(expira), semAceite, semAceite ? alvo.time_id : null],
   );
   // A trava (ADR-0124): quem decide no Time de origem pode liberar ou segurar até o prazo.
-  const origem = semAceite ? await quemDecide(b, alvo.time_id, o.agora, o.comVinculo) : null;
   if (origem) {
     const nome = (await b.query<{ nome: string }>(`SELECT coalesce(apelido, '@' || username) AS nome FROM jogador WHERE id = $1`, [o.jogadorId])).rows[0]?.nome ?? 'um Jogador';
     await avisarPessoas(b, [origem.jogadorId], {
@@ -799,6 +802,13 @@ export async function proporTroca(
     if (da?.jogadorId !== o.autorId && db?.jogadorId !== o.autorId) return { ok: false, mensagem: 'Só um dos Jogadores ou o Técnico de um dos Times propõe.' };
   }
   if ((await o.trocaUsada(a.id)) || (await o.trocaUsada(bb.id))) return { ok: false, mensagem: 'Um dos dois já usou a troca.' };
+  // Quem não tem Vínculo não responde pelo site: só troca se o Time dele tiver quem possa recusar
+  // por ele (Técnico ou Capitão com Vínculo). Sem ninguém, a troca nem nasce (ADR-0149).
+  for (const j of [a, bb]) {
+    if (o.comVinculo.has(j.id) || j.id === o.autorId) continue;
+    if (!(await quemDecide(b, j.time_id, o.agora, o.comVinculo)))
+      return { ok: false, mensagem: `O Jogador ${doTimeCurto(j.time_id)} não tem Vínculo, e o Time não tem Técnico nem Capitão com Vínculo para responder por ele: essa Troca casada não pode ser proposta.` };
+  }
   const abertas = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM troca_casada WHERE autor_id = $1 AND status = 'ABERTA'`, [o.autorId])).rows[0]!.n);
   if (abertas >= TROCAS_ABERTAS) return { ok: false, mensagem: `Você já tem ${TROCAS_ABERTAS} propostas abertas.` };
   const expira = new Date(Math.min((await prazoDoTime(b, a.time_id, o.agora)).getTime(), (await prazoDoTime(b, bb.time_id, o.agora)).getTime()));
@@ -854,11 +864,15 @@ export async function responderTroca(
   const campos: string[] = [];
   if (o.pessoaId === t.jogador_a) campos.push('aceite_a');
   if (o.pessoaId === t.jogador_b) campos.push('aceite_b');
+  let soRecusa = false;
   for (const [lado, time] of [['time_a_ok', t.time_a], ['time_b_ok', t.time_b]] as const) {
     const d = await quemDecide(b, time, o.agora, o.comVinculo);
-    // O Capitão não decide Troca da própria Posição (vale o prazo).
-    if (d?.jogadorId === o.pessoaId && !(d.tipo === 'CAPITAO' && d.posicao === t.posicao)) campos.push(lado);
+    if (d?.jogadorId !== o.pessoaId) continue;
+    // Na própria Posição, o Capitão só pode recusar: aceitar fica com o prazo (ADR-0149).
+    if (d.tipo === 'CAPITAO' && d.posicao === t.posicao && o.aceitar) soRecusa = true;
+    else campos.push(lado);
   }
+  if (!campos.length && soRecusa) return { ok: false, mensagem: 'Na sua Posição, você só pode recusar a Troca casada. Sem recusa, ela vale no prazo.' };
   if (!campos.length) return { ok: false, mensagem: 'Essa Troca casada não é sua para responder.' };
   if (!o.aceitar) {
     await b.query(`UPDATE troca_casada SET status = 'RECUSADA', decidida_em = $2 WHERE id = $1`, [t.id, iso(o.agora)]);

@@ -72,4 +72,35 @@ describe('consultar-jogador (só leitura)', () => {
     await processarComentario(banco, { igCommentId: 'c1', igMediaId: 'm', igUserId: 'u1', username: 'gui', texto: 'ENTRO ONCA ATA', comentadoEm: new Date('2026-11-20T12:00:00Z') }, { rodadaEmVotacao: null });
     expect((await consultarJogador(banco, 'gui', new Date())).join('\n')).not.toContain('Técnico (');
   });
+
+  it('mostra as trocas de Time: Transferência com o comentário que a pediu e Troca casada (ADR-0148)', async () => {
+    const quando = new Date('2026-11-20T12:00:00Z');
+    await processarComentario(banco, { igCommentId: 'c1', igMediaId: 'm', igUserId: 'u1', username: 'goleiro_a', texto: 'ENTRO PREGUICA GOLEIRO', comentadoEm: quando }, { rodadaEmVotacao: null });
+    await processarComentario(banco, { igCommentId: 'c2', igMediaId: 'm', igUserId: 'u2', username: 'goleiro_b', texto: 'ENTRO ONCA GOLEIRO', comentadoEm: quando }, { rodadaEmVotacao: null });
+    await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    const ids = (await banco.query<{ id: string; username: string; time_id: string }>(`SELECT id::text AS id, username, time_id FROM jogador ORDER BY id`)).rows;
+    const [a, bb] = ids;
+    const temporada = (await banco.query<{ id: number }>(`SELECT id FROM temporada WHERE numero = 3`)).rows[0]!.id;
+    await banco.query(
+      `INSERT INTO troca_casada (autor_id, jogador_a, jogador_b, time_a, time_b, posicao, criada_em, expira_em, aceite_a, aceite_b, time_a_ok, time_b_ok, status, decidida_em)
+       VALUES ($2, $1, $2, $3, $4, 'GOL', '2026-12-01T10:00:00Z', '2026-12-02T10:00:00Z', true, true, true, true, 'FEITA', '2026-12-01T12:00:00Z')`,
+      [a!.id, bb!.id, a!.time_id, bb!.time_id],
+    );
+    await banco.query(
+      `INSERT INTO transferencia (jogador_id, temporada_id, de_time, para_time, de_posicao, para_posicao, ig_comment_id, feita_em) VALUES ($1, $2, $3, $4, 'GOL', 'GOL', 'c1', '2026-12-01T12:00:00Z')`,
+      [a!.id, temporada, a!.time_id, bb!.time_id],
+    );
+    await banco.query(
+      `INSERT INTO convite (time_id, autor_id, jogador_id, posicao, criado_em, expira_em, sem_aceite, time_origem, status, decidido_em)
+       VALUES ($1, $2, $3, 'GOL', '2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z', true, $4, 'ACEITO', '2026-12-01T11:02:00Z')`,
+      [bb!.time_id, bb!.id, a!.id, a!.time_id],
+    );
+    const linhas = (await consultarJogador(banco, 'goleiro_a', new Date('2026-12-02T00:00:00Z'))).join('\n');
+    expect(linhas).toContain(`de @goleiro_b para GOL ${bb!.time_id}, prazo 2026-12-01 11:00 UTC, sem Vínculo (origem ${a!.time_id}): ACEITO`);
+    expect(linhas).toContain('Transferências (1):');
+    expect(linhas).toContain(`GOL ${a!.time_id} → GOL ${bb!.time_id}; comentário de @goleiro_a`);
+    expect(linhas).toContain('Trocas casadas (1):');
+    expect(linhas).toContain(`por @goleiro_b: @goleiro_a (${a!.time_id}) ⇄ @goleiro_b (${bb!.time_id}), GOL`);
+    expect(linhas).toContain('FEITA em 2026-12-01 12:00 UTC');
+  });
 });

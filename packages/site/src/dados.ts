@@ -3,7 +3,7 @@
  * lance a lance de uma Partida que acabou de começar vem do worker na borda (liga-api),
  * porque os arquivos estáticos só são regerados de hora em hora.
  */
-import { definirAparencias, definirEstrelas, definirItens } from '@liga/renderer';
+import { definirAparencias, definirEstrelas, definirItens, definirUniformes } from '@liga/renderer';
 import { duracaoAoVivoMs, gruposDaLiga, tabelaDaPreTemporada, timesDaLiga, type Grupo, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type PartidaPublica, type Serie, type SituacaoPartida, type TecnicoPublico, type TimeId } from '@liga/shared';
 
 const meta = (nome: string) => document.querySelector<HTMLMetaElement>(`meta[name="${nome}"]`)?.content.trim() ?? '';
@@ -44,6 +44,8 @@ export const liga = async (fresco = false): Promise<LigaPublica> => {
   const l = await completarLiga(await buscar<LigaPublica>(`${BASE_DADOS}liga.json`, fresco));
   // Estrelas de Título nos escudos (ADR-0060).
   definirEstrelas(l.estrelas ?? {});
+  // Uniforme montado (ADR-0153): os bonecos do site vestem o de agora.
+  definirUniformes(Object.fromEntries(l.times.filter((t) => t.uniforme).map((t) => [t.id, t.uniforme!])));
   return l;
 };
 

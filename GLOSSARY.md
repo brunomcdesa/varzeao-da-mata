@@ -345,11 +345,11 @@ A Transferência que, a partir da T3, espera o aceite do Técnico (ou do Capitã
 _Avoid_: proposta, solicitação
 
 **Convite**:
-O Interesse de um Time por um Jogador de outro Time, mandado pelo Técnico (ou pelo Capitão). Aceito, o Jogador troca na hora (ADR-0111).
+O Interesse de um Time por um Jogador de outro Time, mandado pelo Técnico (ou pelo Capitão). Aceito, o Jogador troca na hora (ADR-0111). Quem não tem Vínculo só pode ser convidado se o Time dele tiver quem possa segurar (ADR-0151).
 _Avoid_: proposta, sondagem, oferta
 
 **Troca casada**:
-Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111).
+Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111). Quem não tem Vínculo só entra numa Troca casada se o Time dele tiver quem possa recusar (ADR-0149).
 _Avoid_: permuta, troca simples
 
 **Fila de espera**:
@@ -536,8 +536,24 @@ O tempo da Partida (sol, chuva ou lama), sorteado para cada Partida. Muda o visu
 _Avoid_: tempo, condição do campo
 
 **Segundo uniforme**:
-A camisa alternativa que um Time usa quando as suas cores se confundem com as do adversário.
+A camisa alternativa que um Time usa quando as suas cores se confundem com as do adversário. A partir da T4, se o Time montou, é o Uniforme 2; senão, o automático de sempre (ADR-0153).
 _Avoid_: camisa reserva, uniforme dois
+
+**Montador**:
+Onde o Técnico (sem Técnico, o Capitão) monta o uniforme do Time, na aba Uniforme da página do Time, a partir da T4: o modelo e as cores do Uniforme 1, do Uniforme 2 e do goleiro. Vale a partir do próximo jogo escalado; o dono pode vetar a última troca (ADR-0153).
+_Avoid_: editor de camisa, criador de uniforme
+
+**Uniforme 1**:
+O uniforme principal montado pelo Time: a cor principal é a do escudo e não muda; o Time escolhe o modelo, a 2ª cor, o calção e o meião (ADR-0153).
+_Avoid_: uniforme titular, camisa 1
+
+**Uniforme 2**:
+O Segundo uniforme montado pelo Time: principal livre na paleta, bem diferente da do Uniforme 1 (ADR-0153).
+_Avoid_: camisa reserva
+
+**Modelo da camisa**:
+O desenho da camisa no Montador: Clássica, Lisa, Listras em pé, Listras deitadas, Faixa diagonal, Meio a meio ou Mangas e gola. De costas, com número, o miolo fica liso (ADR-0153).
+_Avoid_: padrão, estampa
 
 **Número da camisa**:
 O número de 1 a 99 que o Jogador escolhe no site, único dentro do Time. Aparece nas costas do boneco, no Reels, no Ao Vivo e no Replay. A Escalação guarda o número da época do jogo; quem não escolheu joga de camisa lisa (ADR-0075).
@@ -566,7 +582,7 @@ Peça visual comprada na Loja (Chuteira colorida, Acessório, penteado ou barba 
 _Avoid_: skin, cosmético, acessório (para o conjunto)
 
 **Encaixe**:
-O lugar do boneco onde vai um Item: Chuteira, Munhequeira, Faixa na cabeça e Luva do goleiro (Itens de cor) e, na segunda fase, Penteado, Barba e Comemoração de gol (Itens de desenho). Só um Item equipado por Encaixe; a Luva só aparece no goleiro (ADR-0101).
+O lugar do boneco onde vai um Item: Chuteira, Munhequeira, Faixa na cabeça e Luva do goleiro (Itens de cor) e, na segunda fase, Penteado, Barba e Comemoração de gol (Itens de desenho). Desde dezembro de 2026, também o Chapéu, que cobre o alto da cabeça e a Faixa (ADR-0150). Só um Item equipado por Encaixe; a Luva só aparece no goleiro (ADR-0101).
 _Avoid_: slot, espaço, categoria
 
 **Comemoração de gol**:
@@ -618,6 +634,14 @@ _Avoid_: selo VIP, selo pago
 **Item de Apoiador**:
 O Item exclusivo de quem teve apoio de R$ 15: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador depois que o apoio acaba. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108).
 _Avoid_: item pago, item premium
+
+**Item de época**:
+Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0150).
+_Avoid_: item sazonal, evento
+
+**Gorro de Natal**:
+O primeiro Item de época: gorro vermelho com barra e pompom brancos e a ponta caída de lado, básico (20 Moedas), à venda só em dezembro. O do Jogador vai no Chapéu; o do Técnico vai no lugar do Boné e, como toda a Loja do Técnico, só abre na segunda fase (ADR-0150).
+_Avoid_: touca, gorro do Papai Noel
 
 **Patrocinador**:
 Marca que paga um pacote por Temporada para aparecer na Liga, a partir da T4: Placa, quadro "oferecido por" no Resumo ou camisa de um Time (uma marca por Time). Bets, álcool, cigarro, política e clubes reais ficam de fora. Quem fecha no meio de uma Temporada só aparece na seguinte, e a Escalação guarda os Patrocinadores da época (ADR-0108).

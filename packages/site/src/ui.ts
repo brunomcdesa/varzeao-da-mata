@@ -1,5 +1,5 @@
 /** Peças pequenas de interface: HTML seguro, escudos e bonecos em pixel art, rótulos. */
-import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, ALTURA_SPRITE, LARGURA_ESCUDO, LARGURA_SPRITE, escudo, estrelasDoEscudo, filaDeEstrelas, sprite, spriteDoTecnico, visualDoJogador, aparencia, type Pose } from '@liga/renderer';
+import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, ALTURA_SPRITE, LARGURA_ESCUDO, LARGURA_SPRITE, escudo, estrelasDoEscudo, filaDeEstrelas, sprite, spriteDoTecnico, visualDoJogador, uniformeAgora, aparencia, type Pose } from '@liga/renderer';
 import { FALA_DO_TIME, IDENTIDADE, nomeDoClassico, type ForcaDoTime, type ItensEquipados, type Posicao, type TimeId, type SituacaoDosCartoes } from '@liga/shared';
 
 /** Trecho de HTML já escapado. */
@@ -76,8 +76,8 @@ export function escudoImg(time: TimeId, escala = 2, classe = '', o: { reservar?:
 /** Boneco do Jogador com o uniforme do Time (o mesmo do vídeo, pelo @). */
 export function bonecoImg(time: TimeId, posicao: Posicao, username: string | null, escala = 3, pose: Pose = 'FRENTE_PARADO', classe = ''): Html {
   const nome = username ? `@${username}` : `base-${time}-${posicao}`;
-  const v = visualDoJogador(time, posicao, nome);
-  const src = paraDataUrl(`boneco-${pose}-${time}-${posicao}-${nome}-${v.pele}-${v.cabelo}-${v.penteado ?? ''}`, () => sprite(pose, v), LARGURA_SPRITE, ALTURA_SPRITE);
+  const v = visualDoJogador(time, posicao, nome, uniformeAgora(time));
+  const src = paraDataUrl(`boneco-${pose}-${time}-${posicao}-${nome}-${v.pele}-${v.cabelo}-${v.penteado ?? ''}-${v.modelo ?? ''}${v.camisa}${v.detalhe}${v.calcao}${v.meiao}`, () => sprite(pose, v), LARGURA_SPRITE, ALTURA_SPRITE);
   return html`<img class="pixel boneco ${classe}" src="${src}" width="${LARGURA_SPRITE * escala}" height="${ALTURA_SPRITE * escala}" alt="" />`;
 }
 

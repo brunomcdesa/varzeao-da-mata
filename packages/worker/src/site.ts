@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
+import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -16,13 +16,14 @@ import { comSeloT1, subiramPeloPiso } from './recompensaT1.js';
 import { ajustesDeOvr } from './aMao.js';
 import { TEMPORADA_DOS_DESTAQUES, desempenhosDasPartidas } from './destaques.js';
 import type { ResultadoPartida } from '@liga/sim';
-import { semTime, tecnicosAtivos } from './tecnico.js';
+import { quemDecide, semTime, tecnicosAtivos } from './tecnico.js';
 import type { Banco } from './banco.js';
 import { gruposDaTemporada, seriesAtivas, seriesDaTemporada, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
 import { classificar } from './tabela.js';
 import { horaDeBrasilia } from './briga.js';
 import { habilidadesDe } from './regras.js';
 import { beirasDasPartidas, bracadeiraDosJogadores } from './beiraDoCampo.js';
+import { uniformesAtuais, uniformesDasPartidas } from './uniforme.js';
 import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades } from '@liga/shared';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
@@ -162,6 +163,18 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   for (const f of (await banco.query<{ time_id: TimeId; posicao: Posicao; n: string }>(`SELECT time_id, posicao, count(*) AS n FROM fila_espera WHERE status = 'ESPERANDO' GROUP BY time_id, posicao`)).rows) {
     filas.set(f.time_id, { ...(filas.get(f.time_id) ?? {}), [f.posicao]: Number(f.n) });
   }
+  // Quem decide no Time sem Técnico (ADR-0152): só quando a exportação conhece os Vínculos.
+  const decisores = new Map<TimeId, NonNullable<TimePublico['decide']>>();
+  if (o.vinculos) {
+    for (const id of TIMES) {
+      if (tecnicos.has(id)) continue;
+      const d = await quemDecide(banco, id, agora, o.vinculos);
+      const p = d ? (await banco.query<{ username: string; apelido: string | null }>(`SELECT username, apelido FROM jogador WHERE id = $1`, [d.jogadorId])).rows[0] : undefined;
+      decisores.set(id, d && p ? { tipo: 'CAPITAO', id: d.jogadorId, username: p.username, apelido: p.apelido } : { tipo: 'NINGUEM' });
+    }
+  }
+  // Uniforme montado (ADR-0153): o que vale no próximo jogo escalado.
+  const uniformes = await uniformesAtuais(banco);
   const times = TIMES.map((id) => ({
     id,
     nome: IDENTIDADE[id].nome,
@@ -171,6 +184,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ...(perfis.has(id) ? { instagram: perfis.get(id)! } : {}),
     ...(tecnicos.has(id) ? { tecnico: { id: tecnicos.get(id)!.jogadorId, username: tecnicos.get(id)!.username, apelido: tecnicos.get(id)!.apelido } } : {}),
     ...(filas.has(id) ? { fila: filas.get(id)! } : {}),
+    ...(decisores.has(id) ? { decide: decisores.get(id)! } : {}),
+    ...(uniformes.has(id) ? { uniforme: uniformes.get(id)! } : {}),
   }));
 
   // Todas as Partidas de todas as Temporadas: a carreira dos Jogadores atravessa Temporadas.
@@ -841,6 +856,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   };
   // Beira do campo (ADR-0111): o Técnico congelado em cada Partida escalada da T3.
   const beiras = await beirasDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
+  const uniformesDe = await uniformesDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas)
   for (const p of todas) {
     const linhas = escalacoesDe.get(p.id);
@@ -920,6 +936,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       // Perfil do Juiz (T3, ADR-0094): aparece com a Escalação; sai do id da Partida, igual na simulação.
       ...(linhas && temRegrasT3(temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0) ? { juiz: perfilDoJuiz(p.id) } : {}),
       ...(beiras.get(p.id) ? { tecnicos: beiras.get(p.id)!.tecnicos } : {}),
+      ...(uniformesDe.get(p.id) ? { uniformes: uniformesDe.get(p.id)! } : {}),
       ...(revelada(p) ? marcacoesDaPartida(p, linhas) : {}),
       // Arquibancada (T2): só nas Partidas simuladas com as regras da Temporada 2.
       ...(revelada(p) && (p.resultado as { postura?: unknown } | null)?.postura != null

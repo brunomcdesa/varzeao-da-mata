@@ -7,7 +7,7 @@
  *          B calção · M meião · L luva/mão do goleiro (cor da camisa)
  *          Itens da Loja (ADR-0101): P chuteira · W munhequeira · F faixa · G luva do goleiro
  */
-import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado } from '@liga/shared';
+import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
 import { contraste } from './pixel.js';
 
@@ -211,6 +211,10 @@ export interface Visual {
   comemoracao?: ComemoracaoDaLoja;
   /** Braçadeira de Capitão (ADR-0112): na manga do braço da direita da tela. */
   bracadeira?: boolean;
+  /** Modelo da camisa montado pelo Time (ADR-0153). Sem ele, a Clássica (faixa no meio). */
+  modelo?: ModeloDaCamisa;
+  /** Chapéu da Loja (o Gorro de Natal, ADR-0150): cobre o alto da cabeça e a Faixa. */
+  chapeu?: ChapeuDaLoja;
 }
 
 
@@ -227,13 +231,13 @@ export function definirItens(lista: Record<string, ItensEquipados>): void {
   itensAtuais.clear();
   for (const [nome, i] of Object.entries(lista)) itensAtuais.set(chaveDoNome(nome), i);
 }
-/** O que os Itens mudam no Visual: as cores (a Luva só no goleiro), o corte, a barba e a comemoração. */
-export function vestir(itens: ItensEquipados | null | undefined, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao'> {
+/** O que os Itens mudam no Visual: as cores (a Luva só no goleiro), o corte, a barba, a comemoração e o chapéu. */
+export function vestir(itens: ItensEquipados | null | undefined, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu'> {
   const detalhes = detalhesDosItens(itens, goleiro);
   return { itens: coresDosItens(itens, goleiro), ...(Object.keys(detalhes).length ? { detalhesDosItens: detalhes } : {}), ...estilosDosItens(itens) };
 }
 /** Os Itens equipados agora pelo dono do @, prontos para espalhar no Visual. */
-export function itensDe(nome: string, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao'> {
+export function itensDe(nome: string, goleiro: boolean): Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu'> {
   return vestir(itensAtuais.get(chaveDoNome(nome)), goleiro);
 }
 
@@ -350,6 +354,54 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
   pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
+/**
+ * Gorro de Natal (ADR-0150): as três primeiras linhas da cabeça, R vermelho e r branco (barra e
+ * pompom), com a ponta caída de lado. '.' mantém o que já estava (as mãos levantadas da
+ * comemoração). Cobre o corte, o topete e a Faixa. O Técnico usa a de frente.
+ */
+export const GORRO: Record<'FRENTE' | 'COSTAS' | 'LADO', string[]> = {
+  FRENTE: ['....KRRK....', '...KRRRRRRr.', '..KrrrrrrK..'],
+  COSTAS: ['....KRRK....', '.rRRRRRRK...', '..KrrrrrrK..'],
+  LADO: ['....KRRRK...', '.rRRRRRRRK..', '..KrrrrrrrK.'],
+};
+export const COR_DO_GORRO = { R: '#D8322A', r: '#F2F2EE' } as const;
+export function comChapeu(grade: string[], chapeu: Visual['chapeu'], pose: Pose): string[] {
+  const f = familia(pose);
+  if (!chapeu || f === 'OUTRA') return grade;
+  return comGorro(grade, f);
+}
+/** Põe o gorro nas três primeiras linhas de uma grade 12 de largura. */
+export function comGorro<T extends readonly string[]>(grade: T, f: keyof typeof GORRO = 'FRENTE'): string[] {
+  return grade.map((l, y) => (y < 3 ? [...l].map((c, x) => (GORRO[f][y]![x] === '.' ? c : GORRO[f][y]![x])).join('') : l));
+}
+/**
+ * Uniforme montado (ADR-0153): repinta a camisa (C e c nas linhas 7 a 10) com o desenho do
+ * modelo. C é a cor principal e c a segunda cor. A Clássica é a camisa de sempre (faixa no meio).
+ */
+export function comModelo(grade: string[], modelo: ModeloDaCamisa | undefined, pose: Pose, comNumero = false): string[] {
+  if (!modelo || modelo === 'CLASSICA' || familia(pose) === 'OUTRA') return grade;
+  // Costas com número: o miolo fica liso na cor principal, para o número ler; o desenho fica nas mangas.
+  const lisoNoMiolo = comNumero && familia(pose) === 'COSTAS';
+  return grade.map((l, y) => {
+    if (y < 7 || y > 10) return l;
+    const xs = [...l].flatMap((c, x) => (c === 'C' || c === 'c' ? [x] : []));
+    const ponta = (x: number) => x === xs[0] || x === xs[xs.length - 1];
+    return [...l]
+      .map((c, x) => {
+        if (c !== 'C' && c !== 'c') return c;
+        if (lisoNoMiolo && !ponta(x)) return 'C';
+        const d =
+          modelo === 'LISTRAS_VERTICAIS' ? x % 2 === 0
+          : modelo === 'LISTRAS_HORIZONTAIS' ? y % 2 === 0
+          : modelo === 'FAIXA_DIAGONAL' ? x - y === -4 || x - y === -3
+          : modelo === 'MEIO_A_MEIO' ? x >= 6
+          : modelo === 'MANGAS' ? (y <= 8 && ponta(x)) || (y === 7 && (x === 5 || x === 6))
+          : false;
+        return d ? 'c' : 'C';
+      })
+      .join('');
+  });
+}
 /** Desloca a cabeça da comemoração (braços para cima nas laterais): o rosto fica igual. */
 const pinta = (g: string[][], y: number, x: number, c: string, so?: string) => {
   const l = g[y];
@@ -513,7 +565,7 @@ export function pontosDoNumero(numero: number): { x: number; y: number }[] {
  */
 export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElement | OffscreenCanvas {
   const numero = numeroNasCostas(pose, v.numero);
-  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}`;
+  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}|${v.chapeu ?? ''}|${v.modelo ?? ''}`;
   const pronto = cache.get(k);
   if (pronto) return pronto;
   // A joelhada é a comemoração de braços para cima, dois pixels mais baixa e de joelhos: veste
@@ -521,6 +573,8 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   const base = pose === 'JOELHADA' ? 'FRENTE_COMEMORA' : pose === 'AGACHADO' || pose === 'GRUPADO' ? 'FRENTE_PARADO' : pose;
   let grade = comItens(comBarba(comCorte(comPenteado(POSES[base], v.corte ? 'CURTO' : v.penteado, base), v.corte, base), v.barba, base), v.itens, base, v.detalhesDosItens);
   if (v.bracadeira) grade = comBracadeira(grade);
+  grade = comChapeu(grade, v.chapeu, base);
+  grade = comModelo(grade, v.modelo, base, numero !== null);
   if (pose === 'JOELHADA') grade = ['............', '............', ...grade.slice(0, 12), '.KMMKBBKMMK.', '.KKKK..KKKK.'];
   // Agachado: a cabeça e o tronco descem dois pixels e as pernas dobram para os lados.
   if (pose === 'AGACHADO') grade = ['............', '............', ...grade.slice(0, 12), '..KMMKKMMK..', '..KKKKKKKK..'];
@@ -543,12 +597,12 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   // Com número, a faixa de detalhe das costas sai e o boneco é pintado em dobro (meio pixel
   // para o número caber). Quem desenha sempre passa o tamanho final, então nada mais muda.
   const passo = numero === null ? 1 : 2;
-  if (numero !== null) grade = grade.map((l) => l.replace(/c/g, 'C'));
+  if (numero !== null && (!v.modelo || v.modelo === 'CLASSICA')) grade = grade.map((l) => l.replace(/c/g, 'C'));
   const c = novoCanvas(LARGURA_SPRITE * passo, ALTURA_SPRITE * passo);
   const g = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const cores: Record<string, string> = {
     K: CONTORNO, H: v.cabelo, S: v.pele, C: v.camisa, c: v.detalhe, B: v.calcao, M: v.meiao, L: v.detalhe,
-    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, Y: corDaBracadeira(v.camisa),
+    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, Y: corDaBracadeira(v.camisa),
   };
   grade.forEach((linha, y) => {
     for (let x = 0; x < linha.length; x++) {

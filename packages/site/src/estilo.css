@@ -5292,6 +5292,10 @@ body.com-folha .abas-app {
   background: var(--tinta);
   color: var(--placa);
 }
+.tecnico-do-time.sem-decisor {
+  font-weight: 400;
+  opacity: 0.85;
+}
 .painel-outro-time > .placa:first-child {
   margin-top: 8px;
 }
@@ -5449,4 +5453,24 @@ body.com-folha .abas-app {
 }
 .lider-taca.em-andamento {
   background: rgb(0 0 0 / 0.24);
+}
+
+/* Uniforme do Time (ADR-0153): três bonecos no provador e a paleta como amostras. */
+.provador-uniforme {
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.uniforme-do-time .amostra-cor {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: auto;
+  border: 2px solid #0006;
+  border-radius: 6px;
+}
+.uniforme-do-time .prateleira .subabas {
+  margin: 0 0 8px;
+}
+.uniforme-do-time .trocar-u2 {
+  margin: 0;
 }
