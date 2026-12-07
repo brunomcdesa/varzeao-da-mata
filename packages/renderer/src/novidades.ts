@@ -5,7 +5,7 @@
  * legenda embaixo); o resto em cartelas, no estilo dos outros Reels de anúncio. Cada Reels tem o
  * seu Narrador; no de dentro de campo, os cinco Narradores se apresentam com a própria voz.
  */
-import { ESPECIALIZACOES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, coresDosItens, type ComemoracaoDaLoja, type ItensEquipados, type Posicao, type TimeId } from '@liga/shared';
+import { ESPECIALIZACOES, IDENTIDADE, MODELOS_DA_CAMISA, NOME_DO_MODELO, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, PALETA_DO_UNIFORME, coresDosItens, type ComemoracaoDaLoja, type ItensEquipados, type Posicao, type TimeId } from '@liga/shared';
 import { boneco, uniforme } from './apresentacao.js';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro } from './desenho.js';
@@ -13,37 +13,44 @@ import type { EventoSonoro, Fala } from './narracao.js';
 import { NARRADORES } from './narradores.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
 import type { Segmento } from './roteiro.js';
-import { quadroDaComemoracao, sprite, type Pose, type Visual } from './sprites.js';
+import { quadroDaComemoracao, sprite, vestir, type Pose, type Visual } from './sprites.js';
+import { COR_DO_EFEITO } from './comemoracoesT4.js';
+import { spriteDoTecnico } from './tecnico.js';
 import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
-export const SERIE_DE_NOVIDADES: Record<2 | 3, readonly ReelsDeNovidades[]> = {
+export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
   // Técnico e Interesse (ADR-0111) abre a série da T3, às 10h.
   3: ['T3_TECNICO', 'T3_CAMPO', 'T3_LOJA', 'T3_PALPITE', 'T3_CAPITAO'],
+  // T4 (ADR-0156): Uniforme e Loja, na abertura da T4. A segunda fase da Loja sai na Rodada 4.
+  4: ['T4_UNIFORME', 'T4_LOJA'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2'];
-export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 => (r.startsWith('T3_') ? 3 : 2);
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_LOJA2'];
+export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
 export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'novidades-campo', CAPITAO: 'novidades-capitao', JOGADOR: 'novidades-jogador', SITE: 'novidades-site',
   T3_CAMPO: 'novidades-t3-campo', T3_LOJA: 'novidades-t3-loja', T3_PALPITE: 'novidades-t3-palpite', T3_CAPITAO: 'novidades-t3-capitao',
   T3_LOJA2: 'novidades-t3-loja2', T3_TECNICO: 'novidades-t3-tecnico',
+  T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'RITA', CAPITAO: 'TURBO', JOGADOR: 'BETO', SITE: 'ZE',
   T3_CAMPO: 'TURBO', T3_LOJA: 'ZE', T3_PALPITE: 'BETO', T3_CAPITAO: 'RITA', T3_LOJA2: 'ZE', T3_TECNICO: 'BETO',
+  T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   CAMPO: 12, CAPITAO: 14, JOGADOR: 16, SITE: 18,
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
+  T4_UNIFORME: 14, T4_LOJA: 16, T4_LOJA2: 10,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -81,7 +88,9 @@ type CartelaId =
   /** T3 (ADRs 0087 a 0091 e 0101). */
   | 'JUIZ' | 'MOEDAS' | 'LOJA' | 'PALPITE' | 'CONQUISTAS' | 'BATEDORES'
   /** Segunda fase da Loja (ADR-0101). */
-  | 'CORTES' | 'COMEMORACOES';
+  | 'CORTES' | 'COMEMORACOES'
+  /** T4 (ADR-0156): Uniforme e Loja. */
+  | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
 
 export interface CenaNovidade {
   id: string;
@@ -101,15 +110,17 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
+  T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
+  T4_UNIFORME: '', T4_LOJA: 'a loja nova', T4_LOJA2: '',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const NUMERO: Record<number, string> = { 1: 'um', 19: 'dezenove', 20: 'vinte', 21: 'vinte e um' };
+const NUMERO: Record<number, string> = { 1: 'um', 13: 'treze', 15: 'quinze', 18: 'dezoito', 19: 'dezenove', 20: 'vinte', 21: 'vinte e um' };
 
 /** "amanhã" ou "na quinta, dia dezenove". */
 export function quandoEstreia(d: Pick<DadosDasNovidades, 'estreia' | 'publicadoEm'>): { falado: string; escrito: string } {
@@ -119,6 +130,7 @@ export function quandoEstreia(d: Pick<DadosDasNovidades, 'estreia' | 'publicadoE
   const hoje = Date.UTC(post.getUTCFullYear(), post.getUTCMonth(), post.getUTCDate(), 12);
   const semana = DIA_DA_SEMANA[new Date(estreia).getUTCDay()]!;
   const data = `${String(dia).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+  if (estreia === hoje) return { falado: 'hoje', escrito: `Hoje, ${semana} ${data}` };
   if (estreia - hoje === 86_400_000) return { falado: 'amanhã', escrito: `Amanhã, ${semana} ${data}` };
   return { falado: `${semana === 'sábado' || semana === 'domingo' ? 'no' : 'na'} ${semana}, dia ${NUMERO[dia] ?? dia}`, escrito: `${semana[0]!.toUpperCase()}${semana.slice(1)}, ${data}` };
 }
@@ -373,6 +385,49 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
           ['Vale do próximo jogo', 'A Escalação guarda o que estava\nequipado no Corte.'],
         ], 'Tá tudo na loja, na sacola no topo do site e do app, com o vínculo. E vale a partir do próximo jogo.', undefined, 6.5),
         c('chamada', 4.5, 'Corre lá e deixa o seu jogador com a sua cara! Link na bio.', { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_UNIFORME':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora o uniforme é do time! Quem escolhe é vocês.', { cartela: 'ABERTURA' }, 'animado'),
+        lista('quem', 'Quem monta', [
+          ['O Técnico', 'Sem Técnico, o Capitão\ndo próximo jogo.'],
+          ['Na página do Time', 'Na aba Uniforme, no site\ne no App, com Vínculo.'],
+          ['Todo mundo vê', 'O Elenco vê o uniforme novo\nantes do jogo.'],
+        ], 'Quem monta o uniforme é o técnico. Sem técnico, o capitão do próximo jogo. É na página do time, na aba uniforme, no site e no app. E o elenco inteiro vê o uniforme novo antes do jogo.', undefined, 9),
+        c('modelos', 9, 'São sete modelos de camisa: a clássica, que é a de hoje, lisa, listras em pé, listras deitadas, faixa diagonal, meio a meio, e mangas e gola.', { cartela: 'MODELOS' }),
+        c('cores', 9, 'A cor principal do uniforme um é sempre a do escudo. O resto é com vocês: a segunda cor, o calção e o meião, numa paleta de dezoito cores.', { cartela: 'UNIFORME_CORES' }),
+        c('uniforme-2', 9, 'E dá pra montar o uniforme dois, que entra quando as camisas se confundem, com a cor principal livre. E o goleiro ganha a cor dele.', { cartela: 'UNIFORME_2' }),
+        lista('regras', 'Como vale', [
+          ['A qualquer hora', 'Vale a partir do próximo\njogo escalado.'],
+          ['Número sempre legível', 'Nas costas, o miolo fica liso.'],
+          ['Replay não muda', 'Cada jogo guarda o uniforme\nque estava valendo.'],
+        ], 'Dá pra trocar quando quiser: vale a partir do próximo jogo escalado. Nas costas, o miolo da camisa fica liso pro número aparecer. E o replay nunca muda: cada jogo guarda o uniforme daquele dia.', 'Todo Time começa com o uniforme de sempre', 9),
+        c('chamada', 5, `Técnico, monta o uniforme do seu time!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_LOJA':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: a loja tem visual novo!', { cartela: 'ABERTURA' }, 'animado'),
+        c('tintas', 7, 'Agora dá pra pintar o cabelo! Platinado, vermelho, azul, verde ou rosa. Vinte moedas cada.', { cartela: 'TINTAS' }),
+        c('cortes', 9, 'Cinco cortes novos: moicano, black power, coque, mullet e dreads. E duas barbas: costeleta e barba por fazer.', { cartela: 'CORTES_T4' }),
+        c('pecas', 10, 'Tem meião arriado, segunda pele em sete cores, e a faixa da temporada quatro, que só sai nessa temporada. E os raros, de cem moedas: o cordão de ouro e a chuteira de duas cores.', { cartela: 'PECAS_T4' }),
+        c('goleiro', 9, 'Pro goleiro, calça comprida, boné e a luva de duas cores. E pro técnico, chapéu de palha, viseira, agasalho retrô, a garrafa de café, e o megafone, que é raro.', { cartela: 'GOL_TEC_T4' }),
+        lista('em-breve', 'Na Rodada 4', [
+          ['Comemorações novas', 'E o Imitar o bicho, cada Time\ncom o seu gesto.'],
+          ['Épicos: 200 Moedas', 'Rastro de fogo no gol e\nItens de Conquista.'],
+        ], 'E na rodada quatro chega a segunda fase: comemorações novas, e o imitar o bicho, com o gesto de cada time. E os épicos, de duzentas moedas: o rastro de fogo e os itens de conquista.', undefined, 8),
+        c('chamada', 4.5, 'Tá tudo na sacola no topo do site e do app, com o vínculo. Link na bio!', { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_LOJA2':
+      cenas = [
+        c('abertura', 4.5, 'Chegou a segunda fase da loja da temporada quatro!', { cartela: 'ABERTURA' }, 'animado'),
+        c('comemoracoes', 9, 'Quatro comemorações novas: coraçãozinho, pedir silêncio, continência e arqueiro. Item raro, cem moedas.', { cartela: 'COMEMORACOES_T4' }),
+        c('bicho', 10, 'E tem o imitar o bicho: cada time tem o seu gesto. A onça mostra a garra, a preguiça boceja, o jacaré abre o bocão, o boto salta do rio. Vale o time de quem fez o gol.', { cartela: 'BICHOS' }),
+        c('rastro', 8, 'E o primeiro item épico, de duzentas moedas: o rastro de fogo! No chute que vira gol, a bola deixa fogo pelo caminho.', { cartela: 'RASTRO' }),
+        c('conquista', 10, 'E os itens de conquista, também épicos, só pra quem tem a conquista: a chuteira do artilheiro, pra quem fez vinte gols, a faixa do campeão, pra quem tem título, e a luva da muralha, pro goleiro que fechou o gol.', { cartela: 'CONQUISTA_ITENS' }),
+        c('chamada', 4.5, 'Tá tudo na loja, na sacola no topo do site e do app. Link na bio!', { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
   }
@@ -697,7 +752,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     }
 
     case 'CHAMADA': {
-      if (d.reels === 'T3_LOJA2') {
+      if (d.reels === 'T3_LOJA2' || d.reels === 'T4_LOJA2') {
         // A Loja nova sai no meio da Temporada: sem estreia, só o convite.
         surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
         surge(entre(t, 0.3, 0.8), () => {
@@ -714,7 +769,11 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       });
       surge(entre(t, 0.9, 1.3), () => {
         pin.tabua(24, 236, 222, 64);
-        if (temporadaDasNovidades(d.reels) === 3) {
+        if (temporadaDasNovidades(d.reels) === 4) {
+          // T4: a Supercopa abre a Temporada, depois a Copa e a Liga (ADR-0118).
+          linha('Abre com a Supercopa, às 18h', 256, 14, COR.placa, 196);
+          linha('Depois, a Copa e a Liga', 280, 14, COR.placa, 196);
+        } else if (temporadaDasNovidades(d.reels) === 3) {
           // T3: a Copa abre a Temporada, depois A e B de 8 (ADRs 0050 e 0088).
           linha('Começa com a Copa: 16 Times', 256, 14, COR.placa, 196);
           linha('Depois, Séries A e B de 8 Times', 280, 14, COR.placa, 196);
@@ -972,6 +1031,255 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       });
       surge(entre(t, 6.4, 6.8), () => linha('Item raro: 100 Moedas', 392, 15, DOURADO, 226));
       surge(entre(t, 7.2, 7.6), () => linha('No gol: Ao Vivo, Replay e Reels', 418, 13, VERDE, 226));
+      break;
+    }
+    // ---------------------------------------------------------------- T4 (ADR-0156)
+    case 'MODELOS': {
+      titulo('7 modelos de camisa');
+      MODELOS_DA_CAMISA.forEach((m, k) => {
+        const linha = k < 4 ? 0 : 1;
+        const coluna = linha === 0 ? k : k - 4;
+        const porLinha = linha === 0 ? 4 : 3;
+        const x = COLUNAS / 2 - (porLinha * 62) / 2 + coluna * 62;
+        const y = 82 + linha * 150;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x + 2, y, 58, 138);
+          boneco(pin, 'FRENTE_PARADO', { ...uniforme('ONC', 'ATA', `modelo-${k}`), detalhe: '#1A1A1A', calcao: '#1A1A1A', modelo: m }, x + 7, y + 10, 4);
+          const nome = NOME_DO_MODELO[m];
+          pin.texto(nome, x + 31, y + 120, pin.caber(nome, 54, 12, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 5.0, 5.4), () => linha('A Clássica é a camisa de hoje', 400, 13, VERDE, 226));
+      break;
+    }
+    case 'UNIFORME_CORES': {
+      titulo('Principal do escudo');
+      // Quatro Times montados: a principal é a do escudo, o resto da paleta.
+      const montados: [TimeId, NonNullable<Visual['modelo']>, string, string, string][] = [
+        ['ONC', 'LISTRAS_VERTICAIS', '#1A1A1A', '#1A1A1A', '#F2C705'],
+        ['ARA', 'MEIO_A_MEIO', '#F2C705', '#F2EFE6', '#2F6FE0'],
+        ['JAC', 'LISTRAS_HORIZONTAIS', '#F2EFE6', '#F2EFE6', '#2E8B57'],
+        ['TUC', 'MANGAS', '#F08A1C', '#1A1A1A', '#F08A1C'],
+      ];
+      montados.forEach(([time, modelo, detalhe, calcao, meiao], k) => {
+        const x = 10 + k * 63;
+        surge(entre(t, 0.4 + k * 0.7, 0.8 + k * 0.7), () => {
+          pin.placa(x, 82, 58, 120, { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.contorno });
+          boneco(pin, corre(k), { ...uniforme(time, 'ATA', `cores-${k}`), camisa: IDENTIDADE[time].primaria, detalhe, calcao, meiao, modelo }, x + 5, 90, 4);
+        });
+      });
+      // A paleta: 18 amostras em 3 linhas.
+      surge(entre(t, 3.6, 4.0), () => {
+        pin.tabua(20, 226, 230, 110);
+        PALETA_DO_UNIFORME.forEach((c, k) => {
+          const x = 34 + (k % 6) * 35;
+          const y = 238 + Math.floor(k / 6) * 31;
+          pin.r(x - 1, y - 1, 26, 26, COR.contorno);
+          pin.r(x, y, 24, 24, c.cor);
+        });
+      });
+      surge(entre(t, 4.6, 5.0), () => linha('2ª cor, calção e meião: 18 cores', 360, 13, COR.placa, 226));
+      break;
+    }
+    case 'UNIFORME_2': {
+      titulo('Uniforme 2 e goleiro');
+      const u1 = { ...uniforme('ONC', 'ATA', 'u2-a'), detalhe: '#1A1A1A', calcao: '#1A1A1A', modelo: 'LISTRAS_VERTICAIS' as const };
+      const u2 = { ...uniforme('ONC', 'ATA', 'u2-b'), camisa: '#F2EFE6', detalhe: IDENTIDADE.ONC.primaria, calcao: '#F2EFE6', meiao: '#F2EFE6', modelo: 'MANGAS' as const };
+      const gol = { ...uniforme('ONC', 'GOL', 'u2-c'), camisa: '#2E8B57', detalhe: IDENTIDADE.ONC.primaria, meiao: '#2E8B57', modelo: 'LISA' as const };
+      ([['Uniforme 1', u1], ['Uniforme 2', u2], ['Goleiro', gol]] as [string, Visual][]).forEach(([nome, v], k) => {
+        const x = 12 + k * 84;
+        surge(entre(t, 0.4 + k * 1.2, 0.8 + k * 1.2), () => {
+          pin.placa(x, 84, 78, 150, k === 1 ? { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno } : { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.contorno });
+          boneco(pin, k === 2 ? 'FRENTE_PARADO' : corre(k), v, x + 9, 94, 5);
+          pin.texto(nome, x + 39, 214, pin.caber(nome, 70, 14, display), display, k === 1 ? DOURADO : COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 4.2, 4.6), () => {
+        pin.tabua(20, 256, 230, 76);
+        linha('Uniforme 2: principal livre, bem', 276, 13, COR.placa, 210);
+        linha('diferente da do Uniforme 1', 296, 13, COR.placa, 210);
+        linha('Goleiro: cor própria, lisa', 318, 13, VERDE, 210);
+      });
+      break;
+    }
+    case 'TINTAS': {
+      titulo('Cabelo pintado');
+      const tintas: [string, string][] = [['Platinado', 'TINTA_PLATINADO'], ['Vermelho', 'TINTA_VERMELHO'], ['Azul', 'TINTA_AZUL'], ['Verde', 'TINTA_VERDE'], ['Rosa', 'TINTA_ROSA']];
+      tintas.forEach(([nome, codigo], k) => {
+        const linha = k < 3 ? 0 : 1;
+        const porLinha = linha === 0 ? 3 : 2;
+        const coluna = linha === 0 ? k : k - 3;
+        const x = COLUNAS / 2 - (porLinha * 70) / 2 + coluna * 70;
+        const y = 82 + linha * 150;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x + 2, y, 66, 138);
+          boneco(pin, k % 2 ? 'COSTAS_PARADO' : 'FRENTE_PARADO', { ...uniforme('CAP', 'MEI', `tinta-${k}`), ...vestir({ TINTA: codigo }, false) }, x + 11, y + 10, 4);
+          pin.texto(nome, x + 35, y + 120, pin.caber(nome, 60, 13, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 4.0, 4.4), () => linha('20 Moedas cada', 400, 14, VERDE, 226));
+      break;
+    }
+    case 'CORTES_T4': {
+      titulo('Cortes e barbas');
+      const lista7: [string, ItensEquipados][] = [
+        ['Moicano', { CORTE: 'CORTE_MOICANO' }], ['Black power', { CORTE: 'CORTE_BLACK_POWER' }], ['Coque', { CORTE: 'CORTE_COQUE' }], ['Mullet', { CORTE: 'CORTE_MULLET' }],
+        ['Dreads', { CORTE: 'CORTE_DREADS' }], ['Costeleta', { BARBA: 'BARBA_COSTELETA' }], ['Por fazer', { BARBA: 'BARBA_POR_FAZER' }],
+      ];
+      lista7.forEach(([nome, itens], k) => {
+        const linha = k < 4 ? 0 : 1;
+        const coluna = linha === 0 ? k : k - 4;
+        const porLinha = linha === 0 ? 4 : 3;
+        const x = COLUNAS / 2 - (porLinha * 62) / 2 + coluna * 62;
+        const y = 82 + linha * 150;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x + 2, y, 58, 138);
+          boneco(pin, (k === 3 || k === 4) && passo % 2 ? 'COSTAS_PARADO' : 'FRENTE_PARADO', { ...uniforme('JAC', 'MEI', `cortet4-${k}`), ...vestir(itens, false) }, x + 7, y + 10, 4);
+          pin.texto(nome, x + 31, y + 120, pin.caber(nome, 54, 12, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 5.0, 5.4), () => linha('20 Moedas cada', 400, 14, VERDE, 226));
+      break;
+    }
+    case 'PECAS_T4': {
+      titulo('Peças novas');
+      const pecas: [string, ItensEquipados, string, Pose][] = [
+        ['Meião arriado', { MEIAO: 'MEIAO_ARRIADO' }, '20', 'FRENTE_PARADO'],
+        ['Segunda pele', { MANGA: 'MANGA_BRANCA' }, '20', 'FRENTE_PARADO'],
+        ['Faixa da T4', { FAIXA: 'FAIXA_T4' }, '20', 'FRENTE_PARADO'],
+        ['Cordão de ouro', { CORDAO: 'CORDAO_OURO' }, '100', 'FRENTE_PARADO'],
+        ['Chuteira bicolor', { CHUTEIRA: 'CHUTEIRA_BICOLOR_ROSA' }, '100', 'LADO_CORRE_A'],
+      ];
+      pecas.forEach(([nome, itens, preco, pose], k) => {
+        const linha = k < 3 ? 0 : 1;
+        const porLinha = linha === 0 ? 3 : 2;
+        const coluna = linha === 0 ? k : k - 3;
+        const x = COLUNAS / 2 - (porLinha * 82) / 2 + coluna * 82;
+        const y = 80 + linha * 156;
+        const raro = preco === '100';
+        surge(entre(t, 0.4 + k * 1.1, 0.8 + k * 1.1), () => {
+          pin.placa(x + 2, y, 78, 146, raro ? { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno } : { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.contorno });
+          boneco(pin, pose, { ...uniforme('TAM', 'ATA', `peca-${k}`), ...vestir(itens, false) }, x + 17, y + 8, 4);
+          pin.texto(nome, x + 41, y + 116, pin.caber(nome, 72, 12, display), display, raro ? DOURADO : COR.placa, { contorno: COR.contorno });
+          pin.r(x + 25, y + 126, 32, 16, COR.contorno);
+          pin.r(x + 26, y + 127, 30, 14, raro ? DOURADO : COR.amarelo);
+          pin.texto(preco, x + 41, y + 134, 12, display, COR.contorno);
+        });
+      });
+      surge(entre(t, 6.2, 6.6), () => linha('A Faixa da T4 só sai nesta Temporada', 410, 13, VERDE, 226));
+      break;
+    }
+    case 'GOL_TEC_T4': {
+      titulo('Goleiro e Técnico');
+      const gol: [string, ItensEquipados][] = [['Calça', { CALCA: 'CALCA_COMPRIDA' }], ['Boné', { CHAPEU: 'CHAPEU_BONE_GOLEIRO' }], ['Luva bicolor', { LUVA: 'LUVA_BICOLOR_ROSA' }]];
+      gol.forEach(([nome, itens], k) => {
+        const x = 18 + k * 80;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x, 80, 74, 130);
+          boneco(pin, 'FRENTE_PARADO', { ...uniforme('TAT', 'GOL', `golt4-${k}`), ...vestir(itens, true) }, x + 13, 88, 4);
+          pin.texto(nome, x + 37, 196, pin.caber(nome, 66, 13, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      const tec: [string, ItensEquipados][] = [['Palha', { BONE: 'BONE_PALHA' }], ['Viseira', { BONE: 'BONE_VISEIRA' }], ['Retrô', { ROUPA: 'ROUPA_RETRO' }], ['Café', { MAO: 'MAO_CAFE' }], ['Megafone', { MAO: 'MAO_MEGAFONE' }]];
+      tec.forEach(([nome, itens], k) => {
+        const x = 10 + k * 51;
+        surge(entre(t, 3.6 + k * 0.6, 4.0 + k * 0.6), () => {
+          pin.tabua(x, 228, 48, 110);
+          const img = spriteDoTecnico('PARADO', 'ONC', `@tecnico-${k}`, itens) as CanvasImageSource;
+          pin.ctx.drawImage(img, Math.round((x + 6) * pin.px), Math.round(236 * pin.px), 36 * pin.px, 48 * pin.px);
+          pin.texto(nome, x + 24, 322, pin.caber(nome, 44, 11, display), display, k === 4 ? DOURADO : COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 7.0, 7.4), () => linha('Megafone e luva bicolor: raros (100)', 372, 13, DOURADO, 226));
+      break;
+    }
+    case 'COMEMORACOES_T4': {
+      titulo('Comemorações novas');
+      const lista4: [string, ComemoracaoDaLoja][] = [['Coraçãozinho', 'CORACAO'], ['Pedir silêncio', 'SILENCIO'], ['Continência', 'CONTINENCIA'], ['Arqueiro', 'ARQUEIRO']];
+      lista4.forEach(([nome, com], k) => {
+        const x = 16 + (k % 2) * 122;
+        const y = 80 + Math.floor(k / 2) * 150;
+        surge(entre(t, 0.4 + k * 1.2, 0.8 + k * 1.2), () => {
+          pin.placa(x, y, 116, 140, { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno });
+          const f = Math.min(1, (t % 1.8) / 1.4);
+          const q = quadroDaComemoracao(com, f);
+          boneco(pin, q.pose, { ...uniforme('ONC', 'ATA', `comt4-${k}`), comemoracao: com }, x + 34, y + 12, 4);
+          pin.texto(nome, x + 58, y + 124, pin.caber(nome, 104, 16, display), display, DOURADO, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 6.0, 6.4), () => linha('Item raro: 100 Moedas', 392, 15, DOURADO, 226));
+      break;
+    }
+    case 'BICHOS': {
+      titulo('Imitar o bicho');
+      // Seis Times, cada um com o seu gesto e o efeito em volta.
+      const times: TimeId[] = ['ONC', 'PRE', 'JAC', 'BOT', 'TUC', 'TAR'];
+      times.forEach((time, k) => {
+        const x = 8 + (k % 3) * 86;
+        const y = 76 + Math.floor(k / 3) * 156;
+        surge(entre(t, 0.4 + k * 0.8, 0.8 + k * 0.8), () => {
+          pin.placa(x, y, 82, 146, { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno });
+          const f = Math.min(1, (t % 2) / 1.5);
+          const q = quadroDaComemoracao('BICHO', f, time);
+          const e = 2.6;
+          const ox = x + 41 - 6 * e;
+          const oy = y + 30 - q.pulo * e;
+          const pts = (lista: readonly (readonly [number, number, string])[]) => {
+            for (const [px, py, cor] of lista) pin.r(ox + px * e, oy + py * e, e, e, COR_DO_EFEITO[cor] ?? '#FFFFFF');
+          };
+          if (q.efeito) pts(q.efeito.atras);
+          boneco(pin, q.pose, { ...uniforme(time, 'ATA', `bicho-${k}`), comemoracao: 'BICHO' }, ox, oy, e);
+          if (q.efeito) pts(q.efeito.frente);
+          const nome = IDENTIDADE[time].nome.split(' ').find((p) => p.length > 3 && !['Esporte', 'Clube', 'Futebol', 'Atlético', 'Associação', 'Sport', 'Club'].includes(p)) ?? time;
+          pin.texto(nome, x + 41, y + 132, pin.caber(nome, 76, 13, display), display, DOURADO, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 6.0, 6.4), () => linha('Raro: 100 Moedas · vale o seu Time', 404, 13, DOURADO, 226));
+      break;
+    }
+    case 'RASTRO': {
+      titulo('Rastro de fogo');
+      // A bola atravessa a tela da esquerda para a direita, com o fogo atrás.
+      const fogo = ['#7A1F2B', '#D8322A', '#F08A1C', '#F7C531', '#FFF2A8'];
+      const ida = (t % 2.4) / 2.4;
+      const bx = 20 + ida * 230;
+      const by = 190 - Math.sin(ida * Math.PI) * 50;
+      surge(entre(t, 0.2, 0.6), () => {
+        for (let k = 0; k < 9; k++) {
+          const tr = Math.max(0, ida - k * 0.025);
+          const x = 20 + tr * 230;
+          const y = 190 - Math.sin(tr * Math.PI) * 50;
+          const tam = 9 - k * 0.7;
+          pin.r(x - tam / 2, y - tam / 2, tam, tam, fogo[Math.max(0, 4 - Math.floor(k / 2))]!);
+        }
+        pin.r(bx - 6, by - 6, 12, 12, COR.contorno);
+        pin.r(bx - 5, by - 5, 10, 10, '#F2F2EE');
+      });
+      surge(entre(t, 2.4, 2.8), () => {
+        pin.placa(70, 272, 130, 60, { fundo: '#4A1A6B', luz: '#C084FC', sombra: COR.contorno });
+        pin.texto('Épico', COLUNAS / 2, 292, 20, display, '#E9D5FF', { contorno: COR.contorno });
+        pin.texto('200 Moedas', COLUNAS / 2, 316, 15, display, COR.placa, { contorno: COR.contorno });
+      });
+      surge(entre(t, 4.0, 4.4), () => linha('Só no chute que vira gol', 370, 14, VERDE, 226));
+      break;
+    }
+    case 'CONQUISTA_ITENS': {
+      titulo('Itens de Conquista');
+      const itens: [string, string, ItensEquipados, Posicao, Pose][] = [
+        ['Chuteira do Artilheiro', '20 gols', { CHUTEIRA: 'CHUTEIRA_ARTILHEIRO' }, 'ATA', 'LADO_CORRE_A'],
+        ['Faixa do Campeão', '1 Título', { FAIXA: 'FAIXA_CAMPEAO' }, 'MEI', 'FRENTE_PARADO'],
+        ['Luva da Muralha', 'Jogo sem sofrer gol', { LUVA: 'LUVA_MURALHA' }, 'GOL', 'FRENTE_COMEMORA'],
+      ];
+      itens.forEach(([nome, requisito, eq, pos, pose], k) => {
+        const y = 76 + k * 104;
+        surge(entre(t, 0.4 + k * 2, 0.8 + k * 2), () => {
+          pin.placa(14, y, 242, 96, { fundo: '#4A1A6B', luz: '#C084FC', sombra: COR.contorno });
+          boneco(pin, pose, { ...uniforme('SAG', pos, `conq-${k}`), ...vestir(eq, pos === 'GOL') }, 24, y + 8, 5);
+          pin.texto(nome, 168, y + 34, pin.caber(nome, 160, 16, display), display, '#E9D5FF', { contorno: COR.contorno });
+          pin.texto(`Conquista: ${requisito}`, 168, y + 60, pin.caber(`Conquista: ${requisito}`, 160, 12, texto, 700), texto, COR.placa, { peso: 700 });
+        });
+      });
+      surge(entre(t, 7.0, 7.4), () => linha('Épicos: 200 Moedas', 404, 15, '#E9D5FF', 226));
       break;
     }
     case 'ESTRELA': {
