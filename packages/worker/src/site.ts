@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
+import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -49,6 +49,7 @@ interface LinhaPartida {
   copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null;
   amistoso: boolean;
   chance_de_vitoria: ChanceDaPartida | null;
+  temporada_id: number;
 }
 
 /** Itens da Escalação (ADR-0101) para a página pública da Partida. */
@@ -197,12 +198,14 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   ).rows;
   const partidas = temporada ? todas.filter((p) => p.temporada_id === temporada.id) : [];
   const apito = (p: LinhaPartida) => new Date(p.apito_inicial);
+  // Partida longa a partir da T4 (ADR-0149): a duração do Ao Vivo depende da Temporada.
+  const fimDoAoVivo = (p: LinhaPartida) => apito(p).getTime() + duracaoAoVivoMs(p.fase, numeroDa.get(p.temporada_id));
   const revelada = (p: LinhaPartida) => p.resultado !== null && apito(p).getTime() <= agora.getTime();
   // Encerrada: o Ao Vivo já acabou. Placar no calendário, tabela e estatísticas só contam
   // Partidas encerradas, para não estragar o Ao Vivo de quem está assistindo.
-  const encerrada = (p: LinhaPartida) => revelada(p) && apito(p).getTime() + duracaoAoVivoMs(p.fase) <= agora.getTime();
+  const encerrada = (p: LinhaPartida) => revelada(p) && fimDoAoVivo(p) <= agora.getTime();
   const situacao = (p: LinhaPartida): SituacaoPartida =>
-    !revelada(p) ? 'AGENDADA' : agora.getTime() < apito(p).getTime() + duracaoAoVivoMs(p.fase) ? 'AO_VIVO' : 'ENCERRADA';
+    !revelada(p) ? 'AGENDADA' : agora.getTime() < fimDoAoVivo(p) ? 'AO_VIVO' : 'ENCERRADA';
 
   const escalacoes = (
     await banco.query<LinhaEscalacao>(
@@ -275,6 +278,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ...(temporada && comSeries(temporada.id) ? { serie: p.serie } : {}),
       ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' ? { copa: p.copa_etapa } : {}),
       ...(p.amistoso ? { amistoso: true as const } : {}),
+      ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
     };
   });
   const tabelaDa = (ps: LinhaPartida[], temporadaId: number, serie: Serie = 'A') =>
@@ -790,7 +794,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ? { trocasFechadasNaCopa: true }
       : {}),
     // Antes da Supercopa terminar (ADR-0118): a Janela ainda não abriu.
-    ...(todas.some((p) => p.copa_etapa === 'SUPERCOPA' && agora.getTime() < apito(p).getTime() + duracaoAoVivoMs('MATA_MATA'))
+    ...(todas.some((p) => p.copa_etapa === 'SUPERCOPA' && agora.getTime() < apito(p).getTime() + duracaoAoVivoMs('MATA_MATA', numeroDa.get(p.temporada_id)))
       ? { trocasFechadasAteASupercopa: true }
       : {}),
     // Ranking de Palpites (ADR-0089): só Partidas já encerradas (o fim do Ao Vivo passou).
@@ -907,6 +911,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       situacao: situacao(p),
       escalacoes: linhas ? { mandante: de(p.mandante_id), visitante: de(p.visitante_id) } : null,
       ...(linhas && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
+      ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
       resultado: revelada(p) ? p.resultado : null,
       video: encerrada(p) && p.video_url?.startsWith('http') ? p.video_url : null,
       narracao: revelada(p) && p.narracao_url?.startsWith('http') ? p.narracao_url : null,
@@ -965,13 +970,13 @@ export async function escreverSite(exportacao: ExportacaoDoSite, pasta: string):
 /** Os 20 melhores Palpiteiros da Temporada: pontos somados (além do teto do dia) e acertos. */
 async function rankingDePalpites(banco: Banco, temporadaId: number, agora: Date): Promise<NonNullable<LigaPublica['palpites']>> {
   const linhas = (
-    await banco.query<{ jogador_id: string; username: string; apelido: string | null; pontos: string; acertos: string; apito: Date | string; fase: 'LIGA' | 'MATA_MATA' }>(
-      `SELECT x.jogador_id::text AS jogador_id, j.username, j.apelido, x.pontos::text AS pontos, (x.pontos > 0)::int::text AS acertos, p.apito_inicial AS apito, r.fase
-       FROM palpite x JOIN partida p ON p.id = x.partida_id JOIN rodada r ON r.id = p.rodada_id JOIN jogador_todos j ON j.id = x.jogador_id
+    await banco.query<{ jogador_id: string; username: string; apelido: string | null; pontos: string; acertos: string; apito: Date | string; fase: 'LIGA' | 'MATA_MATA'; temporada: number }>(
+      `SELECT x.jogador_id::text AS jogador_id, j.username, j.apelido, x.pontos::text AS pontos, (x.pontos > 0)::int::text AS acertos, p.apito_inicial AS apito, r.fase, tp.numero AS temporada
+       FROM palpite x JOIN partida p ON p.id = x.partida_id JOIN rodada r ON r.id = p.rodada_id JOIN temporada tp ON tp.id = r.temporada_id JOIN jogador_todos j ON j.id = x.jogador_id
        WHERE r.temporada_id = $1 AND x.pontos IS NOT NULL AND NOT j.banido`,
       [temporadaId],
     )
-  ).rows.filter((l) => new Date(l.apito).getTime() + duracaoAoVivoMs(l.fase) <= agora.getTime());
+  ).rows.filter((l) => new Date(l.apito).getTime() + duracaoAoVivoMs(l.fase, l.temporada) <= agora.getTime());
   const soma = new Map<string, { jogadorId: string; username: string; apelido: string | null; pontos: number; acertos: number }>();
   for (const l of linhas) {
     const a = soma.get(l.jogador_id) ?? { jogadorId: l.jogador_id, username: l.username, apelido: l.apelido, pontos: 0, acertos: 0 };

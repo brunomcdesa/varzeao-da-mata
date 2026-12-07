@@ -103,8 +103,12 @@ O horário marcado de uma Partida (12h, 14h, 16h ou 18h). Antes dele, o resultad
 _Avoid_: kickoff, início, horário do jogo
 
 **Ao Vivo**:
-A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo correndo 15 vezes mais rápido, de modo que os 90 minutos passam em cerca de 6.
+A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo acelerado. Até a Temporada 3 os 90 minutos passam em 4 min 30 s (o Ao Vivo dura 5 min, 7 no Mata-mata); a partir da T4, na Partida longa, em 7 min 30 s.
 _Avoid_: live, transmissão, tempo real
+
+**Partida longa**:
+A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0149.
+_Avoid_: jogo estendido, tempo extra
 
 **Público**:
 Quantas pessoas estão assistindo a um Ao Vivo naquele momento, mostrado no placar da página da Partida ("37 assistindo"). Só existe durante o Ao Vivo (ADR-0046).

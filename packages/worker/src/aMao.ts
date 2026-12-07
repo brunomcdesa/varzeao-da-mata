@@ -106,11 +106,11 @@ export async function forcarOvr(b: Banco, username: string, alvo: number, opcoes
   // Escalado num jogo que ainda não terminou: o resultado dele gravaria o OVR antigo por cima.
   const agora = opcoes.agora ?? new Date();
   const pendentes = (
-    await b.query<{ apito_inicial: Date | string; fase: 'LIGA' | 'MATA_MATA'; resultado: unknown }>(
-      `SELECT p.apito_inicial, r.fase, p.resultado FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id WHERE e.jogador_id = $1`,
+    await b.query<{ apito_inicial: Date | string; fase: 'LIGA' | 'MATA_MATA'; resultado: unknown; temporada: number }>(
+      `SELECT p.apito_inicial, r.fase, p.resultado, t.numero AS temporada FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE e.jogador_id = $1`,
       [j.id],
     )
-  ).rows.filter((p) => p.resultado === null || new Date(p.apito_inicial).getTime() + duracaoAoVivoMs(p.fase) > agora.getTime());
+  ).rows.filter((p) => p.resultado === null || new Date(p.apito_inicial).getTime() + duracaoAoVivoMs(p.fase, p.temporada) > agora.getTime());
   if (pendentes.length) throw new Error(`@${j.username} está escalado num jogo que ainda não terminou: rode de novo depois do fim do jogo.`);
   const antes = habilidadesDe(j.posicao, j.ovr, j.habilidades);
   const depois = habilidadesComOvr(j.posicao, antes, alvo);

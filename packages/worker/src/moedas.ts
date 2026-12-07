@@ -49,7 +49,7 @@ export async function pagarPartida(b: Banco, partidaId: number): Promise<void> {
     )
   ).rows[0];
   if (!p?.resultado || !temMoedas(p.temporada)) return;
-  const visivelEm = new Date(new Date(p.apito).getTime() + duracaoAoVivoMs(p.fase));
+  const visivelEm = new Date(new Date(p.apito).getTime() + duracaoAoVivoMs(p.fase, p.temporada));
   const ref = `p${p.id}`;
   // Amistoso (ADR-0129): metade do valor, para premiar mais quem segue na disputa.
   const valores = p.amistoso
@@ -100,7 +100,7 @@ export async function pagarRodada(b: Banco, rodadaId: number): Promise<void> {
     )
   ).rows[0];
   if (!r?.ultimo || !temMoedas(r.temporada)) return;
-  const visivelEm = new Date(new Date(r.ultimo).getTime() + duracaoAoVivoMs(r.fase));
+  const visivelEm = new Date(new Date(r.ultimo).getTime() + duracaoAoVivoMs(r.fase, r.temporada));
   const ref = `r${rodadaId}`;
   // Salário (ADR-0087): todo o Elenco dos Times da Temporada, jogando ou não, igual na A e na B.
   const elenco = (
@@ -141,7 +141,7 @@ export async function pagarTitulos(b: Banco, temporadaId: number): Promise<void>
   const t = (await b.query<{ numero: number; a: TimeId | null; b: TimeId | null }>(`SELECT numero, campeao_id AS a, campeao_b_id AS b FROM temporada WHERE id = $1`, [temporadaId])).rows[0];
   if (!t || !temMoedas(t.numero)) return;
   const fim = (await b.query<{ fim: Date | string }>(`SELECT max(p.apito_inicial) AS fim FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1`, [temporadaId])).rows[0]!.fim;
-  const visivelEm = new Date(new Date(fim).getTime() + duracaoAoVivoMs('MATA_MATA'));
+  const visivelEm = new Date(new Date(fim).getTime() + duracaoAoVivoMs('MATA_MATA', t.numero));
   for (const [time, valor, serie] of [[t.a, MOEDAS.TITULO_A, 'A'], [t.b, MOEDAS.TITULO_B, 'B']] as const) {
     if (!time) continue;
     for (const j of [...(await quemJogouPor(b, temporadaId, time, false)), ...(await tecnicoDoTitulo(b, time))]) {
@@ -163,7 +163,7 @@ export async function pagarTituloDaCopa(b: Banco, temporadaId: number): Promise<
   const fim = (
     await b.query<{ fim: Date | string }>(`SELECT max(p.apito_inicial) AS fim FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa IS NOT NULL AND p.copa_etapa <> 'SUPERCOPA'`, [temporadaId])
   ).rows[0]!.fim;
-  const visivelEm = new Date(new Date(fim).getTime() + duracaoAoVivoMs('MATA_MATA'));
+  const visivelEm = new Date(new Date(fim).getTime() + duracaoAoVivoMs('MATA_MATA', t.numero));
   for (const j of [...(await quemJogouPor(b, temporadaId, t.copa, true)), ...(await tecnicoDoTitulo(b, t.copa))]) {
     await lancar(b, { jogadorId: j, tipo: 'TITULO_COPA', referencia: `c${temporadaId}`, valor: MOEDAS.TITULO_COPA, descricao: 'Título da Copa', visivelEm });
   }
@@ -289,7 +289,7 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
         }
       }
     }
-    const visivelEm = new Date(new Date(p.apito).getTime() + duracaoAoVivoMs(p.fase));
+    const visivelEm = new Date(new Date(p.apito).getTime() + duracaoAoVivoMs(p.fase, p.temporada));
     for (const [id, aqui] of nestaPartida) {
       const carreira: CarreiraAteAqui = { ...de(id), ...aqui };
       for (const q of CONQUISTAS) {

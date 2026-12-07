@@ -1,8 +1,8 @@
 /** Partida: escalações a partir do Corte, transmissão ao vivo ou replay, lances e Notas. */
-import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, duracaoAoVivoMs, forcaDaEscalacao, nomeDaEtapa, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
+import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Desempenho, Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { contagem, diaLongo, hora, jogadores, partida, situacaoAgora } from '../dados.js';
-import { DURACAO_JOGO, narradorDa, ocupanteNoLance, resultadoDaCobranca, todosDaEscalacao } from '@liga/renderer';
+import { narradorDa, ocupanteNoLance, resultadoDaCobranca, todosDaEscalacao } from '@liga/renderer';
 import { montarTimeline, transmitir } from '../transmissao.js';
 import { desfechoDoMataMata } from '../mataMata.js';
 import { REACOES, entrarNaSala } from '../reacoes.js';
@@ -28,7 +28,7 @@ function linhaDoTempo(r: ResultadoPartida, timeline: Timeline): Html {
     const tipo = l.tipo === 'GOL' ? 'gol' : l.falta?.cartao === 'VERMELHO' ? 'vermelho' : l.falta?.cartao === 'AMARELO' ? 'amarelo' : l.bolaParada === 'ESCANTEIO' ? 'escanteio' : l.contraAtaque ? 'contra' : null;
     if (!tipo) return [];
     const nome = { gol: 'Gol', vermelho: 'Cartão vermelho', amarelo: 'Cartão amarelo', escanteio: 'Escanteio', contra: 'Contra-ataque' }[tipo];
-    const x = Math.min(100, (timeline.instanteDoLance(i) / DURACAO_JOGO) * 100);
+    const x = Math.min(100, (timeline.instanteDoLance(i) / timeline.duracaoDoJogo) * 100);
     return [html`<button type="button" class="lance marco marco-${tipo} ${l.ataque}" data-indice="${i}" style="left:${x.toFixed(2)}%;--cor:${cor[l.ataque]}" title="${l.minuto}' ${nome} ${curto(r.times[l.ataque])}" aria-label="${l.minuto} minutos: ${nome} do ${curto(r.times[l.ataque])}"></button>`];
   });
   return html`<section class="linha-do-tempo" aria-labelledby="titulo-ldt">
@@ -326,7 +326,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
         elPlacar.mandante.textContent = String(pl.mandante);
         elPlacar.visitante!.textContent = String(pl.visitante);
       }
-      if (elMinuto) elMinuto.textContent = t > DURACAO_JOGO ? 'pênaltis' : `${Math.min(90, Math.floor(t / 60))}'`;
+      if (elMinuto) elMinuto.textContent = t > timeline.duracaoDoJogo ? 'pênaltis' : `${Math.min(90, Math.floor(t / timeline.segundosPorMinuto))}'`;
       // Mata-mata (ADR-0048): no apito final do Ao Vivo aparece quem foi pra Final ou o campeão.
       if (elDesfecho) elDesfecho.hidden = t < timeline.duracao;
       if (elPen && timeline.disputa) {
@@ -335,12 +335,12 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
         if (e) elPen.textContent = `pênaltis ${e.placar.mandante}–${e.placar.visitante}`;
       }
       for (const b of botoes) b.classList.toggle('futuro', t < timeline.instanteDoLance(Number(b.dataset.indice)));
-      if (cursor) cursor.style.left = `${Math.min(100, (t / DURACAO_JOGO) * 100).toFixed(2)}%`;
+      if (cursor) cursor.style.left = `${Math.min(100, (t / timeline.duracaoDoJogo) * 100).toFixed(2)}%`;
     },
   });
   // No fim do Ao Vivo a página vira a da Partida encerrada (placar, Notas, lance a lance).
   const sala = s === 'AO_VIVO' ? entrarNaSala(main, p.id) : null;
-  const fimDoAoVivo = s === 'AO_VIVO' ? setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), Date.parse(p.apito) + duracaoAoVivoMs(p.fase) - Date.now() + 500) : 0;
+  const fimDoAoVivo = s === 'AO_VIVO' ? setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), Date.parse(p.apito) + duracaoAoVivoDaPartidaMs(p) - Date.now() + 500) : 0;
   for (const b of botoes) {
     b.addEventListener('click', () => {
       tx.irPara(Math.max(0, timeline.instanteDoLance(Number(b.dataset.indice)) - 20));

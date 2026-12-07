@@ -41,12 +41,12 @@ export async function haveraSupercopa(b: Banco, numero: number): Promise<boolean
  */
 export async function antesDoFimDaSupercopa(b: Banco, temporadaId: number, quando: Date): Promise<boolean> {
   const p = (
-    await b.query<{ apito: Date | string }>(
-      `SELECT p.apito_inicial AS apito FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa = 'SUPERCOPA' LIMIT 1`,
+    await b.query<{ apito: Date | string; numero: number }>(
+      `SELECT p.apito_inicial AS apito, t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE r.temporada_id = $1 AND p.copa_etapa = 'SUPERCOPA' LIMIT 1`,
       [temporadaId],
     )
   ).rows[0];
-  return !!p && quando.getTime() < new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA');
+  return !!p && quando.getTime() < new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA', p.numero);
 }
 
 /** Até quando a inscrição vale para a Supercopa: o Corte da Final da Série A da Temporada anterior (o Elenco campeão). */
@@ -83,7 +83,7 @@ export async function fecharSupercopaPendente(b: Banco): Promise<TimeId | null> 
     const lado = resultado.times.mandante === p.campeao ? 'mandante' : 'visitante';
     const jogaram = new Set(p.desempenhos.filter((d) => d.jogadorId && d.slot.lado === lado).map((d) => d.jogadorId!));
     const tecnicos = (await b.query<{ id: string }>(`SELECT jogador_id::text AS id FROM tecnico WHERE time_id = $1 AND status = 'ATIVO'`, [p.campeao])).rows.map((x) => x.id);
-    const visivelEm = new Date(new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA'));
+    const visivelEm = new Date(new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA', p.numero));
     for (const id of [...jogaram, ...tecnicos]) {
       await lancar(b, { jogadorId: id, tipo: 'TITULO_SUPERCOPA', referencia: `s${p.temporada_id}`, valor: MOEDAS.TITULO_SUPERCOPA, descricao: 'Título da Supercopa', visivelEm });
     }

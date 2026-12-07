@@ -161,8 +161,11 @@ const comVinculo = (env: Env) => jogadoresVinculados(env.AGENDA);
 
 // ------------------------------------------------------------------ leitura
 
-/** Igual a duracaoAoVivoMs do @liga/shared: 5 min, 7 no Mata-mata (pênaltis). */
-const duracaoAoVivoMs = (fase?: string) => (fase === 'MATA_MATA' ? 7 : 5) * 60_000;
+/**
+ * Igual a duracaoAoVivoMs do @liga/shared: 5 min, 7 no Mata-mata (pênaltis); na Partida longa
+ * (T4+, ADR-0149, campo `longa` no JSON da Partida) 8 e 10.
+ */
+const duracaoAoVivoMs = (fase?: string, longa?: boolean) => (fase === 'MATA_MATA' ? (longa ? 10 : 7) : longa ? 8 : 5) * 60_000;
 
 export async function responder(req: Request, env: Env, agora = new Date(), f: Fetch = fetch): Promise<Response> {
   // Painel do Dono (ADR-0121): antes de tudo, sem CORS; sem o JWT do Access, 404.
@@ -231,13 +234,13 @@ export async function responder(req: Request, env: Env, agora = new Date(), f: F
   if (m) {
     const obj = await env.PRIVADO.get(`partidas/${m[1]}.json`);
     if (!obj) return json({ erro: 'Partida não encontrada' }, 404, { 'cache-control': 'public, max-age=30' });
-    const p = (await obj.json()) as { apito: string; fase?: string; situacao?: string };
+    const p = (await obj.json()) as { apito: string; fase?: string; situacao?: string; longa?: boolean };
     const apito = Date.parse(p.apito);
     if (agora.getTime() < apito) {
       const segundos = Math.ceil((apito - agora.getTime()) / 1000);
       return json({ erro: 'Ainda não começou', apito: p.apito }, 425, { 'retry-after': String(segundos), 'cache-control': 'no-store' });
     }
-    const encerrada = agora.getTime() >= apito + duracaoAoVivoMs(p.fase);
+    const encerrada = agora.getTime() >= apito + duracaoAoVivoMs(p.fase, p.longa);
     p.situacao = encerrada ? 'ENCERRADA' : 'AO_VIVO';
     return json(p, 200, { 'cache-control': encerrada ? 'public, max-age=86400' : 'public, max-age=30' });
   }
@@ -263,9 +266,9 @@ async function entrarNaSala(req: Request, env: Env, id: string, agora: Date): Pr
   if (!env.SALAS) return json({ erro: 'sala desligada' }, 503);
   const obj = await env.PRIVADO.get(`partidas/${id}.json`);
   if (!obj) return json({ erro: 'Partida não encontrada' }, 404);
-  const p = (await obj.json()) as { apito: string; fase?: string };
+  const p = (await obj.json()) as { apito: string; fase?: string; longa?: boolean };
   const apito = Date.parse(p.apito);
-  const fim = apito + duracaoAoVivoMs(p.fase);
+  const fim = apito + duracaoAoVivoMs(p.fase, p.longa);
   if (agora.getTime() < apito) return json({ erro: 'Ainda não começou', apito: p.apito }, 425);
   if (agora.getTime() >= fim) return json({ erro: 'O Ao Vivo acabou' }, 410);
   const cabecalhos = new Headers(req.headers);
