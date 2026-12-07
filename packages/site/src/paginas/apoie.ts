@@ -1,5 +1,5 @@
 /**
- * #/apoie — Apoio por Pix (ADR-0140, ADR-0141): escolhe o valor, paga pelo QR ou pelo copia e
+ * #/apoie — Apoio por Pix (ADR-0154, ADR-0155): escolhe o valor, paga pelo QR ou pelo copia e
  * cola e avisa (@, valor e nome do pagador). O dono confere no extrato e aprova no Painel do
  * Dono; aprovado, dá o Selo "Apoiou na T3" na Carreira e o @ nos créditos da Temporada.
  */

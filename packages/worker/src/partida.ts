@@ -3,13 +3,15 @@
  * status da Partida. Reexecutar retoma de onde parou e nunca refaz uma etapa concluída:
  * uma Partida simulada nunca é simulada de novo (o resultado é o que está no banco).
  */
+import { uniformesDasPartidas } from './uniforme.js';
+import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
+import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
-import { simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
+import { chanceDeVitoria, simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
@@ -44,10 +46,14 @@ export interface DadosDoVideo {
   /** Cartões (ADR-0116): quem chegou pendurado (titulares + Banco), para "fora do próximo jogo". */
   suspensao?: { pendurados: Partial<Record<Lado, number[]>>; semProximoJogo?: boolean };
   capitaes?: BeiraDoCampo['capitaes'];
+  /** Uniforme montado de cada lado, congelado na Escalação (ADR-0153). */
+  uniformes?: Partial<Record<Lado, UniformeDoTime>>;
   /** Mata-mata (ADR-0048): o Narrador e o fim do Reels falam da Semifinal ou da Final. */
   mataMata?: MataMataDaPartida | null;
   /** Última Rodada da Fase de Liga (ADR-0053): quem já está Garantido e o que vale a Partida. */
   briga?: BrigaPeloMataMata | null;
+  /** Chance de vitória (ADR-0142): barra na abertura e fala do Narrador. */
+  chance?: ChanceDaPartida | null;
   /** Grupo da Partida na Fase de Liga com Grupos (T2), mostrado na capa do Reels (ADR-0106). */
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo "Amistoso" e abertura "sem valer pontos"; o cartão fica nele. */
@@ -129,10 +135,9 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           formacao: await formacoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id),
         }
       : undefined;
-    const resultado = simularPartida({
+    const entrada = {
       mandante: escalada.escalacoes.mandante,
       visitante: escalada.escalacoes.visitante,
-      seed,
       // Amistoso (ADR-0129): empate fica empatado, como na Fase de Liga.
       fase: p.amistoso ? 'LIGA' : p.fase,
       ...(p.vantagem_do_empate ? { vantagemDoEmpate: p.vantagem_do_empate } : {}),
@@ -142,7 +147,10 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       ...(t2 && temRegrasT3(p.temporada)
         ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), ...(p.amistoso ? { amistoso: true } : {}) } }
         : {}),
-    });
+    };
+    const resultado = simularPartida({ ...entrada, seed });
+    // Chance de vitória (ADR-0142): a mesma entrada com outras sementes, nunca a de verdade.
+    const chance = chanceDeVitoria(entrada);
 
     for (const d of resultado.desempenhos) {
       const time = resultado.times[d.slot.lado];
@@ -164,7 +172,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
     }
     await b.query(
       `UPDATE partida SET status = 'SIMULADA', seed = $2, versao_sim = $3, gols_mandante = $4, gols_visitante = $5,
-              penaltis = $6, lances = $7, resultado = $8 WHERE id = $1`,
+              penaltis = $6, lances = $7, resultado = $8, chance_de_vitoria = $9 WHERE id = $1`,
       [
         partidaId,
         seed,
@@ -174,6 +182,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
         resultado.penaltis ? JSON.stringify(resultado.penaltis) : null,
         JSON.stringify(resultado.lances),
         JSON.stringify(resultado),
+        JSON.stringify(chance),
       ],
     );
     // Moedas (ADR-0087): gols, assistências, Palpites e Conquistas, visíveis no fim do Ao Vivo.
@@ -190,10 +199,12 @@ async function mataMataDe(banco: Banco, p: LinhaPartida): Promise<MataMataDaPart
 }
 
 /** "Rodada 3, jogo das 14h" (ou "Semifinal…" no Mata-mata). `ultima`: última Rodada da Liga da Série. */
-export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima = false, copa: EtapaDaCopa | 'SUPERCOPA' | null = null): string {
+export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | null = null): string {
   const hora = (apito.getUTCHours() + FUSO_BRASILIA + 24) % 24;
   const nome = nomeDaEtapa(fase, rodada, copa);
-  if (fase === 'LIGA' && ultima) return `Última Rodada, jogo das ${hora}h`;
+  if (fase === 'LIGA' && ultima === true) return `Última Rodada, jogo das ${hora}h`;
+  // Reta final (ADR-0141): "Rodada 5 de 7, jogo das 14h".
+  if (fase === 'LIGA' && typeof ultima === 'number') return `Rodada ${rodada} de ${ultima}, jogo das ${hora}h`;
   return fase === 'LIGA' ? `${nome}, jogo das ${hora}h` : nome;
 }
 
@@ -237,7 +248,7 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
     numeros: { mandante: [...escalada.numeros.mandante, ...(escalada.banco?.mandante.map((x) => x.numero) ?? [])], visitante: [...escalada.numeros.visitante, ...(escalada.banco?.visitante.map((x) => x.numero) ?? [])] },
     // Itens da Loja (ADR-0101): os equipados no Corte, do jeito que a Escalação guardou.
     itens: { mandante: [...escalada.itens.mandante, ...(escalada.banco?.mandante.map((x) => x.itens ?? null) ?? [])], visitante: [...escalada.itens.visitante, ...(escalada.banco?.visitante.map((x) => x.itens ?? null) ?? [])] },
-    subtitulo: p.amistoso ? subtituloDoAmistoso(new Date(p.apito_inicial)) : subtituloDaPartida(p.rodada, p.fase, new Date(p.apito_inicial), briga !== null, p.copa_etapa),
+    subtitulo: p.amistoso ? subtituloDoAmistoso(new Date(p.apito_inicial)) : subtituloDaPartida(p.rodada, p.fase, new Date(p.apito_inicial), briga === null ? false : ehUltimaRodada(briga) || (briga.ultimaRodada ?? true), p.copa_etapa),
     aparencias: await aparenciasEscolhidas(banco),
     estrelas: await estrelasNoBanco(banco),
   };
@@ -246,6 +257,9 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   // Amistoso (ADR-0129): selo na tela e abertura "sem valer pontos".
   if (p.amistoso) dados.amistoso = true;
   if (briga) dados.briga = briga;
+  // Chance de vitória (ADR-0142): guardada pela simulação.
+  const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;
+  if (chance) dados.chance = chance;
   // Capa do Reels (ADR-0106): o Grupo só existe na Fase de Liga com Grupos.
   if (p.fase === 'LIGA') {
     const grupo = grupoDoTime(await gruposDaTemporada(banco, p.temporada_id), p.mandante_id);
@@ -287,6 +301,8 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
     }
     dados.suspensao = { pendurados, ...(mataMata?.etapa === 'FINAL' ? { semProximoJogo: true } : {}) };
   }
+  const uniformes = (await uniformesDasPartidas(banco, [p.id])).get(p.id);
+  if (uniformes) dados.uniformes = uniformes;
   const beira = await beiraDaPartida(banco, p.id);
   if (beira) {
     dados.tecnicos = beira.tecnicos;

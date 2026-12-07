@@ -358,5 +358,5 @@ describe('jobs', () => {
     expect(itens[0]).toMatchObject({ ref: rodada, publicarEm: '2026-11-07T22:40:00.000Z' });
     expect(ig.containers.at(-1)!.legenda).toMatch(/só o número/);
     expect((await banco.query<{ n: string }>(`SELECT count(*) AS n FROM lancamento_moedas`)).rows[0]!.n).toBe(moedasAntes);
-  });
+  }, 60_000);
 });

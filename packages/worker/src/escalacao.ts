@@ -5,6 +5,7 @@
  * Presença (T2) e, no Clássico da T2, para quem tem Resenha, e Jogadores da Base completando as vagas. Só conta quem se
  * inscreveu até o Corte (30 min antes do Apito Inicial).
  */
+import { congelarUniformes } from './uniforme.js';
 import {
   ehClassico,
   habilidadesDoPerfil,
@@ -477,6 +478,8 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
     }
     // Técnico à beira do campo (ADR-0111): fica congelado na Escalação, com os Itens dele.
     if (temRegrasT3(p.numero)) await congelarTecnicos(b, partidaId, [p.mandante_id, p.visitante_id], new Date(p.apito_inicial));
+    // Uniforme montado (ADR-0153): o de cada Time na hora da Escalação.
+    await congelarUniformes(b, partidaId, [p.mandante_id, p.visitante_id], p.numero);
     await b.query(`UPDATE partida SET status = 'ESCALADA' WHERE id = $1`, [partidaId]);
     const doBanco = (m: EscalacaoMontada) => (m.nomesDoBanco ?? []).map((nome, k) => ({ nome, apelido: m.apelidosDoBanco?.[k] ?? null, numero: m.numerosDoBanco?.[k] ?? null, itens: m.itensDoBanco?.[k] ?? null }));
     return {

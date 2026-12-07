@@ -56,7 +56,7 @@ export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<
 const iso = (d: Date) => d.toISOString();
 
 /** Quem pode mexer no Plano do Time e em quais campos, no próximo jogo. */
-async function papelNoTime(
+export async function papelNoTime(
   b: Banco,
   pessoaId: string,
   agora: Date,

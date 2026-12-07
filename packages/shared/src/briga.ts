@@ -12,6 +12,13 @@ import { FALA_DO_TIME, type Grupo, type TimeId } from './index.js';
 
 export const VAGAS_NO_MATA_MATA = 4;
 
+/** Reta final (ADR-0141): a Briga vale nas 3 últimas Rodadas da Fase de Liga (a 5, 6 e 7 de 7). */
+export const RODADAS_DA_RETA_FINAL = 3;
+/** Teto da conta exata (3^12 resultados): com mais jogos em aberto, a Partida fica sem Briga. */
+export const MAXIMO_DE_JOGOS_EM_ABERTO = 12;
+/** Antes da última Rodada, a Briga só vale para Partidas a partir desta data (Replays antigos não mudam). */
+export const INICIO_DA_RETA_FINAL = Date.parse('2026-12-03T03:00:00Z');
+
 export type SituacaoNaBriga = 'GARANTIDO' | 'ELIMINADO' | 'DEPENDE';
 type LadoDaBriga = 'mandante' | 'visitante';
 
@@ -44,6 +51,19 @@ export interface BrigaPeloMataMata {
   vagas?: number;
   /** Quantos da tabela caem no fim da Temporada (ADR-0115): 4 por Grupo na T2, 2 na A, 0 na B. */
   caem?: number;
+  /** Reta final (ADR-0141): a Rodada desta Partida e a última da Fase de Liga. Sem elas: última Rodada. */
+  rodada?: number;
+  ultimaRodada?: number;
+}
+
+/** A Partida é da última Rodada da Fase de Liga (sem `rodada`, Briga gravada antes do ADR-0141). */
+export function ehUltimaRodada(b: BrigaPeloMataMata): boolean {
+  return b.rodada === undefined || b.rodada === b.ultimaRodada;
+}
+
+/** "Última Rodada" ou "Rodada 5 de 7". */
+export function nomeDaRodadaDaBriga(b: BrigaPeloMataMata): string {
+  return ehUltimaRodada(b) ? 'Última Rodada' : `Rodada ${b.rodada} de ${b.ultimaRodada}`;
 }
 
 export interface PartidaParaBriga {
@@ -76,7 +96,10 @@ export function brigaDaPartida(
 ): BrigaPeloMataMata | null {
   if (alvo.fase !== 'LIGA') return null;
   const ultima = Math.max(alvo.rodada, ...partidas.filter((p) => p.fase === 'LIGA').map((p) => p.rodada));
-  if (alvo.rodada !== ultima || !partidas.some((p) => p.fase === 'LIGA' && p.id !== alvo.id)) return null;
+  if (!partidas.some((p) => p.fase === 'LIGA' && p.id !== alvo.id)) return null;
+  // Reta final (ADR-0141): as 3 últimas Rodadas; antes da última, só Partidas novas.
+  if (alvo.rodada <= ultima - RODADAS_DA_RETA_FINAL) return null;
+  if (alvo.rodada !== ultima && alvo.apito < INICIO_DA_RETA_FINAL) return null;
   const linhas = new Map<TimeId, LinhaDaBriga>(times.map((t) => [t, { time: t, pontos: 0, vitorias: 0, saldo: 0, golsPro: 0 }]));
   const depois: JogoQueFalta[] = [];
   for (const p of partidas) {
@@ -84,12 +107,14 @@ export function brigaDaPartida(
     if (p.gols && p.apito < alvo.apito) somar(linhas, p.mandante, p.visitante, p.gols.mandante, p.gols.visitante);
     else depois.push({ mandante: p.mandante, visitante: p.visitante, hora: p.hora });
   }
+  if (depois.length + 1 > MAXIMO_DE_JOGOS_EM_ABERTO) return null;
   return {
     serie,
     tabela: [...linhas.values()],
     depois,
     ...(o.grupo ? { grupo: o.grupo, vagas: o.vagas ?? VAGAS_NO_MATA_MATA } : {}),
     ...(o.caem ? { caem: o.caem } : {}),
+    ...(alvo.rodada !== ultima ? { rodada: alvo.rodada, ultimaRodada: ultima } : {}),
   };
 }
 
@@ -122,6 +147,26 @@ export function situacoesNaBriga(
   /** Quantas primeiras posições contam como "dentro" (padrão: as vagas no Mata-mata). */
   vagas = b.vagas ?? VAGAS_NO_MATA_MATA,
 ): Map<TimeId, SituacaoNaBriga> {
+  // Memória por Briga: na reta final a conta testa até 3^12 resultados e o desenho pede a cada quadro.
+  let doB = MEMORIA.get(b);
+  if (!doB) MEMORIA.set(b, (doB = new Map()));
+  const chave = `${times.mandante}|${times.visitante}|${placar ? `${placar.mandante}x${placar.visitante}` : '-'}|${resultado ?? '-'}|${vagas}`;
+  const guardada = doB.get(chave);
+  if (guardada) return guardada;
+  const r = situacoesSemMemoria(b, times, placar, resultado, vagas);
+  doB.set(chave, r);
+  return r;
+}
+
+const MEMORIA = new WeakMap<BrigaPeloMataMata, Map<string, Map<TimeId, SituacaoNaBriga>>>();
+
+function situacoesSemMemoria(
+  b: BrigaPeloMataMata,
+  times: Record<LadoDaBriga, TimeId>,
+  placar: Record<LadoDaBriga, number> | null,
+  resultado: ResultadoDaPartida | undefined,
+  vagas: number,
+): Map<TimeId, SituacaoNaBriga> {
   const base = new Map(b.tabela.map((l) => [l.time, { ...l }]));
   if (placar) somar(base, times.mandante, times.visitante, placar.mandante, placar.visitante);
   const abertos: JogoEmAberto[] = [
@@ -151,15 +196,19 @@ export function certezasNaTabela(tabela: readonly LinhaDaBriga[], abertos: reado
   const garantido = new Map<TimeId, boolean>([...base.keys()].map((t) => [t, true]));
   const eliminado = new Map<TimeId, boolean>([...base.keys()].map((t) => [t, true]));
 
-  const total = 3 ** abertos.length;
+  // Jogo com resultado preso entra uma vez só; os livres testam os 3 resultados.
+  const livres = abertos.filter((j) => j.fixo === undefined);
+  const presos = abertos.filter((j) => j.fixo !== undefined);
+  const total = 3 ** livres.length;
   for (let c = 0; c < total; c++) {
     const pts = new Map([...base.values()].map((l) => [l.time, { pontos: l.pontos, vitorias: l.vitorias }]));
     let k = c;
-    let repetido = false;
-    for (const j of abertos) {
-      const r = k % 3;
-      k = Math.floor(k / 3);
-      if (j.fixo !== undefined && r !== j.fixo) repetido = true;
+    for (const j of [...livres, ...presos]) {
+      let r = j.fixo ?? 0;
+      if (j.fixo === undefined) {
+        r = k % 3;
+        k = Math.floor(k / 3);
+      }
       const m = pts.get(j.mandante);
       const v = pts.get(j.visitante);
       if (r === 0) {
@@ -169,7 +218,6 @@ export function certezasNaTabela(tabela: readonly LinhaDaBriga[], abertos: reado
         if (v) v.pontos += 1;
       } else if (v) (v.pontos += 3), v.vitorias++;
     }
-    if (repetido) continue;
     for (const x of base.values()) {
       const px = pts.get(x.time)!;
       let frente = 0;

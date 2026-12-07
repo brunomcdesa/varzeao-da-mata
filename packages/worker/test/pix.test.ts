@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { crc16Pix, lerValorEmReais, pixCopiaECola, txidDoApoio } from '@liga/shared';
 
-describe('Pix estático da página Apoie (ADR-0140)', () => {
+describe('Pix estático da página Apoie (ADR-0154)', () => {
   it('bate com o exemplo do Banco Central (chave aleatória, sem valor, txid ***)', () => {
     expect(pixCopiaECola({ chave: '123e4567-e12b-12d1-a456-426655440000', nome: 'Fulano de Tal', cidade: 'BRASILIA' })).toBe(
       '00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D',

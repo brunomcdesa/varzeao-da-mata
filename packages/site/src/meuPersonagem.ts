@@ -12,7 +12,7 @@ import { NOME_DA_POSTURA, capitaniaAindaVale, formulariosDoCapitao, nomesDosBate
 import { linhaDaPresenca } from './presenca.js';
 import { pedidoValido } from './pedidoDoSite.js';
 import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, CABELOS, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, TIMES, type Aparencia, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
-import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, type Pose } from '@liga/renderer';
+import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, uniformeAgora, type Pose } from '@liga/renderer';
 import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
 import { curto, html, NOME_DA_POSICAO, POSICOES_EM_ORDEM } from './ui.js';
 import type { MercadoDoJogador, PainelDoTime } from './painelDoTime.js';
@@ -122,7 +122,7 @@ export function adiantarEstadoDasEscolhas() {
 /** Tudo o que se escolhe pela borda (`/escolha`). */
 export type TipoDeEscolha =
   | 'POSTURA' | 'FORMACAO' | 'BATEDORES' | 'PALPITE' | 'COMPRA' | 'EQUIPAR' | 'TIRAR'
-  | 'FIXADOS' | 'ESCANTEIO' | 'PEDIDO' | 'CONVIDAR' | 'CONVITE' | 'CONVITE_ORIGEM' | 'TROCA_PROPOR' | 'TROCA' | 'SER_TECNICO' | 'MARCACAO' | 'GRITO' | 'SAIR_DO_CARGO' | 'CHAMADA';
+  | 'FIXADOS' | 'ESCANTEIO' | 'PEDIDO' | 'CONVIDAR' | 'CONVITE' | 'CONVITE_ORIGEM' | 'TROCA_PROPOR' | 'TROCA' | 'SER_TECNICO' | 'MARCACAO' | 'GRITO' | 'SAIR_DO_CARGO' | 'CHAMADA' | 'UNIFORME';
 
 export function capitaniaGuardada(): { jogadorId: string; capitania: Capitania } | null {
   const g = ler<Guardado>(CHAVE);
@@ -667,7 +667,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       c.imageSmoothingEnabled = false;
       c.clearRect(0, 0, canvas.width, canvas.height);
       const pose: Pose = (['FRENTE_PARADO', 'FRENTE_COMEMORA', 'COSTAS_PARADO', 'LADO_PARADO'] as Pose[])[quadro % 4]!;
-      c.drawImage(sprite(pose, { ...visualDoJogador(j.time, j.posicao, `@${j.username}`), ...escolha }) as CanvasImageSource, 0, 0, canvas.width, canvas.height);
+      c.drawImage(sprite(pose, { ...visualDoJogador(j.time, j.posicao, `@${j.username}`, uniformeAgora(j.time)), ...escolha }) as CanvasImageSource, 0, 0, canvas.width, canvas.height);
     };
     desenhar();
     // Gira o boneco devagar para mostrar o corte de frente, de costas e de lado.

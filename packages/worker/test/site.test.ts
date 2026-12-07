@@ -7,7 +7,7 @@ import { rodarPartida } from '../src/partida.js';
 import { fecharRodada } from '../src/resumo.js';
 import { DURACAO_AO_VIVO_MS, exportarSite } from '../src/site.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
-import { aprovarTecnico } from '../src/tecnico.js';
+import { aprovarTecnico, deixarCargo, tecnicoDoTime } from '../src/tecnico.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -47,11 +47,50 @@ async function exportar(agora: Date) {
     liga: arquivos.get('liga.json') as LigaPublica,
     jogadores: arquivos.get('jogadores.json') as JogadorPublico[],
     tecnicos: arquivos.get('tecnicos.json') as TecnicoPublico[],
+    semTime: arquivos.get('sem-time.json') as JogadorPublico[],
     partida: (id: number) => arquivos.get(`partidas/${id}.json`) as PartidaPublica | undefined,
   };
 }
 
 describe('dados públicos do site', () => {
+  it('Time sem Técnico mostra quem decide: o Capitão com Vínculo ou ninguém (ADR-0152)', async () => {
+    const agora = new Date(partidas[0]!.apito.getTime() + 4 * 60 * minuto);
+    await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
+    // Vínculo só para os atacantes, menos o do Tatu.
+    const vinculos = new Set(
+      (await banco.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE username LIKE '%-ata' AND username <> 'tat-ata'`)).rows.map((x) => x.id),
+    );
+    const liga = (await exportarSite(banco, agora, { vinculos })).arquivos.get('liga.json') as LigaPublica;
+    const time = (id: string) => liga.times.find((x) => x.id === id)!;
+    expect(time('ONC').decide).toBeUndefined();
+    expect(time('TAT').decide).toEqual({ tipo: 'NINGUEM' });
+    expect(time('CAP').decide).toMatchObject({ tipo: 'CAPITAO', username: 'cap-ata' });
+    // Sem os Vínculos (publicação do fim do Ao Vivo), não afirma nada.
+    expect((await exportar(agora)).liga.times.find((x) => x.id === 'TAT')!.decide).toBeUndefined();
+  });
+
+  it('Chance de vitória sai junto com a Escalação, no calendário e na Partida (ADR-0142)', async () => {
+    const p = partidas[0]!;
+    const antesDoApito = (await exportar(new Date(p.apito.getTime() - 5 * minuto)));
+    const c = antesDoApito.partida(p.id)!.chance!;
+    expect(c.mandante + c.empate + c.visitante).toBe(100);
+    expect(antesDoApito.liga.calendario.find((x) => x.id === p.id)!.chance).toEqual(c);
+    // Partida sem Escalação: sem Chance.
+    await banco.query(`UPDATE partida SET chance_de_vitoria = NULL WHERE id = $1`, [partidas[1]!.id]);
+    expect((await exportar(new Date(p.apito.getTime() - 5 * minuto))).liga.calendario.find((x) => x.id === partidas[1]!.id)!.chance).toBeUndefined();
+  });
+
+  it('Sem Time sai do jogadores.json e vai para o sem-time.json, com a Carreira (ADR-0140)', async () => {
+    const depois = new Date(partidas.at(-1)!.apito.getTime() + DURACAO_AO_VIVO_MS + minuto);
+    await aprovarTecnico(banco, { username: 'onc-ata', time: 'ONC', agora: depois, naJanela: true });
+    // Sai do cargo sem voltar (como quem ficou com a Posição cheia).
+    await deixarCargo(banco, (await tecnicoDoTime(banco, 'ONC'))!.id, 'TIRADO', depois);
+    const { jogadores, tecnicos, semTime } = await exportar(new Date(depois.getTime() + minuto));
+    expect(jogadores.some((j) => j.username === 'onc-ata')).toBe(false);
+    expect(tecnicos.some((j) => j.username === 'onc-ata')).toBe(false);
+    expect(semTime.map((j) => [j.username, j.posicao, j.semTime, j.jogos])).toEqual([['onc-ata', 'ATA', true, 1]]);
+  });
+
   it('Técnicos saem do jogadores.json e vão para o tecnicos.json, com boneco e Carreira (ADR-0122)', async () => {
     const depois = new Date(partidas.at(-1)!.apito.getTime() + DURACAO_AO_VIVO_MS + minuto);
     const antes = (await exportar(depois)).jogadores.find((j) => j.username === 'onc-ata')!;

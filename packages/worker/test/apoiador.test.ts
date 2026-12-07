@@ -53,7 +53,7 @@ describe('Apoiador no banco (ADR-0108)', () => {
 
   const apoiar = (username: string, valorCentavos: number, agora: Date, gravar = true) => registrarApoioManual(banco, { username, valorCentavos, agora, gravar });
 
-  it('workflow apoiador (ADR-0141): sem gravar não muda nada; gravado dá o Selo como histórico', async () => {
+  it('workflow apoiador (ADR-0155): sem gravar não muda nada; gravado dá o Selo como histórico', async () => {
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
     await inscrever('CAP', 'ATA', 'torcedor');
     const simulado = await apoiar('@Torcedor', 500, dia('2026-11-24'), false);

@@ -6,7 +6,7 @@
  *   GET  /admin/pendencias         {email, janela, times, pedidos}
  *   POST /admin/tecnico/aprovar    {usuario, time}  → {ok, mensagem, ...}
  *   POST /admin/tecnico/recusar    {id}             → {ok, mensagem}
- *   POST /admin/apoio/decidir      {id, aprovar}    → {ok, mensagem}   (Apoio, ADR-0140)
+ *   POST /admin/apoio/decidir      {id, aprovar}    → {ok, mensagem}   (Apoio, ADR-0154)
  *
  * Quem entra é o Cloudflare Access, na frente de admin.varzeaodamata.com.br. A borda confere de
  * novo o JWT que o Access põe em `Cf-Access-Jwt-Assertion` (assinatura RS256 pelas chaves da
@@ -26,7 +26,7 @@ export interface AcoesDoAdmin {
   pendencias(): Promise<Record<string, unknown>>;
   aprovarTecnico(usuario: string, time: string): Promise<{ mensagem: string } & Record<string, unknown>>;
   recusarTecnico(id: number): Promise<boolean>;
-  /** Apoio (ADR-0140): aprova (conferido no extrato) ou recusa o aviso do Pix. */
+  /** Apoio (ADR-0154): aprova (conferido no extrato) ou recusa o aviso do Pix. */
   decidirApoio(id: number, aprovar: boolean): Promise<boolean>;
 }
 
@@ -224,7 +224,7 @@ input { flex: 1 1 160px; }
   <section>
     <h2>Apoios (Pix) <span class="contagem" id="contagem-apoio">…</span></h2>
     <ul id="apoios"><li class="vazio">Carregando…</li></ul>
-    <p class="nota">Confira no extrato o valor e o nome antes de aprovar. Sem decisão, o aviso expira em 7 dias; o nome do pagador some ao decidir ou expirar (ADR-0140).</p>
+    <p class="nota">Confira no extrato o valor e o nome antes de aprovar. Sem decisão, o aviso expira em 7 dias; o nome do pagador some ao decidir ou expirar (ADR-0154).</p>
   </section>
   <section>
     <h2>Aprovar Técnico pedido na DM</h2>

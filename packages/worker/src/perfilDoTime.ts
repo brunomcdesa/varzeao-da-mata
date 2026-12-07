@@ -46,6 +46,8 @@ export async function definirPerfilDoTime(b: Banco, time: TimeId, usuario: strin
   const outro = (await b.query<{ time_id: TimeId }>(`SELECT time_id FROM perfil_do_time WHERE lower(usuario) = lower($1) AND time_id <> $2`, [u, time])).rows[0];
   if (outro) throw new Error(`@${u} já é o Perfil do Time do ${outro.time_id}.`);
   if (o.gravar) {
+    // ADR-0145: o Perfil do Time não vira Jogador, nem depois de deixar de ser o perfil oficial.
+    await b.query(`INSERT INTO historico_perfil_do_time (usuario, time_id, desde) VALUES (lower($1), $2, $3) ON CONFLICT (usuario) DO NOTHING`, [u, time, o.agora ?? new Date()]);
     await b.query(
       `INSERT INTO perfil_do_time (time_id, usuario, oficial_desde) VALUES ($1, $2, $3)
        ON CONFLICT (time_id) DO UPDATE SET usuario = EXCLUDED.usuario,
@@ -61,4 +63,51 @@ export async function tirarPerfilDoTime(b: Banco, time: TimeId, o: { gravar: boo
   const atual = (await b.query<{ usuario: string }>(`SELECT usuario FROM perfil_do_time WHERE time_id = $1`, [time])).rows[0]?.usuario ?? null;
   if (o.gravar) await b.query(`DELETE FROM perfil_do_time WHERE time_id = $1`, [time]);
   return { time, antes: atual, depois: null, gravado: o.gravar };
+}
+
+/** ADR-0145: o @ é ou já foi Perfil do Time (atual ou antigo). Não vira Jogador. */
+export async function jaFoiPerfilDoTime(b: Banco, usuario: string): Promise<boolean> {
+  const u = limparUsuario(usuario).toLowerCase();
+  if (!u) return false;
+  return (await b.query(`SELECT 1 FROM historico_perfil_do_time WHERE usuario = $1`, [u])).rows.length > 0;
+}
+
+export interface PerfilDoTimeAfastado {
+  id: string;
+  username: string;
+  time: TimeId;
+  posicao: string;
+  /** REMOVIDO: nunca foi escalado, apagado. BANIDO: tem histórico, sai do Elenco e fica no passado. */
+  acao: 'REMOVIDO' | 'BANIDO';
+}
+
+/**
+ * Tira do jogo todo Jogador cujo @ é ou já foi Perfil do Time (ADR-0145). Quem nunca foi escalado é
+ * apagado; quem já foi fica banido (Partidas jogadas nunca mudam, e o banido não é mais
+ * escalado nem aparece no Elenco). Sem `gravar`, é a simulação.
+ */
+export async function afastarPerfisDoTime(b: Banco, o: { gravar: boolean; usuario?: string }): Promise<PerfilDoTimeAfastado[]> {
+  const achados = (
+    await b.query<{ id: string; username: string; time_id: TimeId; posicao: string; usos: string }>(
+      `SELECT j.id::text AS id, j.username, j.time_id, j.posicao,
+              (SELECT count(*) FROM escalacao e WHERE e.jogador_id = j.id) + (SELECT count(*) FROM candidato c WHERE c.jogador_id = j.id) AS usos
+         FROM jogador_todos j JOIN historico_perfil_do_time t ON t.usuario = lower(j.username)
+        WHERE NOT j.banido AND ($1::text IS NULL OR t.usuario = lower($1)) ORDER BY j.id`,
+      [o.usuario ? limparUsuario(o.usuario) : null],
+    )
+  ).rows;
+  const r: PerfilDoTimeAfastado[] = achados.map((j) => ({ id: j.id, username: j.username, time: j.time_id, posicao: j.posicao, acao: Number(j.usos) > 0 ? 'BANIDO' : 'REMOVIDO' }));
+  if (!o.gravar) return r;
+  await b.transacao(async (t) => {
+    for (const j of r) {
+      if (j.acao === 'BANIDO') {
+        await t.query(`UPDATE jogador_todos SET banido = true WHERE id = $1`, [j.id]);
+        continue;
+      }
+      await t.query(`DELETE FROM voto WHERE jogador_id = $1`, [j.id]);
+      await t.query(`DELETE FROM voto_site WHERE jogador_id = $1`, [j.id]);
+      await t.query(`DELETE FROM jogador_todos WHERE id = $1`, [j.id]);
+    }
+  });
+  return r;
 }

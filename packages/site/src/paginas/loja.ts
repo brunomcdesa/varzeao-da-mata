@@ -4,7 +4,7 @@
  * Itens à mostra num boneco de exemplo e o convite para vincular.
  */
 import { ITEM_POR_CODIGO, temMoedas, type Carteira, type ItensEquipados, type JogadorPublico } from '@liga/shared';
-import { ALTURA_SPRITE, LARGURA_SPRITE, quadroDaComemoracao, sprite, spriteDoTecnico, vestir, visualDoJogador, type GestoDoTecnico, type Pose } from '@liga/renderer';
+import { ALTURA_SPRITE, LARGURA_SPRITE, quadroDaComemoracao, sprite, spriteDoTecnico, vestir, visualDoJogador, uniformeAgora, type GestoDoTecnico, type Pose } from '@liga/renderer';
 import { atualizarCarteiraDoTopo } from '../carteiraDoTopo.js';
 import { jogadores, liga } from '../dados.js';
 import { temporadaDoApp } from '../instalacao.js';
@@ -39,7 +39,7 @@ export const paginaLoja: Pagina = async (main) => {
 
   // O boneco do dono (ou o de exemplo), sem Itens: a base da prévia e dos ícones.
   const baseDoBoneco = () =>
-    eu ? visualDoJogador(eu.time, eu.posicao, `@${eu.username}`) : tecnico ? visualDoJogador(tecnico.time, 'ATA', tecnico.nome) : visualDoJogador(EXEMPLO.time, EXEMPLO.posicao, EXEMPLO.username);
+    eu ? visualDoJogador(eu.time, eu.posicao, `@${eu.username}`, uniformeAgora(eu.time)) : tecnico ? visualDoJogador(tecnico.time, 'ATA', tecnico.nome) : visualDoJogador(EXEMPLO.time, EXEMPLO.posicao, EXEMPLO.username);
   const desenhar = () => {
     const canvas = main.querySelector<HTMLCanvasElement>('.previa-boneco');
     if (!canvas) return;

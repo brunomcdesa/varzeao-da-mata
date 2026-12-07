@@ -3,7 +3,7 @@
  * A compra é um lançamento negativo no extrato (referência = código do Item), então o mesmo Item
  * nunca é cobrado duas vezes. O equipado fica em `jogador.itens`; a Escalação guarda uma cópia.
  */
-import { ENCAIXES, ENCAIXE_SO_DO_GOLEIRO, ITEM_POR_CODIGO, NOME_DO_ENCAIXE, PRECO_DO_ITEM, itensValidos, type Encaixe, type ItensEquipados, type LojaDoJogador, type Posicao } from '@liga/shared';
+import { ENCAIXES, ENCAIXE_SO_DO_GOLEIRO, ITEM_POR_CODIGO, aVendaNoMes, NOME_DO_ENCAIXE, PRECO_DO_ITEM, itensValidos, type Encaixe, type ItensEquipados, type LojaDoJogador, type Posicao } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { ITEM_DE_APOIADOR } from '@liga/shared';
 import { temItemDeApoiador } from './apoiador.js';
@@ -61,10 +61,14 @@ async function salvarEquipados(b: Banco, jogadorId: string, itens: ItensEquipado
   await b.query(`UPDATE jogador_todos SET itens = $2 WHERE id = $1`, [jogadorId, Object.keys(itens).length ? JSON.stringify(itens) : null]);
 }
 
-/** Compra o Item e já equipa. Recusa sem Moedas, Item repetido, fora da fase e Luva de quem não é goleiro. */
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** Compra o Item e já equipa. Recusa sem Moedas, Item repetido, fora da fase, fora do mês e Luva de quem não é goleiro. */
 export async function comprarItem(b: Banco, jogadorId: string, codigo: string, agora: Date): Promise<Resultado> {
   const item = ITEM_POR_CODIGO.get(codigo);
   if (!item || item.exclusivo || item.fase > (await faseDaLoja(b, agora))) return { ok: false, mensagem: 'Esse Item não está na Loja.' };
+  // Item de época (ADR-0150): só no mês dele. Quem já comprou continua equipando o ano todo.
+  if (!aVendaNoMes(item, agora)) return { ok: false, mensagem: `${item.nome} só fica à venda em ${MESES[item.mes! - 1]}.` };
   return b.transacao(async (t) => {
     // Trava o Jogador: duas compras ao mesmo tempo não passam do saldo.
     const j = await jogadorDaLoja(t, jogadorId, true);

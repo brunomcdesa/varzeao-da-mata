@@ -155,6 +155,7 @@ async function preparar(dados: PartidaParaVideo, quadrosPorSegundo = 30): Promis
     ...(dados.apelidos ? { apelidos: dados.apelidos } : {}),
     ...(dados.numeros ? { numeros: dados.numeros } : {}),
     ...(dados.itens ? { itens: dados.itens } : {}),
+    ...(dados.uniformes ? { uniformes: dados.uniformes } : {}),
     ...(dados.gritos ? { gritos: dados.gritos } : {}),
     ...(dados.tecnicos ? { tecnicos: dados.tecnicos } : {}),
     ...(dados.capitaes ? { capitaes: dados.capitaes } : {}),
@@ -165,6 +166,7 @@ async function preparar(dados: PartidaParaVideo, quadrosPorSegundo = 30): Promis
     ...(dados.briga ? { briga: dados.briga } : {}),
     ...(dados.grupo ? { grupo: dados.grupo } : {}),
     ...(dados.amistoso ? { amistoso: true } : {}),
+    ...(dados.chance ? { chance: dados.chance } : {}),
   };
   return { duracao: roteiro.duracao, totalQuadros: roteiro.totalQuadros(fps) };
 }

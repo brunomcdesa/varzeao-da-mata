@@ -1,0 +1,9 @@
+# Painel de audiência do Varzeão da Mata (ADR-0120). Worker à parte da borda: a borda é pública
+# (o site e o App chamam), o painel não. Proteja este endereço com o Cloudflare Access
+# (docs/painel-de-audiencia.md); sem ACCESS_EQUIPE e ACCESS_AUD o painel não responde dados.
+name = "varzeao-admin"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = true
+# Segredo (wrangler secret put): DATABASE_URL, de preferência de um papel só de leitura.
+# Variáveis (não são segredo; entram no deploy pelo workflow): ACCESS_EQUIPE, ACCESS_AUD.

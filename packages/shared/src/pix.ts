@@ -1,5 +1,5 @@
 /**
- * Pix estático da página Apoie (ADR-0140): o "copia e cola" (BR Code, padrão EMV do Banco
+ * Pix estático da página Apoie (ADR-0154): o "copia e cola" (BR Code, padrão EMV do Banco
  * Central) montado no próprio site, sem intermediário. A chave é a chave aleatória do dono;
  * gerar o código não confirma pagamento: o dono confere no extrato.
  *

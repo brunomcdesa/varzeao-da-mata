@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       usuario:
-        description: '@ do Jogador'
+        description: '@ do Jogador (mostra também o cargo de Técnico, jogo a jogo)'
         required: true
 jobs:
   consultar:

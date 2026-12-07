@@ -169,7 +169,7 @@ describe('rotas do Painel do Dono (ADR-0121)', () => {
     expect(options.headers.get('access-control-allow-origin')).toBeNull();
   });
 
-  it('Apoio avulso (ADR-0140): aprova ou recusa o aviso; decidido ou inválido não passa', async () => {
+  it('Apoio avulso (ADR-0154): aprova ou recusa o aviso; decidido ou inválido não passa', async () => {
     const { acoes, chamadas } = dubles();
     const jwt = await valido();
     const ok = await rotaDoAdmin(post('/admin/apoio/decidir', jwt, { id: 3, aprovar: true }), env, acoes, f, AGORA);

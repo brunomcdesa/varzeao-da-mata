@@ -1,5 +1,5 @@
 /**
- * Página Apoie (ADR-0140): o site pede a chave do Pix e manda o aviso de quem pagou.
+ * Página Apoie (ADR-0154): o site pede a chave do Pix e manda o aviso de quem pagou.
  *
  *   GET  /apoie        {chave, nome, cidade} ou {chave: null} sem PIX_CHAVE
  *   POST /apoie/aviso  {username, valorCentavos, nomePagador, turnstile?} → {ok, mensagem}

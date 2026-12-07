@@ -28,13 +28,14 @@ import {
   type TimeId,
 } from '@liga/shared';
 import { ESCOLHAS_DE_CAPITAO, marcarEscolhaDoCapitao } from './capitaoAtivo.js';
+import { montarUniforme } from './uniforme.js';
 import type { Banco } from './banco.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { registrarPalpite } from './carteira.js';
 import { comprarItem, equiparItem, tirarItem } from './loja.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { chamarPresenca, decidirEscanteio, decidirMarcacao, decidirPlano, escolherGrito, planosDaPartida } from './planoDoTime.js';
-import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderConviteDaOrigem, responderTroca, tecnicoDoTime } from './tecnico.js';
+import { cargoDe, convidar, decidirPedido, deixarCargo, pedirParaSerTecnico, proporTroca, responderConvite, responderConviteDaOrigem, responderTroca, tecnicoDoTime, voltarDoCargo } from './tecnico.js';
 import type { Agenda } from './nuvem.js';
 
 /** A Partida segue as regras da T2? (pela Temporada dela) */
@@ -298,6 +299,8 @@ export type Escolha =
   | { tipo: 'BATEDORES'; valor: string[] }
   /** Palpite (ADR-0089): "partida:mandante-visitante", até o Corte. */
   | { tipo: 'PALPITE'; valor: string }
+  /** Uniforme montado (ADR-0153): o código curto do uniforme inteiro. */
+  | { tipo: 'UNIFORME'; valor: string }
   /** Loja (ADR-0101): comprar (e equipar) ou equipar pelo código do Item; tirar pelo Encaixe. */
   | { tipo: 'COMPRA'; valor: string }
   | { tipo: 'EQUIPAR'; valor: string }
@@ -343,6 +346,8 @@ export async function aplicarEscolha(b: Banco, jogadorId: string, e: Escolha, ag
 async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha, agora: Date, comVinculo: () => Promise<ReadonlySet<string>>): Promise<ResultadoDaEscolha> {
   const t = await temporadaAtual(b);
   if (!t || !temRegrasT2(t.numero)) return { ok: false, mensagem: 'Isso chega na Temporada 2.' };
+  // Uniforme montado (ADR-0153): Técnico, ou o Capitão de Time sem Técnico.
+  if (e.tipo === 'UNIFORME') return montarUniforme(b, jogadorId, e.valor, agora, await comVinculo());
   // Técnico e Interesse (ADR-0111) e Capitão em campo (ADR-0112).
   const doTecnico = await escolhaDoTecnico(b, jogadorId, e, agora, comVinculo, t.numero);
   if (doTecnico) return doTecnico;
@@ -508,6 +513,9 @@ async function escolhaDoTecnico(
     case 'SAIR_DO_CARGO': {
       if (!cargo) return { ok: false, mensagem: 'Você não é Técnico.' };
       await deixarCargo(b, cargo.id, 'PEDIU', agora);
+      const v = await voltarDoCargo(b, cargo.jogadorId, agora);
+      if (v?.voltou) return { ok: true, mensagem: 'Você deixou o cargo de Técnico e voltou a jogar no seu Time.' };
+      if (v) return { ok: true, mensagem: 'Você deixou o cargo de Técnico. A sua Posição no Time está cheia: você fica Sem Time até o dono te colocar num Time.' };
       return { ok: true, mensagem: 'Você deixou o cargo de Técnico.' };
     }
     case 'ESCANTEIO':

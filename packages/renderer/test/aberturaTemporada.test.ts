@@ -59,7 +59,7 @@ describe('Abertura da T3 (ADR-0088)', async () => {
     expect(falas).toContain('E estreia a Série B, com Tamanduá');
     expect(falas).toContain('os dois últimos da Série A caem, e os dois finalistas da Série B sobem');
     expect(falas).toContain('As oitavas são clássicos, como Onça contra Leão');
-    expect(falas).toContain('estrela de bronze no escudo e quarenta moedas');
+    expect(falas).toContain('estrela verde no escudo e quarenta moedas');
     expect(falas).toContain('A Copa começa no sábado, dia vinte e oito');
     expect(falas).toContain('a fase de liga começa na terça, dia primeiro');
     expect(falas).toContain('salário e loja, palpite e conquistas');

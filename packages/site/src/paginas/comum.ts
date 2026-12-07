@@ -1,7 +1,20 @@
 /** Blocos usados em várias páginas: linha de Partida, tabela, chamadas para comentar. */
-import { TIMES_QUE_TROCAM_DE_SERIE, faixaDoOvrInicialDaLiga, etapaDa, nomeDaEtapa, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { IDENTIDADE, TIMES_QUE_TROCAM_DE_SERIE, type ChanceDaPartida, faixaDoOvrInicialDaLiga, etapaDa, nomeDaEtapa, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
 import { INSTAGRAM, contagem, diaCurto, hora, situacaoAgora, timesAtivos } from '../dados.js';
 import { curto, escudoImg, formaHtml, html, rotuloClassico, type Html } from '../ui.js';
+
+/**
+ * Chance de vitória (ADR-0142): barra Mandante / Empate / Visitante com as cores dos Times. Na
+ * versão compacta (lista de Jogos), só os números; na página da Partida, com os nomes.
+ */
+export function barraDaChance(mandante: TimeId, visitante: TimeId, c: ChanceDaPartida, o: { compacta?: boolean } = {}): Html {
+  const parte = (lado: 'mandante' | 'empate' | 'visitante', cor: string, rotulo: string) =>
+    c[lado] > 0 ? html`<span class="chance-${lado}" style="flex-grow:${c[lado]};--cor:${cor}"><b>${c[lado]}%</b>${o.compacta ? '' : html` <small>${rotulo}</small>`}</span>` : '';
+  return html`<span class="chance ${o.compacta ? 'compacta' : ''}" role="img" aria-label="Chance de vitória: ${curto(mandante)} ${c.mandante}%, empate ${c.empate}%, ${curto(visitante)} ${c.visitante}%">
+    ${o.compacta ? '' : html`<span class="chance-titulo">Chance de vitória</span>`}
+    <span class="chance-barra">${parte('mandante', IDENTIDADE[mandante].primaria, curto(mandante))}${parte('empate', '#B9AE98', 'empate')}${parte('visitante', IDENTIDADE[visitante].primaria, curto(visitante))}</span>
+  </span>`;
+}
 
 export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; destaque?: boolean } = {}): Html {
   const s = situacaoAgora(p);
@@ -25,6 +38,7 @@ export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; de
       }${s === 'ENCERRADA' && p.classificado ? html`<span class="avanca">${curto(p.classificado)} ${p.placar?.penaltis ? 'venceu nos pênaltis' : ''}${p.placar?.penaltis ? ', ' : ''}${p.copa ? (p.copa === 'FINAL' ? 'campeão da Copa' : p.copa === 'SEMIFINAL' ? 'na final da Copa' : 'avança') : etapaDa(p.fase, p.rodada) === 'FINAL' ? 'campeão' : 'na final'}</span>` : ''}${classico ? html`<span class="classico-nome">${classico}</span>` : ''}${
         s === 'AGENDADA' ? html`<span class="falta">${p.escalada ? 'Escalação saiu' : contagem(p.apito)}</span>` : ''
       }</span>
+      ${p.chance ? barraDaChance(p.mandante, p.visitante, p.chance, { compacta: true }) : ''}
     </a>
   </li>`;
 }

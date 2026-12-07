@@ -1,0 +1,43 @@
+# ADR-0145: tira do jogo todo Jogador cujo @ é ou já foi Perfil do Time.
+# Nunca escalado: apagado. Já escalado: banido (o histórico fica; sai do Elenco e da Escalação).
+# Só à mão: Actions → afastar-perfis-do-time → Run workflow. Rode primeiro sem "gravar".
+name: afastar-perfis-do-time
+on:
+  workflow_dispatch:
+    inputs:
+      gravar:
+        description: 'Gravar (sem marcar, só mostra quem sairia)'
+        type: boolean
+        default: false
+jobs:
+  afastar:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_APP_ID: ${{ vars.IG_APP_ID }}
+      IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_PUBLICO: ${{ vars.R2_BUCKET_PUBLICO }}
+      R2_BUCKET_PRIVADO: ${{ vars.R2_BUCKET_PRIVADO }}
+      R2_URL_PUBLICA: ${{ vars.R2_URL_PUBLICA }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_TTS_VOZ: ${{ vars.GEMINI_TTS_VOZ || 'Lumi' }}
+      GEMINI_TTS_RPM: ${{ vars.GEMINI_TTS_RPM || '10' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - if: ${{ !inputs.gravar }}
+        run: pnpm liga afastar-perfis-do-time
+      - if: ${{ inputs.gravar }}
+        run: pnpm liga afastar-perfis-do-time --gravar
+      # A coleta republica os dados do site (sem os Perfis do Time).
+      - if: ${{ inputs.gravar }}
+        run: pnpm job coletar

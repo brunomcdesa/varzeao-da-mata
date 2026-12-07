@@ -9,7 +9,7 @@ import { IDENTIDADE, ITEM_POR_CODIGO, type ItensEquipados, type TimeId } from '@
 import type { Lado } from '@liga/sim';
 import { CAMPO } from './cenario.js';
 import { COLUNAS, COR, type Pincel } from './pixel.js';
-import { aparencia, ALTURA_SPRITE, LARGURA_SPRITE } from './sprites.js';
+import { aparencia, ALTURA_SPRITE, COR_DO_GORRO, comGorro, LARGURA_SPRITE } from './sprites.js';
 import type { EstadoQuadro } from './timeline.js';
 
 export type GestoDoTecnico = 'PARADO' | 'VIBRA' | 'MAOS_NA_CABECA' | 'RECLAMA';
@@ -97,7 +97,10 @@ export function vestirTecnico(grade: readonly string[], gesto: GestoDoTecnico, i
     return !!item && item.encaixe === e;
   };
   const olhos = OLHOS[gesto];
-  if (tem('BONE')) {
+  if (tem('BONE') && ITEM_POR_CODIGO.get(itens?.BONE ?? '')?.estilo === 'GORRO_NATAL') {
+    // Gorro de Natal (ADR-0150): no lugar do Boné, igual ao do Jogador de frente.
+    comGorro(g.map((l) => l.join(''))).slice(0, 3).forEach((l, y) => (g[y] = [...l]));
+  } else if (tem('BONE')) {
     // Copa do boné por cima do cabelo e aba na testa (a linha de cima do rosto).
     for (let y = 0; y < olhos - 1; y++) for (let x = 0; x < 12; x++) if (g[y]![x] === 'H') g[y]![x] = 'N';
     for (let x = 3; x <= 8; x++) if (g[olhos - 1]![x] === 'H' || g[olhos - 1]![x] === 'S') g[olhos - 1]![x] = 'n';
@@ -164,6 +167,7 @@ export function coresDoTecnico(time: TimeId, nome: string, itens: ItensEquipados
     A: '#C8CCD2',
     Q: '#A0703C',
     q: '#F2F2EE',
+    ...COR_DO_GORRO,
   };
 }
 

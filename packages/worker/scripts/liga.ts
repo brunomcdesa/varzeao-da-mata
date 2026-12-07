@@ -3,15 +3,17 @@
  *
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
  *   USUARIO=fulano pnpm liga consultar-jogador     só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas
+ *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
  *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
  *   pnpm liga rebalancear [--gravar]                Rebalanceamento da T2 (ADR-0036); sem --gravar só mostra o plano
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
- *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0141): registra aprovado um Pix achado no extrato sem aviso
+ *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0155): registra aprovado um Pix achado no extrato sem aviso
  *   pnpm liga recompensa-t1 [--gravar]              Selo e Piso da Temporada 1 (ADR-0047); sem --gravar só mostra quem sobe
  *   USUARIO=fulano pnpm liga capitao [--gravar]     Capitão à mão do Time do Jogador (ADR-0079)
  *   TIME=onca pnpm liga capitao [--gravar]          tira o Capitão à mão: a faixa volta à regra de mais Partidas
+ *   TIME=onca pnpm liga vetar-uniforme [--gravar]   volta o uniforme do Time ao de antes da última troca (ADR-0153)
  *   USUARIO=fulano OVR=72 pnpm liga ovr [--gravar]  OVR à mão (ADR-0079): todas as Habilidades na mesma proporção
  *   USUARIO=fulano pnpm liga vincular-conta        liga o Jogador da DM (id provisório) à conta do Instagram
  *   USUARIO=fulano pnpm liga link-de-vinculo       manda na DM um link que vincula o navegador ao Jogador (ADR-0082)
@@ -21,6 +23,7 @@
  *   pnpm liga corrigir-trocas-de-posicao            devolve o OVR de quem trocou de posição pela regra antiga (ADR-0030)
  *   pnpm liga corrigir-ovr-fora-de-posicao          devolve o OVR da Posição a quem ficou com o da vaga (ADR-0098)
  *   TIME=jacare USUARIO=jacareacc pnpm liga perfil-do-time [--gravar]  Perfil do Time oficial (ADR-0100); sem USUARIO, tira
+ *   pnpm liga afastar-perfis-do-time [--gravar]     tira do jogo os Jogadores que são Perfil do Time (ADR-0145)
  *   USUARIO=jacareacc pnpm liga testar-colaborador  cria (sem publicar) um Reels com colaborador, para conferir a permissão (ADR-0100)
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
  *   pnpm liga refazer-amistosos [--dia AAAA-MM-DD] [--gravar]  refaz os Amistosos do dia com o rodízio (ADR-0138)
@@ -36,6 +39,7 @@
  * O banco fica em .cache/liga-local (PGlite). Com DATABASE_URL definida, usa esse Postgres.
  * Os vídeos vão para ~/varzeao-videos (mude com --pasta). Chaves de voz vêm do .env da raiz.
  */
+import { vetarUniforme } from '../src/uniforme.js';
 import { corrigirOvrForaDePosicao, trocasDepoisDeJogoFora } from '../src/foraDePosicao.js';
 import { refazerAmistososDoDia } from '../src/amistosos.js';
 import { randomUUID } from 'node:crypto';
@@ -76,6 +80,8 @@ import {
   rodadaEmVotacao,
   rodarPartida,
   definirPerfilDoTime,
+  afastarPerfisDoTime,
+  type PerfilDoTimeAfastado,
   tirarPerfilDoTime,
   tokenGuardado,
   Instagram,
@@ -84,6 +90,7 @@ import {
   janelaDoTecnico,
   tecnicoDoTime,
   deixarCargo,
+  voltarDoCargo,
   desfazerTecnico,
   citacoes,
   type Banco,
@@ -92,6 +99,7 @@ import {
 import { registrarApoioManual } from '../src/apoioAvulso.js';
 import { trocarDeConta } from '../src/trocaDeConta.js';
 import { consultarJogador } from '../src/consultaJogador.js';
+import { historicoDoJogador } from '../src/historicoDoJogador.js';
 import { bancoLocal } from './banco-local.js';
 
 const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -337,6 +345,17 @@ async function main(): Promise<void> {
           : await tirarPerfilDoTime(banco, pedido.time, { gravar: args.gravar });
         console.log(`${nomeCurto(r.time)}: Perfil do Time @${r.antes ?? '—'} → @${r.depois ?? '—'}.${r.gravado ? ' Gravado.' : ' SIMULAÇÃO: nada foi gravado.'}`);
         if (r.depois) console.log('Daqui em diante o perfil é convidado como colaborador nos Reels das Partidas do Time e aparece na página do Time.');
+        // ADR-0145: se o perfil já tinha virado Jogador, sai agora.
+        if (r.depois) for (const a of await afastarPerfisDoTime(banco, { gravar: r.gravado, usuario: r.depois })) console.log(linhaDoAfastado(a, r.gravado));
+        break;
+      }
+
+      case 'afastar-perfis-do-time': {
+        // ADR-0145: todo Jogador cujo @ é ou já foi Perfil do Time sai do jogo.
+        const r = await afastarPerfisDoTime(banco, { gravar: !!args.gravar });
+        if (!r.length) console.log('Nenhum Perfil do Time está jogando.');
+        for (const a of r) console.log(linhaDoAfastado(a, !!args.gravar));
+        if (r.length && !args.gravar) console.log('SIMULAÇÃO: nada foi gravado.');
         break;
       }
 
@@ -435,7 +454,7 @@ async function main(): Promise<void> {
       }
 
       case 'apoiador': {
-        // Apoio (ADR-0141): registra já aprovado um Pix que chegou sem aviso no site. Sem --gravar é a simulação.
+        // Apoio (ADR-0155): registra já aprovado um Pix que chegou sem aviso no site. Sem --gravar é a simulação.
         const usuario = process.env.USUARIO ?? '';
         const valor = lerValorEmReais(process.env.VALOR ?? '');
         if (!usuario.trim() || !valor) throw new Error('Use: USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]');
@@ -472,6 +491,16 @@ async function main(): Promise<void> {
         }
         console.log(`${nomeCurto(r.time)}: faixa com @${r.antes ?? '—'} → @${r.depois ?? '—'}.${r.gravado ? ' Gravado.' : ' SIMULAÇÃO: nada foi gravado.'}`);
         console.log('Suspenso ou sem Vínculo num jogo, a faixa segue a regra de sempre naquele jogo.');
+        break;
+      }
+
+      case 'vetar-uniforme': {
+        // Veto do uniforme montado (ADR-0153): volta ao de antes da última troca.
+        const timeTexto = (process.env.TIME ?? '').trim();
+        const pedido = interpretar(`ENTRO ${timeTexto} ATA`);
+        if (pedido.tipo !== 'INSCRICAO') throw new Error(`Time "${timeTexto}" não reconhecido. Use: TIME=onca pnpm liga vetar-uniforme`);
+        console.log(await vetarUniforme(banco, pedido.time, args.gravar));
+        if (!args.gravar) console.log('SIMULAÇÃO: nada foi gravado.');
         break;
       }
 
@@ -534,7 +563,15 @@ async function main(): Promise<void> {
         if (!usuario) {
           if (!atual) throw new Error(`O ${nomeCurto(time)} não tem Técnico.`);
           console.log(`${args.gravar ? 'Tirando' : 'Tiraria'} @${atual.username} do cargo de Técnico do ${nomeCurto(time)}.`);
-          if (args.gravar) await banco.transacao((b) => deixarCargo(b, atual.id, 'TIRADO', new Date()));
+          if (args.gravar) {
+            const v = await banco.transacao(async (b) => {
+              await deixarCargo(b, atual.id, 'TIRADO', new Date());
+              return voltarDoCargo(b, atual.jogadorId, new Date());
+            });
+            // ADR-0140: quem pendurou volta ao Time de onde saiu, se a Posição tiver vaga; senão fica Sem Time.
+            if (v?.voltou) console.log(`@${v.username} voltou a jogar no ${nomeCurto(v.time)} (${v.posicao}${v.numero !== null ? `, camisa ${v.numero}` : ''}).`);
+            else if (v) console.log(`@${v.username} ficou Sem Time (${v.posicao} cheia no ${nomeCurto(v.time)}): use o mover-jogador.`);
+          }
           break;
         }
         // Com Supercopa (ADR-0118), a Janela só abre quando ela termina.
@@ -631,6 +668,11 @@ async function main(): Promise<void> {
         break;
       }
 
+      case 'historico-do-jogador': {
+        for (const l of await historicoDoJogador(banco, process.env.USUARIO ?? '')) console.log(l);
+        break;
+      }
+
       case 'remover': {
         // Remove um Jogador que ainda não jogou (cadastro feito por engano).
         const usuario = (process.env.USUARIO ?? '').replace(/^@/, '').toLowerCase();
@@ -645,7 +687,7 @@ async function main(): Promise<void> {
         const usos = (await banco.query<{ n: string }>(
           `SELECT (SELECT count(*) FROM escalacao WHERE jogador_id = $1) + (SELECT count(*) FROM candidato WHERE jogador_id = $1) AS n`, [j.id],
         )).rows[0]!.n;
-        if (Number(usos) > 0) throw new Error(`@${j.username} já foi escalado; não dá para remover sem apagar histórico.`);
+        if (Number(usos) > 0) throw new Error(`@${j.username} já foi escalado; não dá para remover sem apagar histórico. Se é Perfil do Time, use o workflow afastar-perfis-do-time.`);
         await banco.transacao(async (b) => {
           await b.query(`DELETE FROM voto WHERE jogador_id = $1`, [j.id]);
           await b.query(`DELETE FROM voto_site WHERE jogador_id = $1`, [j.id]);
@@ -747,3 +789,8 @@ main().catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });
+
+function linhaDoAfastado(a: PerfilDoTimeAfastado, gravado: boolean): string {
+  const feito = a.acao === 'REMOVIDO' ? (gravado ? 'removido' : 'seria removido') : `${gravado ? 'banido' : 'seria banido'} (já jogou: o histórico fica, sai do Elenco)`;
+  return `@${a.username} (${a.posicao} do ${a.time}, id ${a.id}): Perfil do Time, ${feito}.`;
+}

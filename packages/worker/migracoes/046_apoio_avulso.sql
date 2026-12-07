@@ -1,4 +1,4 @@
--- Apoio avulso (ADR-0140): Pix único, de qualquer valor, avisado pela página Apoie. O dono
+-- Apoio avulso (ADR-0154): Pix único, de qualquer valor, avisado pela página Apoie. O dono
 -- confere no extrato e aprova ou recusa no Painel do Dono; sem decisão, expira em 7 dias.
 -- O nome do pagador só serve para conferir e é apagado quando o aviso é decidido ou expira.
 CREATE TABLE IF NOT EXISTS apoio_avulso (

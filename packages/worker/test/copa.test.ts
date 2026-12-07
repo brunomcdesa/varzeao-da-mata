@@ -261,7 +261,7 @@ describe('Copa A+B na Pré-temporada (ADR-0088)', () => {
     expect(await jogosDaCopa(t)).toHaveLength(0);
   });
 
-  it('avança a chave: Quartas no dia seguinte, Semifinais no mesmo dia, Final no outro; campeão ganha a bronze', async () => {
+  it('avança a chave: Quartas no dia seguinte, Semifinais no mesmo dia, Final no outro; campeão ganha a estrela da Copa', async () => {
     const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
     expect(await avancarCopa(banco, t)).toBe('NADA');
     const oitavas = await jogosDaCopa(t);

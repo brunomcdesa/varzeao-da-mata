@@ -1,8 +1,8 @@
 /** Temporada: o panorama da Temporada atual — líder, últimos jogos, artilharia, assistências, desarmes, goleiros e números dos Times. */
 import { IDENTIDADE, nomeDaRodada, type LigaPublica, type Serie } from '@liga/shared';
 import { formaDosTimes, jogadores, liga, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries } from '../dados.js';
-import { aproveitamento, artilharia, assistencias, ataqueEDefesa, desarmes, encerradas, goleiros, maiorGoleada, panorama, MIN_JOGOS_GOLEIRO, type Lider } from '../temporada.js';
-import { bonecoImg, curto, escudoImg, formaHtml, html, nota, type Html } from '../ui.js';
+import { aproveitamento, artilharia, tacasDaTemporada, type TacaDaTemporada, assistencias, ataqueEDefesa, desarmes, encerradas, goleiros, maiorGoleada, panorama, MIN_JOGOS_GOLEIRO, type Lider } from '../temporada.js';
+import { bonecoImg, curto, escudoImg, formaHtml, html, nota, taca, type Html } from '../ui.js';
 import { linhaDePartida } from './comum.js';
 import type { Pagina } from './tipos.js';
 
@@ -31,7 +31,7 @@ function lider(l: LigaPublica, s: Serie, forma: ReturnType<typeof formaDosTimes>
   const ap = aproveitamento(linha);
   return html`<a class="lider-time" href="#/time/${time}" style="--cor:${IDENTIDADE[time].primaria}">
     <span class="lider-rotulo">${campeao ? 'Campeão' : 'Líder'}${temSeries(l) ? html` ${selo(s)}` : ''}</span>
-    <span class="lider-escudo">${escudoImg(time, 4)}</span>
+    <span class="lider-escudo">${escudoImg(time, 4, '', { reservar: true })}</span>
     <span class="lider-nome">${curto(time)}</span>
     <span class="lider-pontos">${linha.pontos} pontos</span>
     <dl class="lider-numeros">
@@ -40,6 +40,32 @@ function lider(l: LigaPublica, s: Serie, forma: ReturnType<typeof formaDosTimes>
       <div><dt>Aprov.</dt><dd>${ap === null ? '–' : `${ap}%`}</dd></div>
     </dl>
     ${formaHtml(forma.get(time) ?? [])}
+  </a>`;
+}
+
+/**
+ * Card da Copa ou da Supercopa (ADR-0146), ao lado do Líder: com campeão, o escudo e a Final;
+ * em andamento, a taça e a etapa da vez, com link para Jogos › Copa.
+ */
+function cardDaTaca(x: TacaDaTemporada): Html {
+  const nome = x.competicao === 'COPA' ? 'Copa' : 'Supercopa';
+  const classe = x.competicao === 'COPA' ? 'trofeu trofeu-copa' : 'trofeu trofeu-supercopa';
+  if (x.campeao && x.final) {
+    const pl = x.final.placar!;
+    return html`<a class="lider-time lider-taca" href="#/time/${x.campeao}" style="--cor:${IDENTIDADE[x.campeao].primaria}">
+      <span class="lider-rotulo">${taca(22, classe)} Campeão da ${nome}</span>
+      <span class="lider-escudo">${escudoImg(x.campeao, 4, '', { reservar: true })}</span>
+      <span class="lider-nome">${curto(x.campeao)}</span>
+      <span class="lider-pontos">${x.competicao === 'COPA' ? 'Final' : 'Jogo'}: ${curto(x.final.mandante)} ${pl.mandante} × ${pl.visitante} ${curto(x.final.visitante)}${pl.penaltis ? ` (pên. ${pl.penaltis.mandante}–${pl.penaltis.visitante})` : ''}</span>
+      <span class="lider-vice">Vice: ${curto(x.vice!)}</span>
+    </a>`;
+  }
+  const destino = x.competicao === 'COPA' || !x.daVez ? '#/jogos/copa' : `#/partida/${x.daVez.id}`;
+  return html`<a class="lider-time lider-taca em-andamento" href="${destino}">
+    <span class="lider-rotulo">${nome}</span>
+    <span class="lider-escudo">${taca(72, classe)}</span>
+    <span class="lider-nome">${x.etapa ?? ''}</span>
+    <span class="lider-pontos">em andamento · ver jogos</span>
   </a>`;
 }
 
@@ -122,7 +148,7 @@ export const paginaTemporada: Pagina = async (main) => {
         <div><dt>Rodadas</dt><dd>${p.rodadasJogadas}<small>/${p.totalDeRodadas}</small></dd></div>
       </dl>
       <div class="painel-corpo">
-        <div class="lideres-times">${series.map((s) => lider(l, s, forma))}</div>
+        <div class="lideres-times">${series.map((s) => lider(l, s, forma))}${tacasDaTemporada(l, agora).map(cardDaTaca)}</div>
         <div class="painel-lado">
           <section aria-labelledby="titulo-ultimos">
             <h2 id="titulo-ultimos" class="painel-subtitulo">Últimos jogos</h2>

@@ -8,7 +8,7 @@ export { DADOS_DA_ABERTURA_T2, dadosDaAberturaT3, RoteiroAberturaDaTemporada, de
 export { RoteiroAgradecimentoT1, desenharQuadroAgradecimentoT1, narracaoDoAgradecimentoT1, type DadosDoAgradecimentoT1 } from './agradecimentoT1.js';
 export { RoteiroAgradecimentoT2, desenharQuadroAgradecimentoT2, narracaoDoAgradecimentoT2, type DadosDoAgradecimentoT2 } from './agradecimentoT2.js';
 export { RoteiroRebalanceamentoT2, desenharQuadroRebalanceamentoT2, narracaoDoRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from './rebalanceamentoT2.js';
-export { visualDoJogador, FONTE_DISPLAY, FONTE_TEXTO } from './desenho.js';
+export { visualDoJogador, definirUniformes, uniformeAgora, FONTE_DISPLAY, FONTE_TEXTO } from './desenho.js';
 export { escudo, estrelasDoEscudo, definirEstrelas, filaDeEstrelas, larguraDasEstrelas, LARGURA_ESCUDO, ALTURA_ESCUDO, ALTURA_DAS_ESTRELAS } from './escudos.js';
 export { sprite, definirAparencias, definirItens, itensDe, vestir, quadroDaComemoracao, aparencia, LARGURA_SPRITE, ALTURA_SPRITE, type Pose, type Visual } from './sprites.js';
 export { spriteDoTecnico, type GestoDoTecnico, type TecnicoNoJogo } from './tecnico.js';

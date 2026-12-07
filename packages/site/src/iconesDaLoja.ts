@@ -132,7 +132,8 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const { width: w, height: h } = canvas;
-  const grade = DESENHOS[item.encaixe];
+  // Gorro de Natal (ADR-0150), do Jogador ou do Técnico: a cabeça do boneco com o gorro.
+  const grade = item.estilo === 'GORRO_NATAL' ? undefined : DESENHOS[item.encaixe];
   // Com segunda cor (Faixa da Mata, ADR-0108): a frente da faixa ganha a folha no centro.
   // O Terno tem a gravata vermelha.
   // O Boné do Técnico sai na cor do Time (a camisa do boneco de base).
@@ -149,8 +150,12 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
     ctx.restore();
     return;
   }
-  // Penteado e barba: só a cabeça do boneco (as 7 primeiras linhas), de frente e bem grande.
-  const v: Visual = { ...base, numero: null, ...(item.encaixe === 'CORTE' ? { corte: item.estilo as NonNullable<Visual['corte']> } : { barba: item.estilo as NonNullable<Visual['barba']> }) };
+  // Penteado, barba e gorro: só a cabeça do boneco (as 7 primeiras linhas), de frente e bem grande.
+  const v: Visual = {
+    ...base,
+    numero: null,
+    ...(item.estilo === 'GORRO_NATAL' ? { chapeu: 'GORRO_NATAL' as const } : item.encaixe === 'CORTE' ? { corte: item.estilo as NonNullable<Visual['corte']> } : { barba: item.estilo as NonNullable<Visual['barba']> }),
+  };
   const img = sprite('FRENTE_PARADO', v) as CanvasImageSource;
   const esc = Math.floor(Math.min(h / 7, w / 12));
   ctx.drawImage(img, 0, 0, 12, 7, Math.floor((w - 12 * esc) / 2), Math.floor((h - 7 * esc) / 2), 12 * esc, 7 * esc);

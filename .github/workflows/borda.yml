@@ -4,7 +4,7 @@
 #   GH_DISPARO_TOKEN  token do GitHub com Actions: leitura e escrita só neste repositório
 #   VAPID_PRIVADA     (segredo) chave privada dos Avisos do App (ADR-0042)
 #   LIGA_VAPID_PUBLICA (variável) chave pública dos Avisos; o site usa a mesma
-#   LIGA_PIX_CHAVE    (variável) chave aleatória do Pix da página Apoie (ADR-0140)
+#   LIGA_PIX_CHAVE    (variável) chave aleatória do Pix da página Apoie (ADR-0154)
 name: borda
 on:
   push:
@@ -54,7 +54,7 @@ jobs:
           else
             echo "Sem VAPID_PRIVADA (segredo) e LIGA_VAPID_PUBLICA (variável) no ambiente PROD: os Avisos do App ficam desligados."
           fi
-      - name: Chave do Pix da página Apoie (ADR-0140)
+      - name: Chave do Pix da página Apoie (ADR-0154)
         if: steps.config.outputs.ok == 'true'
         env:
           PIX_CHAVE: ${{ vars.LIGA_PIX_CHAVE }}

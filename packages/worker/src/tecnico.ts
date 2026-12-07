@@ -302,24 +302,30 @@ export async function deixarCargo(b: Banco, tecnicoId: number, motivo: string, a
 
 /**
  * Técnicos sem nenhuma decisão em 3 jogos seguidos do Time (já jogados desde a última decisão)
- * perdem o cargo. Devolve os Times que ficaram sem Técnico.
+ * perdem o cargo. O jogo em que o Técnico decidiu o plano não conta (ADR-0144): a decisão vem
+ * antes do apito, então ele caía depois de só 2 jogos sem decidir. Devolve os Times que ficaram
+ * sem Técnico.
  */
 export async function conferirInatividade(b: Banco, agora: Date): Promise<TimeId[]> {
   const ativos = (
-    await b.query<{ id: number; time_id: TimeId; desde: Date | string }>(`SELECT id, time_id, coalesce(decidiu_em, aprovado_em, pedido_em) AS desde FROM tecnico WHERE status = 'ATIVO'`)
+    await b.query<{ id: number; time_id: TimeId; jogador_id: string; desde: Date | string }>(
+      `SELECT id, time_id, jogador_id::text AS jogador_id, coalesce(decidiu_em, aprovado_em, pedido_em) AS desde FROM tecnico WHERE status = 'ATIVO'`,
+    )
   ).rows;
   const sairam: TimeId[] = [];
   for (const t of ativos) {
     const jogos = Number(
       (
         await b.query<{ n: string }>(
-          `SELECT count(*) AS n FROM partida WHERE (mandante_id = $1 OR visitante_id = $1) AND resultado IS NOT NULL AND apito_inicial > $2 AND apito_inicial <= $3`,
+          `SELECT count(*) AS n FROM partida p WHERE (p.mandante_id = $1 OR p.visitante_id = $1) AND p.resultado IS NOT NULL AND p.apito_inicial > $2 AND p.apito_inicial <= $3
+             AND NOT EXISTS (SELECT 1 FROM postura po WHERE po.partida_id = p.id AND po.time_id = $1 AND jsonb_array_length(po.do_tecnico) > 0)`,
           [t.time_id, iso(new Date(t.desde)), iso(agora)],
         )
       ).rows[0]!.n,
     );
     if (jogos >= JOGOS_SEM_DECIDIR) {
       await deixarCargo(b, Number(t.id), 'INATIVO', agora);
+      await voltarDoCargo(b, t.jogador_id, agora);
       sairam.push(t.time_id);
     }
   }
@@ -368,6 +374,63 @@ export async function voltarAJogar(b: Banco, jogadorId: string, agora: Date): Pr
   if (cargo) await deixarCargo(b, Number(cargo.id), 'VOLTOU_A_JOGAR', agora);
   await b.query(`DELETE FROM tecnico WHERE jogador_id = $1 AND status = 'PEDIDO'`, [jogadorId]);
   await b.query(`UPDATE jogador_todos SET papel = 'JOGADOR', nunca_jogou = false, pendurou_na_temporada = NULL WHERE id = $1`, [jogadorId]);
+}
+
+/** Volta ao Elenco depois do cargo (ADR-0140): o Time e a Posição de onde a pessoa saiu. */
+export interface VoltaDoCargo {
+  jogadorId: string;
+  username: string;
+  time: TimeId;
+  posicao: Posicao;
+  /** false: a Posição estava cheia e a pessoa ficou Sem Time (o dono usa o mover-jogador). */
+  voltou: boolean;
+  numero: number | null;
+}
+
+/**
+ * Quem pendurou as chuteiras e deixou o cargo (pedido no site, inatividade ou o dono tirou) volta
+ * na hora ao Time em que jogava, na mesma Posição, se ela tiver vaga (ADR-0140). Sem vaga, fica
+ * Sem Time: fora do Elenco, na listagem do site, à espera do mover-jogador. Quem nunca jogou não
+ * tem para onde voltar (devolve null), nem quem ainda tem cargo.
+ */
+export async function voltarDoCargo(b: Banco, jogadorId: string, agora: Date): Promise<VoltaDoCargo | null> {
+  const p = (
+    await b.query<{ username: string; posicao: Posicao; time_id: TimeId; papel: string; nunca_jogou: boolean; banido: boolean }>(
+      `SELECT username, posicao, time_id, papel, nunca_jogou, banido FROM jogador_todos WHERE id = $1`,
+      [jogadorId],
+    )
+  ).rows[0];
+  if (!p || p.papel !== 'TECNICO' || p.nunca_jogou || p.banido || (await cargoDe(b, jogadorId))) return null;
+  // O Time de onde saiu é o da última Escalação (o cargo pode ter sido em outro Time).
+  const ultima = (
+    await b.query<{ time_id: TimeId; numero: number | null }>(
+      `SELECT e.time_id, e.numero FROM escalacao e JOIN partida pa ON pa.id = e.partida_id WHERE e.jogador_id = $1 ORDER BY pa.apito_inicial DESC LIMIT 1`,
+      [jogadorId],
+    )
+  ).rows[0];
+  const { series } = await seriesAtivas(b);
+  const ativos = [...series.A, ...series.B];
+  const time = ultima && ativos.includes(ultima.time_id) ? ultima.time_id : p.time_id;
+  if (!ativos.includes(time) || (await posicaoCheia(b, time, p.posicao))) {
+    return { jogadorId, username: p.username, time, posicao: p.posicao, voltou: false, numero: null };
+  }
+  await voltarAJogar(b, jogadorId, agora);
+  const numero =
+    ultima?.numero != null && (await b.query(`SELECT 1 FROM jogador WHERE time_id = $1 AND numero = $2 AND id <> $3 AND NOT banido`, [time, ultima.numero, jogadorId])).rows.length === 0
+      ? ultima.numero
+      : null;
+  await b.query(`UPDATE jogador_todos SET time_id = $2, numero = $3 WHERE id = $1`, [jogadorId, time, numero]);
+  return { jogadorId, username: p.username, time, posicao: p.posicao, voltou: true, numero };
+}
+
+/** Sem Time (ADR-0140): pendurou as chuteiras, já não é Técnico e não voltou ao Elenco. */
+export async function semTime(b: Banco): Promise<string[]> {
+  return (
+    await b.query<{ id: string }>(
+      `SELECT j.id::text AS id FROM jogador_todos j WHERE j.papel = 'TECNICO' AND NOT j.nunca_jogou AND NOT j.banido
+         AND NOT EXISTS (SELECT 1 FROM tecnico t WHERE t.jogador_id = j.id AND t.status = 'ATIVO') ORDER BY j.id`,
+    )
+  ).rows.map((r) => r.id);
 }
 
 export interface Desfeito {
@@ -613,15 +676,18 @@ export async function convidar(
   if (await posicaoCheia(b, time, alvo.posicao)) return { ok: false, mensagem: 'A Posição dele está cheia no seu Time: proponha uma Troca casada.' };
   const abertos = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM convite WHERE time_id = $1 AND status = 'ABERTO'`, [time])).rows[0]!.n);
   if (abertos >= CONVITES_ABERTOS) return { ok: false, mensagem: `O Time já tem ${CONVITES_ABERTOS} Convites abertos.` };
-  const expira = await prazoDoTime(b, time, o.agora);
   // Sem Vínculo (ADR-0124), ele não responde pelo site: no fim do prazo, o Convite vale como aceito.
   const semAceite = !o.comVinculo.has(o.jogadorId);
+  // Só se o Time dele tiver quem possa segurar (ADR-0151): sem ninguém, o Convite nem nasce.
+  const origem = semAceite ? await quemDecide(b, alvo.time_id, o.agora, o.comVinculo) : null;
+  if (semAceite && !origem)
+    return { ok: false, mensagem: `Ele não tem Vínculo, e o Time dele não tem Técnico nem Capitão com Vínculo para segurar: esse Convite não pode ser feito.` };
+  const expira = await prazoDoTime(b, time, o.agora);
   await b.query(
     `INSERT INTO convite (time_id, autor_id, jogador_id, posicao, criado_em, expira_em, sem_aceite, time_origem) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (time_id, jogador_id) WHERE status = 'ABERTO' DO NOTHING`,
     [time, o.autorId, o.jogadorId, alvo.posicao, iso(o.agora), iso(expira), semAceite, semAceite ? alvo.time_id : null],
   );
   // A trava (ADR-0124): quem decide no Time de origem pode liberar ou segurar até o prazo.
-  const origem = semAceite ? await quemDecide(b, alvo.time_id, o.agora, o.comVinculo) : null;
   if (origem) {
     const nome = (await b.query<{ nome: string }>(`SELECT coalesce(apelido, '@' || username) AS nome FROM jogador WHERE id = $1`, [o.jogadorId])).rows[0]?.nome ?? 'um Jogador';
     await avisarPessoas(b, [origem.jogadorId], {
@@ -736,6 +802,13 @@ export async function proporTroca(
     if (da?.jogadorId !== o.autorId && db?.jogadorId !== o.autorId) return { ok: false, mensagem: 'Só um dos Jogadores ou o Técnico de um dos Times propõe.' };
   }
   if ((await o.trocaUsada(a.id)) || (await o.trocaUsada(bb.id))) return { ok: false, mensagem: 'Um dos dois já usou a troca.' };
+  // Quem não tem Vínculo não responde pelo site: só troca se o Time dele tiver quem possa recusar
+  // por ele (Técnico ou Capitão com Vínculo). Sem ninguém, a troca nem nasce (ADR-0149).
+  for (const j of [a, bb]) {
+    if (o.comVinculo.has(j.id) || j.id === o.autorId) continue;
+    if (!(await quemDecide(b, j.time_id, o.agora, o.comVinculo)))
+      return { ok: false, mensagem: `O Jogador ${doTimeCurto(j.time_id)} não tem Vínculo, e o Time não tem Técnico nem Capitão com Vínculo para responder por ele: essa Troca casada não pode ser proposta.` };
+  }
   const abertas = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM troca_casada WHERE autor_id = $1 AND status = 'ABERTA'`, [o.autorId])).rows[0]!.n);
   if (abertas >= TROCAS_ABERTAS) return { ok: false, mensagem: `Você já tem ${TROCAS_ABERTAS} propostas abertas.` };
   const expira = new Date(Math.min((await prazoDoTime(b, a.time_id, o.agora)).getTime(), (await prazoDoTime(b, bb.time_id, o.agora)).getTime()));
@@ -791,11 +864,15 @@ export async function responderTroca(
   const campos: string[] = [];
   if (o.pessoaId === t.jogador_a) campos.push('aceite_a');
   if (o.pessoaId === t.jogador_b) campos.push('aceite_b');
+  let soRecusa = false;
   for (const [lado, time] of [['time_a_ok', t.time_a], ['time_b_ok', t.time_b]] as const) {
     const d = await quemDecide(b, time, o.agora, o.comVinculo);
-    // O Capitão não decide Troca da própria Posição (vale o prazo).
-    if (d?.jogadorId === o.pessoaId && !(d.tipo === 'CAPITAO' && d.posicao === t.posicao)) campos.push(lado);
+    if (d?.jogadorId !== o.pessoaId) continue;
+    // Na própria Posição, o Capitão só pode recusar: aceitar fica com o prazo (ADR-0149).
+    if (d.tipo === 'CAPITAO' && d.posicao === t.posicao && o.aceitar) soRecusa = true;
+    else campos.push(lado);
   }
+  if (!campos.length && soRecusa) return { ok: false, mensagem: 'Na sua Posição, você só pode recusar a Troca casada. Sem recusa, ela vale no prazo.' };
   if (!campos.length) return { ok: false, mensagem: 'Essa Troca casada não é sua para responder.' };
   if (!o.aceitar) {
     await b.query(`UPDATE troca_casada SET status = 'RECUSADA', decidida_em = $2 WHERE id = $1`, [t.id, iso(o.agora)]);
@@ -817,18 +894,28 @@ export async function responderTroca(
  * Faz a Troca casada: cada um vai para o Time do outro, gastando a troca de cada um. Se cair
  * (por exemplo, durante a Copa), os dois Jogadores são avisados.
  */
-async function fazerTroca(b: Banco, t: TrocaAberta, agora: Date): Promise<{ feita: boolean; avisos: AvisoDoPedido[] }> {
+async function fazerTroca(banco: Banco, t: TrocaAberta, agora: Date): Promise<{ feita: boolean; avisos: AvisoDoPedido[] }> {
+  return banco.transacao((b) => fazerTrocaNaTransacao(b, t, agora));
+}
+
+async function fazerTrocaNaTransacao(b: Banco, t: TrocaAberta, agora: Date): Promise<{ feita: boolean; avisos: AvisoDoPedido[] }> {
   // As vagas se compensam: cada Time perde e ganha um Jogador da mesma Posição. Primeiro um
   // sai (vai temporariamente sem conferir a vaga), depois o outro entra no lugar.
   const ref = `troca:${t.id}`;
-  const ra = await transferirJogador(b, t.jogador_a, { times: [t.time_b], posicao: t.posicao }, { quando: agora, ref, semAceite: true, ignorarLimite: true });
-  if (ra.resultado !== 'TRANSFERIDO') {
+  // Se uma das metades não passar, a troca cai inteira: ninguém muda e ninguém gasta a troca
+  // (ADR-0147). Antes, a segunda metade falhando travava o coletar a cada execução.
+  await b.executar(`SAVEPOINT troca_casada`);
+  const cair = async (r: { resultado: Resultado; mensagem?: string }) => {
+    await b.executar(`ROLLBACK TO SAVEPOINT troca_casada`);
     await b.query(`UPDATE troca_casada SET status = 'CAIU', decidida_em = $2 WHERE id = $1`, [t.id, iso(agora)]);
-    const mensagem = `a Troca casada caiu (${motivoDaQueda(ra.resultado, ra.mensagem)}). Não gastou a sua troca. ⚽`;
+    const motivo = r.resultado === 'TRANSFERENCIA_USADA' ? 'um dos dois já tinha usado a troca' : motivoDaQueda(r.resultado, r.mensagem);
+    const mensagem = `a Troca casada caiu (${motivo}). Não gastou a sua troca. ⚽`;
     return { feita: false, avisos: [t.jogador_a, t.jogador_b].map((jogadorId) => ({ jogadorId, ref, mensagem })) };
-  }
+  };
+  const ra = await transferirJogador(b, t.jogador_a, { times: [t.time_b], posicao: t.posicao }, { quando: agora, ref, semAceite: true, ignorarLimite: true });
+  if (ra.resultado !== 'TRANSFERIDO') return cair(ra);
   const rb = await transferirJogador(b, t.jogador_b, { times: [t.time_a], posicao: t.posicao }, { quando: agora, ref, semAceite: true, ignorarLimite: true });
-  if (rb.resultado !== 'TRANSFERIDO') throw new Error(`Troca casada ${t.id}: a segunda metade não passou (${rb.resultado}).`);
+  if (rb.resultado !== 'TRANSFERIDO') return cair(rb);
   await b.query(`UPDATE troca_casada SET status = 'FEITA', decidida_em = $2 WHERE id = $1`, [t.id, iso(agora)]);
   return {
     feita: true,

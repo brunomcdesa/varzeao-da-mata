@@ -169,7 +169,7 @@ export function legendaDaAberturaT3(serieA: readonly TimeId[], serieB: readonly 
     'Todos contra todos em 7 rodadas. Os 4 primeiros vão pra semifinal. No fim, os 2 últimos da A caem e os 2 finalistas da B sobem.',
     '',
     '🏆 Mas antes tem Copa! Os 16 times juntos, em mata-mata, em 3 dias. As oitavas são clássicos. Jogo único, pênaltis no empate.',
-    `🥉 O campeão ganha a estrela de bronze no escudo e ${MOEDAS.TITULO_COPA} Moedas pra cada jogador que entrou em campo.`,
+    `💚 O campeão ganha a estrela verde no escudo e ${MOEDAS.TITULO_COPA} Moedas pra cada jogador que entrou em campo.`,
     '',
     'Pra jogar, comente:',
     '👉 ENTRO + TIME + POSIÇÃO',
