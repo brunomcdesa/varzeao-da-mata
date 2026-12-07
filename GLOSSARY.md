@@ -436,8 +436,12 @@ A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro
 _Avoid_: estilo, classe, perfil, função
 
 **Treino**:
-A Habilidade de foco que o Jogador escolhe pelo site; os ganhos dela sobem mais rápido. ADR-0023.
-_Avoid_: foco, upgrade, boost
+O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo. Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0155).
+_Avoid_: foco, upgrade, boost, minigame
+
+**Nota do Treino**:
+O resultado da sessão de Treino: Completou (40% do ganho), Bronze (60%), Prata (80%) ou Ouro (100%). É calculada no servidor a partir dos toques. ADR-0155.
+_Avoid_: medalha, rank, pontuação
 
 **Resenha**:
 O comentário do Jogador no Reels do último jogo do próprio Time, feito até o Corte da Partida seguinte. Quem tem Resenha e é escalado ganha Habilidade 50% mais rápido naquela Partida. A partir da T2, se a Partida seguinte for o Clássico, quem tem Resenha também passa na frente no rodízio da Escalação, logo depois do Craque e no mesmo nível da Presença. ADRs 0034 e 0039.
