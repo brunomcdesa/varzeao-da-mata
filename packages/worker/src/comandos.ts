@@ -15,8 +15,8 @@
  *                                                 "quero virar zagueiro" (só a posição)
  *   qualquer outra coisa                        → ignorado
  */
-import type { Posicao, Serie, TimeId } from '@liga/shared';
-import { APELIDOS_DE_TIME, PALAVRAS_DE_LIGACAO, SINONIMOS_DE_POSICAO, normalizar } from './vocabulario.js';
+import type { Posicao, PosicaoT4, Serie, TimeId } from '@liga/shared';
+import { APELIDOS_DE_TIME, PALAVRAS_DE_LIGACAO, SINONIMOS_DE_POSICAO, SINONIMOS_DE_POSICAO_T4, normalizar } from './vocabulario.js';
 
 export type MotivoInvalido =
   | 'SEM_TIME'
@@ -26,9 +26,10 @@ export type MotivoInvalido =
   | 'MARCOU_TERCEIRO'
   | 'SEM_CANDIDATO';
 
-export type Comando =
+/** `P`: as Posições que o leitor entende (as 4 até a T3; as 7 com 11 em campo, ADR-0148). */
+export type Comando<P extends string = Posicao> =
   /** Sem `posicao`: a pessoa só disse o Time; entra na posição mais vazia dele. */
-  | { tipo: 'INSCRICAO'; time: TimeId; posicao?: Posicao }
+  | { tipo: 'INSCRICAO'; time: TimeId; posicao?: P }
   /**
    * `numero`: o número dentro da Série (1 a 5). `serie`: a letra que a pessoa escreveu (sem
    * letra, é a A). `solto`: só o número, sem CRAQUE; vale apenas no post da votação.
@@ -38,7 +39,7 @@ export type Comando =
    * Transferência (ADR-0012). `times`: os Times citados (1, ou 2 quando cita o de origem
    * também: "sair da Onça e ir pra Preguiça"); vazio = só troca de posição.
    */
-  | { tipo: 'TRANSFERENCIA'; times: TimeId[]; posicao?: Posicao }
+  | { tipo: 'TRANSFERENCIA'; times: TimeId[]; posicao?: P }
   /** Temporada 2 (ADR-0023): "CONFIRMO" (ou "CONFIRMADO", "TO DENTRO", "VOU JOGAR") para o próximo jogo do Time. */
   | { tipo: 'PRESENCA' }
   | { tipo: 'INVALIDO'; prefixo: 'ENTRO' | 'CRAQUE' | 'TRANSFERIR'; motivo: MotivoInvalido }
@@ -54,6 +55,8 @@ function indice<T extends string>(mapa: Record<T, string[]>): [string[], T][] {
 }
 const TIMES = indice(APELIDOS_DE_TIME);
 const POSICOES = indice(SINONIMOS_DE_POSICAO);
+const POSICOES_T4 = indice(SINONIMOS_DE_POSICAO_T4);
+type Indice = [string[], string][];
 
 /** O @ da própria Liga: quem marca a Liga ao pedir para entrar não está marcando um terceiro. */
 export const CONTA_DA_LIGA = '@VARZEAO_DA_MATA';
@@ -62,7 +65,19 @@ function serieDoVoto(letra: string | undefined): { serie?: Serie } {
   return letra ? { serie: letra.toUpperCase() as Serie } : {};
 }
 
+/**
+ * Com 11 em campo (T4, ADR-0148): "lateral", "volante" e "ponta" viram as Posições novas, em vez
+ * de zagueiro, meia e atacante.
+ */
+export function interpretarNaT4(texto: string): Comando<PosicaoT4> {
+  return interpretarCom(texto, POSICOES_T4) as Comando<PosicaoT4>;
+}
+
 export function interpretar(texto: string): Comando {
+  return interpretarCom(texto, POSICOES) as Comando;
+}
+
+function interpretarCom(texto: string, indicePosicoes: Indice): Comando<string> {
   const palavras = normalizar(texto)
     // "meu nome é Fulano": o nome não é Time nem posição, e não atrapalha o pedido.
     .replace(/\b(MEU NOME (E |EH )?|ME CHAMO |AQUI E (O |A )?)\S+/g, ' ')
@@ -84,13 +99,13 @@ export function interpretar(texto: string): Comando {
   // Presença (T2): "CONFIRMO", "confirmado!", "tô dentro", "vou jogar" — sozinho no comentário.
   if (/^(CONFIRMO|CONFIRMADO|CONFIRMADISSIMO|PRESENCA CONFIRMADA|PRESENTE|TO DENTRO|TO DENTRO DO JOGO|VOU JOGAR)$/.test(palavras.join(' '))) return { tipo: 'PRESENCA' };
 
-  if (prefixo !== 'ENTRO') return transferencia(palavras) ?? semPrefixo(palavras);
+  if (prefixo !== 'ENTRO') return transferencia(palavras, indicePosicoes) ?? semPrefixo(palavras, indicePosicoes);
 
   const resto = palavras.slice(1);
   // Só a própria pessoa se inscreve: comentário marcando alguém não inscreve ninguém.
   if (resto.some((p) => p.startsWith('@'))) return { tipo: 'INVALIDO', prefixo: 'ENTRO', motivo: 'MARCOU_TERCEIRO' };
 
-  const { times, posicoes } = analisar(resto);
+  const { times, posicoes } = analisar(resto, indicePosicoes);
   if (times.size > 1) return { tipo: 'INVALIDO', prefixo: 'ENTRO', motivo: 'TIMES_DEMAIS' };
   if (posicoes.size > 1) return { tipo: 'INVALIDO', prefixo: 'ENTRO', motivo: 'POSICOES_DEMAIS' };
   const [time] = times;
@@ -110,13 +125,13 @@ export function citacoes(texto: string): { times: TimeId[]; posicoes: Posicao[] 
 }
 
 /** Times e posições citados, e as palavras que não são nenhum dos dois. */
-function analisar(palavras: string[]): { times: Set<TimeId>; posicoes: Set<Posicao>; outras: string[] } {
+function analisar(palavras: string[], indicePosicoes: Indice = POSICOES): { times: Set<TimeId>; posicoes: Set<Posicao>; outras: string[] } {
   const times = new Set<TimeId>();
   const posicoes = new Set<Posicao>();
   const outras: string[] = [];
   let i = 0;
   while (i < palavras.length) {
-    const casou = casar(palavras, i, TIMES) ?? casar(palavras, i, POSICOES);
+    const casou = casar(palavras, i, TIMES) ?? casar(palavras, i, indicePosicoes);
     if (casou) {
       const [tamanho, valor] = casou;
       if ((APELIDOS_DE_TIME as Record<string, string[]>)[valor]) times.add(valor as TimeId);
@@ -147,10 +162,10 @@ const PEDIDO_EXPLICITO = new Set(['VAGA', 'ENTRO', 'ENTROU', 'QUER', 'SOU', 'SER
  * Time e uma posição e nada além de palavras de ligação ("Onça, atacante"; "quero entrar na
  * capivara de goleiro"). Frase comentando o jogo ("o atacante da onça jogou muito") não entra.
  */
-function semPrefixo(palavras: string[]): Comando {
+function semPrefixo(palavras: string[], indicePosicoes: Indice): Comando {
   // O limite é folgado: quem decide é a regra de baixo (só Time, posição e palavras de pedido).
   if (palavras.length > 16 || palavras.some((p) => p.startsWith('@'))) return { tipo: 'IGNORADO' };
-  const { times, posicoes, outras } = analisar(palavras);
+  const { times, posicoes, outras } = analisar(palavras, indicePosicoes);
   if (times.size !== 1 || posicoes.size > 1) return { tipo: 'IGNORADO' };
   if (!outras.every((p) => PALAVRAS_DE_LIGACAO.has(p) || PEDIDO.has(p))) return { tipo: 'IGNORADO' };
   const [time] = times;
@@ -171,13 +186,13 @@ const DA_TRANSFERENCIA = new Set(['EQUILIBRAR', 'EQUILIBRIO', 'AJUDAR', 'OUTRO',
  * em qualquer frase; sem ela, só pedido curto com um verbo de mudança e nada além de
  * palavras de ligação ("posso ir pro time da preguiça pra equilibrar?").
  */
-function transferencia(palavras: string[]): Comando | null {
+function transferencia(palavras: string[], indicePosicoes: Indice): Comando | null {
   const explicita = palavras.some((p) => p.startsWith('TRANSFER') || p === 'TRANSFIRO');
   if (palavras.some((p) => p.startsWith('@'))) return null;
   // Pedido por outra pessoa ("meu amigo its___mu quer ir pra preguiça"): não é da própria
   // pessoa, então não mexe em ninguém nem responde; quem cuida é a Liga, no privado.
   if (porOutraPessoa(palavras)) return explicita ? { tipo: 'IGNORADO' } : null;
-  const { times, posicoes, outras } = analisar(palavras.filter((p) => !(p.startsWith('TRANSFER') || p === 'TRANSFIRO')));
+  const { times, posicoes, outras } = analisar(palavras.filter((p) => !(p.startsWith('TRANSFER') || p === 'TRANSFIRO')), indicePosicoes);
   if (!explicita) {
     if (palavras.length > 12 || !palavras.some((p) => MUDANCA.has(p))) return null;
     if (times.size + posicoes.size === 0) return null;

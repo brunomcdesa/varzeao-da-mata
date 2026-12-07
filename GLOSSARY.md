@@ -432,7 +432,7 @@ As Partidas seguidas do próprio Time em que o Jogador ficou fora da Escalação
 _Avoid_: banco, jejum, tempo parado
 
 **Especialização**:
-A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro, Volante, Xerife ou Paredão), que dá um bônus num Duelo e um custo pequeno em outro. São 3 por Posição, no máximo uma valendo em cada jogo, trocada uma vez por Rodada. ADR-0023.
+A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro, Volante, Xerife ou Paredão), que dá um bônus num Duelo e um custo pequeno em outro. São 3 por Posição, no máximo uma valendo em cada jogo, trocada uma vez por Rodada. ADR-0023. Na T4 a Especialização Volante do meia passa a se chamar Marcador, para não confundir com a Posição Volante, e as Posições novas ganham as suas: Ala, Lateral Fixo e Construtor (LAT); Cabeça de Área, Volante Passador e Carregador (VOL); Driblador, Cruzador e Ponta Artilheiro (PON) (ADR-0148).
 _Avoid_: estilo, classe, perfil, função
 
 **Treino**:

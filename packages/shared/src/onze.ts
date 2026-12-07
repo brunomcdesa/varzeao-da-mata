@@ -196,3 +196,12 @@ export const NOME_DA_ESPECIALIZACAO_T4: Readonly<Record<EspecializacaoNovaT4, st
   CRUZADOR: 'Cruzador',
   PONTA_ARTILHEIRO: 'Ponta Artilheiro',
 };
+
+/**
+ * Na T4 a Especialização VOLANTE do meia passa a se chamar Marcador, para não confundir com a
+ * Posição Volante (ADR-0148). O código guardado continua VOLANTE, com o mesmo efeito.
+ */
+export const NOME_NA_T4_DA_ESPECIALIZACAO: Readonly<Partial<Record<string, string>>> = { VOLANTE: 'Marcador' };
+export function nomeDaEspecializacaoNaTemporada(codigo: string, nome: string, temporada: number): string {
+  return onzeEmCampo(temporada) ? (NOME_NA_T4_DA_ESPECIALIZACAO[codigo] ?? nome) : nome;
+}

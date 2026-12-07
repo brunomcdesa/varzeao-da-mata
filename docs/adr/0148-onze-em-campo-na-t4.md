@@ -52,6 +52,9 @@ Posições e Formações novas.
 - **Especializações**: 3 para cada Posição nova. LAT: Ala, Lateral Fixo e Construtor. VOL: Cabeça
   de Área, Volante Passador e Carregador. PON: Driblador, Cruzador e Ponta Artilheiro. Os efeitos
   saem na calibração.
+- **Marcador** (decidido em 07/12/2026): na T4 a Especialização Volante do meia passa a se chamar
+  Marcador, para não confundir com a Posição Volante. O efeito é o mesmo e o código guardado
+  continua VOLANTE.
 - **Seleção da Rodada**: os apelidos novos são **Motorzinho** (LAT), **Cão de Guarda** (VOL) e
   **Liso** (PON).
 - **Expansão por lotação** (ADR-0093) continua, e a régua dos 90% passa a contar as 30 vagas por Time.

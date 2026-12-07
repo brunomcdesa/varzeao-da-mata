@@ -3,7 +3,8 @@
  * Cada comentário é gravado em `comando` uma única vez; reprocessar o mesmo comentário
  * não muda nada (idempotência pelo ig_comment_id).
  */
-import type { Habilidades, Posicao, TimeId } from '@liga/shared';
+import type { Habilidades, Posicao, PosicaoT4, TimeId } from '@liga/shared';
+import { LIMITE_POR_POSICAO_T4, onzeEmCampo } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
 import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
@@ -250,6 +251,11 @@ export async function faixaDoOvrInicial(b: Banco): Promise<FaixaDoOvr> {
 export const LIMITE_POR_POSICAO: Readonly<Record<Posicao, number>> = Object.fromEntries(
   (['GOL', 'ZAG', 'MEI', 'ATA'] as const).map((p) => [p, 2 * FORMACAO.filter((x) => x === p).length]),
 ) as Record<Posicao, number>;
+
+/** Limite por Posição da Temporada: o de 7 em campo até a T3; o da T4 com 11 em campo (ADR-0148). */
+export function limitePorPosicaoDaTemporada(temporada: number): Readonly<Record<PosicaoT4, number>> {
+  return onzeEmCampo(temporada) ? LIMITE_POR_POSICAO_T4 : { ...LIMITE_POR_POSICAO, LAT: 0, VOL: 0, PON: 0 };
+}
 
 
 /**
