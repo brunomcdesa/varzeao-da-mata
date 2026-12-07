@@ -24,11 +24,12 @@ const ffmpeg = (args: string[]) =>
 
 async function main() {
   await mkdir(pasta, { recursive: true });
-  const js = await build({ entryPoints: [join(aqui, 'previa-treino/pagina.ts')], bundle: true, write: false, format: 'iife', platform: 'browser' });
+  const js = await build({ entryPoints: [join(aqui, 'previa-treino/pagina.ts')], bundle: true, write: false, format: 'iife', platform: 'browser', loader: { '.woff2': 'dataurl', '.png': 'dataurl' } });
   const navegador = await chromium.launch();
   const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
   await pagina.setContent('<canvas id="c" width="1080" height="1920"></canvas>');
   await pagina.addScriptTag({ content: js.outputFiles[0]!.text });
+  await pagina.evaluate(() => (globalThis as unknown as { PRONTO: Promise<unknown> }).PRONTO);
   const duracao = await pagina.evaluate(() => (globalThis as unknown as { DURACAO: number }).DURACAO);
   const quadros = join(pasta, 'quadros');
   await mkdir(quadros, { recursive: true });

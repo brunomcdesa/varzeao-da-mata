@@ -440,7 +440,7 @@ O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganh
 _Avoid_: foco, upgrade, boost, minigame
 
 **Nota do Treino**:
-O resultado da sessão de Treino: Completou (40% do ganho), Bronze (60%), Prata (80%) ou Ouro (100%). É calculada no servidor a partir dos toques. ADR-0155.
+O resultado da sessão de Treino, pelos toques (Perfeito 2, Bom 1, Erro 0): Ouro só com todos Perfeitos (100% do ganho), Prata a partir de 60% dos pontos (80% do ganho), Bronze a partir de 35% (60%) e Completou abaixo disso (40%). É calculada no servidor a partir dos toques. ADR-0155.
 _Avoid_: medalha, rank, pontuação
 
 **Resenha**:
