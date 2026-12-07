@@ -21,6 +21,7 @@ import { aplicarPerfil } from '../../worker/src/perfil.js';
 import { aplicarEscolha, capitaniaDoJogador, type Escolha } from '../../worker/src/temporada2.js';
 import { mercadoDoJogador, painelDoTime } from '../../worker/src/painel.js';
 import { carteiraDoJogador } from '../../worker/src/carteira.js';
+import { comecarTreino, concluirTreino } from '../../worker/src/treino.js';
 import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from '../../worker/src/avisosPessoais.js';
 import { aprovarTecnico, janelaDoTecnico, pedidosDeTecnico, recusarPedidoDeTecnico } from '../../worker/src/tecnico.js';
 import { seriesAtivas } from '../../worker/src/series.js';
@@ -220,6 +221,12 @@ export async function responder(req: Request, env: Env, agora = new Date(), f: F
       return { capitania, painel, mercado };
     },
     async (jogadorId) => (env.DATABASE_URL ? carteiraDoJogador(bancoDeLeitura(env.DATABASE_URL), jogadorId, agora) : null),
+    async (jogadorId, pedido) => {
+      if (!env.DATABASE_URL) return null;
+      return comBanco<unknown>(env.DATABASE_URL, (b) =>
+        pedido.acao === 'COMECAR' ? comecarTreino(b, jogadorId, pedido.habilidade, agora) : concluirTreino(b, jogadorId, pedido.sessaoId, pedido.tempos, agora),
+      );
+    },
   ).catch((e: Error) => json({ erro: `Não deu agora: ${e.message.slice(0, 200)}` }, 502));
   if (vinculo) return vinculo;
   if (req.method !== 'GET' && req.method !== 'HEAD') return json({ erro: 'método não permitido' }, 405);
