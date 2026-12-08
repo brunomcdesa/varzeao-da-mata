@@ -6,3 +6,6 @@ export { criarRng, type Rng } from './rng.js';
 export { VERSAO_SIM, VERSAO_SIM_T3, VERSAO_SIM_T4, PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, PARAMETROS_T4 } from './parametros.js';
 export type * from './tipos.js';
 export { chanceDeVitoria, arredondar as arredondarChance, SIMULACOES_DA_CHANCE, type ChanceDeVitoria } from './chanceDeVitoria.js';
+export { simularPartidaT4, notaOnze, chancesDasRotas } from './partidaT4.js';
+export { PARAMETROS_ONZE, ESPECIALIZACAO_ONZE, ACOES_ONZE, EXPECTATIVA_ONZE, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
+export type { EntradaPartidaT4, EscalacaoT4, JogadorT4, LanceT4, DesempenhoT4, ResultadoPartidaT4, RotaT4, SubstituicaoT4 } from './tiposT4.js';
