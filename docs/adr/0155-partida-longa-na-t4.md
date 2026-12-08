@@ -59,7 +59,8 @@ Nota média e ganho de Habilidade por jogo ficam a até 0,1 dos da T3 em todas a
 ## Consequências
 
 - Com mais lances a sorte pesa menos: o Time mais forte vence um pouco mais (no 80 × 65, de 83%
-  para 87%) e as goleadas sobem (de 27% para 33%).
+  para 87%) e as goleadas sobem (de 27% para 33%). O dono escolheu manter assim (08/12/2026): com
+  mais lances, o OVR pesa mais, sem compensar nos Duelos.
 - A calibração dos valores de Nota e evolução por Posição é provisória: o onze em campo
   (ADR-0148) traz Posições novas e refaz essa calibração.
 - O Reels continua só com os melhores momentos, com teto de 170 s; com mais lances, há mais
