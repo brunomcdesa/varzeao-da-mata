@@ -8,6 +8,7 @@
 import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, FORMACAO_PADRAO, HABILIDADES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, POSTURAS, ehFormacao, type Canto, type Especializacao, type Formacao, type HabilidadeId, type Postura } from '@liga/shared';
 import type { Carteira } from '@liga/shared';
 import { blocoDaCarteira, ligarCarteira } from './carteira.js';
+import { blocoDoTreino, ligarTreino } from './treino.js';
 import { NOME_DA_POSTURA, capitaniaAindaVale, formulariosDoCapitao, nomesDosBatedores, valorDoFormulario, type Capitania } from './planoDoTime.js';
 import { linhaDaPresenca } from './presenca.js';
 import { pedidoValido } from './pedidoDoSite.js';
@@ -212,7 +213,7 @@ export const blocoDoDono = () => (vinculoDisponivel() ? html`<section class="meu
  * `t2`: a Temporada atual tem as regras da Temporada 2 (ADRs 0020 a 0024). Sem ela, o painel
  * é exatamente o da T1: nada de Presença, Postura, Especialização, Treino ou Canto.
  */
-export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null): () => void {
+export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false): () => void {
   const achada = raiz.querySelector<HTMLElement>('.meu-personagem');
   if (!achada) return () => {};
   const caixa: HTMLElement = achada;
@@ -353,6 +354,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     if (t2) {
       caixa.insertAdjacentHTML('beforeend', blocoEscolhas().s);
       ligarEscolhas(g);
+      // Treino jogável (ADR-0155): na T4, o mini-jogo no lugar do foco.
+      if (treinoJogavel) ligarTreino(caixa, j, g.sessao, api);
     }
     caixa.insertAdjacentHTML('beforeend', blocoApelido().s);
     ligarApelido(g);
@@ -418,7 +421,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         <p class="estado-escolha" role="status" aria-live="polite"></p>
       </form>
     </details>
-    <details class="dobra" data-dobra="treino" ${abertas.has('treino') ? 'open' : ''}>
+    ${treinoJogavel ? blocoDoTreino(j, abertas.has('treino')) : html`<details class="dobra" data-dobra="treino" ${abertas.has('treino') ? 'open' : ''}>
       <summary>Treino <small>${treino ? NOME_DA_HABILIDADE[treino] : 'sem foco'}</small></summary>
       <form class="escolha-t2" data-tipo="TREINO">
         <p>A Habilidade em foco sobe 50% mais rápido quando você joga bem. Ela não cai mais devagar.</p>
@@ -429,7 +432,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         <p><button type="submit" class="botao">Salvar Treino</button></p>
         <p class="estado-escolha" role="status" aria-live="polite"></p>
       </form>
-    </details>
+    </details>`}
     <details class="dobra" data-dobra="canto" ${abertas.has('canto') ? 'open' : ''}>
       <summary>Canto do pênalti <small data-canto-atual>${canto ? NOME_DO_CANTO[canto] : 'sorteado'}</small></summary>
       <form class="escolha-t2" data-tipo="CANTO">

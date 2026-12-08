@@ -21,7 +21,7 @@ import { aplicarPerfil } from '../../worker/src/perfil.js';
 import { aplicarEscolha, capitaniaDoJogador, type Escolha } from '../../worker/src/temporada2.js';
 import { mercadoDoJogador, painelDoTime } from '../../worker/src/painel.js';
 import { carteiraDoJogador } from '../../worker/src/carteira.js';
-import { comecarTreino, concluirTreino } from '../../worker/src/treino.js';
+import { HORA_DO_AVISO_DO_TREINO, avisarHoraDoTreino, comecarTreino, concluirTreino } from '../../worker/src/treino.js';
 import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from '../../worker/src/avisosPessoais.js';
 import { aprovarTecnico, janelaDoTecnico, pedidosDeTecnico, recusarPedidoDeTecnico } from '../../worker/src/tecnico.js';
 import { seriesAtivas } from '../../worker/src/series.js';
@@ -488,6 +488,16 @@ export default {
         if (jobs.length) console.log(`disparados: ${jobs.join(', ')}`);
       }),
     );
+    // "Hora do Treino" (ADR-0155): uma vez por dia, às 19h de Brasília; o envio sai no minuto seguinte.
+    if (env.DATABASE_URL && agora.getUTCHours() === HORA_DO_AVISO_DO_TREINO + 3 && agora.getUTCMinutes() === 0) {
+      ctx.waitUntil(
+        comBanco(env.DATABASE_URL, (b) => avisarHoraDoTreino(b, agora))
+          .then(async (n) => {
+            if (n) await env.AGENDA.put(CHAVE_AVISO_PESSOAL, '1', { expirationTtl: 86400 });
+          })
+          .catch((e: Error) => console.error(`hora do treino: ${e.message}`)),
+      );
+    }
     ctx.waitUntil(
       rodarAvisos(env, agora, (fn) => comBanco(env.DATABASE_URL!, fn))
         .then((n) => {

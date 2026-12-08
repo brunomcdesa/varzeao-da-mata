@@ -26,6 +26,8 @@ import {
 import type { Banco } from './banco.js';
 import { habilidadesDe } from './regras.js';
 
+/** Dias seguidos com Ouro para a Conquista "Treino de ouro". */
+export const DIAS_DO_TREINO_DE_OURO = 7;
 /** Sessão aberta há mais de 10 minutos não é aceita. */
 export const VALIDADE_DA_SESSAO_MS = 10 * 60_000;
 
@@ -120,7 +122,13 @@ export async function concluirTreino(b: Banco, jogadorId: string, sessaoId: stri
       `UPDATE treino_sessao SET concluida_em = $2, tempos = $3, toques = $4, nota = $5, ganho = $6, vale = $7 WHERE id = $1`,
       [sessaoId, agora.toISOString(), JSON.stringify(lista), JSON.stringify(toques), nota, ganho, vale],
     );
-    const sequencia = sequenciaDeDias(await diasComTreino(t, jogadorId), diaDoTreino(agora));
+    const hoje = diaDoTreino(agora);
+    const sequencia = sequenciaDeDias(await diasComTreino(t, jogadorId), hoje);
+    // Conquista "Treino de ouro" (7 dias seguidos com Ouro): só selo, sem Moedas.
+    if (vale && nota === 'OURO' && sequenciaDeDias(await diasComTreino(t, jogadorId, 'OURO'), hoje) >= DIAS_DO_TREINO_DE_OURO) {
+      const temporada = (await temporadaAberta(t)) ?? 0;
+      await t.query(`INSERT INTO conquista (jogador_id, codigo, partida_id, temporada, pagou, em) VALUES ($1, 'TREINO_DE_OURO', NULL, $2, false, $3) ON CONFLICT DO NOTHING`, [jogadorId, temporada, agora.toISOString()]);
+    }
     return { ok: true, vale, toques, nota, ganho, antes, depois, sequencia };
   });
 }
@@ -155,4 +163,66 @@ export async function treinosDoJogador(b: Banco, jogadorId: string, agora: Date)
     sequenciaDeOuro: sequenciaDeDias(sessoes.filter((s) => s.nota === 'OURO').map((s) => s.dia), hoje),
     treinouHoje: sessoes.some((s) => s.dia === hoje),
   };
+}
+
+/** O que a Carreira mostra do Treino (ADR-0155): sequência de dias e os últimos que valeram. */
+export interface ResumoDoTreino {
+  sequencia: number;
+  ultimos: { dia: string; habilidade: HabilidadeT4; nota: NotaDoTreino; ganho: number }[];
+}
+export const TREINOS_NA_CARREIRA = 5;
+
+/** Resumo de todos os Jogadores que já treinaram, numa consulta só (exportação do site). */
+export async function resumoDosTreinos(b: Banco, agora: Date): Promise<Map<string, ResumoDoTreino>> {
+  const linhas = (
+    await b.query<{ jogador_id: string; dia: string; habilidade: HabilidadeT4; nota: NotaDoTreino; ganho: string }>(
+      `SELECT jogador_id::text AS jogador_id, to_char(dia, 'YYYY-MM-DD') AS dia, habilidade, nota, ganho FROM treino_sessao
+       WHERE vale AND concluida_em IS NOT NULL ORDER BY jogador_id, dia DESC`,
+    )
+  ).rows;
+  const hoje = diaDoTreino(agora);
+  const porJogador = new Map<string, typeof linhas>();
+  for (const l of linhas) porJogador.set(l.jogador_id, [...(porJogador.get(l.jogador_id) ?? []), l]);
+  return new Map(
+    [...porJogador].map(([id, ls]) => [
+      id,
+      {
+        sequencia: sequenciaDeDias(ls.map((l) => l.dia), hoje),
+        ultimos: ls.slice(0, TREINOS_NA_CARREIRA).map((l) => ({ dia: l.dia, habilidade: l.habilidade, nota: l.nota, ganho: Number(l.ganho) })),
+      },
+    ]),
+  );
+}
+
+/** Hora do Aviso "Hora do Treino" (Brasília): depois do último jogo do dia. */
+export const HORA_DO_AVISO_DO_TREINO = 19;
+
+/**
+ * Aviso diário "Hora do Treino" (ADR-0155): só para quem ligou no aparelho e ainda não treinou
+ * hoje. Um por pessoa e por dia, mesmo que o cron chame de novo.
+ */
+export async function avisarHoraDoTreino(b: Banco, agora: Date): Promise<number> {
+  const temporada = await temporadaAberta(b);
+  if (temporada === null || !treinoJogavel(temporada)) return 0;
+  const hoje = diaDoTreino(agora);
+  const ids = (
+    await b.query<{ id: string }>(
+      `SELECT DISTINCT a.jogador_id::text AS id FROM aviso_aparelho a
+       WHERE a.aviso_treino AND a.jogador_id IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM treino_sessao t WHERE t.jogador_id = a.jogador_id AND t.dia = $1 AND t.vale AND t.concluida_em IS NOT NULL)
+         AND NOT EXISTS (SELECT 1 FROM aviso_pessoal p WHERE p.jogador_id = a.jogador_id AND p.tipo = 'TREINO' AND (p.criado_em - interval '3 hours')::date = $1::date)`,
+      [hoje],
+    )
+  ).rows.map((r) => r.id);
+  // Direto na fila, com a hora do cron (o "uma vez por dia" conta por ela); a borda marca o envio.
+  for (const id of ids) {
+    await b.query(`INSERT INTO aviso_pessoal (jogador_id, tipo, titulo, corpo, url, criado_em) VALUES ($1, 'TREINO', $2, $3, $4, $5)`, [
+      id,
+      'Hora do Treino',
+      'Seu Treino de hoje ainda vale: um minuto e a Habilidade sobe.',
+      `#/jogador/${id}`,
+      agora.toISOString(),
+    ]);
+  }
+  return ids.length;
 }

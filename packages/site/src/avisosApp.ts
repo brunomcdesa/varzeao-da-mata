@@ -56,9 +56,18 @@ function pessoaLigada(): string | null {
   }
 }
 
-function guardar(times: TimeId[] | null, pessoa: string | null = null): void {
+/** "Hora do Treino" (ADR-0155) ligado neste aparelho. */
+export function treinoComAviso(): boolean {
   try {
-    if (times) localStorage.setItem(CHAVE, JSON.stringify({ times, ...(pessoa ? { pessoa } : {}) }));
+    return (JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as { treino?: boolean } | null)?.treino === true;
+  } catch {
+    return false;
+  }
+}
+
+function guardar(times: TimeId[] | null, pessoa: string | null = null, treino = treinoComAviso()): void {
+  try {
+    if (times) localStorage.setItem(CHAVE, JSON.stringify({ times, ...(pessoa ? { pessoa } : {}), ...(treino ? { treino: true } : {}) }));
     else localStorage.removeItem(CHAVE);
   } catch {
     /* sem armazenamento: a borda continua mandando; só a tela não lembra */
@@ -79,14 +88,14 @@ async function postar(caminho: string, corpo: unknown): Promise<void> {
 }
 
 /** Liga (ou troca os Times). Precisa vir de um toque: o navegador pede a permissão aqui. */
-export async function ativarAvisos(times: TimeId[]): Promise<void> {
+export async function ativarAvisos(times: TimeId[], treino = false): Promise<void> {
   const permissao = await Notification.requestPermission();
   if (permissao !== 'granted') throw new Error('Sem permissão, o celular não mostra os Avisos.');
   const reg = await navigator.serviceWorker.ready;
   const assinatura = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave(VAPID_PUBLICA) }));
   const v = vinculo();
-  await postar('avisos', { assinatura: assinatura.toJSON(), times, ...(v ? { sessao: v.sessao } : {}) });
-  guardar(times, v?.jogadorId ?? null);
+  await postar('avisos', { assinatura: assinatura.toJSON(), times, ...(v ? { sessao: v.sessao } : {}), ...(treino && v ? { treino: true } : {}) });
+  guardar(times, v?.jogadorId ?? null, treino && !!v);
 }
 
 /**

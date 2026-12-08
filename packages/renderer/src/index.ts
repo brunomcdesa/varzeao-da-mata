@@ -25,3 +25,4 @@ export { RoteiroAmistosos, desenharQuadroAmistosos, narracaoDosAmistosos, NARRAD
 export { RoteiroPerfilDoTime, desenharQuadroPerfilDoTime, narracaoDoPerfilDoTime, NARRADOR_DO_PERFIL_DO_TIME, type DadosDoPerfilDoTime } from './perfilDoTime.js';
 export { cartaoSuspende, penduradosDaEscalacao, type SuspensaoNaPartida } from './suspensao.js';
 export type { JogoDoDia, StoryDoDia, VagasDoTime } from './storiesDoDia.js';
+export { desenharCenaDoTreino, NOME_DO_TREINO, LARGURA_DA_CENA, ALTURA_DA_CENA, type HabilidadeDoTreino, type ToqueNaCena, type QuemTreina } from './treino.js';

@@ -24,7 +24,8 @@ import { horaDeBrasilia } from './briga.js';
 import { habilidadesDe } from './regras.js';
 import { beirasDasPartidas, bracadeiraDosJogadores } from './beiraDoCampo.js';
 import { uniformesAtuais, uniformesDasPartidas } from './uniforme.js';
-import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades } from '@liga/shared';
+import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, treinoJogavel } from '@liga/shared';
+import { resumoDosTreinos, type ResumoDoTreino } from './treino.js';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
 
@@ -356,6 +357,9 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ).rows.map((r) => r.jogador_id),
   );
   const comRegrasT2 = temporada !== undefined && temRegrasT2(temporada.numero);
+  // Treino jogável (ADR-0155): na T4 o foco some e entra o resumo dos Treinos na Carreira.
+  const comTreinoJogavel = temporada !== undefined && treinoJogavel(temporada.numero);
+  const treinosDe = comTreinoJogavel ? await resumoDosTreinos(banco, agora) : new Map<string, ResumoDoTreino>();
   // Fundadores (ADR-0036): só existem a partir da T2, e só aparecem no site da T2.
   const fundadores = comRegrasT2 ? await fundadorDe(banco) : new Map<string, { time: TimeId; temporada: number }>();
   // Selo da Temporada 1 (ADR-0047): também só no site da T2.
@@ -402,7 +406,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       numero: j.numero ?? null,
       ...(lerItens(j.itens) ? { itens: lerItens(j.itens)! } : {}),
       // Temporada 2 (ADR-0023): só aparece quando a Temporada atual tem as regras novas.
-      ...(comRegrasT2 ? { especializacao: j.especializacao ?? null, treino: j.treino ?? null } : {}),
+      ...(comRegrasT2 ? { especializacao: j.especializacao ?? null, ...(comTreinoJogavel ? {} : { treino: j.treino ?? null }) } : {}),
+      ...(treinosDe.has(j.id) ? { treinos: treinosDe.get(j.id)! } : {}),
       ...(fundadores.has(j.id) ? { fundador: fundadores.get(j.id)! } : {}),
       ...(seloT1.has(j.id) ? { seloT1: true as const } : {}),
       ...(apoioDe.has(j.username.toLowerCase()) ? { apoiador: apoioDe.get(j.username.toLowerCase())! } : {}),

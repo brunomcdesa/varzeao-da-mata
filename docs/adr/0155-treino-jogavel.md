@@ -13,8 +13,8 @@ Motivo: o Treino de foco só acelerava ganhos de quem já jogava. Com 11 em camp
 - **Frequência:** uma sessão valendo por dia. O dia vira à meia-noite de Brasília. Depois da sessão que vale, o Jogador pode praticar à vontade, sem ganho. Como há uma Rodada por dia, o teto é de cerca de 1 ponto por Rodada vindo do Treino, separado do limite por Partida (2 pontos, 4 no Clássico).
 - **Quem treina:** todo Jogador com Vínculo, inclusive reserva, suspenso e quem está fora da Escalação. Técnico não treina, porque não tem Habilidades.
 - **Trapaça:** o servidor sorteia a sessão (semente própria, que define ritmo e zonas) e só aceita resultados com tempos plausíveis. A nota é recalculada no servidor a partir dos toques. O teto pequeno limita o estrago de quem burlar.
-- **Recompensa:** o Treino não dá Moedas. Dá Conquistas por sequência (por exemplo, 7 dias seguidos com Ouro).
-- **Onde aparece:** na Carreira, com uma linha por sessão que valeu (Habilidade, nota e ganho) e a sequência de dias. No App, um Aviso diário "Hora do Treino", opcional e desligado por padrão. O Narrador não fala do Treino.
+- **Recompensa:** o Treino não dá Moedas. Dá a Conquista "Treino de ouro" (7 dias seguidos com Ouro), só como selo: ela nunca paga Moedas, mesmo sendo de nível Difícil.
+- **Onde aparece:** no painel do dono (dobra "Treino", no lugar do foco), com a tela cheia do mini-jogo. Na Carreira, a sequência de dias e os 5 últimos Treinos que valeram (Habilidade, Nota e ganho). No App, o Aviso "Hora do Treino" às 19h para quem ainda não treinou no dia, ligado na página de Avisos (só com Vínculo), desligado por padrão. O Narrador não fala do Treino.
 - **Transição:** o foco de Treino de hoje some na abertura da T4, sem compensação. O ganho que ele já deu fica.
 
 ## Considered Options
@@ -34,5 +34,6 @@ Motivo: o Treino de foco só acelerava ganhos de quem já jogava. Com 11 em camp
 
 - O Treino mexe só nas Habilidades fora da Partida. Não muda a simulação, então a `VERSAO_SIM` não sobe. Partidas já jogadas não mudam.
 - Substitui a regra de Treino da ADR-0023. O multiplicador de foco em `evolucao.ts` deixa de ser usado a partir da T4.
-- Novo registro por sessão no banco (Jogador, dia, Habilidade, semente, toques, nota, ganho), com uma única sessão valendo por Jogador e dia.
+- Novo registro por sessão no banco (`treino_sessao`: Jogador, dia, Habilidade, semente, tempos, toques, nota, ganho), com uma única sessão valendo por Jogador e dia; `aviso_aparelho.aviso_treino` guarda o Aviso (migração 047).
+- A borda ganha a rota `/treino` (começar e concluir) pelo Vínculo. Quem treina com a Habilidade nova da T4 ainda não gravada é convertido pela virada da ADR-0148 antes do ganho.
 - Entra no branch `t4-treino` e ganha um Reels próprio na série de novidades da T4.

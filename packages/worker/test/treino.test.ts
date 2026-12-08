@@ -13,7 +13,7 @@ import {
 import type { Banco } from '../src/banco.js';
 import { processarComentario, type Comentario } from '../src/coletar.js';
 import { montarEscalacao } from '../src/escalacao.js';
-import { comecarTreino, concluirTreino, treinosDoJogador } from '../src/treino.js';
+import { avisarHoraDoTreino, comecarTreino, concluirTreino, resumoDosTreinos, treinosDoJogador } from '../src/treino.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 /** Tempo que cai no meio da barra (Perfeito) ou numa ponta (Erro), no toque `i`. */
@@ -148,6 +148,20 @@ describe('Treino jogável no banco (ADR-0155)', () => {
     expect(c3.vale).toBe(true);
   });
 
+  it('7 dias seguidos com Ouro dão a Conquista Treino de ouro, sem Moedas', async () => {
+    await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (4, '2027-01-15', 'PRE_TEMPORADA')`);
+    const id = await jogadorId();
+    for (let k = 0; k < 7; k++) {
+      const dia = new Date(Date.UTC(2027, 0, 10 + k, 15));
+      const c = await comecarTreino(banco, id, 'PAS', dia, 100 + k);
+      if (!c.ok) throw new Error(c.mensagem);
+      const fim = await concluirTreino(banco, id, c.sessaoId, c.sessao.travessiaMs.map((_, i) => perfeito(c.sessao, i)), new Date(dia.getTime() + 20_000));
+      if (!fim.ok) throw new Error(fim.mensagem);
+      const tem = (await banco.query(`SELECT pagou FROM conquista WHERE jogador_id = $1 AND codigo = 'TREINO_DE_OURO'`, [id])).rows as { pagou: boolean }[];
+      expect(tem).toEqual(k < 6 ? [] : [{ pagou: false }]);
+    }
+  });
+
   it('pode treinar qualquer Habilidade, inclusive as da T4 e fora da Posição', async () => {
     await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (4, '2027-01-15', 'PRE_TEMPORADA')`);
     const id = await jogadorId();
@@ -197,5 +211,41 @@ describe('Foco de Treino só até a T3 (ADR-0155)', () => {
     expect(await focoNaEscalacao(3)).toBe('FIN');
     await banco.query(`DELETE FROM temporada`);
     expect(await focoNaEscalacao(4)).toBeNull();
+  });
+});
+
+describe('Hora do Treino e Carreira (ADR-0155)', () => {
+  const pendentes = async () => (await banco.query<{ n: string }>(`SELECT count(*) AS n FROM aviso_pessoal WHERE tipo = 'TREINO'`)).rows[0]!.n;
+
+  it('o Aviso vai só para quem ligou e ainda não treinou, uma vez por dia', async () => {
+    await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (4, '2027-01-15', 'PRE_TEMPORADA')`);
+    const id = await jogadorId();
+    const as19 = new Date('2027-01-10T22:00:00Z');
+    await banco.query(`INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times, jogador_id) VALUES ('https://push.exemplo.com/a', 'B', 'A', '{}', $1)`, [id]);
+    expect(await avisarHoraDoTreino(banco, as19)).toBe(0);
+    await banco.query(`UPDATE aviso_aparelho SET aviso_treino = true`);
+    expect(await avisarHoraDoTreino(banco, as19)).toBe(1);
+    expect(await avisarHoraDoTreino(banco, as19)).toBe(0);
+    expect(Number(await pendentes())).toBe(1);
+    // No dia seguinte, quem já treinou não recebe.
+    const amanha = new Date('2027-01-11T22:00:00Z');
+    const c = await comecarTreino(banco, id, 'FIN', new Date('2027-01-11T15:00:00Z'), 5);
+    if (!c.ok) throw new Error(c.mensagem);
+    await concluirTreino(banco, id, c.sessaoId, c.sessao.travessiaMs.map((_, i) => perfeito(c.sessao, i)), new Date('2027-01-11T15:00:30Z'));
+    expect(await avisarHoraDoTreino(banco, amanha)).toBe(0);
+  });
+
+  it('a Carreira recebe a sequência e os últimos Treinos que valeram', async () => {
+    await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (4, '2027-01-15', 'PRE_TEMPORADA')`);
+    const id = await jogadorId();
+    for (let k = 0; k < 2; k++) {
+      const dia = new Date(Date.UTC(2027, 0, 10 + k, 15));
+      const c = await comecarTreino(banco, id, k ? 'VEL' : 'FIN', dia, 50 + k);
+      if (!c.ok) throw new Error(c.mensagem);
+      await concluirTreino(banco, id, c.sessaoId, c.sessao.travessiaMs.map((_, i) => perfeito(c.sessao, i)), new Date(dia.getTime() + 30_000));
+    }
+    const r = (await resumoDosTreinos(banco, new Date('2027-01-11T20:00:00Z'))).get(id)!;
+    expect(r.sequencia).toBe(2);
+    expect(r.ultimos.map((u) => [u.dia, u.habilidade, u.nota])).toEqual([['2027-01-11', 'VEL', 'OURO'], ['2027-01-10', 'FIN', 'OURO']]);
   });
 });

@@ -19,3 +19,5 @@ CREATE TABLE IF NOT EXISTS treino_sessao (
 CREATE INDEX IF NOT EXISTS treino_sessao_jogador_dia ON treino_sessao (jogador_id, dia);
 -- Uma sessão que vale concluída por Jogador e dia.
 CREATE UNIQUE INDEX IF NOT EXISTS treino_sessao_uma_por_dia ON treino_sessao (jogador_id, dia) WHERE vale AND concluida_em IS NOT NULL;
+-- Aviso diário "Hora do Treino": opcional, desligado por padrão, por aparelho.
+ALTER TABLE aviso_aparelho ADD COLUMN IF NOT EXISTS aviso_treino boolean NOT NULL DEFAULT false;
