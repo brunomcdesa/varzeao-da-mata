@@ -26,11 +26,11 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
   // Técnico e Interesse (ADR-0111) abre a série da T3, às 10h.
   3: ['T3_TECNICO', 'T3_CAMPO', 'T3_LOJA', 'T3_PALPITE', 'T3_CAPITAO'],
-  // T4 (ADR-0156): Uniforme e Loja, na abertura da T4. A segunda fase da Loja sai na Rodada 4.
-  4: ['T4_UNIFORME', 'T4_LOJA'],
+  // T4 (ADR-0156): Uniforme e Loja na abertura da T4; a segunda fase da Loja, 3ª da série, sai na Rodada 4.
+  4: ['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_LOJA2'];
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4]];
 export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
@@ -784,7 +784,9 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         }
       });
       const serieDaChamada = serieDe(d.reels);
-      const proximo = serieDaChamada.includes(d.reels) ? serieDaChamada[serieDaChamada.indexOf(d.reels) + 1] : undefined;
+      // A Loja 2 da T4 sai em outro dia (Rodada 4): a Loja não chama "Hoje" para ela.
+      const seguinte = serieDaChamada.includes(d.reels) ? serieDaChamada[serieDaChamada.indexOf(d.reels) + 1] : undefined;
+      const proximo = seguinte === 'T4_LOJA2' ? undefined : seguinte;
       surge(entre(t, 1.6, 2.0), () => {
         if (proximo) {
           pin.tabua(34, 318, 202, 58);
