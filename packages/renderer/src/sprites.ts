@@ -8,7 +8,7 @@
  *          Itens da Loja (ADR-0101): P chuteira · W munhequeira · F faixa · G luva do goleiro
  *          Boneco feminino (ADR-0156): u boca
  */
-import { CABELOS, PELES, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
+import { CABELOS, PELES, PENTEADOS, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
 import { QUADROS_DA_T4, QUADROS_DO_BICHO, type ComemoracaoDaT4, type QuadroDoBicho } from './comemoracoesT4.js';
 import { contraste } from './pixel.js';
@@ -361,8 +361,9 @@ export function aparencia(nome: string): Aparencia {
 
 /** Troca o cabelo da grade: careca (H vira pele), moicano (só o meio), black (cabelo mais largo). */
 function comPenteado(grade: string[], penteado: Penteado | undefined, pose: Pose): string[] {
-  if (!penteado || penteado === 'CURTO' || pose === 'MERGULHO') return grade;
-  if (penteado === 'RABO' || penteado === 'COQUE' || penteado === 'SOLTO' || penteado === 'TRANCADO') return comCabeloComprido(grade, penteado, pose);
+  // Penteado que não existe mais (o Coque grátis saiu, ADR-0156) desenha como o Curto.
+  if (!penteado || penteado === 'CURTO' || pose === 'MERGULHO' || !PENTEADOS.includes(penteado)) return grade;
+  if (penteado === 'RABO' || penteado === 'SOLTO' || penteado === 'TRANCADO') return comCabeloComprido(grade, penteado, pose);
   if (penteado === 'CARECA') return grade.map((l) => l.replace(/H/g, 'S'));
   if (penteado === 'MOICANO') return grade.map((l) => [...l].map((c, x) => (c === 'H' && (x < 5 || x > 6) ? 'S' : c)).join(''));
   // BLACK: as três primeiras linhas da cabeça ganham uma coluna de cabelo de cada lado.
@@ -567,12 +568,11 @@ const pinta = (g: string[][], y: number, x: number, c: string, so?: string) => {
  * Penteados do ADR-0156 (grátis, para qualquer Boneco), desenhados por cima do Curto:
  * - Rabo de cavalo: de frente, a ponta aparece à direita da cabeça; de costas, desce pela nuca;
  *   de lado, sai para trás.
- * - Coque: um pixel de cabelo acima da cabeça, preso por uma linha de contorno.
  * - Longo solto: dos lados do rosto até o peito; de costas, cobre a nuca e as costas.
  * - Tranças longas: duas tranças (cabelo e contorno alternados) até a cintura.
  * Só pinta onde está vazio ou no boneco, nunca por cima das mãos levantadas da comemoração.
  */
-function comCabeloComprido(grade: string[], penteado: 'RABO' | 'COQUE' | 'SOLTO' | 'TRANCADO', pose: Pose): string[] {
+function comCabeloComprido(grade: string[], penteado: 'RABO' | 'SOLTO' | 'TRANCADO', pose: Pose): string[] {
   const f = familia(pose);
   if (f === 'OUTRA') return grade;
   const g = grade.map((l) => [...l]);
@@ -597,18 +597,6 @@ function comCabeloComprido(grade: string[], penteado: 'RABO' | 'COQUE' | 'SOLTO'
       }
       pinta(g, 3, 2, 'H', 'K');
       pinta(g, 6, 1, 'K', '.');
-    }
-  }
-  if (penteado === 'COQUE') {
-    if (f === 'FRENTE' || f === 'COSTAS') {
-      [...'KHHK'].forEach((c, i) => pinta(g, 0, 4 + i, c));
-      for (let x = 3; x <= 8; x++) pinta(g, 1, x, 'K', 'HK.');
-    }
-    if (f === 'LADO') {
-      for (const x of [2, 3]) pinta(g, 0, x, 'K', '.');
-      pinta(g, 1, 2, 'H', '.K');
-      pinta(g, 1, 1, 'K', '.');
-      pinta(g, 2, 1, 'K', '.');
     }
   }
   if (penteado === 'SOLTO') {

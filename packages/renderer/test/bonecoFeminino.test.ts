@@ -73,7 +73,7 @@ describe('Boneco feminino no desenho (ADR-0156)', () => {
 
   it('toda pose continua 12×16, com ou sem os penteados novos', () => {
     for (const boneco of ['MASCULINO', 'FEMININO'] as const)
-      for (const penteado of ['CURTO', 'RABO', 'COQUE', 'SOLTO', 'TRANCADO'] as const)
+      for (const penteado of ['CURTO', 'RABO', 'SOLTO', 'TRANCADO'] as const)
         for (const pose of TODAS_AS_POSES) {
           const g = gradeDoBoneco(pose, { ...base, boneco, penteado });
           expect(g, `${boneco} ${penteado} ${pose}`).toHaveLength(ALTURA_SPRITE);
@@ -97,8 +97,15 @@ describe('Boneco feminino no desenho (ADR-0156)', () => {
   });
 
   it('penteados compridos mudam o cabelo de frente, de costas e de lado', () => {
-    for (const penteado of ['RABO', 'COQUE', 'SOLTO', 'TRANCADO'] as const)
+    for (const penteado of ['RABO', 'SOLTO', 'TRANCADO'] as const)
       for (const pose of ['FRENTE_PARADO', 'COSTAS_PARADO', 'LADO_PARADO'] as const)
         expect(gradeDoBoneco(pose, { ...base, penteado }), `${penteado} ${pose}`).not.toEqual(gradeDoBoneco(pose, base));
+  });
+
+  it('o Coque grátis saiu (ADR-0156): quem gravou desenha como o Curto; o Coque da Loja continua', () => {
+    for (const pose of ['FRENTE_PARADO', 'COSTAS_PARADO', 'LADO_PARADO'] as const) {
+      expect(gradeDoBoneco(pose, { ...base, penteado: 'COQUE' as never })).toEqual(gradeDoBoneco(pose, base));
+      expect(gradeDoBoneco(pose, { ...base, corte: 'COQUE' })).not.toEqual(gradeDoBoneco(pose, base));
+    }
   });
 });

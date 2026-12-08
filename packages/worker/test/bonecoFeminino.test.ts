@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
@@ -91,5 +92,13 @@ describe('Boneco feminino (ADR-0156)', () => {
     await banco.transacao((b) => aplicarPerfil(b, bia, { visual: VISUAL }));
     const de_novo = await rodarPartida(banco, id, { seed: 11 });
     expect(doNome(de_novo.dados, 'bia')).toBe(true);
+  }, 30_000);
+
+  it('migração 047: quem tinha o Coque grátis volta ao Curto; o resto do visual fica', async () => {
+    await inscrever('bia', 'ENTRO CAPIVARA GOL');
+    await banco.query(`UPDATE jogador SET visual = $1 WHERE username = 'bia'`, [JSON.stringify({ ...VISUAL, penteado: 'COQUE', boneco: 'FEMININO' })]);
+    await banco.query(readFileSync(new URL('../migracoes/047_sem_coque_gratis.sql', import.meta.url), 'utf8'));
+    const v = (await banco.query<{ visual: unknown }>(`SELECT visual FROM jogador WHERE username = 'bia'`)).rows[0]!.visual;
+    expect(typeof v === 'string' ? JSON.parse(v) : v).toEqual({ ...VISUAL, penteado: 'CURTO', boneco: 'FEMININO' });
   }, 30_000);
 });

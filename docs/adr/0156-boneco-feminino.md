@@ -17,7 +17,8 @@ penteados longos, e o Narrador falava sempre no masculino ("o goleiro", "o ataca
   na joelhada e no mortal. O mergulho do goleiro fica igual.
 - **Rosto:** cílios logo acima dos olhos e boca. O feminino não usa a Barba da Loja (o Item
   continua dele, só não aparece).
-- **Penteados novos, grátis:** Rabo de cavalo, Coque, Longo solto e Tranças longas. Valem para
+- **Penteados novos, grátis:** Rabo de cavalo, Longo solto e Tranças longas (o coque fica só como
+  Corte da Loja, ADR-0154, porque o desenho era quase o mesmo). Valem para
   qualquer Boneco. Um Corte da Loja continua por cima do penteado.
 - **Narração flexionada:** "a goleira", "a zagueira", "a meia", "a atacante da Onça", "Bia,
   zagueira do Tatu", "entra a meia, pra jogar de zagueira", com "da/na/pra" no lugar de

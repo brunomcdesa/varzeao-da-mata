@@ -3,11 +3,11 @@ export const PELES = ['#F3CDA8', '#E2AE80', '#C68B59', '#9A6238', '#6E4426', '#4
 /** As 7 primeiras são as do sorteio pelo @; as duas últimas (grisalho, loiro) só por escolha. */
 export const CABELOS = ['#1C130D', '#2E1D12', '#4A2E19', '#7A4A22', '#B98A3E', '#111111', '#3A2A20', '#C9C9C9', '#E8C547'] as const;
 /**
- * Penteados grátis do Meu Personagem. Os quatro últimos chegaram com o Boneco feminino (ADR-0156),
- * mas valem para qualquer Boneco.
+ * Penteados grátis do Meu Personagem. Os três últimos chegaram com o Boneco feminino (ADR-0156),
+ * mas valem para qualquer Boneco. O coque é só o Corte da Loja (ADR-0154).
  */
-export type Penteado = 'CURTO' | 'CARECA' | 'BLACK' | 'MOICANO' | 'RABO' | 'COQUE' | 'SOLTO' | 'TRANCADO';
-export const PENTEADOS: readonly Penteado[] = ['CURTO', 'CARECA', 'BLACK', 'MOICANO', 'RABO', 'COQUE', 'SOLTO', 'TRANCADO'];
+export type Penteado = 'CURTO' | 'CARECA' | 'BLACK' | 'MOICANO' | 'RABO' | 'SOLTO' | 'TRANCADO';
+export const PENTEADOS: readonly Penteado[] = ['CURTO', 'CARECA', 'BLACK', 'MOICANO', 'RABO', 'SOLTO', 'TRANCADO'];
 /** Os penteados de antes da T4 (os únicos antes do Boneco feminino). */
 export const PENTEADOS_ATE_A_T3: readonly Penteado[] = ['CURTO', 'CARECA', 'BLACK', 'MOICANO'];
 
@@ -22,7 +22,6 @@ export const NOME_DO_PENTEADO: Record<Penteado, string> = {
   BLACK: 'Black',
   MOICANO: 'Moicano',
   RABO: 'Rabo de cavalo',
-  COQUE: 'Coque',
   SOLTO: 'Longo solto',
   TRANCADO: 'Tranças longas',
 };
