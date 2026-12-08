@@ -42,7 +42,7 @@ export type { Disputa, EstadoPenaltis, MarcaDePenalti } from './penaltis.js';
 
 export const DURACAO_JOGO = 90 * 60;
 /**
- * Partida longa (T4, ADR-0149): os 90 minutos ocupam 9000 s de Timeline, 7 min 30 s de Ao Vivo
+ * Partida longa (T4, ADR-0154): os 90 minutos ocupam 9000 s de Timeline, 7 min 30 s de Ao Vivo
  * a 20×. A jogada, os passes e as comemorações continuam com a mesma duração na tela; só o minuto
  * do relógio anda mais devagar. Os lances por minuto de tela ficam como na T3.
  */
@@ -274,7 +274,7 @@ export class Timeline {
   readonly trocas: Troca[];
   /** T3: instante (s de jogo) em que começam os Acréscimos; null antes da T3. */
   readonly inicioDosAcrescimos: number | null;
-  /** Fim dos 90 minutos na Timeline: 5400 s, ou 9000 na Partida longa (ADR-0149). */
+  /** Fim dos 90 minutos na Timeline: 5400 s, ou 9000 na Partida longa (ADR-0154). */
   readonly duracaoDoJogo: number;
   /** Segundos de Timeline por minuto do relógio: 60, ou 100 na Partida longa. */
   readonly segundosPorMinuto: number;

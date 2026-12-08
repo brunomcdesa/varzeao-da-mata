@@ -1,4 +1,4 @@
-# ADR-0149: Partida longa na T4
+# ADR-0154: Partida longa na T4
 
 - **Situação:** aceita (07/12/2026). Vale a partir da T4, junto com o onze em campo (ADR-0148), no
   branch `t4-onze`. Nada muda na T3.

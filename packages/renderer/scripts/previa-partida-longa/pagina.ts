@@ -1,5 +1,5 @@
 /**
- * Página da prévia da Partida longa (ADR-0149): a mesma Partida simulada na T3 (5 min) e na T4
+ * Página da prévia da Partida longa (ADR-0154): a mesma Partida simulada na T3 (5 min) e na T4
  * (8 min), desenhada como no Ao Vivo do site, sem voz.
  */
 import { habilidadesDoPerfil, type Escalacao, type Posicao, type TimeId } from '@liga/shared';

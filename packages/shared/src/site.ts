@@ -80,7 +80,7 @@ export interface PartidaNoCalendario {
   copa?: import('./copa.js').EtapaDaCopa;
   /** Amistoso (ADR-0129): fora da competição; bloco próprio na Rodada e opção em Jogos. */
   amistoso?: true;
-  /** Partida longa (T4+, ADR-0149): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
+  /** Partida longa (T4+, ADR-0154): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
   longa?: true;
 }
 
@@ -387,7 +387,7 @@ export interface PartidaPublica {
   momentos?: MomentosDoAoVivo;
   /** Amistoso (ADR-0129): fora da competição; o Mata-mata e a Briga não se aplicam. */
   amistoso?: true;
-  /** Partida longa (T4+, ADR-0149): Ao Vivo de 8 min (10 no Mata-mata). */
+  /** Partida longa (T4+, ADR-0154): Ao Vivo de 8 min (10 no Mata-mata). */
   longa?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;

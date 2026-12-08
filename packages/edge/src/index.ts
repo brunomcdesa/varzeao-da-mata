@@ -163,7 +163,7 @@ const comVinculo = (env: Env) => jogadoresVinculados(env.AGENDA);
 
 /**
  * Igual a duracaoAoVivoMs do @liga/shared: 5 min, 7 no Mata-mata (pênaltis); na Partida longa
- * (T4+, ADR-0149, campo `longa` no JSON da Partida) 8 e 10.
+ * (T4+, ADR-0154, campo `longa` no JSON da Partida) 8 e 10.
  */
 const duracaoAoVivoMs = (fase?: string, longa?: boolean) => (fase === 'MATA_MATA' ? (longa ? 10 : 7) : longa ? 8 : 5) * 60_000;
 

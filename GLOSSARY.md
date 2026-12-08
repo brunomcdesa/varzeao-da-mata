@@ -107,7 +107,7 @@ A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de
 _Avoid_: live, transmissão, tempo real
 
 **Partida longa**:
-A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0149.
+A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0154.
 _Avoid_: jogo estendido, tempo extra
 
 **Público**:
