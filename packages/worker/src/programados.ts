@@ -53,7 +53,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t3-loja2': { temporada: 3, estreia: '2026-11-30' },
   'novidades-t3-tecnico': { temporada: 3, estreia: '2026-11-30' },
   'amistosos': { temporada: 3, estreia: '2026-11-30' },
-  // T4 (ADR-0156): a T4 abre com a Supercopa, domingo 13/12.
+  // T4 (ADR-0157): a T4 abre com a Supercopa, domingo 13/12.
   'novidades-t4-uniforme': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja2': { temporada: 4, estreia: '2026-12-13' },
@@ -188,7 +188,7 @@ export function legendaDaAberturaT3(serieA: readonly TimeId[], serieB: readonly 
 }
 
 /** Legendas dos Reels de Novidades da T3 (ADR-0092). */
-/** Legendas dos Reels de Uniforme e Loja da T4 (ADR-0156). */
+/** Legendas dos Reels de Uniforme e Loja da T4 (ADR-0157). */
 export function legendaDasNovidadesT4(id: string): string {
   const fim = ['', 'Link na bio.', '', '#futebol #varzea #jogo #liga'];
   const corpo: Record<string, string[]> = {

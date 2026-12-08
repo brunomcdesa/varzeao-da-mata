@@ -26,7 +26,7 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
   // Técnico e Interesse (ADR-0111) abre a série da T3, às 10h.
   3: ['T3_TECNICO', 'T3_CAMPO', 'T3_LOJA', 'T3_PALPITE', 'T3_CAPITAO'],
-  // T4 (ADR-0156): Uniforme e Loja na abertura da T4; a segunda fase da Loja, 3ª da série, sai na Rodada 4.
+  // T4 (ADR-0157): Uniforme e Loja na abertura da T4; a segunda fase da Loja, 3ª da série, sai na Rodada 4.
   4: ['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
@@ -89,7 +89,7 @@ type CartelaId =
   | 'JUIZ' | 'MOEDAS' | 'LOJA' | 'PALPITE' | 'CONQUISTAS' | 'BATEDORES'
   /** Segunda fase da Loja (ADR-0101). */
   | 'CORTES' | 'COMEMORACOES'
-  /** T4 (ADR-0156): Uniforme e Loja. */
+  /** T4 (ADR-0157): Uniforme e Loja. */
   | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
 
 export interface CenaNovidade {
@@ -1035,7 +1035,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       surge(entre(t, 7.2, 7.6), () => linha('No gol: Ao Vivo, Replay e Reels', 418, 13, VERDE, 226));
       break;
     }
-    // ---------------------------------------------------------------- T4 (ADR-0156)
+    // ---------------------------------------------------------------- T4 (ADR-0157)
     case 'MODELOS': {
       titulo('7 modelos de camisa');
       MODELOS_DA_CAMISA.forEach((m, k) => {

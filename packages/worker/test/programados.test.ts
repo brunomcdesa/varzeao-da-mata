@@ -213,7 +213,7 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
   });
 });
 
-describe('Novidades da T4 (ADR-0156)', () => {
+describe('Novidades da T4 (ADR-0157)', () => {
   it('Uniforme e Loja no domingo da Supercopa, Loja 2 na Rodada 4, com legenda própria', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
     const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-'));
