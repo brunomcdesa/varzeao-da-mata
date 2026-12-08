@@ -8,7 +8,7 @@
  */
 import type { TipoLance } from '@liga/sim';
 import { INTRO_PENALTIS } from './penaltis.js';
-import { DURACAO_JOGO, type Timeline } from './timeline.js';
+import { type Timeline } from './timeline.js';
 import { DURACAO_TROCA } from './substituicao.js';
 
 /** Segundos de vídeo da disputa de pênaltis: abertura, cada cobrança e o fim. */
@@ -167,7 +167,7 @@ export class Roteiro {
       let jogoInicio = janela.inicio + (janela.fim - janela.inicio) * de;
       const soltou = lance.rebote && soltouParaORebote.has(i - 1) ? timeline.janelas[i - 1]! : null;
       if (soltou) jogoInicio = soltou.inicio + (soltou.fim - soltou.inicio) * RECORTE.DEFESA.de;
-      let jogoFim = Math.min(DURACAO_JOGO, janela.resolucao + recorte.extraDepois);
+      let jogoFim = Math.min(timeline.duracaoDoJogo, janela.resolucao + recorte.extraDepois);
       const base = o.duracaoLance[lance.tipo];
       const m = minimo(segmentos.length);
       const antes = Math.max(base * PIVO[lance.tipo] + (soltou ? o.duracaoLance.DEFESA * PIVO.DEFESA : 0), m.antes ?? 0);
@@ -181,7 +181,7 @@ export class Roteiro {
       const escalaAntes = antes / (base * PIVO[lance.tipo] + (soltou ? o.duracaoLance.DEFESA * PIVO.DEFESA : 0));
       if (escalaAntes > 1 && !lance.bolaParada && !soltou) jogoInicio = Math.max(livre.de, Math.min(jogoInicio, janela.resolucao - (janela.resolucao - jogoInicio) * escalaAntes));
       const escalaDepois = depois / (base * (1 - PIVO[lance.tipo]));
-      if (escalaDepois > 1) jogoFim = Math.max(jogoFim, Math.min(livre.ate, DURACAO_JOGO, janela.resolucao + (jogoFim - janela.resolucao) * escalaDepois));
+      if (escalaDepois > 1) jogoFim = Math.max(jogoFim, Math.min(livre.ate, timeline.duracaoDoJogo, janela.resolucao + (jogoFim - janela.resolucao) * escalaDepois));
       const inicio = cursor;
       // T3: o Gol de placa passa em câmera lenta até a bola entrar (o trecho de jogo é o mesmo).
       const resolucao = inicio + antes * (lance.golDePlaca ? CAMERA_LENTA_DO_GOL_DE_PLACA : 1);

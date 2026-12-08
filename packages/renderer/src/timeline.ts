@@ -42,6 +42,13 @@ import { F_RESOLUCAO_PENALTI, estadoDaDisputa, instanteDaCobranca, montarDisputa
 export type { Disputa, EstadoPenaltis, MarcaDePenalti } from './penaltis.js';
 
 export const DURACAO_JOGO = 90 * 60;
+/**
+ * Partida longa (T4, ADR-0155): os 90 minutos ocupam 9000 s de Timeline, 7 min 30 s de Ao Vivo
+ * a 20×. A jogada, os passes e as comemorações continuam com a mesma duração na tela; só o minuto
+ * do relógio anda mais devagar. Os lances por minuto de tela ficam como na T3.
+ */
+export const DURACAO_JOGO_LONGA = 150 * 60;
+export const duracaoDoJogo = (r: Pick<ResultadoPartida, 'longa'>): number => (r.longa ? DURACAO_JOGO_LONGA : DURACAO_JOGO);
 /** T3: quanto tempo (s de jogo) a placa dos Acréscimos fica levantada. */
 export const DURACAO_PLACA_DOS_ACRESCIMOS = 25;
 /** T3: quanto tempo (s de jogo) o Perfil do Juiz aparece no começo da Partida. */
@@ -272,6 +279,10 @@ export class Timeline {
   readonly trocas: Troca[];
   /** T3: instante (s de jogo) em que começam os Acréscimos; null antes da T3. */
   readonly inicioDosAcrescimos: number | null;
+  /** Fim dos 90 minutos na Timeline: 5400 s, ou 9000 na Partida longa (ADR-0155). */
+  readonly duracaoDoJogo: number;
+  /** Segundos de Timeline por minuto do relógio: 60, ou 100 na Partida longa. */
+  readonly segundosPorMinuto: number;
   private readonly fimDaPlacaDosAcrescimos: number;
 
   constructor(
@@ -284,9 +295,11 @@ export class Timeline {
       visitante: posicoesBase(escalacoes.visitante, 'visitante'),
     };
     this.novo = ritmoNovo(resultado);
+    this.duracaoDoJogo = duracaoDoJogo(resultado);
+    this.segundosPorMinuto = this.duracaoDoJogo / 90;
     const lances = resultado.lances;
-    const cheias = montarJanelas(lances);
-    const encaixe = this.novo ? encaixarJogadas(cheias, lances) : { janelas: cheias, intervalos: [] as Intervalo[] };
+    const cheias = montarJanelas(lances, this.duracaoDoJogo);
+    const encaixe = this.novo ? encaixarJogadas(cheias, lances, this.duracaoDoJogo) : { janelas: cheias, intervalos: [] as Intervalo[] };
     this.janelas = encaixe.janelas;
     // O expulso sai do campo depois que o cartão aparece.
     this.saidas = new Map(
@@ -349,7 +362,7 @@ export class Timeline {
       };
     });
     this.faixas = [...faixasDosLances, ...faixasDoToque].sort((x, y) => x.inicio - y.inicio);
-    this.disputa = montarDisputa(resultado, DURACAO_JOGO);
+    this.disputa = montarDisputa(resultado, this.duracaoDoJogo);
     this.corridas = this.simularCorridas();
     const torcidaPadrao = (lado: Lado) => 4 + 2 * escalacoes[lado].jogadores.filter((j) => j.jogadorId !== null).length;
     this.t2 = ehT2(resultado)
@@ -360,7 +373,7 @@ export class Timeline {
         }
       : null;
     this.corridaDoJuiz = this.t2 ? this.simularJuiz() : null;
-    this.trocas = trocasDaPartida(resultado, escalacoes, this.janelas);
+    this.trocas = trocasDaPartida(resultado, escalacoes, this.janelas, this.duracaoDoJogo / 2);
     // T3: os Acréscimos começam com o primeiro lance deles (o relógio chega aos 90 ali).
     const primeiroAcrescimo = this.janelas.findIndex((j) => j.lance.acrescimo);
     this.inicioDosAcrescimos = t3 && primeiroAcrescimo > 0 ? this.janelas[primeiroAcrescimo]!.inicio : null;
@@ -386,7 +399,7 @@ export class Timeline {
    * não têm toque de bola. A narração do Ao Vivo usa isto para só falar do que está na tela.
    */
   bolaNoToque(t: number): BolaNoToque | null {
-    if (t < 0 || t > DURACAO_JOGO) return null;
+    if (t < 0 || t > this.duracaoDoJogo) return null;
     const k = this.faixaEm(t);
     const faixa = k >= 0 ? this.faixas[k]! : null;
     if (!faixa?.toque) return null;
@@ -415,13 +428,13 @@ export class Timeline {
     const depois = this.janelas[i + 1];
     return {
       de: antes ? Math.max(antes.fim, antes.resolucao + DURACAO_DESTAQUE[antes.lance.tipo]) : 0,
-      ate: depois ? depois.inicio : DURACAO_JOGO,
+      ate: depois ? depois.inicio : this.duracaoDoJogo,
     };
   }
 
   /** Onde a bola está em t (s de jogo, só os 90 minutos) e a altura dela. Usado pela câmera e pelo rastro do Reels. */
   bolaNoInstante(t: number): { pos: Ponto; altura: number } {
-    const tt = limitar(t, 0, DURACAO_JOGO);
+    const tt = limitar(t, 0, this.duracaoDoJogo);
     return this.bolaEm(tt, this.faixaEm(tt));
   }
 
@@ -445,12 +458,12 @@ export class Timeline {
 
   /** Integra a corrida do juiz com a mesma física dos Jogadores, um pouco mais lento. */
   private simularJuiz(): Float32Array {
-    const n = Math.ceil(DURACAO_JOGO / FISICA.dt) + 1;
+    const n = Math.ceil(this.duracaoDoJogo / FISICA.dt) + 1;
     const saida = new Float32Array(n * 2);
     const p = { ...JUIZ_NO_APITO_INICIAL };
     const v = { x: 0, y: 0 };
     for (let k = 0; k < n; k++) {
-      const t = Math.min(k * FISICA.dt, DURACAO_JOGO);
+      const t = Math.min(k * FISICA.dt, this.duracaoDoJogo);
       if (k > 0) {
         const alvo = alvoDoJuiz(this.momentoDoJuiz(t, this.bolaEm(t, this.faixaEm(t)).pos));
         const dx = alvo.pos.x - p.x;
@@ -482,7 +495,7 @@ export class Timeline {
   /** Posição do juiz em t (interpolada entre os passos). */
   private juizEm(t: number): Ponto {
     const arr = this.corridaDoJuiz!;
-    const u = limitar(t, 0, DURACAO_JOGO) / FISICA.dt;
+    const u = limitar(t, 0, this.duracaoDoJogo) / FISICA.dt;
     const k = Math.min(Math.floor(u), arr.length / 2 - 2);
     const r = u - k;
     return { x: limitar(lerp(arr[k * 2]!, arr[k * 2 + 2]!, r), 0.03, 0.97), y: limitar(lerp(arr[k * 2 + 1]!, arr[k * 2 + 3]!, r), 0.02, 0.98) };
@@ -509,13 +522,13 @@ export class Timeline {
 
   /** Integra as corridas do jogo todo (uma vez, na criação): alvo = coreografia, passo = física. */
   private simularCorridas(): Map<string, Float32Array> {
-    const n = Math.ceil(DURACAO_JOGO / FISICA.dt) + 1;
+    const n = Math.ceil(this.duracaoDoJogo / FISICA.dt) + 1;
     const slots: SlotRef[] = (['mandante', 'visitante'] as const).flatMap((lado) => this.escalacoes[lado].jogadores.map((_, indice) => ({ lado, indice })));
     const saida = new Map(slots.map((s) => [chave(s), new Float32Array(n * 2)]));
     const pos = slots.map((s) => ({ ...this.alvoDe(s, 0, this.faixaEm(0), 0, MEIO).pos }));
     const vel = slots.map(() => ({ x: 0, y: 0 }));
     for (let k = 0; k < n; k++) {
-      const t = Math.min(k * FISICA.dt, DURACAO_JOGO);
+      const t = Math.min(k * FISICA.dt, this.duracaoDoJogo);
       const indice = this.faixaEm(t);
       const f = indice >= 0 ? this.fracao(indice, t) : 0;
       const bola = this.bolaEm(t, indice, true).pos;
@@ -554,7 +567,7 @@ export class Timeline {
   /** Posição depois da física (interpolada entre os passos). */
   private corridaEm(slot: SlotRef, t: number): Ponto {
     const arr = this.corridas.get(chave(slot))!;
-    const u = limitar(t, 0, DURACAO_JOGO) / FISICA.dt;
+    const u = limitar(t, 0, this.duracaoDoJogo) / FISICA.dt;
     const k = Math.min(Math.floor(u), arr.length / 2 - 2);
     const r = u - k;
     return { x: lerp(arr[k * 2]!, arr[k * 2 + 2]!, r), y: lerp(arr[k * 2 + 1]!, arr[k * 2 + 3]!, r) };
@@ -562,12 +575,12 @@ export class Timeline {
 
   /** Fim da Partida: 90 minutos, ou o fim da disputa de pênaltis. */
   get duracao(): number {
-    return this.disputa?.fim ?? DURACAO_JOGO;
+    return this.disputa?.fim ?? this.duracaoDoJogo;
   }
 
   /** Instante (s de jogo) em que a cobrança k se resolve. */
   instanteDaCobranca(k: number): number {
-    return this.disputa ? instanteDaCobranca(this.disputa, k) : DURACAO_JOGO;
+    return this.disputa ? instanteDaCobranca(this.disputa, k) : this.duracaoDoJogo;
   }
 
   /** Instante (segundos de jogo) em que cada lance se resolve; útil para pular direto ao lance. */
@@ -584,8 +597,8 @@ export class Timeline {
   }
 
   estado(tBruto: number): EstadoQuadro {
-    if (this.disputa && tBruto > DURACAO_JOGO) return this.estadoDaDisputa(Math.min(tBruto, this.disputa.fim));
-    const t = limitar(tBruto, 0, DURACAO_JOGO);
+    if (this.disputa && tBruto > this.duracaoDoJogo) return this.estadoDaDisputa(Math.min(tBruto, this.disputa.fim));
+    const t = limitar(tBruto, 0, this.duracaoDoJogo);
     const k = this.faixaEm(t);
     const indice = k >= 0 ? this.faixas[k]!.indiceLance : -1;
     const { pos: bola, altura } = this.bolaEm(t, k);
@@ -639,7 +652,7 @@ export class Timeline {
       destaque,
       lanceAtual: indice,
       estilo: indice >= 0 ? this.planos[indice]!.estilo : null,
-      encerrada: t >= DURACAO_JOGO && !this.disputa,
+      encerrada: t >= this.duracaoDoJogo && !this.disputa,
       penaltis: null,
       t2: this.t2,
       juiz: this.juizNoQuadro(t, bola, destaque, jogadores),
@@ -662,10 +675,10 @@ export class Timeline {
       ...(juiz && t < DURACAO_PLACA_DO_JUIZ ? { placaDoJuiz: { perfil: juiz, progresso: t / DURACAO_PLACA_DO_JUIZ } } : {}),
     };
     const ini = this.inicioDosAcrescimos;
-    if (ini === null) return { minuto: Math.min(90, Math.floor(t / 60) + 1), ...pressao };
+    if (ini === null) return { minuto: Math.min(90, Math.floor(t / this.segundosPorMinuto) + 1), ...pressao };
     if (t < ini) return { minuto: Math.min(90, Math.floor((t / ini) * 90) + 1), ...pressao };
     const total = this.resultado.acrescimos ?? 1;
-    const acrescimo = Math.min(total, 1 + Math.floor(((t - ini) / Math.max(1, DURACAO_JOGO - ini)) * total));
+    const acrescimo = Math.min(total, 1 + Math.floor(((t - ini) / Math.max(1, this.duracaoDoJogo - ini)) * total));
     const placa = (t - ini) / Math.max(1, this.fimDaPlacaDosAcrescimos - ini);
     return { minuto: 90, acrescimo, ...(placa < 1 ? { placaDosAcrescimos: { minutos: total, progresso: placa } } : {}), ...pressao };
   }
@@ -674,7 +687,7 @@ export class Timeline {
     const d = this.disputa!;
     const seed = this.resultado.seed;
     const agora = quadroDaDisputa(d, t, seed, this.escalacoes);
-    const antes = quadroDaDisputa(d, Math.max(DURACAO_JOGO, t - DT_VEL), seed, this.escalacoes);
+    const antes = quadroDaDisputa(d, Math.max(this.duracaoDoJogo, t - DT_VEL), seed, this.escalacoes);
     const pen = estadoDaDisputa(d, t, seed);
     const jogadores: JogadorNoQuadro[] = agora.posicoes.map((j, k) => {
       const a = antes.posicoes[k]!.pos;
@@ -699,7 +712,7 @@ export class Timeline {
     return {
       t,
       minuto: 90,
-      placar: this.placarEm(DURACAO_JOGO),
+      placar: this.placarEm(this.duracaoDoJogo),
       bola: agora.bola,
       bolaAltura: agora.bolaAltura,
       jogadores,
@@ -1049,7 +1062,7 @@ function comecaNoCriador(plano: Plano, criador: SlotRef): Plano {
  * Depois de gol (e no Apito Inicial) sobra pelo menos RESERVA_SAIDA para a saída de bola, e do
  * último lance até o apito é toque de bola.
  */
-function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[]): { janelas: Janela[]; intervalos: Intervalo[] } {
+function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fimDoJogo: number): { janelas: Janela[]; intervalos: Intervalo[] } {
   // O Rebote (T3) vem colado na defesa, sem toque de bola no meio.
   const imediato = (l: Lance) => Boolean(l.bolaParada || l.contraAtaque || l.rebote);
   const janelas: Janela[] = [];
@@ -1079,7 +1092,7 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[]): {
     g0 = g1 + 1;
   }
   const fim = janelas[janelas.length - 1]?.fim ?? 0;
-  if (fim < DURACAO_JOGO - 1) intervalos.push({ inicio: fim, fim: DURACAO_JOGO, antes: lances.length });
+  if (fim < fimDoJogo - 1) intervalos.push({ inicio: fim, fim: fimDoJogo, antes: lances.length });
   return { janelas, intervalos };
 }
 
@@ -1099,14 +1112,14 @@ export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
  * Cada lance ocupa o intervalo desde o fim do anterior até um pouco depois do seu minuto,
  * com duração mínima para a jogada caber na tela.
  */
-function montarJanelas(lances: readonly Lance[]): Janela[] {
+function montarJanelas(lances: readonly Lance[], fimDoJogo: number): Janela[] {
   const MINIMO = 120;
   const janelas: Janela[] = [];
   let cursor = 0;
   lances.forEach((lance, i) => {
     const restantes = lances.length - i;
-    const alvoFim = Math.max(lance.minuto * 60 + 20, cursor + MINIMO);
-    const fim = Math.min(alvoFim, DURACAO_JOGO - (restantes - 1) * MINIMO);
+    const alvoFim = Math.max((lance.minuto * fimDoJogo) / 90 + 20, cursor + MINIMO);
+    const fim = Math.min(alvoFim, fimDoJogo - (restantes - 1) * MINIMO);
     const inicio = cursor;
     const fResolucao = lance.tipo === 'DESARME' || lance.tipo === 'FALTA' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
     janelas.push({ lance, inicio, fim, resolucao: inicio + (fim - inicio) * fResolucao });

@@ -63,3 +63,29 @@ Habilidades Cruzamento, Velocidade e Marcação precisam de lances onde valham.
 - O Reels e o Ao Vivo precisam desenhar e narrar Corrida, Cruzamento, Cabeceio, Corte e
   Lançamento, com prévia antes.
 - Os parâmetros novos saem da calibração local, sem voz.
+
+## Implementação (08/12/2026)
+
+- `packages/sim/src/partidaT4.ts` (`simularPartidaT4`), com tipos próprios (`tiposT4.ts`) e os
+  botões em `parametrosOnze.ts`. O caminho de 7 em campo não mudou (regressão da T1 e testes da
+  T3 iguais). Já nasce Partida longa (ADR-0155): Ritmo da T3 × 1,6, `VERSAO_SIM_T4`.
+- Também valem na T4, como na T3: faltas e cartões pelo Perfil do Juiz, pênalti, falta direta e
+  cruzada, escanteio, Pressão final, Acréscimos, Trave e pênaltis no Mata-mata.
+- Evolução: só sobe (regra da T3), com o ganho maior da T2; os pontos de cada Posição são
+  escalados para o ganho por jogo ficar perto do da T3. Nota: reta de expectativa por Posição
+  (`EXPECTATIVA_ONZE`), ajustada para a média ficar perto de 6.
+- Falta: a Escalação de 11 no worker, o desenho e a Narração das rotas novas (com prévia).
+
+### Medições (`scripts/calibrar-onze.ts`, 4 mil Partidas por linha, juiz Normal)
+
+| Confronto | Gols | Goleadas | Empates | Mandante vence | Faltas | Cartões | Escanteios | Trocas |
+|---|---|---|---|---|---|---|---|---|
+| 70 × 70, 4-4-2 | 3,47 | 9,8% | 27,5% | 36,2% | 2,05 | 0,52 | 1,86 | 3,0 |
+| 80 × 65, 4-4-2 | 4,32 | 42,3% | 10,3% | 86,0% | 1,97 | 0,51 | 1,79 | 3,7 |
+| 70 × 70, 4-3-3 × 4-4-2 | 3,50 | 9,7% | 26,8% | 36,6% | 2,10 | 0,54 | 1,86 | 2,9 |
+| 70 × 70, 3-5-2 × 5-3-2 | 3,43 | 9,6% | 26,9% | 34,0% | 1,89 | 0,48 | 1,81 | 3,1 |
+
+Lances por jogo (70 × 70, 4-4-2): Meio 14,6 (1,74 gol), Lado 10,7 (0,64), Lançamento 4,8 (0,42);
+o resto sai de bola parada. Com Pontas (4-3-3) o Lado sobe para 12,2; no 3-5-2 o Lançamento
+sobe para 6,4. Entre Times desiguais, o placar abre mais que na T3 longa (goleadas no 80 × 65:
+42% contra 33%), coerente com a escolha de deixar o OVR pesar mais (ADR-0155).

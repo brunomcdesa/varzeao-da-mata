@@ -4,7 +4,7 @@
  * até a simulação e a Escalação da T4 passarem a usá-las.
  */
 import { HABILIDADE_MAX, HABILIDADE_MIN, HABILIDADES, type HabilidadeId, type Habilidades } from './habilidades.js';
-import type { Posicao, PosicaoAteT3 } from './index.js';
+import type { ESPECIALIZACOES, Posicao, PosicaoAteT3 } from './index.js';
 
 /** A primeira Temporada com 11 em campo. */
 export const TEMPORADA_DO_ONZE = 4;
@@ -177,6 +177,7 @@ export const JANELAS_DE_TROCA_T4 = ['INTERVALO', 60, 75] as const;
 export const FIXADOS_T4 = 5;
 
 // As Especializações das Posições novas ficam em ESPECIALIZACOES (index.ts), com as de antes.
+export type EspecializacaoNovaT4 = (typeof ESPECIALIZACOES)[PosicaoNovaT4][number];
 
 /**
  * Na T4 a Especialização VOLANTE do meia passa a se chamar Marcador, para não confundir com a

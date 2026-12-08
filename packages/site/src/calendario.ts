@@ -1,14 +1,14 @@
-import { duracaoAoVivoMs, type LigaPublica, type SituacaoPartida, type TimeId } from '@liga/shared';
+import { duracaoAoVivoDaPartidaMs, type LigaPublica, type SituacaoPartida, type TimeId } from '@liga/shared';
 
 // Regras do calendário que não dependem da página (testáveis fora do navegador).
 const fmtChave = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
 const mesmoDia = (a: string, b: string) => fmtChave.format(new Date(a)) === fmtChave.format(new Date(b));
 
 /** Situação calculada pelo relógio de quem está vendo (o JSON pode ter até 1 h). */
-export function situacaoAgora(p: { apito: string; fase: 'LIGA' | 'MATA_MATA' }, agora = Date.now()): SituacaoPartida {
+export function situacaoAgora(p: { apito: string; fase: 'LIGA' | 'MATA_MATA'; longa?: boolean }, agora = Date.now()): SituacaoPartida {
   const t = Date.parse(p.apito);
   if (agora < t) return 'AGENDADA';
-  return agora < t + duracaoAoVivoMs(p.fase) ? 'AO_VIVO' : 'ENCERRADA';
+  return agora < t + duracaoAoVivoDaPartidaMs(p) ? 'AO_VIVO' : 'ENCERRADA';
 }
 
 /** Rodada "da vez": a que tem Partida ao vivo ou a próxima a jogar; senão a última. */
