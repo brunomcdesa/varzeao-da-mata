@@ -42,7 +42,7 @@ export function momentosDoAoVivo(p: Pick<PartidaPublica, 'resultado' | 'escalaco
   const r = p.resultado as ResultadoPartida;
   return {
     gols,
-    // Partida longa (ADR-0154): o resultado da T4 já diz; o campo da Partida vale também.
+    // Partida longa (ADR-0155): o resultado da T4 já diz; o campo da Partida vale também.
     fimMs: duracaoAoVivoDaPartidaMs({ fase: p.fase, longa: p.longa || (p.resultado as ResultadoPartida).longa === true }),
     placar: { mandante: r.gols.mandante, visitante: r.gols.visitante },
     ...(r.penaltis ? { penaltis: { mandante: r.penaltis.placar.mandante, visitante: r.penaltis.placar.visitante } } : {}),

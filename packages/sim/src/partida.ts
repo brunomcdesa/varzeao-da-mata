@@ -114,7 +114,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
   const t3 = t2 ? entrada.t3 : undefined;
   const rngT3 = criarRng(((entrada.seed >>> 0) ^ 0x7feb352d) >>> 0);
   const juiz = t3?.juiz ?? 'NORMAL';
-  // Regras da Temporada 4 (ADR-0154): só junto com as da T3. Partida longa: mais lances, com
+  // Regras da Temporada 4 (ADR-0155): só junto com as da T3. Partida longa: mais lances, com
   // menos falta por lance (as mesmas faltas por jogo).
   const t4 = t3 ? entrada.t4 : undefined;
   const fatorFalta = (t3 ? PARAMETROS_T3.juizFalta[juiz] : 1) * (t4 ? PARAMETROS_T4.fatorFalta : 1);
@@ -634,7 +634,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
         Math.max(PARAMETROS.ritmoMinimo, ritmoDaPartida(entrada.seed) + PARAMETROS_T2.posturaRitmo[posturaDe('mandante')] + PARAMETROS_T2.posturaRitmo[posturaDe('visitante')]),
       )
     : ritmoDaPartida(entrada.seed);
-  // Partida longa (T4, ADR-0154): o mesmo Ritmo, com 60% mais lances.
+  // Partida longa (T4, ADR-0155): o mesmo Ritmo, com 60% mais lances.
   const totalDeLances = t4 ? Math.round(ritmoBase * PARAMETROS_T4.fatorLances) : ritmoBase;
   // Acréscimos (T3, ADR-0094): de 1 a 4 minutos (sorteio próprio). Um dos lances do Ritmo a
   // cada 2 minutos passa para os Acréscimos: a Partida tem o mesmo número de lances de sempre.

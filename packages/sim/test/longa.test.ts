@@ -23,7 +23,7 @@ const faltas = (r: ResultadoPartida) => r.lances.filter((l) => l.tipo === 'FALTA
 const notaMedia = (rs: ResultadoPartida[]) => media(rs, (r) => r.desempenhos.reduce((s, d) => s + d.nota, 0) / r.desempenhos.length);
 const ganho = (rs: ResultadoPartida[]) => media(rs, (r) => r.desempenhos.reduce((s, d) => s + Object.values(d.deltaHabilidades).reduce((x, v) => x + v, 0), 0) / r.desempenhos.length);
 
-describe('Partida longa na T4 (ADR-0154)', () => {
+describe('Partida longa na T4 (ADR-0155)', () => {
   const t3 = varias(1500, false);
   const t4 = varias(1500, true);
 

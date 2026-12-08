@@ -1,5 +1,5 @@
 /**
- * Prévia da Partida longa (ADR-0154), sem voz:
+ * Prévia da Partida longa (ADR-0155), sem voz:
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-partida-longa.ts <pasta>
  *

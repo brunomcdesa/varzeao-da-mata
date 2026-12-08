@@ -104,11 +104,11 @@ export const VERSAO_SIM_T1 = 12;
  */
 export const VERSAO_SIM_T3 = 23;
 
-/** Temporada 4 (ADR-0154): Partida longa. Só com `entrada.t4` (junto com `t3`). */
+/** Temporada 4 (ADR-0155): Partida longa. Só com `entrada.t4` (junto com `t3`). */
 export const VERSAO_SIM_T4 = 24;
 
 /**
- * Partida longa (T4, ADR-0154): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
+ * Partida longa (T4, ADR-0155): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
  * na mesma proporção. Para a média de gols ficar perto de 4, a criação fica mais difícil (os
  * lances a mais viram desarme, bloqueio, defesa ou chute pra fora, decididos pelas Habilidades).
  * A chance de falta por lance cai, para as faltas e os cartões por jogo ficarem iguais (os

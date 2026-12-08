@@ -198,7 +198,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   ).rows;
   const partidas = temporada ? todas.filter((p) => p.temporada_id === temporada.id) : [];
   const apito = (p: LinhaPartida) => new Date(p.apito_inicial);
-  // Partida longa a partir da T4 (ADR-0154): a duração do Ao Vivo depende da Temporada.
+  // Partida longa a partir da T4 (ADR-0155): a duração do Ao Vivo depende da Temporada.
   const fimDoAoVivo = (p: LinhaPartida) => apito(p).getTime() + duracaoAoVivoMs(p.fase, numeroDa.get(p.temporada_id));
   const revelada = (p: LinhaPartida) => p.resultado !== null && apito(p).getTime() <= agora.getTime();
   // Encerrada: o Ao Vivo já acabou. Placar no calendário, tabela e estatísticas só contam

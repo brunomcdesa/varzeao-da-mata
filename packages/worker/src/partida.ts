@@ -147,7 +147,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       ...(t2 && temRegrasT3(p.temporada)
         ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), ...(p.amistoso ? { amistoso: true } : {}) } }
         : {}),
-      // Partida longa (T4, ADR-0154): mais lances e Ao Vivo de 8 min (10 no Mata-mata).
+      // Partida longa (T4, ADR-0155): mais lances e Ao Vivo de 8 min (10 no Mata-mata).
       ...(t2 && temRegrasT3(p.temporada) && temPartidaLonga(p.temporada) ? { t4: {} } : {}),
     };
     const resultado = simularPartida({ ...entrada, seed });

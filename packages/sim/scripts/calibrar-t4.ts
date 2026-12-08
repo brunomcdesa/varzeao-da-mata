@@ -1,5 +1,5 @@
 /**
- * Calibração da Partida longa (T4, ADR-0154): com 60% mais lances, a média de gols, de faltas,
+ * Calibração da Partida longa (T4, ADR-0155): com 60% mais lances, a média de gols, de faltas,
  * cartões e escanteios, a Nota e o ganho de Habilidade por jogo devem ficar perto da T3.
  *
  *   pnpm --filter @liga/sim exec tsx scripts/calibrar-t4.ts

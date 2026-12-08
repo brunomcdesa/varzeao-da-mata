@@ -28,7 +28,7 @@ export function trocasDaPartida(
   r: Pick<ResultadoPartida, 'substituicoes'>,
   escalacoes: Record<Lado, Escalacao>,
   janelas: readonly { inicio: number; fim: number }[],
-  /** Os 45' na Timeline (2700 s; 4500 na Partida longa, ADR-0154). */
+  /** Os 45' na Timeline (2700 s; 4500 na Partida longa, ADR-0155). */
   intervalo: number = 45 * 60,
 ): Troca[] {
   return (r.substituicoes ?? []).map((x) => {
