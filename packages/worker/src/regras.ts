@@ -3,7 +3,7 @@
  * do lançamento; depois que houver Carreiras (ADR-0001), mexer no OVR inicial ou na Base
  * muda o equilíbrio entre Jogadores antigos e novos.
  */
-import { HABILIDADES, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, OVR_JOGADOR_DA_BASE, habilidadesDoPerfil, type Habilidades, type Posicao } from '@liga/shared';
+import { HABILIDADES, HABILIDADES_T4, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, OVR_JOGADOR_DA_BASE, POSICOES, habilidadesDoPerfil, habilidadesDoPerfilT4, habilidadesNaViradaT4, type Habilidades, type HabilidadesT4, type Posicao, type PosicaoT4 } from '@liga/shared';
 
 /** Faixas do OVR sorteado na Inscrição (ADR-0056); ficam em `@liga/shared` para o site usar. */
 export { OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1 };
@@ -60,4 +60,16 @@ export function perfilNaPosicao(semente: string, posicao: Posicao, ovr: number):
 export function habilidadesDe(posicao: Posicao, ovr: number, gravadas: Habilidades | string | null | undefined): Habilidades {
   if (!gravadas) return habilidadesDoPerfil(posicao, ovr);
   return typeof gravadas === 'string' ? (JSON.parse(gravadas) as Habilidades) : gravadas;
+}
+
+/**
+ * Habilidades na T4 (ADR-0148): as 8 gravadas; com só as 5 de antes (quem ainda não jogou a T4),
+ * a virada que mantém o OVR (`habilidadesNaViradaT4`); sem nada, o perfil da Posição.
+ */
+export function habilidadesT4De(posicao: PosicaoT4, ovr: number, gravadas: Partial<HabilidadesT4> | string | null | undefined): HabilidadesT4 {
+  const h = typeof gravadas === 'string' ? (JSON.parse(gravadas) as Partial<HabilidadesT4>) : gravadas;
+  if (!h || !Object.keys(h).length) return habilidadesDoPerfilT4(posicao, ovr);
+  if (HABILIDADES_T4.every((k) => typeof h[k] === 'number')) return h as HabilidadesT4;
+  if ((POSICOES as readonly string[]).includes(posicao)) return habilidadesNaViradaT4(posicao as Posicao, h as Habilidades, ovr);
+  return habilidadesDoPerfilT4(posicao, ovr);
 }

@@ -695,7 +695,8 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       }
       const origem = j.posicao !== posicao ? j.posicao : undefined;
       const ovrAntes = j.ovr;
-      const ovrDepois = daBase ? ovrAntes : Math.max(ovrAntes, Math.round(ovrExatoT4(origem ?? posicao, depois as HabilidadesT4)));
+      // OVR da vaga (fora de posição, o worker grava o da Posição de inscrição). Só sobe.
+      const ovrDepois = daBase ? ovrAntes : Math.max(ovrAntes, Math.round(ovrExatoT4(posicao, depois as HabilidadesT4)));
       desempenhos.push({
         slot: { lado, indice: lugar },
         jogadorId: j.jogadorId,

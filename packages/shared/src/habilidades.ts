@@ -37,8 +37,18 @@ export const PESOS_OVR: Readonly<Record<Posicao, Readonly<Partial<Record<Habilid
 /** A Habilidade principal de cada Posição (a de maior peso). */
 export const PRINCIPAL: Readonly<Record<Posicao, HabilidadeId>> = { ATA: 'FIN', MEI: 'PAS', ZAG: 'DEF', GOL: 'GOL', LAT: 'DEF', VOL: 'PAS', PON: 'FIN' };
 
+/**
+ * OVR da T4 (ADR-0148), registrado por `onze.ts` ao carregar (evita importação circular): vale
+ * para as Posições novas e para quem já tem as 8 Habilidades (só a T4 grava Cruzamento).
+ */
+let ovrDaT4: ((posicao: string, h: Record<string, number>) => number) | null = null;
+export function registrarOvrDaT4(f: (posicao: string, h: Record<string, number>) => number): void {
+  ovrDaT4 = f;
+}
+
 /** OVR exato (sem arredondar) a partir das Habilidades. */
 export function ovrExato(posicao: Posicao, h: Habilidades): number {
+  if (ovrDaT4 && (!(posicao in PESOS_OVR) || typeof (h as Record<string, number>).CRU === 'number')) return ovrDaT4(posicao, h as Record<string, number>);
   let soma = 0;
   for (const [hab, peso] of Object.entries(PESOS_OVR[posicao]) as [HabilidadeId, number][]) soma += h[hab] * peso;
   return soma;

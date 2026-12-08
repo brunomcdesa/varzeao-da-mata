@@ -107,3 +107,14 @@ describe('As 7 Posições no projeto (ADR-0148, etapa 1)', () => {
     expect(() => validarEscalacao(esc)).toThrow();
   });
 });
+
+describe('OVR com as Habilidades da T4 (ADR-0148)', () => {
+  it('ovrDasHabilidades usa os pesos da T4 nas Posições novas e em quem já tem as 8 Habilidades; com 5, os de antes', () => {
+    const lat = habilidadesDoPerfilT4('LAT', 70);
+    expect(ovrDasHabilidades('LAT' as never, lat as never)).toBe(ovrT4('LAT', lat));
+    const zag8 = habilidadesDoPerfilT4('ZAG', 66);
+    expect(ovrDasHabilidades('ZAG', zag8)).toBe(ovrT4('ZAG', zag8));
+    const zag5 = habilidadesDoPerfil('ZAG', 66);
+    expect(ovrDasHabilidades('ZAG', zag5)).toBe(Math.round(ovrExato('ZAG', zag5)));
+  });
+});

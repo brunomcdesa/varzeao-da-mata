@@ -74,7 +74,13 @@ Habilidades Cruzamento, Velocidade e Marcação precisam de lances onde valham.
 - Evolução: só sobe (regra da T3), com o ganho maior da T2; os pontos de cada Posição são
   escalados para o ganho por jogo ficar perto do da T3. Nota: reta de expectativa por Posição
   (`EXPECTATIVA_ONZE`), ajustada para a média ficar perto de 6.
-- Falta: a Escalação de 11 no worker, o desenho e a Narração das rotas novas (com prévia).
+- Escalação de 11 no worker (`escalacaoT4.ts`): vagas da Formação de 11 (sem escolha, 4-4-2),
+  mesmo rodízio da T3, até 5 fixados, cobertura pelo par vizinho (COBERTURA_DA_VAGA_T4), Jogador
+  da Base no que faltar e todo o resto no Banco. As Habilidades novas nascem na virada que mantém
+  o OVR. O Plano do Time (Técnico ou Capitão) passa a aceitar só Formações de 11 na T4. Fora de
+  posição, o Jogador fica com o OVR da Posição de inscrição. A Chance de vitória usa o motor da T4.
+- Falta: o desenho e a Narração das rotas novas no Reels e no Ao Vivo (com prévia), e o site
+  (Elenco, Seleção da Rodada, Especializações) com as Posições novas.
 
 ### Medições (`scripts/calibrar-onze.ts`, 4 mil Partidas por linha, juiz Normal)
 

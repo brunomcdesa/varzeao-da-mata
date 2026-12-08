@@ -3,7 +3,7 @@
  * Posição. Regras puras. Até a T3 nada aqui vale: elas ficam ao lado das regras de 7 em campo
  * até a simulação e a Escalação da T4 passarem a usá-las.
  */
-import { HABILIDADE_MAX, HABILIDADE_MIN, HABILIDADES, type HabilidadeId, type Habilidades } from './habilidades.js';
+import { HABILIDADE_MAX, HABILIDADE_MIN, HABILIDADES, registrarOvrDaT4, type HabilidadeId, type Habilidades } from './habilidades.js';
 import type { ESPECIALIZACOES, Posicao, PosicaoAteT3 } from './index.js';
 
 /** A primeira Temporada com 11 em campo. */
@@ -74,6 +74,7 @@ export function ovrExatoT4(posicao: PosicaoT4, h: HabilidadesT4): number {
 }
 
 export const ovrT4 = (posicao: PosicaoT4, h: HabilidadesT4): number => Math.round(ovrExatoT4(posicao, h));
+registrarOvrDaT4((posicao, h) => ovrExatoT4(posicao as PosicaoT4, h as HabilidadesT4));
 
 /** Habilidades de um Jogador com esse OVR na Posição da T4 (novato ou Jogador da Base). */
 export function habilidadesDoPerfilT4(posicao: PosicaoT4, ovr: number, ruido?: Partial<HabilidadesT4>): HabilidadesT4 {
