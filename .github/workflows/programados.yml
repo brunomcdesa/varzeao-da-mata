@@ -26,7 +26,7 @@ on:
     # Segunda 30/11, Amistosos (ADR-0129) às 20h: 90 e 60 min antes (UTC).
     - cron: '30 21 30 11 *'
     - cron: '0 22 30 11 *'
-    # Uniforme e Loja da T4 (ADR-0156): domingo 13/12, 14h e 16h; a Loja 2 na segunda 21/12, 10h.
+    # Uniforme e Loja da T4 (ADR-0157): domingo 13/12, 14h e 16h; a Loja 2 na segunda 21/12, 10h.
     - cron: '30 15,17 13 12 *'
     - cron: '0 16,18 13 12 *'
     - cron: '30 11 21 12 *'

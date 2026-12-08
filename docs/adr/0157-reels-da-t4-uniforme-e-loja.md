@@ -1,4 +1,4 @@
-# ADR-0156: Reels da T4 sobre Uniforme e Loja
+# ADR-0157: Reels da T4 sobre Uniforme e Loja
 
 - **Situação:** aceita (07/12/2026).
 

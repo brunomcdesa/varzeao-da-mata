@@ -53,7 +53,7 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   // Amistosos (ADR-0129): segunda 30/11, 20h de Brasília, véspera dos primeiros Amistosos (dia das
   // Quartas da Copa), depois do Resumo do dia (19h).
   { id: 'amistosos', ref: 2018, publicarEm: '2026-11-30T23:00:00Z' },
-  // T4 (ADR-0156): Uniforme e Loja no dia da abertura da T4 (Supercopa, domingo 13/12), às 14h e
+  // T4 (ADR-0157): Uniforme e Loja no dia da abertura da T4 (Supercopa, domingo 13/12), às 14h e
   // às 16h; a segunda fase da Loja no dia da Rodada 4 da Liga (segunda 21/12), às 10h.
   { id: 'novidades-t4-uniforme', ref: 2019, publicarEm: '2026-12-13T17:00:00Z' },
   { id: 'novidades-t4-loja', ref: 2020, publicarEm: '2026-12-13T19:00:00Z' },
