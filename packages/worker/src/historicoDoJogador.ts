@@ -111,10 +111,10 @@ export async function historicoDoJogador(b: Banco, usuario: string): Promise<str
 async function partidasDoJogador(b: Banco, id: string, ovrAtual: number): Promise<string[]> {
   const jogos = (
     await b.query<{
-      temporada: number; rodada: number; amistoso: boolean; apito: Date | string; vaga: string; origem: string | null; posicao: string;
+      temporada: number; rodada: number; amistoso: boolean; status: string; apito: Date | string; vaga: string; origem: string | null; posicao: string;
       reserva: boolean; entrou: boolean; ovr_antes: number; ovr_depois: number | null; habilidades_antes: Habilidades | string | null; habilidades_depois: Habilidades | string | null;
     }>(
-      `SELECT t.numero AS temporada, r.numero AS rodada, p.amistoso, p.apito_inicial AS apito, e.posicao AS vaga, e.posicao_de_origem AS origem, j.posicao,
+      `SELECT t.numero AS temporada, r.numero AS rodada, p.amistoso, p.status, p.apito_inicial AS apito, e.posicao AS vaga, e.posicao_de_origem AS origem, j.posicao,
               e.reserva, e.entrou, e.ovr_antes, e.ovr_depois, e.habilidades_antes, e.habilidades_depois
          FROM escalacao e
          JOIN jogador_todos j ON j.id = e.jogador_id
@@ -129,12 +129,13 @@ async function partidasDoJogador(b: Banco, id: string, ovrAtual: number): Promis
   const linhas = [`Partidas (${jogos.filter((x) => x.ovr_depois !== null && (!x.reserva || x.entrou)).length} jogadas):`];
   for (const x of jogos) {
     const quando = `T${x.temporada} R${x.rodada}${x.amistoso ? ' Amistoso' : ''} ${fmt(x.apito)}`;
-    if (x.ovr_depois === null) {
-      linhas.push(`  ${quando}: escalado, ainda não simulada`);
-      continue;
-    }
+    // Reserva que não entrou não tem desempenho (ovr_depois fica vazio mesmo com a Partida jogada).
     if (x.reserva && !x.entrou) {
       linhas.push(`  ${quando}: no Banco, não entrou`);
+      continue;
+    }
+    if (x.ovr_depois === null) {
+      linhas.push(`  ${quando}: escalado, Partida ${x.status}${x.status === 'ESCALADA' ? ' (ainda não simulada)' : ', sem desempenho gravado'}`);
       continue;
     }
     const fora = x.vaga !== (x.origem ?? x.posicao) ? ` (fora de posição: jogou de ${x.vaga})` : '';

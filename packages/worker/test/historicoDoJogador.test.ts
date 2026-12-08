@@ -60,6 +60,11 @@ describe('historico-do-jogador', () => {
     await banco.query(`UPDATE jogador_todos SET ovr = ovr - 5 WHERE username = 'onc.atacante'`);
     texto = (await historicoDoJogador(banco, 'onc.atacante')).join('\n');
     expect(texto).toContain(`ATENÇÃO: OVR de hoje (${e.ovr_depois - 5}) diferente do que saiu do último jogo (${e.ovr_depois})`);
+
+    // Reserva que não entrou não tem desempenho: aparece no Banco, não como Partida pendente.
+    await banco.query(`UPDATE escalacao e SET reserva = true, entrou = false, ovr_depois = NULL FROM jogador_todos j WHERE j.id = e.jogador_id AND j.username = 'onc.atacante'`);
+    texto = (await historicoDoJogador(banco, 'onc.atacante')).join('\n');
+    expect(texto).toMatch(/Partidas \(0 jogadas\):\n {2}T3 R\d+ .*: no Banco, não entrou/);
   });
 
   it('avisa quando o @ não existe', async () => {
