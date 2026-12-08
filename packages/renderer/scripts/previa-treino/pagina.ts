@@ -294,8 +294,9 @@ function telaGoleiro(t: number) {
 
 // ── Todos os treinos (um trecho de cada) ────────────────────────────────────────────────────
 type Ator = { pos: Posicao; time: TimeId; nome: string; p: P; pose?: Pose; espelhar?: boolean; pulo?: number };
-type Quadro = { atores: Ator[]; bola: P & { alto?: number }; texto?: string };
-type Cena = { codigo: string; nome: string; sub: string; crop: P; segundo: Toque; valor: number; quadro: (a: number, toque: Toque | null, d: number) => Quadro };
+type Res = 'PERFEITO' | 'BOM' | 'ERRO';
+type Quadro = { atores: Ator[]; bola: P & { alto?: number }; texto?: string | undefined };
+type Cena = { codigo: string; nome: string; sub: string; crop: P; segundo: Res; valor: number; quadro: (a: number, toque: Res | null, d: number) => Quadro };
 
 const lerp = (a: P, b: P, f: number): P => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
 const corre = (a: number) => (Math.floor(a * 8) % 2 === 0 ? 'LADO_CORRE_A' : 'LADO_CORRE_B') as Pose;
@@ -444,11 +445,11 @@ export function desenharTodos(canvas: HTMLCanvasElement, t: number): void {
     { t: 4.2, r: c.segundo === 'ERRO' ? 'ERROU' : c.segundo, pos: c.segundo === 'ERRO' ? 0.86 : c.segundo === 'BOM' ? 0.6 : 0.49 },
   ];
   const { ultimo, desde } = lanceAtual(a, lances);
-  const toque: Toque | null = ultimo ? (ultimo.r === 'ERROU' ? 'ERRO' : ultimo.r) : null;
+  const toque: Res | null = ultimo ? (ultimo.r === 'ERROU' ? 'ERRO' : ultimo.r) : null;
   fundo();
   topo(`Treino de ${c.nome}`, `${k + 1} de ${CENAS.length} · ${c.sub}`);
   cenaDoCrop(c.crop);
-  const q = c.quadro(a, toque === 'ERRO' ? 'ERRO' : (toque as Toque | null), desde);
+  const q = c.quadro(a, toque, desde);
   const no = (p: P): P => ({ x: QUADRO.x + (p.x - c.crop.x) * ESC_GOL, y: QUADRO.y + (p.y - c.crop.y) * ESC_GOL });
   ctx.save();
   ctx.beginPath();
