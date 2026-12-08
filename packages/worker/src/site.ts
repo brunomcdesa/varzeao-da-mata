@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
+import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, temEstatisticasDaPartida, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -907,6 +907,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       situacao: situacao(p),
       escalacoes: linhas ? { mandante: de(p.mandante_id), visitante: de(p.visitante_id) } : null,
       ...(linhas && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
+      // Estatísticas da Partida (ADR-0156): a partir da T4; o site conta pelos lances do resultado.
+      ...(temEstatisticasDaPartida(numeroDa.get(p.temporada_id) ?? 0) ? { estatisticas: true as const } : {}),
       resultado: revelada(p) ? p.resultado : null,
       video: encerrada(p) && p.video_url?.startsWith('http') ? p.video_url : null,
       narracao: revelada(p) && p.narracao_url?.startsWith('http') ? p.narracao_url : null,

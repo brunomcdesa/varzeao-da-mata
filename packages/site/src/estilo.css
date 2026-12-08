@@ -5474,3 +5474,51 @@ body.com-folha .abas-app {
 .uniforme-do-time .trocar-u2 {
   margin: 0;
 }
+
+/* Números do jogo (ADR-0156, a partir da T4): chutes, chutes no gol e defesas. */
+.numeros {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  padding: 12px 12px 14px;
+  background: var(--giz);
+  clip-path: var(--canto);
+  box-shadow: inset 0 0 0 3px var(--contorno);
+}
+.numero-linha {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 6px;
+}
+.numero-linha dt {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--cal-fraca);
+}
+.numero-linha dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.numero-linha b {
+  min-width: 1.5rem;
+  text-align: center;
+  font-size: 1rem;
+  color: var(--cal);
+}
+.numero-linha .barra {
+  flex: 1;
+  height: 10px;
+  background: rgb(0 0 0 / 0.3);
+  display: flex;
+}
+.numero-linha .mandante .barra {
+  justify-content: flex-end;
+}
+.numero-linha .barra > span {
+  display: block;
+  height: 100%;
+}

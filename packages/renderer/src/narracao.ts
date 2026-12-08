@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, estatisticasDaPartida, favoritoQueNaoVenceu, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -518,6 +518,31 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
       segmento: iPen,
       parte: 'antes',
     });
+  }
+
+  // Números do jogo (ADR-0156, a partir da T4): quando o favorito não vence, o Narrador explica
+  // com o que a cartela mostra (chutes, chutes no gol, defesas e a chance de vitória).
+  const iNumeros = segs.findIndex((s) => s.tipo === 'NUMEROS');
+  const favorito = iNumeros >= 0 ? favoritoQueNaoVenceu(o.chance, r.gols) : null;
+  if (favorito && o.chance) {
+    const rival: Lado = favorito === 'mandante' ? 'visitante' : 'mandante';
+    const e = estatisticasDaPartida(r.lances);
+    const f = e[favorito];
+    const v = e[rival];
+    const vezes = (n: number) => `${n} ${n === 1 ? 'vez' : 'vezes'}`;
+    const abre = `${cap(artigoDe(time(favorito)))} ${curto(favorito)} era o favorito, com ${o.chance[favorito]} por cento`;
+    // O goleiro rival: quem fez a última defesa num chute do favorito.
+    const defesa = [...r.lances].reverse().find((l) => l.ataque === favorito && l.tipo === 'DEFESA');
+    const goleiro = defesa ? referencia(defesa.defensor, true, r.lances.indexOf(defesa)) : `o goleiro ${doTime(time(rival))}`;
+    const texto =
+      f.chutes > v.chutes && v.defesas >= 3
+        ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. Mas ${goleiro} fez ${v.defesas} defesas e fechou o gol!`
+        : f.chutes > v.chutes && f.noGol * 2 <= f.chutes
+          ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. Mas ${f.noGol === 0 ? 'nenhum foi' : f.noGol === 1 ? 'só 1 foi' : `só ${f.noGol} foram`} no gol: faltou pontaria!`
+          : f.chutes > v.chutes
+            ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. ${r.gols.mandante === r.gols.visitante ? 'Mas parou no empate!' : `Mas ${artigoDe(time(rival))} ${curto(rival)} aproveitou melhor!`}`
+          : `${abre}, mas quem criou mais foi ${artigoDe(time(rival))} ${curto(rival)}: ${v.chutes} chutes, contra ${f.chutes}.`;
+    falas.push({ id: 'numeros', texto, inicio: segs[iNumeros]!.inicio + 0.35, limite: segs[iNumeros]!.fim, tom: 'normal', segmento: iNumeros, parte: 'antes' });
   }
 
   // Fim

@@ -8,7 +8,7 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
+import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, temEstatisticasDaPartida, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { chanceDeVitoria, simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
@@ -60,6 +60,8 @@ export interface DadosDoVideo {
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo "Amistoso" e abertura "sem valer pontos"; o cartão fica nele. */
   amistoso?: boolean;
+  /** Estatísticas da Partida (ADR-0156): a partir da T4, cartela "Números do jogo" no Reels. */
+  estatisticas?: boolean;
 }
 
 /** Grava o MP4 da Partida em `saida`. Injetado para os testes não dependerem do navegador. */
@@ -263,6 +265,8 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   // Chance de vitória (ADR-0142): guardada pela simulação.
   const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;
   if (chance) dados.chance = chance;
+  // Estatísticas da Partida (ADR-0156): a partir da T4.
+  if (temEstatisticasDaPartida(p.temporada)) dados.estatisticas = true;
   // Capa do Reels (ADR-0106): o Grupo só existe na Fase de Liga com Grupos.
   if (p.fase === 'LIGA') {
     const grupo = grupoDoTime(await gruposDaTemporada(banco, p.temporada_id), p.mandante_id);
