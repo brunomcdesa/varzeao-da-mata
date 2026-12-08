@@ -152,7 +152,7 @@ function lanceAtual(t: number, lances: Lance[]) {
 /** Placa do QTE: trilho de madeira, zona amarela (Bom) e verde (Perfeito), marcador e botão. */
 function qte(t: number, inicio: number, lances: Lance[], zona: number) {
   cartao(12, 262, 246, 150);
-  const y = 290;
+  const y = 302;
   pin.placa(22, y - 9, 226, 18, { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.madeiraEscura });
   const larg = Math.round(224 * zona);
   pin.r(135 - larg * 1.8, y - 7, larg * 3.6, 14, COR.amarelo);
@@ -183,11 +183,11 @@ function qte(t: number, inicio: number, lances: Lance[], zona: number) {
     pin.r(x + 1, y + 29, 10, 7, i >= n ? '#E3D3AE' : k.r === 'PERFEITO' ? '#3FAE49' : k.r === 'BOM' ? COR.amarelo : '#D8322A');
   });
   pin.texto(`Toque ${Math.min(n + (feito ? 0 : 1), lances.length)} de ${lances.length}`, 135, y + 47, 7, TEXTO, '#6B5640', { peso: 500 });
-  botao('TOCAR', 70, 352, 130, 40, COR.amarelo, !!feito && t - feito.t < 0.15);
+  botao("TOCAR", 70, 362, 130, 38, COR.amarelo, !!feito && t - feito.t < 0.15);
   if (feito) {
     const cor = feito.r === 'PERFEITO' ? '#7FD06B' : feito.r === 'BOM' ? COR.amarelo : '#FF8F6B';
     const sobe = Math.min(1, (t - feito.t) / 0.2);
-    pin.texto(feito.r === 'ERROU' ? 'ERROU!' : `${feito.r}!`, 135, 168 - sobe * 8, 26, DISPLAY, cor, { contorno: COR.contorno, espessura: 1.5 });
+    pin.texto(feito.r === "ERROU" ? "ERROU!" : `${feito.r}!`, 135, 276 - sobe * 3, 17, DISPLAY, cor, { contorno: COR.contorno, espessura: 1 });
   }
 }
 
@@ -291,6 +291,190 @@ function telaGoleiro(t: number) {
   pin.texto('Exemplo: goleiro com Goleiro 80,0 · zona verde menor', 135, 425, 7, TEXTO, COR.placa, { peso: 500 });
 }
 
+
+// ── Todos os treinos (um trecho de cada) ────────────────────────────────────────────────────
+type Ator = { pos: Posicao; time: TimeId; nome: string; p: P; pose?: Pose; espelhar?: boolean; pulo?: number };
+type Quadro = { atores: Ator[]; bola: P & { alto?: number }; texto?: string };
+type Cena = { codigo: string; nome: string; sub: string; crop: P; segundo: Toque; valor: number; quadro: (a: number, toque: Toque | null, d: number) => Quadro };
+
+const lerp = (a: P, b: P, f: number): P => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+const corre = (a: number) => (Math.floor(a * 8) % 2 === 0 ? 'LADO_CORRE_A' : 'LADO_CORRE_B') as Pose;
+const EU = (pos: Posicao, p: P, pose: Pose = 'LADO_PARADO', espelhar = false, pulo = 0): Ator => ({ pos, time: TIME, nome: NOME, p, pose, espelhar, pulo });
+const RIV = (pos: Posicao, nome: string, p: P, pose: Pose = 'LADO_PARADO', espelhar = true): Ator => ({ pos, time: RIVAL, nome, p, pose, espelhar });
+const COMP = (pos: Posicao, nome: string, p: P, pose: Pose = 'LADO_PARADO', espelhar = false, pulo = 0): Ator => ({ pos, time: TIME, nome, p, pose, espelhar, pulo });
+const GOL_CROP = { x: 78, y: 42 };
+const MEIO_CROP = { x: 78, y: 214 };
+
+const CENAS: Cena[] = [
+  {
+    codigo: 'FIN', nome: 'Finalização', sub: 'Chute no canto antes do goleiro', crop: GOL_CROP, segundo: 'BOM', valor: 68,
+    quadro: (_a, toque, d) => {
+      const pe = { x: 135, y: 124 };
+      const voa = toque === 'BOM' && d < 0.6;
+      const atores = [RIV('GOL', 'goleiro_base', { x: 135 + Math.sin(_a * 2.3) * 7, y: 66 }, voa ? 'MERGULHO' : 'FRENTE_PARADO', false), EU('ATA', pe, d < 0.35 ? 'LADO_CHUTE' : 'COSTAS_PARADO')];
+      if (!toque || d > 0.8) return { atores, bola: { x: 140, y: 122 } };
+      const alvo = toque === 'PERFEITO' ? { x: 119, y: 58 } : toque === 'BOM' ? { x: 148, y: 60 } : { x: 196, y: 44 };
+      const f = ease(d / 0.4);
+      return { atores, bola: { ...lerp({ x: 140, y: 122 }, alvo, f), alto: Math.sin(f * Math.PI) * 7 }, texto: d > 0.4 ? (toque === 'ERRO' ? 'PRA FORA!' : 'GOL!') : undefined };
+    },
+  },
+  {
+    codigo: 'PAS', nome: 'Passe', sub: 'Bola no pé do companheiro que corre', crop: MEIO_CROP, segundo: 'ERRO', valor: 61.2,
+    quadro: (a, toque, d) => {
+      const comp0 = { x: 150, y: 236 };
+      const comp = lerp(comp0, { x: 178, y: 236 }, Math.min(1, a / 5));
+      const rival = { x: 137, y: 258 + Math.sin(a * 2) * 3 };
+      const eu = { x: 100, y: 272 };
+      const atores = [COMP('ATA', 'companheiro_base', comp, corre(a)), RIV('ZAG', 'zagueiro_base', rival), EU('MEI', eu, d < 0.3 ? 'LADO_CHUTE' : 'LADO_PARADO')];
+      if (!toque || d > 0.9) return { atores, bola: { x: 106, y: 270 } };
+      const f = ease(d / 0.45);
+      const alvo = toque === 'ERRO' ? { x: rival.x - 4, y: rival.y - 2 } : { x: comp.x + 4, y: comp.y - 2 };
+      return { atores, bola: lerp({ x: 106, y: 270 }, alvo, f), texto: d > 0.45 ? (toque === 'ERRO' ? 'CORTARAM!' : 'NO PÉ!') : undefined };
+    },
+  },
+  {
+    codigo: 'DRI', nome: 'Drible', sub: 'Passe pelo marcador sem perder a bola', crop: MEIO_CROP, segundo: 'BOM', valor: 64.5,
+    quadro: (a, toque, d) => {
+      const chegada = { x: 118, y: 262 };
+      const eu = toque && d < 1.2 && toque !== 'ERRO' ? lerp(chegada, { x: 162, y: 252 }, ease(d / 0.5)) : lerp({ x: 88, y: 266 }, chegada, Math.min(1, (a % 2.2) / 1.8));
+      const marcador = { x: 132, y: 258 };
+      const caiu = toque && toque !== 'ERRO' && d < 1.2 && d > 0.15;
+      const atores = [RIV('ZAG', 'marcador_base', marcador, caiu ? 'MERGULHO' : 'LADO_PARADO'), EU('ATA', eu, corre(a))];
+      const bola = toque === 'ERRO' && d < 1.2 ? { x: marcador.x - 6, y: marcador.y } : { x: eu.x + 6, y: eu.y - 1 };
+      return { atores, bola, texto: toque && d > 0.35 && d < 1.2 ? (toque === 'ERRO' ? 'PERDEU!' : 'PASSOU!') : undefined };
+    },
+  },
+  {
+    codigo: 'VEL', nome: 'Velocidade', sub: 'Arranque e chegue antes na bola', crop: MEIO_CROP, segundo: 'PERFEITO', valor: 66.3,
+    quadro: (a, toque, d) => {
+      const base = Math.min(1, (a % 2.2) / 2.2);
+      const meu = toque && d < 1.2 ? (toque === 'ERRO' ? 0.55 : 0.95) : 0.3 + base * 0.2;
+      const deles = toque && d < 1.2 ? (toque === 'ERRO' ? 0.95 : 0.6) : 0.32 + base * 0.2;
+      const f = toque && d < 1.2 ? ease(d / 0.6) : 1;
+      const x = (v: number, antes: number) => 86 + (antes + (v - antes) * f) * 100;
+      const eu = { x: x(meu, 0.3 + base * 0.2), y: 252 };
+      const rival = { x: x(deles, 0.32 + base * 0.2), y: 270 };
+      const atores = [EU('ATA', eu, corre(a)), RIV('ZAG', 'corredor_base', rival, corre(a + 0.06), false)];
+      return { atores, bola: { x: 186, y: 260 }, texto: toque && d > 0.5 && d < 1.2 ? (toque === 'ERRO' ? 'CHEGOU DEPOIS!' : 'ARRANCOU!') : undefined };
+    },
+  },
+  {
+    codigo: 'CRU', nome: 'Cruzamento', sub: 'Bola na cabeça do atacante', crop: { x: 40, y: 42 }, segundo: 'BOM', valor: 55,
+    quadro: (a, toque, d) => {
+      const eu = lerp({ x: 52, y: 128 }, { x: 52, y: 104 }, Math.min(1, (a % 2.2) / 1.8));
+      const atacante = { x: 120, y: 88 };
+      const cabeceia = toque && toque !== 'ERRO' && d > 0.45 && d < 0.8;
+      const atores = [
+        RIV('GOL', 'goleiro_base', { x: 135, y: 64 }, 'FRENTE_PARADO', false),
+        COMP('ATA', 'atacante_base', atacante, 'COSTAS_PARADO', false, cabeceia ? 4 : 0),
+        RIV('ZAG', 'zagueiro_base', { x: 106, y: 94 }, 'COSTAS_PARADO', false),
+        EU('ZAG', eu, toque && d < 0.3 ? 'LADO_CHUTE' : 'COSTAS_CORRE_A'),
+      ];
+      if (!toque || d > 1.1) return { atores, bola: { x: eu.x + 5, y: eu.y - 2 } };
+      const sai = { x: 58, y: 104 };
+      if (d < 0.5) {
+        const f = ease(d / 0.5);
+        const alvo = toque === 'ERRO' ? { x: 150, y: 60 } : { x: atacante.x, y: atacante.y - 14 };
+        return { atores, bola: { ...lerp(sai, alvo, f), alto: Math.sin(f * Math.PI) * 16 } };
+      }
+      if (toque === 'ERRO') return { atores, bola: { x: 162, y: 50 }, texto: 'PASSOU DE TODO MUNDO!' };
+      const f = ease((d - 0.5) / 0.3);
+      return { atores, bola: lerp({ x: atacante.x, y: atacante.y - 14 }, { x: 126, y: 56 }, f), texto: 'NA CABEÇA!' };
+    },
+  },
+  {
+    codigo: 'DEF', nome: 'Defesa', sub: 'Carrinho na hora certa', crop: MEIO_CROP, segundo: 'ERRO', valor: 41,
+    quadro: (a, toque, d) => {
+      const rivalAndando = lerp({ x: 182, y: 260 }, { x: 140, y: 262 }, Math.min(1, (a % 2.2) / 1.8));
+      const eu0 = { x: 112, y: 264 };
+      const carrinho = toque && toque !== 'ERRO' && d < 1.1;
+      const eu = carrinho ? lerp(eu0, { x: 132, y: 263 }, ease(d / 0.25)) : eu0;
+      const rival = toque === 'ERRO' && d < 1.1 ? lerp(rivalAndando, { x: 90, y: 266 }, ease(d / 0.6)) : rivalAndando;
+      const atores = [RIV('ATA', 'atacante_base', rival, corre(a)), EU('ZAG', eu, carrinho ? 'MERGULHO' : 'LADO_PARADO')];
+      const bola = carrinho ? lerp({ x: rival.x - 6, y: rival.y }, { x: 120, y: 296 }, ease(d / 0.6)) : { x: rival.x - 6, y: rival.y };
+      return { atores, bola, texto: toque && d > 0.3 && d < 1.1 ? (toque === 'ERRO' ? 'PASSOU POR VOCÊ!' : 'DESARMOU!') : undefined };
+    },
+  },
+  {
+    codigo: 'MAR', nome: 'Marcação', sub: 'Feche a linha do passe', crop: MEIO_CROP, segundo: 'BOM', valor: 39.8,
+    quadro: (a, toque, d) => {
+      const passador = { x: 170, y: 268 };
+      const alvoDoPasse = { x: 96, y: 244 };
+      const corta = toque && toque !== 'ERRO' && d < 1.1;
+      const eu = corta ? lerp({ x: 128, y: 270 }, { x: 132, y: 256 }, ease(d / 0.25)) : { x: 128 + Math.sin(a * 3) * 4, y: 270 };
+      const atores = [RIV('ATA', 'atacante_base', alvoDoPasse, 'LADO_PARADO', false), RIV('MEI', 'meia_base', passador, toque && d < 0.3 ? 'LADO_CHUTE' : 'LADO_PARADO'), EU('MEI', eu, corta ? 'LADO_CORRE_A' : 'LADO_PARADO')];
+      if (!toque || d > 1.1) return { atores, bola: { x: passador.x - 6, y: passador.y } };
+      const f = ease(d / 0.5);
+      const ate = corta ? { x: eu.x + 5, y: eu.y - 1 } : alvoDoPasse;
+      return { atores, bola: lerp({ x: passador.x - 6, y: passador.y }, ate, f), texto: d > 0.4 ? (corta ? 'CORTOU!' : 'O PASSE PASSOU!') : undefined };
+    },
+  },
+  {
+    codigo: 'GOL', nome: 'Goleiro', sub: 'Pule no canto do chute', crop: GOL_CROP, segundo: 'BOM', valor: 80,
+    quadro: (_a, toque, d) => {
+      const lado = toque === 'BOM' ? 1 : -1;
+      const mergulho = toque && toque !== 'ERRO' && d < 0.9;
+      const x = 135 + (mergulho ? lado * 16 * ease(d / 0.25) : 0);
+      const atores = [EU('GOL', { x, y: 70 }, mergulho ? 'MERGULHO' : 'FRENTE_PARADO', !!mergulho && lado > 0), RIV('ATA', 'chutador_base', { x: 135, y: 126 }, toque && d < 0.3 ? 'LADO_CHUTE' : 'COSTAS_PARADO', false)];
+      if (!toque || d > 0.9) return { atores, bola: { x: 140, y: 121 } };
+      const f = ease(d / 0.28);
+      return { atores, bola: lerp({ x: 140, y: 121 }, { x: 135 + lado * 20, y: 64 }, f), texto: d > 0.3 ? 'DEFENDEU!' : undefined };
+    },
+  },
+];
+
+const CLIPE = 5.6;
+export const DURACAO_TODOS = CENAS.length * CLIPE;
+
+function cenaDoCrop(crop: P) {
+  cartao(QUADRO.x - 1, QUADRO.y - 1, QUADRO.w + 2, QUADRO.h + 2, COR.contorno);
+  const h = QUADRO.h / ESC_GOL;
+  ctx.drawImage(cenario() as CanvasImageSource, crop.x, crop.y, FONTE_GOL.w, h, QUADRO.x * pin.px, QUADRO.y * pin.px, QUADRO.w * pin.px, QUADRO.h * pin.px);
+}
+
+export function desenharTodos(canvas: HTMLCanvasElement, t: number): void {
+  ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  pin = new Pincel(ctx);
+  const k = Math.min(CENAS.length - 1, Math.floor(t / CLIPE));
+  const c = CENAS[k]!;
+  const a = t - k * CLIPE;
+  const lances: Lance[] = [
+    { t: 2.0, r: 'PERFEITO', pos: 0.5 },
+    { t: 4.2, r: c.segundo === 'ERRO' ? 'ERROU' : c.segundo, pos: c.segundo === 'ERRO' ? 0.86 : c.segundo === 'BOM' ? 0.6 : 0.49 },
+  ];
+  const { ultimo, desde } = lanceAtual(a, lances);
+  const toque: Toque | null = ultimo ? (ultimo.r === 'ERROU' ? 'ERRO' : ultimo.r) : null;
+  fundo();
+  topo(`Treino de ${c.nome}`, `${k + 1} de ${CENAS.length} · ${c.sub}`);
+  cenaDoCrop(c.crop);
+  const q = c.quadro(a, toque === 'ERRO' ? 'ERRO' : (toque as Toque | null), desde);
+  const no = (p: P): P => ({ x: QUADRO.x + (p.x - c.crop.x) * ESC_GOL, y: QUADRO.y + (p.y - c.crop.y) * ESC_GOL });
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(QUADRO.x * pin.px, QUADRO.y * pin.px, QUADRO.w * pin.px, QUADRO.h * pin.px);
+  ctx.clip();
+  const atores = [...q.atores].sort((x, y) => x.p.y - y.p.y);
+  for (const at of atores) {
+    const pe = no(at.p);
+    boneco(at.pos, at.time, at.nome, at.pose ?? 'LADO_PARADO', { x: pe.x, y: pe.y - (at.pulo ?? 0) * ESC_GOL }, ESC_GOL, at.espelhar ?? false);
+  }
+  const b = no(q.bola);
+  if (q.bola.alto) {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(b.x * pin.px, b.y * pin.px, 3 * pin.px, 1.2 * pin.px, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  bola({ x: b.x, y: b.y - (q.bola.alto ?? 0) * ESC_GOL }, 6);
+  ctx.restore();
+  if (q.texto) pin.texto(q.texto, 135, 84, q.texto.length > 12 ? 17 : 22, DISPLAY, COR.placa, { contorno: COR.contorno, espessura: 1.5 });
+  qte(a, 0, lances, Math.min(0.16, Math.max(0.06, 0.16 - (c.valor - 40) * 0.002)));
+  pin.texto(`Bruninho · ${c.nome} ${virgula(c.valor)} · zona verde pelo valor`, 135, 425, 7.5, TEXTO, COR.placa, { peso: 500 });
+  pin.placa(220, 467, 46, 11, { fundo: COR.amarelo });
+  pin.texto('PRÉVIA', 243, 472.5, 7, TEXTO, COR.tinta, { peso: 700 });
+}
+
 export function desenhar(canvas: HTMLCanvasElement, t: number): void {
   ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
@@ -303,7 +487,9 @@ export function desenhar(canvas: HTMLCanvasElement, t: number): void {
   pin.texto('PRÉVIA', 243, 472.5, 7, TEXTO, COR.tinta, { peso: 700 });
 }
 
-const g = globalThis as unknown as { desenhar: typeof desenhar; DURACAO: number; PRONTO: Promise<unknown> };
+const g = globalThis as unknown as { desenhar: typeof desenhar; DURACAO: number; PRONTO: Promise<unknown>; desenharTodos: typeof desenharTodos; DURACAO_TODOS: number };
 g.desenhar = desenhar;
 g.DURACAO = DURACAO;
+g.desenharTodos = desenharTodos;
+g.DURACAO_TODOS = DURACAO_TODOS;
 g.PRONTO = PRONTO;
