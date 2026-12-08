@@ -218,7 +218,7 @@ export class RoteiroResumo {
 
 // ---------------------------------------------------------------- narração
 
-const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 /** "Nas Quartas de final", "Na Semifinal" → falado como "Nas Semifinais" (ADR-0137). */
 const naEtapa = (e: EtapaDaCopa) => (e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);

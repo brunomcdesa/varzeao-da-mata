@@ -20,15 +20,22 @@ export const HABILIDADE_MIN = 1;
 export const HABILIDADE_MAX = 99;
 
 /** Pesos de cada Habilidade no OVR, por Posição (somam 1). */
-export const PESOS_OVR: Readonly<Record<Posicao, Readonly<Partial<Record<HabilidadeId, number>>>>> = {
+const PESOS_DE_7: Readonly<Record<'GOL' | 'ZAG' | 'MEI' | 'ATA', Readonly<Partial<Record<HabilidadeId, number>>>>> = {
   ATA: { FIN: 0.55, DRI: 0.25, PAS: 0.15, DEF: 0.05 },
   MEI: { PAS: 0.45, DRI: 0.2, DEF: 0.2, FIN: 0.15 },
   ZAG: { DEF: 0.75, PAS: 0.15, DRI: 0.05, FIN: 0.05 },
   GOL: { GOL: 0.9, PAS: 0.1 },
 };
+/** Pesos de cada Habilidade no OVR, por Posição (somam 1). Lateral, volante e ponta pela família. */
+export const PESOS_OVR: Readonly<Record<Posicao, Readonly<Partial<Record<HabilidadeId, number>>>>> = {
+  ...PESOS_DE_7,
+  LAT: PESOS_DE_7.ZAG,
+  VOL: PESOS_DE_7.MEI,
+  PON: PESOS_DE_7.ATA,
+};
 
 /** A Habilidade principal de cada Posição (a de maior peso). */
-export const PRINCIPAL: Readonly<Record<Posicao, HabilidadeId>> = { ATA: 'FIN', MEI: 'PAS', ZAG: 'DEF', GOL: 'GOL' };
+export const PRINCIPAL: Readonly<Record<Posicao, HabilidadeId>> = { ATA: 'FIN', MEI: 'PAS', ZAG: 'DEF', GOL: 'GOL', LAT: 'DEF', VOL: 'PAS', PON: 'FIN' };
 
 /** OVR exato (sem arredondar) a partir das Habilidades. */
 export function ovrExato(posicao: Posicao, h: Habilidades): number {
@@ -45,12 +52,17 @@ export function ovrDasHabilidades(posicao: Posicao, h: Habilidades): number {
  * Perfil da Posição: quanto cada Habilidade fica acima ou abaixo do OVR num Jogador típico.
  * As que não pesam no OVR (ex.: Goleiro de um atacante) ficam bem baixas.
  */
-export const PERFIL: Readonly<Record<Posicao, Habilidades>> = {
+const PERFIL_DE_7: Readonly<Record<'GOL' | 'ZAG' | 'MEI' | 'ATA', Habilidades>> = {
   ATA: { FIN: 4, DRI: 0, PAS: -6, DEF: -18, GOL: -35 },
   MEI: { PAS: 4, DRI: 0, DEF: -4, FIN: -6, GOL: -35 },
   ZAG: { DEF: 3, PAS: -8, DRI: -14, FIN: -16, GOL: -35 },
   GOL: { GOL: 2, PAS: -14, DRI: -30, DEF: -25, FIN: -35 },
 };
+/**
+ * As 5 Habilidades de antes nas Posições da T4 (lateral, volante e ponta) seguem a família:
+ * zaga, meio e ataque. Os pesos de 8 Habilidades da T4 ficam em PESOS_OVR_T4 (ADR-0148).
+ */
+export const PERFIL: Readonly<Record<Posicao, Habilidades>> = { ...PERFIL_DE_7, LAT: PERFIL_DE_7.ZAG, VOL: PERFIL_DE_7.MEI, PON: PERFIL_DE_7.ATA };
 
 const limitar = (x: number) => Math.min(HABILIDADE_MAX, Math.max(HABILIDADE_MIN, x));
 const umaCasa = (x: number) => Math.round(x * 10) / 10;

@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -36,7 +36,8 @@ export interface EventoSonoro {
   t: number;
 }
 
-const POSICAO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+/** Nome falado de cada Posição (as 3 novas só aparecem a partir da T4, ADR-0148). */
+const POSICAO: Readonly<Record<PosicaoT4, string>> = NOME_DA_POSICAO_T4;
 
 /** Tempo de vídeo de um instante de jogo dentro de um trecho LANCE (inverso do Roteiro). */
 function videoDoJogo(s: Segmento, tJogo: number): number | null {
@@ -106,7 +107,7 @@ export function falaDaTroca(
   trocas: readonly Troca[],
   esc: Record<Lado, Escalacao>,
   time: (lado: Lado) => TimeId,
-  ref: (lado: Lado, ocupante: number, posicao: Posicao) => string = (_l, _o, pos) => `o ${POSICAO[pos]}`,
+  ref: (lado: Lado, ocupante: number, posicao: PosicaoT4) => string = (_l, _o, pos) => `o ${POSICAO[pos]}`,
 ): string {
   const partes: string[] = [];
   for (const lado of ['mandante', 'visitante'] as const) {
@@ -141,7 +142,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   const nomeDe = (s: SlotRef) => (comApelido ? apelidoFalavel(apelidos?.[s.lado]?.[s.indice]) : null);
   /** Substituição (ADR-0061): quem estava no lugar no lance `iLance` e a Posição da vaga dele. */
   const ocupanteNo = (s: SlotRef, iLance: number): SlotRef => ({ lado: s.lado, indice: ocupanteNoLance(r, esc[s.lado].jogadores.length, s.lado, s.indice, iLance) });
-  const posicaoDoOcupante = new Map<string, Posicao>();
+  const posicaoDoOcupante = new Map<string, PosicaoT4>();
   /** "o atacante da Onça", ou a marca do apelido, resolvida no fim (primeira vez ou não). */
   const referencia = (s: SlotRef, comTime: boolean, iLance = 0) => {
     const o = ocupanteNo(s, iLance);
@@ -222,7 +223,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   segs.forEach((s, indice) => {
     if (s.tipo !== 'TROCA') return;
     // T2: com apelido, "Sai Bruninho, o zagueiro, entra Juca, o meia" (ADR-0059 e ADR-0061).
-    const ref = (lado: Lado, ocupante: number, pos: Posicao) => {
+    const ref = (lado: Lado, ocupante: number, pos: PosicaoT4) => {
       if (!posicaoDoOcupante.has(`${lado}.${ocupante}`)) posicaoDoOcupante.set(`${lado}.${ocupante}`, pos);
       return nomeDe({ lado, indice: ocupante }) ? marcaDoApelido({ lado, indice: ocupante }, false) : `o ${POSICAO[pos]}`;
     };

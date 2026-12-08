@@ -82,6 +82,10 @@ export const PROTECAO: Readonly<Record<Posicao, Partial<Record<Acao, number>>>> 
   MEI: { gol: 1.5, assistencia: 1 },
   ZAG: { gol: 1.5, assistencia: 1, desarme: 0.3, bloqueio: 0.3 },
   GOL: { defesa: 0.3, penaltiPego: 1, semSofrerGol: 0.5 },
+  // T4: pela família até as ações próprias da ADR-0154.
+  LAT: { gol: 1.5, assistencia: 1, desarme: 0.3, bloqueio: 0.3 },
+  VOL: { gol: 1.5, assistencia: 1 },
+  PON: { gol: 1.5, assistencia: 1 },
 };
 
 /**

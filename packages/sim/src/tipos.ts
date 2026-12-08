@@ -1,4 +1,4 @@
-import type { Canto, Escalacao, Formacao, HabilidadeId, Habilidades, JogadaDaFormacao, PerfilDoJuiz, Posicao, Postura, TimeId } from '@liga/shared';
+import type { Canto, Escalacao, Formacao, HabilidadeId, Habilidades, JogadaDaFormacao, PerfilDoJuiz, Posicao, PosicaoT4, Postura, TimeId } from '@liga/shared';
 
 export type Lado = 'mandante' | 'visitante';
 export type Fase = 'LIGA' | 'MATA_MATA';
@@ -143,7 +143,7 @@ export interface Cobranca {
 export interface Desempenho {
   slot: SlotRef;
   jogadorId: string | null;
-  posicao: Posicao;
+  posicao: PosicaoT4;
   gols: number;
   assistencias: number;
   desarmes: number;
@@ -166,7 +166,7 @@ export interface Desempenho {
    */
   substituicao?: 'SAIU' | 'ENTROU';
   /** Reserva que entrou fora de posição: a Posição de inscrição dele (`posicao` é a vaga). */
-  posicaoDeOrigem?: Posicao;
+  posicaoDeOrigem?: PosicaoT4;
   /** T2: faltas cometidas e cartões (dois amarelos na Partida viram vermelho). */
   faltas?: number;
   amarelos?: number;

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   COBERTURA_DA_VAGA_T4, FORMACAO_PADRAO_T4, FORMACOES_T4, HABILIDADES_T4, LIMITE_POR_POSICAO_T4, PESOS_OVR_T4, POSICOES, POSICOES_T4,
   VAGAS_DA_FORMACAO_T4, VAGAS_POR_TIME_T4, habilidadesDoPerfil, habilidadesDoPerfilT4, habilidadesNaViradaT4, onzeEmCampo, ovrDasHabilidades,
-  ovrExato, ovrExatoT4, ovrT4, posicoesDaFormacaoT4,
+  ovrExato, ovrExatoT4, ovrT4, posicoesDaFormacaoT4, familiaDaPosicao, ESPECIALIZACOES, NOME_DA_ESPECIALIZACAO, DESCRICAO_DA_ESPECIALIZACAO,
+  destaquesDaRodada, DESTAQUE_DA_POSICAO, posicoesDaFormacao, type Posicao,
 } from '@liga/shared';
+import { validarEscalacao } from '../src/partida.js';
 
 describe('Onze em campo na T4 (ADR-0148)', () => {
   it('só vale a partir da T4', () => {
@@ -68,5 +70,40 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
         }
       }
     }
+  });
+});
+
+describe('As 7 Posições no projeto (ADR-0148, etapa 1)', () => {
+  it('a família leva lateral à zaga, volante ao meio e ponta ao ataque', () => {
+    expect(['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'].map((p) => familiaDaPosicao(p as never))).toEqual(['GOL', 'ZAG', 'ZAG', 'MEI', 'MEI', 'ATA', 'ATA']);
+  });
+
+  it('as Posições novas têm 3 Especializações com nome e descrição', () => {
+    for (const p of ['LAT', 'VOL', 'PON'] as const) {
+      expect(ESPECIALIZACOES[p]).toHaveLength(3);
+      for (const e of ESPECIALIZACOES[p]) {
+        expect(NOME_DA_ESPECIALIZACAO[e]).toBeTruthy();
+        expect(DESCRICAO_DA_ESPECIALIZACAO[e]).toBeTruthy();
+      }
+    }
+  });
+
+  it('a Seleção da Rodada premia lateral, volante e ponta com os apelidos novos', () => {
+    const base = { gols: 0, assistencias: 0, desarmes: 3, defesas: 0, golsSofridos: 0, nota: 7 };
+    const d = destaquesDaRodada([
+      { ...base, jogadorId: '1', posicao: 'LAT' },
+      { ...base, jogadorId: '2', posicao: 'VOL' },
+      { ...base, jogadorId: '3', posicao: 'PON', gols: 1, assistencias: 1 },
+    ]);
+    expect(d.map((x) => [x.posicao, DESTAQUE_DA_POSICAO[x.posicao], x.numero.valor])).toEqual([
+      ['LAT', 'Motorzinho', 3],
+      ['VOL', 'Cão de Guarda', 3],
+      ['PON', 'Liso', 2],
+    ]);
+  });
+
+  it('até a T3 a Escalação de 7 não aceita lateral, volante nem ponta', () => {
+    const esc = { time: 'CAP' as const, jogadores: posicoesDaFormacao('2-2-2').map((p, i) => ({ jogadorId: String(i), posicao: (i === 1 ? 'LAT' : p) as Posicao, ovr: 60, habilidades: habilidadesDoPerfil('ZAG', 60) })) };
+    expect(() => validarEscalacao(esc)).toThrow();
   });
 });

@@ -1094,7 +1094,7 @@ export async function jobBoasVindas(c: ContextoDoJob, o: { enviar: boolean }): P
         WHERE NOT j.banido ORDER BY j.id, c.comentado_em DESC`,
     )
   ).rows;
-  const nome: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+  const nome: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
   let respondidos = 0;
   let pulados = 0;
   let sumidos = 0;

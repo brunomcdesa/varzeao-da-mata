@@ -5,7 +5,7 @@
  * Linguagem visual: várzea em pixel art. Placar de tábua com plaquinhas penduradas,
  * campo com terrão e cal, mata em volta e faixa de torcida no gol.
  */
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type PosicaoT4, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
@@ -185,7 +185,7 @@ const pecasNoBoneco = (p: PecasDoUniforme): Pick<Visual, 'camisa' | 'detalhe' | 
  * uniforme montado (ADR-0153), a linha veste o Uniforme 1 e o goleiro a cor dele, sempre lisa,
  * com a luva na cor principal do Time.
  */
-export function visualDoJogador(time: TimeId, posicao: Posicao, nome: string, uniforme?: UniformeDoTime | null): Visual {
+export function visualDoJogador(time: TimeId, posicao: PosicaoT4, nome: string, uniforme?: UniformeDoTime | null): Visual {
   const id = IDENTIDADE[time];
   const goleiro = posicao === 'GOL';
   const pecas = !uniforme

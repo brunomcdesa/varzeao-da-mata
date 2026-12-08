@@ -14,6 +14,7 @@ import {
   type Habilidades,
   type JogadorEscalado,
   type Posicao,
+  familiaDaPosicao,
 } from '@liga/shared';
 import { duelo, probabilidadeDuelo } from './duelo.js';
 import { ACOES, PROTECAO, evoluir, protegerPerdas, valorDaAcao, zeradas, type Acao } from './evolucao.js';
@@ -197,7 +198,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
   };
   const acao = (s: SlotRef, a: Acao): void => {
     pontos[s.lado][quem(s)]![ACOES[a].hab] += valorDaAcao(a, t2 !== undefined);
-    if (t2) protecao[s.lado][quem(s)]! += PROTECAO[escalacoes[s.lado].jogadores[s.indice]!.posicao][a] ?? 0;
+    if (t2) protecao[s.lado][quem(s)]! += PROTECAO[familiaDaPosicao(escalacoes[s.lado].jogadores[s.indice]!.posicao)][a] ?? 0;
   };
 
   const gols: Record<Lado, number> = { mandante: 0, visitante: 0 };
@@ -584,8 +585,8 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
         .flatMap((vaga, lugar) => {
           if (expulsos.has(`${lado}:${lugar}`)) return [];
           const idx = ocupante[lado][lugar]!;
-          const ovr = ovrDasHabilidades(vaga.posicao, elenco[lado][idx]!.habilidades);
-          const nota = notaDaPartida({ posicao: vaga.posicao, ...contadores[lado][idx]!, resultado }, ovr, lancesJogados / PARAMETROS.lances);
+          const ovr = ovrDasHabilidades(familiaDaPosicao(vaga.posicao), elenco[lado][idx]!.habilidades);
+          const nota = notaDaPartida({ posicao: familiaDaPosicao(vaga.posicao), ...contadores[lado][idx]!, resultado }, ovr, lancesJogados / PARAMETROS.lances);
           return nota < PARAMETROS_T2.notaParaSair ? [{ lugar, nota }] : [];
         })
         .sort((a, b) => a.nota - b.nota || a.lugar - b.lugar);
@@ -958,11 +959,12 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
       const treino = t2 && jogador.treino ? { hab: jogador.treino, multiplicador: PARAMETROS_T2.multiplicadorTreino } : undefined;
       // Ganho maior da T2 (ADR-0056), Resenha (ADR-0034) e Bônus da Temporada 1 (ADR-0047) somam.
       const ganhos = (t2 ? PARAMETROS_T2.multiplicadorGanho : 1) + (jogador.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0) + (t2 && jogador.bonusT1 ? PARAMETROS_T2.multiplicadorBonusT1 - 1 : 0);
-      const { depois, delta } = daBase ? { depois: antes, delta: zeradas() } : evoluir(antes, t2 ? protegerPerdas(pontos[lado][indice]!, protecao[lado][indice]!, escalacoes[lado].jogadores[lugar]!.posicao) : pontos[lado][indice]!, classico && !t3?.amistoso, treino, ganhos, t2 ? PARAMETROS_T2.referenciaGanho : undefined, { semQueda: t3 !== undefined, ...(t3?.amistoso ? { escalaDoGanho: PARAMETROS_T3.escalaDoGanhoNoAmistoso } : {}) });
+      const { depois, delta } = daBase ? { depois: antes, delta: zeradas() } : evoluir(antes, t2 ? protegerPerdas(pontos[lado][indice]!, protecao[lado][indice]!, familiaDaPosicao(escalacoes[lado].jogadores[lugar]!.posicao)) : pontos[lado][indice]!, classico && !t3?.amistoso, treino, ganhos, t2 ? PARAMETROS_T2.referenciaGanho : undefined, { semQueda: t3 !== undefined, ...(t3?.amistoso ? { escalaDoGanho: PARAMETROS_T3.escalaDoGanhoNoAmistoso } : {}) });
       // A vaga do lugar: o reserva fora de posição joga com o OVR da vaga (como na Formação).
       const posicao = escalacoes[lado].jogadores[lugar]!.posicao;
-      const ovrAntes = ovrDasHabilidades(posicao, antes);
-      const ovrDepois = ovrDasHabilidades(posicao, depois);
+      // Até a simulação da T4 (ADR-0154), as regras de OVR e Nota usam a família da Posição.
+      const ovrAntes = ovrDasHabilidades(familiaDaPosicao(posicao), antes);
+      const ovrDepois = ovrDasHabilidades(familiaDaPosicao(posicao), depois);
       // Quem trocou no intervalo tem a Nota pela parte do jogo em que esteve em campo.
       const naTroca = lancesEmCampo.get(`${lado}:${indice}`);
       const jogados = naTroca === undefined ? totalDeLances : naTroca >= 0 ? naTroca : totalDeLances + naTroca;
@@ -975,7 +977,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
           ...(posicao !== jogador.posicao && indice >= titulares(lado) ? { posicaoDeOrigem: jogador.posicao } : {}),
           ...(substituicao ? { substituicao } : {}),
           ...c,
-          nota: notaDaPartida({ posicao, ...c, resultado: resultadoDe(lado) }, ovrAntes, jogados / PARAMETROS.lances),
+          nota: notaDaPartida({ posicao: familiaDaPosicao(posicao), ...c, resultado: resultadoDe(lado) }, ovrAntes, jogados / PARAMETROS.lances),
           ovrAntes,
           deltaOvr: ovrDepois - ovrAntes,
           ovrDepois,

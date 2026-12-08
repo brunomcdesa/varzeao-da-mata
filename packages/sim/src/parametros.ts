@@ -207,6 +207,16 @@ export const ESPECIALIZACAO = {
   PAREDAO: { contraChuteApertado: -0.05, contraChuteLivre: 0.04 },
   GATO: { contraChuteApertado: 0.04, contraChuteLivre: -0.05 },
   PEGADOR_DE_PENALTI: { contraPenalti: -0.08, contraChuteApertado: 0.02, contraChuteLivre: 0.02 },
+  // T4 (ADR-0154): os efeitos entram com os lances do Lado, do Lançamento e da Posse.
+  ALA: {},
+  LATERAL_FIXO: {},
+  CONSTRUTOR: {},
+  CABECA_DE_AREA: {},
+  VOLANTE_PASSADOR: {},
+  CARREGADOR: {},
+  PONTA_DRIBLADOR: {},
+  CRUZADOR: {},
+  PONTA_ARTILHEIRO: {},
 } as const;
 
 /** Pesos que convertem ações em pontos de Nota da Partida. */

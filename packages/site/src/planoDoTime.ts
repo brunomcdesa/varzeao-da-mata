@@ -42,7 +42,7 @@ export function nomesDosBatedores(c: Capitania): string[] {
 }
 
 const ORDEM_DA_LISTA: Posicao[] = ['ATA', 'MEI', 'ZAG', 'GOL'];
-const SIGLA: Record<Posicao, string> = { ATA: 'ATA', MEI: 'MEI', ZAG: 'ZAG', GOL: 'GOL' };
+const SIGLA: Record<Posicao, string> = { ATA: 'ATA', PON: 'PON', MEI: 'MEI', VOL: 'VOL', LAT: 'LAT', ZAG: 'ZAG', GOL: 'GOL' };
 
 /**
  * Os formulários do Capitão (ADRs 0020, 0044 e 0091): Postura, Formação e, a partir da T3,

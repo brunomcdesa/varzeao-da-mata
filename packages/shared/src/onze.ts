@@ -4,7 +4,7 @@
  * até a simulação e a Escalação da T4 passarem a usá-las.
  */
 import { HABILIDADE_MAX, HABILIDADE_MIN, HABILIDADES, type HabilidadeId, type Habilidades } from './habilidades.js';
-import type { Posicao } from './index.js';
+import type { Posicao, PosicaoAteT3 } from './index.js';
 
 /** A primeira Temporada com 11 em campo. */
 export const TEMPORADA_DO_ONZE = 4;
@@ -176,26 +176,7 @@ export const JANELAS_DE_TROCA_T4 = ['INTERVALO', 60, 75] as const;
 /** Titulares que o Técnico pode fixar (eram 3). */
 export const FIXADOS_T4 = 5;
 
-// ── Especializações das Posições novas ─────────────────────────────────────────────────────
-/** Os efeitos saem na calibração; os nomes já estão aprovados (ADR-0148). */
-export const ESPECIALIZACOES_T4 = {
-  LAT: ['ALA', 'LATERAL_FIXO', 'CONSTRUTOR'],
-  VOL: ['CABECA_DE_AREA', 'VOLANTE_PASSADOR', 'CARREGADOR'],
-  PON: ['PONTA_DRIBLADOR', 'CRUZADOR', 'PONTA_ARTILHEIRO'],
-} as const satisfies Record<PosicaoNovaT4, readonly string[]>;
-export type EspecializacaoNovaT4 = (typeof ESPECIALIZACOES_T4)[PosicaoNovaT4][number];
-
-export const NOME_DA_ESPECIALIZACAO_T4: Readonly<Record<EspecializacaoNovaT4, string>> = {
-  ALA: 'Ala',
-  LATERAL_FIXO: 'Lateral Fixo',
-  CONSTRUTOR: 'Construtor',
-  CABECA_DE_AREA: 'Cabeça de Área',
-  VOLANTE_PASSADOR: 'Volante Passador',
-  CARREGADOR: 'Carregador',
-  PONTA_DRIBLADOR: 'Driblador',
-  CRUZADOR: 'Cruzador',
-  PONTA_ARTILHEIRO: 'Ponta Artilheiro',
-};
+// As Especializações das Posições novas ficam em ESPECIALIZACOES (index.ts), com as de antes.
 
 /**
  * Na T4 a Especialização VOLANTE do meia passa a se chamar Marcador, para não confundir com a
@@ -205,3 +186,12 @@ export const NOME_NA_T4_DA_ESPECIALIZACAO: Readonly<Partial<Record<string, strin
 export function nomeDaEspecializacaoNaTemporada(codigo: string, nome: string, temporada: number): string {
   return onzeEmCampo(temporada) ? (NOME_NA_T4_DA_ESPECIALIZACAO[codigo] ?? nome) : nome;
 }
+
+/**
+ * A família de cada Posição da T4 entre as 4 de 7 em campo: lateral com a zaga, volante com o
+ * meio e ponta com o ataque. Serve às regras e desenhos de até a T3, que só conhecem as 4.
+ */
+export const FAMILIA_DA_POSICAO: Readonly<Record<PosicaoT4, PosicaoAteT3>> = {
+  GOL: 'GOL', ZAG: 'ZAG', LAT: 'ZAG', VOL: 'MEI', MEI: 'MEI', PON: 'ATA', ATA: 'ATA',
+};
+export const familiaDaPosicao = (p: PosicaoT4): PosicaoAteT3 => FAMILIA_DA_POSICAO[p];

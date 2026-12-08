@@ -11,7 +11,7 @@ import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO, moverJogador } from './coletar.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
 
-const NOME_DA_POSICAO_FALADO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+const NOME_DA_POSICAO_FALADO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 
 export interface JogadorNaPosicao {
   id: string;

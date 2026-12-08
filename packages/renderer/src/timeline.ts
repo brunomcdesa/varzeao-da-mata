@@ -7,7 +7,8 @@
  *
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
-import type { Escalacao, PerfilDoJuiz, Posicao } from '@liga/shared';
+import type { Escalacao, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
+import { familiaDaPosicao } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type ResultadoPartida, type SlotRef } from '@liga/sim';
 import {
   FISICA,
@@ -91,7 +92,7 @@ export const ehT3 = (r: Pick<ResultadoPartida, 'versaoSim' | 'juiz'>): boolean =
 
 export interface JogadorNoQuadro {
   slot: SlotRef;
-  posicao: Posicao;
+  posicao: PosicaoT4;
   pos: Ponto;
   /** Deslocamento por segundo de jogo (para escolher o sprite e a direção). */
   vel: Ponto;
@@ -153,7 +154,7 @@ export const CARTAO_NO_AR = 0.2;
 /** Um Jogador na tela, com a Posição da vaga dele. */
 export interface JogadorNoToque {
   slot: SlotRef;
-  posicao: Posicao;
+  posicao: PosicaoT4;
 }
 
 /**
@@ -217,6 +218,10 @@ const BASE_POR_POSICAO: Record<Posicao, Ponto[]> = {
   ZAG: [{ x: 0.32, y: 0.79 }, { x: 0.68, y: 0.79 }],
   MEI: [{ x: 0.36, y: 0.62 }, { x: 0.64, y: 0.62 }],
   ATA: [{ x: 0.4, y: 0.44 }, { x: 0.6, y: 0.44 }],
+  // T4: lugares provisórios até o desenho de 11 em campo (posicoesBase usa a família por enquanto).
+  LAT: [{ x: 0.12, y: 0.74 }, { x: 0.88, y: 0.74 }],
+  VOL: [{ x: 0.4, y: 0.7 }, { x: 0.6, y: 0.7 }],
+  PON: [{ x: 0.12, y: 0.47 }, { x: 0.88, y: 0.47 }],
 };
 /**
  * Formação (ADR-0044): com um ou três numa linha, o desenho muda. Um fica no meio; três abrem,
@@ -746,7 +751,7 @@ export class Timeline {
     const alvoFinal = proximo ? proximo.criador : null;
     const emCampo = (s: SlotRef) => (this.saidas.get(chave(s)) ?? Infinity) > iv.inicio;
     const doTime = (lado: Lado, ...posicoes: Posicao[]): SlotRef[] =>
-      this.escalacoes[lado].jogadores.flatMap((j, indice) => (posicoes.includes(j.posicao) && emCampo({ lado, indice }) ? [{ lado, indice }] : []));
+      this.escalacoes[lado].jogadores.flatMap((j, indice) => (posicoes.includes(familiaDaPosicao(j.posicao)) && emCampo({ lado, indice }) ? [{ lado, indice }] : []));
     const base = (s: SlotRef) => this.bases[s.lado][s.indice]!;
     const distancia = (a: Ponto, b: Ponto) => Math.hypot(a.x - b.x, a.y - b.y);
     const tempoDoPasse = (a: Ponto, b: Ponto) => limitar(distancia(a, b) / VEL_PASSE, PASSE_MIN, PASSE_MAX);
@@ -832,7 +837,7 @@ export class Timeline {
     }
 
     // Troca de passes. Os meias e zagueiros tocam mais; o goleiro e os atacantes, às vezes.
-    const peso: Record<Posicao, number> = { ZAG: 3, MEI: 3, ATA: 1, GOL: 0.5 };
+    const peso: Record<Posicao, number> = { ZAG: 3, LAT: 3, VOL: 3, MEI: 3, PON: 1, ATA: 1, GOL: 0.5 };
     const candidatos = doTime(posse, 'ZAG', 'MEI', 'ATA', 'GOL');
     const posicaoDe = (s: SlotRef) => this.escalacoes[s.lado].jogadores[s.indice]!.posicao;
     const passeFinal = (de: SlotRef) => (alvoFinal && !mesmo(de, alvoFinal) ? tempoDoPasse(base(de), base(alvoFinal)) : 0);
@@ -842,7 +847,7 @@ export class Timeline {
       const opcoes = candidatos.filter((c) => !mesmo(c, X));
       let Y: SlotRef | null = null;
       if (opcoes.length) {
-        const pesos = opcoes.map((c) => peso[posicaoDe(c)] / (0.06 + distancia(base(X), base(c))));
+        const pesos = opcoes.map((c) => peso[familiaDaPosicao(posicaoDe(c))] / (0.06 + distancia(base(X), base(c))));
         let sorte = rng.next() * pesos.reduce((a, b) => a + b, 0);
         Y = opcoes[opcoes.length - 1]!;
         for (let k = 0; k < opcoes.length; k++) {
@@ -1079,11 +1084,13 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[]): {
 }
 
 export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
-  const usados: Record<Posicao, number> = { GOL: 0, ZAG: 0, MEI: 0, ATA: 0 };
-  const quantos = (p: Posicao) => escalacao.jogadores.filter((j) => j.posicao === p).length;
+  const usados: Record<Posicao, number> = { GOL: 0, ZAG: 0, LAT: 0, VOL: 0, MEI: 0, PON: 0, ATA: 0 };
+  // Até o desenho da T4 (11 em campo) ficar pronto, as Posições novas ocupam o lugar da família.
+  const quantos = (p: Posicao) => escalacao.jogadores.filter((j) => familiaDaPosicao(j.posicao) === p).length;
   return escalacao.jogadores.map((j) => {
-    const linha = BASE_POR_QUANTIDADE[j.posicao]?.[quantos(j.posicao)] ?? BASE_POR_POSICAO[j.posicao];
-    const ponto = linha[usados[j.posicao]++] ?? linha[0]!;
+    const f = familiaDaPosicao(j.posicao);
+    const linha = BASE_POR_QUANTIDADE[f]?.[quantos(f)] ?? BASE_POR_POSICAO[f];
+    const ponto = linha[usados[f]++] ?? linha[0]!;
     return espelhar(ponto, lado);
   });
 }

@@ -76,8 +76,8 @@ export class RoteiroApresentacao {
 
 // ---------------------------------------------------------------- narração
 
-export const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
-export const POSICAO_ESCRITA: Record<Posicao, string> = { GOL: 'GOLEIRO', ZAG: 'ZAGUEIRO', MEI: 'MEIA', ATA: 'ATACANTE' };
+export const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
+export const POSICAO_ESCRITA: Record<Posicao, string> = { GOL: 'GOLEIRO', ZAG: 'ZAGUEIRO', LAT: 'LATERAL', VOL: 'VOLANTE', MEI: 'MEIA', PON: 'PONTA', ATA: 'ATACANTE' };
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];

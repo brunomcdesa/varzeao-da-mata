@@ -14,7 +14,7 @@ export interface ForcaDoTime {
   defesa: number;
 }
 
-const VAGAS: Record<Posicao, number> = { GOL: 1, ZAG: 2, MEI: 2, ATA: 2 };
+const VAGAS: Record<Posicao, number> = { GOL: 1, ZAG: 2, LAT: 0, VOL: 0, MEI: 2, PON: 0, ATA: 2 };
 
 /** Força de uma escalação já montada (7 lugares; null = Jogador da Base). */
 export function forcaDaEscalacao(lugares: { posicao: Posicao; ovr: number | null }[]): ForcaDoTime {
@@ -89,6 +89,10 @@ export const QUEM_COBRE: Readonly<Record<Posicao, readonly Posicao[]>> = {
   ZAG: ['MEI', 'ATA'],
   MEI: ['ZAG', 'ATA'],
   ATA: ['MEI', 'ZAG'],
+  // Só existem na T4, que usa COBERTURA_DA_VAGA_T4 (ADR-0148).
+  LAT: ['ZAG', 'MEI', 'ATA'],
+  VOL: ['MEI', 'ZAG', 'ATA'],
+  PON: ['ATA', 'MEI', 'ZAG'],
 };
 
 /** Minutos antes do Apito Inicial em que a Escalação sai (o Corte). */

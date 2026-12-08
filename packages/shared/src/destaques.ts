@@ -5,17 +5,23 @@
  * Não mexe na Escalação nem na simulação: é reconhecimento (Resumo e Carreira).
  */
 import type { Posicao, Serie } from './index.js';
+import type { PosicaoT4 } from './onze.js';
 
 /** Nome de cada Destaque. Não repete nomes de Especialização (ADR-0023). */
-export const DESTAQUE_DA_POSICAO: Readonly<Record<Posicao, string>> = {
+export const DESTAQUE_DA_POSICAO: Readonly<Record<PosicaoT4, string>> = {
   GOL: 'Muralha',
   ZAG: 'Carrapato',
+  LAT: 'Motorzinho',
+  VOL: 'Cão de Guarda',
   MEI: 'Garçom',
+  PON: 'Liso',
   ATA: 'Matador',
 };
 
 /** Ordem em que os Destaques aparecem (de trás para a frente, como a Escalação). */
 export const ORDEM_DOS_DESTAQUES: readonly Posicao[] = ['GOL', 'ZAG', 'MEI', 'ATA'];
+/** Na T4, com 11 em campo, a Seleção tem as 7 Posições (ADR-0148). */
+export const ORDEM_DOS_DESTAQUES_T4: readonly PosicaoT4[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'];
 
 /** Mínimo de jogos na Posição para concorrer ao Destaque da Temporada. */
 export const MIN_JOGOS_DESTAQUE_DA_TEMPORADA = 3;
@@ -24,7 +30,7 @@ export const MIN_JOGOS_DESTAQUE_DA_TEMPORADA = 3;
 export interface DesempenhoParaDestaque {
   /** null = Jogador da Base, que não concorre. */
   jogadorId: string | null;
-  posicao: Posicao;
+  posicao: PosicaoT4;
   nota: number;
   gols: number;
   assistencias: number;
@@ -43,7 +49,7 @@ export interface NumeroDoDestaque {
 
 /** Destaque escolhido. Na Temporada, `nota` é a Nota média e `jogos` conta os jogos na Posição. */
 export interface Destaque {
-  posicao: Posicao;
+  posicao: PosicaoT4;
   jogadorId: string;
   nota: number;
   jogos: number;
@@ -53,14 +59,22 @@ export interface Destaque {
 
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios);
 
-/** Número-chave da Posição: defesas, desarmes + bloqueios, assistências, gols. */
-export function numeroDoDestaque(posicao: Posicao, s: { gols: number; assistencias: number; desarmes: number; bloqueios?: number; defesas: number }): NumeroDoDestaque {
+/** Número-chave da Posição: defesas, desarmes + bloqueios, assistências, gols. Na T4: lateral e
+ * volante pelos desarmes, ponta pelas participações em gol (gols + assistências). */
+export function numeroDoDestaque(posicao: PosicaoT4, s: { gols: number; assistencias: number; desarmes: number; bloqueios?: number; defesas: number }): NumeroDoDestaque {
   switch (posicao) {
     case 'GOL':
       return { valor: s.defesas, legenda: plural(s.defesas, 'defesa', 'defesas') };
     case 'ZAG': {
       const v = s.desarmes + (s.bloqueios ?? 0);
       return { valor: v, legenda: plural(v, 'desarme', 'desarmes') };
+    }
+    case 'LAT':
+    case 'VOL':
+      return { valor: s.desarmes, legenda: plural(s.desarmes, 'desarme', 'desarmes') };
+    case 'PON': {
+      const v = s.gols + s.assistencias;
+      return { valor: v, legenda: plural(v, 'participação em gol', 'participações em gol') };
     }
     case 'MEI':
       return { valor: s.assistencias, legenda: plural(s.assistencias, 'assistência', 'assistências') };
@@ -71,7 +85,7 @@ export function numeroDoDestaque(posicao: Posicao, s: { gols: number; assistenci
 
 interface Acumulado {
   jogadorId: string;
-  posicao: Posicao;
+  posicao: PosicaoT4;
   serie?: Serie;
   notas: number;
   jogos: number;
@@ -122,7 +136,8 @@ function escolher(desempenhos: readonly DesempenhoParaDestaque[], minJogos: numb
   const series = [...new Set(todos.map((a) => a.serie))];
   const destaques: Destaque[] = [];
   for (const serie of series) {
-    for (const posicao of ORDEM_DOS_DESTAQUES) {
+    // As 7 Posições: até a T3 não há desempenho de lateral, volante nem ponta, e nada muda.
+    for (const posicao of ORDEM_DOS_DESTAQUES_T4) {
       const [melhor] = todos.filter((a) => a.serie === serie && a.posicao === posicao).sort(melhorPrimeiro);
       if (!melhor) continue;
       destaques.push({

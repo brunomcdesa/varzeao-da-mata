@@ -212,7 +212,7 @@ async function juntarComOutroComentario(b: Banco, c: Comentario): Promise<Comand
   return null;
 }
 
-const NOME_DA_POSICAO_FALADO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+const NOME_DA_POSICAO_FALADO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 
 function hashSimples(texto: string): number {
   let h = 0;
@@ -249,12 +249,12 @@ export async function faixaDoOvrInicial(b: Banco): Promise<FaixaDoOvr> {
  * enquanto a Posição dele tem vaga; cheia, vai para o Time da A com menos gente nela.
  */
 export const LIMITE_POR_POSICAO: Readonly<Record<Posicao, number>> = Object.fromEntries(
-  (['GOL', 'ZAG', 'MEI', 'ATA'] as const).map((p) => [p, 2 * FORMACAO.filter((x) => x === p).length]),
+  (['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'] as const).map((p) => [p, 2 * FORMACAO.filter((x) => x === p).length]),
 ) as Record<Posicao, number>;
 
 /** Limite por Posição da Temporada: o de 7 em campo até a T3; o da T4 com 11 em campo (ADR-0148). */
 export function limitePorPosicaoDaTemporada(temporada: number): Readonly<Record<PosicaoT4, number>> {
-  return onzeEmCampo(temporada) ? LIMITE_POR_POSICAO_T4 : { ...LIMITE_POR_POSICAO, LAT: 0, VOL: 0, PON: 0 };
+  return onzeEmCampo(temporada) ? LIMITE_POR_POSICAO_T4 : LIMITE_POR_POSICAO;
 }
 
 
