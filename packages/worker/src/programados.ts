@@ -193,7 +193,7 @@ export function legendaDasNovidadesT4(id: string): string {
   const fim = ['', 'Link na bio.', '', '#futebol #varzea #jogo #liga'];
   const corpo: Record<string, string[]> = {
     'novidades-t4-uniforme': [
-      '👕 Novidades da Temporada 4 (1/2): agora o uniforme é do Time!',
+      '👕 Novidades da Temporada 4 (1/3): agora o uniforme é do Time!',
       '',
       'Quem monta é o Técnico (sem Técnico, o Capitão do próximo jogo), na aba Uniforme da página do Time, no site e no App.',
       '7 modelos: Clássica, Lisa, Listras em pé, Listras deitadas, Faixa diagonal, Meio a meio e Mangas e gola.',
@@ -205,7 +205,7 @@ export function legendaDasNovidadesT4(id: string): string {
       'Às 16h: a Loja nova.',
     ],
     'novidades-t4-loja': [
-      '🛍️ Novidades da Temporada 4 (2/2): Loja nova!',
+      '🛍️ Novidades da Temporada 4 (2/3): Loja nova!',
       '',
       `Cabelo pintado (platinado, vermelho, azul, verde e rosa), cortes moicano, black power, coque, mullet e dreads, barbas costeleta e por fazer: ${PRECO_DO_ITEM.BASICO} Moedas cada.`,
       `Meião arriado, segunda pele em 7 cores e a Faixa da T4 (só nesta Temporada). Raros (${PRECO_DO_ITEM.RARO}): cordão de ouro e chuteira bicolor.`,
@@ -216,7 +216,7 @@ export function legendaDasNovidadesT4(id: string): string {
       'Tá tudo na sacola no topo do site e do App, com Vínculo.',
     ],
     'novidades-t4-loja2': [
-      '🎉 Chegou a segunda fase da Loja da Temporada 4!',
+      '🎉 Novidades da Temporada 4 (3/3): chegou a segunda fase da Loja!',
       '',
       `Comemorações novas: coraçãozinho, pedir silêncio, continência e arqueiro. E o Imitar o bicho: cada Time com o seu gesto. Raras, ${PRECO_DO_ITEM.RARO} Moedas.`,
       `🔥 Rastro de fogo: no chute que vira gol, a bola deixa fogo pelo caminho. Épico, ${PRECO_DO_ITEM.EPICO} Moedas.`,
