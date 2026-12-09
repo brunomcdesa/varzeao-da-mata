@@ -26,9 +26,9 @@ on:
     # Segunda 30/11, Amistosos (ADR-0129) às 20h: 90 e 60 min antes (UTC).
     - cron: '30 21 30 11 *'
     - cron: '0 22 30 11 *'
-    # Uniforme e Loja da T4 (ADR-0157): domingo 13/12, 12h, 14h e 16h.
-    - cron: '30 13,15,17 13 12 *'
-    - cron: '0 14,16,18 13 12 *'
+    # Uniforme, Loja e Treino da T4 (ADR-0157): domingo 13/12, 12h, 14h, 16h e 17h.
+    - cron: '30 13,15,17,18 13 12 *'
+    - cron: '0 14,16,18,19 13 12 *'
   # A borda (Cloudflare) dispara este workflow na hora certa com origem=borda; o cron acima
   # é a reserva, porque o do GitHub atrasa e às vezes pula.
   workflow_dispatch:
