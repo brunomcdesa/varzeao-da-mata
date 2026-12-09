@@ -5,7 +5,7 @@
 import { VAGAS_DA_FORMACAO, type Formacao, type Posicao } from '@liga/shared';
 import { Html, html } from './ui.js';
 
-const LINHA_Y: Record<Posicao, number> = { GOL: 66, ZAG: 52, MEI: 34, ATA: 16 };
+const LINHA_Y: Record<Posicao, number> = { GOL: 66, ZAG: 52, LAT: 48, VOL: 42, MEI: 34, PON: 20, ATA: 16 };
 
 /** x de cada vaga numa linha com `n` vagas (campo de 48 de largura). */
 const xs = (n: number): number[] => (n === 1 ? [24] : n === 2 ? [15, 33] : [10, 24, 38]);

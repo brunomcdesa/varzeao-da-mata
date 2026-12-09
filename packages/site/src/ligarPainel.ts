@@ -9,7 +9,8 @@ import { abaContratacoes, blocoDoMercado, blocoDoOutroTime, blocoDoPlanoT3, bloc
 import { ligarMontador } from './montador.js';
 import { html } from './ui.js';
 
-const LIMITE: Record<Posicao, number> = { GOL: 2, ZAG: 4, MEI: 4, ATA: 4 };
+// Limite de 7 em campo; o painel da T4 (30 por Time, ADR-0148) entra com o site da T4.
+const LIMITE: Record<Posicao, number> = { GOL: 2, ZAG: 4, LAT: 0, VOL: 0, MEI: 4, PON: 0, ATA: 4 };
 
 /** Responde no lugar do formulário ou do botão e, se deu certo, redesenha com o painel novo. */
 async function enviar(alvo: HTMLElement, tipo: TipoDeEscolha | 'JOGAR_AQUI', valor: string | string[] | null, time: TimeId | undefined, depois: () => void): Promise<void> {

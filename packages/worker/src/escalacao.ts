@@ -35,7 +35,8 @@ import { congelarTecnicos } from './beiraDoCampo.js';
 
 /** O Corte mora no shared: o site usa o mesmo número na escalação provável. */
 export { CORTE_MINUTOS } from '@liga/shared';
-import { CORTE_MINUTOS, ehRodadaDaCopa, ehRodadaDaSupercopa, itensValidos, temRegrasT3, type ItensEquipados } from '@liga/shared';
+import { CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, itensValidos, onzeEmCampo, temRegrasT3, type ItensEquipados } from '@liga/shared';
+import { montarEscalacaoT4 } from './escalacaoT4.js';
 
 /**
  * Limite de Partidas Fora (ADR-0043): quem ficou esse número de Partidas seguidas do próprio
@@ -132,24 +133,13 @@ export function ordemDoRodizio(a: Disponivel, b: Disponivel, craque: string | nu
   return Number(a.id) - Number(b.id);
 }
 
-export async function montarEscalacao(
-  banco: Banco,
-  o: {
-    time: TimeId;
-    temporadaId: number;
-    corte: Date;
-    craque?: string | null;
-    t2?: RegrasDaEscalacao;
-    resenha?: ReadonlySet<string>;
-    bonusT1?: ReadonlySet<string>;
-    classico?: boolean;
-    /** Mata-mata (ADR-0057): só entra quem se inscreveu até aqui. Sem isso, até o Corte. */
-    inscritosAte?: Date;
-  },
-): Promise<EscalacaoMontada> {
-  const inscritosAte = o.inscritosAte && o.inscritosAte < o.corte ? o.inscritosAte : o.corte;
-  const disponiveis = (
-    await banco.query<{ id: string; username: string; apelido: string | null; numero: number | null; itens: ItensEquipados | string | null; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; jogos: string; ultimo: string | Date | null; inscrito_em: string | Date; fora: string; especializacao: Especializacao | null; treino: HabilidadeId | null; canto: Canto | null }>(
+/** Linha crua de quem pode ser escalado no Time (inscrito até o corte, não banido). */
+export interface LinhaDisponivel { id: string; username: string; apelido: string | null; numero: number | null; itens: ItensEquipados | string | null; posicao: string; ovr: number; habilidades: Record<string, number> | string | null; jogos: string; ultimo: string | Date | null; inscrito_em: string | Date; fora: string; especializacao: string | null; treino: string | null; canto: Canto | null }
+
+/** O Elenco do Time na hora da Escalação, com jogos na Temporada, último jogo e Partidas fora. */
+export async function lerDisponiveis(banco: Banco, o: { time: TimeId; temporadaId: number; corte: Date }, inscritosAte: Date): Promise<LinhaDisponivel[]> {
+  return (
+    await banco.query<LinhaDisponivel>(
       `WITH base AS (
          SELECT j.id, j.username, j.apelido, j.numero, j.itens, j.posicao, j.ovr, j.habilidades, j.inscrito_em, j.especializacao, j.treino, j.canto,
                 count(p.id) AS jogos, max(p.apito_inicial) AS ultimo
@@ -171,21 +161,42 @@ export async function montarEscalacao(
        FROM base b`,
       [o.time, o.temporadaId, o.corte.toISOString(), inscritosAte.toISOString()],
     )
-  ).rows.map(
+  ).rows;
+}
+
+export async function montarEscalacao(
+  banco: Banco,
+  o: {
+    time: TimeId;
+    temporadaId: number;
+    corte: Date;
+    craque?: string | null;
+    t2?: RegrasDaEscalacao;
+    resenha?: ReadonlySet<string>;
+    bonusT1?: ReadonlySet<string>;
+    classico?: boolean;
+    /** Mata-mata (ADR-0057): só entra quem se inscreveu até aqui. Sem isso, até o Corte. */
+    inscritosAte?: Date;
+  },
+): Promise<EscalacaoMontada> {
+  const inscritosAte = o.inscritosAte && o.inscritosAte < o.corte ? o.inscritosAte : o.corte;
+  const disponiveis = (
+    await lerDisponiveis(banco, o, inscritosAte)
+  ).map(
     (r): Disponivel => ({
       id: r.id,
       username: r.username,
       apelido: r.apelido,
       numero: r.numero,
       itens: lerItens(r.itens),
-      posicao: r.posicao,
+      posicao: r.posicao as Posicao,
       ovr: r.ovr,
-      habilidades: habilidadesDe(r.posicao, r.ovr, r.habilidades),
+      habilidades: habilidadesDe(r.posicao as Posicao, r.ovr, r.habilidades as Habilidades | string | null),
       jogos: Number(r.jogos),
       ultimo: r.ultimo ? new Date(r.ultimo) : null,
       inscritoEm: new Date(r.inscrito_em),
       fora: Number(r.fora),
-      ...(o.t2 ? { especializacao: r.especializacao, treino: r.treino, canto: r.canto } : {}),
+      ...(o.t2 ? { especializacao: r.especializacao as Especializacao | null, treino: r.treino as HabilidadeId | null, canto: r.canto } : {}),
     }),
   ).filter((d) => !o.t2?.suspensos.has(d.id));
 
@@ -445,8 +456,18 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
             : await fimDaInscricaoNoMataMata(b, p.temporada_id, time);
     const limiteM = await limite(p.mandante_id);
     const limiteV = await limite(p.visitante_id);
-    const mandante = await montarEscalacao(b, { time: p.mandante_id, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha: resenhaM, bonusT1, classico, ...(regrasM ? { t2: regrasM } : {}), ...(limiteM ? { inscritosAte: limiteM } : {}) });
-    const visitante = await montarEscalacao(b, { time: p.visitante_id, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha: resenhaV, bonusT1, classico, ...(regrasV ? { t2: regrasV } : {}), ...(limiteV ? { inscritosAte: limiteV } : {}) });
+    // Onze em campo (T4, ADR-0148): 11 nas vagas da Formação de 11; sem Formação da T4, a 4-4-2.
+    const onze = onzeEmCampo(p.numero);
+    const montar = async (time: TimeId, regrasDoTime: RegrasDaEscalacao | undefined, resenha: ReadonlySet<string>, inscritosAte: Date | null) => {
+      if (onze && regrasDoTime) {
+        const f = planos?.get(time)?.formacao;
+        const { formacao: _f, ...resto } = regrasDoTime;
+        return montarEscalacaoT4(b, { time, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha, classico, regras: { ...resto, ...(ehFormacaoT4(f) ? { formacao: f } : {}) }, ...(inscritosAte ? { inscritosAte } : {}) });
+      }
+      return montarEscalacao(b, { time, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha, bonusT1, classico, ...(regrasDoTime ? { t2: regrasDoTime } : {}), ...(inscritosAte ? { inscritosAte } : {}) });
+    };
+    const mandante = await montar(p.mandante_id, regrasM, resenhaM, limiteM);
+    const visitante = await montar(p.visitante_id, regrasV, resenhaV, limiteV);
     for (const m of [mandante, visitante]) {
       for (const [lugar, j] of m.escalacao.jogadores.entries()) {
         await b.query(

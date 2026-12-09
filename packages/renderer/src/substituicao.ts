@@ -28,13 +28,15 @@ export function trocasDaPartida(
   r: Pick<ResultadoPartida, 'substituicoes'>,
   escalacoes: Record<Lado, Escalacao>,
   janelas: readonly { inicio: number; fim: number }[],
+  /** Os 45' na Timeline (2700 s; 4500 na Partida longa, ADR-0155). */
+  intervalo: number = 45 * 60,
 ): Troca[] {
   return (r.substituicoes ?? []).map((x) => {
     const proxima = janelas[x.antesDoLance];
     const anterior = janelas[x.antesDoLance - 1];
     // No intervalo: a partir dos 45', ou logo depois do último lance do 1º tempo, se ele passou.
-    const fim = proxima?.inicio ?? 45 * 60;
-    const t = Math.max(anterior?.fim ?? 0, Math.min(45 * 60, fim - DURACAO_TROCA));
+    const fim = proxima?.inicio ?? intervalo;
+    const t = Math.max(anterior?.fim ?? 0, Math.min(intervalo, fim - DURACAO_TROCA));
     return {
       lado: x.lado,
       lugar: x.lugar,

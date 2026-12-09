@@ -8,10 +8,10 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
+import { FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
-import { chanceDeVitoria, simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
+import { chanceDeVitoria, chanceDeVitoriaT4, simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
@@ -113,6 +113,11 @@ export function ovrQueFica(d: Pick<Desempenho, 'jogadorId' | 'posicao' | 'posica
   return posicao === d.posicao ? d.ovrDepois : ovrDasHabilidades(posicao, d.habilidadesDepois);
 }
 
+/** T4 (ADR-0148): fora de posição, o Jogador fica com o OVR da Posição de inscrição; só sobe. */
+export function ovrQueFicaT4(d: Pick<DesempenhoT4, 'posicao' | 'posicaoDeOrigem' | 'ovrDepois' | 'habilidadesDepois'>): number {
+  return d.posicaoDeOrigem ? ovrT4(d.posicaoDeOrigem, d.habilidadesDepois) : d.ovrDepois;
+}
+
 /**
  * Simula a Partida já escalada e grava tudo numa transação: seed, resultado, Notas,
  * Habilidades e OVR novos de cada Jogador (Jogadores da Base não mudam). Status → SIMULADA.
@@ -147,10 +152,28 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       ...(t2 && temRegrasT3(p.temporada)
         ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), ...(p.amistoso ? { amistoso: true } : {}) } }
         : {}),
+      // Partida longa (T4, ADR-0155): mais lances e Ao Vivo de 8 min (10 no Mata-mata).
+      ...(t2 && temRegrasT3(p.temporada) && temPartidaLonga(p.temporada) ? { t4: {} } : {}),
     };
-    const resultado = simularPartida({ ...entrada, seed });
+    // Onze em campo (T4, ADR-0154): motor próprio, com a Formação de 11 (sem ela, a 4-4-2).
+    const onze = onzeEmCampo(p.temporada) && t2 !== undefined;
+    const entradaT4: Omit<EntradaPartidaT4, 'seed'> | null = onze
+      ? {
+          mandante: escalada.escalacoes.mandante as unknown as EscalacaoT4,
+          visitante: escalada.escalacoes.visitante as unknown as EscalacaoT4,
+          fase: p.amistoso ? 'LIGA' : p.fase,
+          formacao: {
+            mandante: ehFormacaoT4(t2.formacao.mandante) ? t2.formacao.mandante : FORMACAO_PADRAO_T4,
+            visitante: ehFormacaoT4(t2.formacao.visitante) ? t2.formacao.visitante : FORMACAO_PADRAO_T4,
+          },
+          postura: t2.postura,
+          juiz: perfilDoJuiz(partidaId),
+          ...(p.amistoso ? { amistoso: true } : {}),
+        }
+      : null;
+    const resultado = entradaT4 ? (simularPartidaT4({ ...entradaT4, seed }) as unknown as ResultadoPartida) : simularPartida({ ...entrada, seed });
     // Chance de vitória (ADR-0142): a mesma entrada com outras sementes, nunca a de verdade.
-    const chance = chanceDeVitoria(entrada);
+    const chance = entradaT4 ? chanceDeVitoriaT4(entradaT4) : chanceDeVitoria(entrada);
 
     for (const d of resultado.desempenhos) {
       const time = resultado.times[d.slot.lado];
@@ -166,7 +189,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       );
       if (d.jogadorId !== null) {
         // Fora de posição, o OVR da vaga vale só na Partida: o Jogador fica com o da Posição dele (ADR-0098).
-        const ovr = ovrQueFica(d, escalada.escalacoes[d.slot.lado]);
+        const ovr = onze ? ovrQueFicaT4(d as unknown as DesempenhoT4) : ovrQueFica(d, escalada.escalacoes[d.slot.lado]);
         await b.query(`UPDATE jogador SET ovr = $2, habilidades = $3 WHERE id = $1`, [d.jogadorId, ovr, JSON.stringify(d.habilidadesDepois)]);
       }
     }

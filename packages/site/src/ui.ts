@@ -93,7 +93,7 @@ export function bonecoDoTecnicoImg(time: TimeId, username: string, itens: ItensE
   return html`<img class="pixel boneco boneco-tecnico ${classe}" src="${src}" width="${LARGURA_SPRITE * escala}" height="${ALTURA_SPRITE * escala}" alt="" />`;
 }
 
-export const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'Goleiro', ZAG: 'Zagueiro', MEI: 'Meia', ATA: 'Atacante' };
+export const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'Goleiro', ZAG: 'Zagueiro', LAT: 'Lateral', VOL: 'Volante', MEI: 'Meia', PON: 'Ponta', ATA: 'Atacante' };
 export const POSICOES_EM_ORDEM: Posicao[] = ['GOL', 'ZAG', 'MEI', 'ATA'];
 
 export const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
@@ -213,7 +213,7 @@ export interface NoCampinho {
 export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
   const meia = !cima;
   // Dois Times: cada um no seu campo, sem se encostar no meio. Um Time: o campo inteiro dele.
-  const linhas: Record<Posicao, number> = meia ? { GOL: 0.88, ZAG: 0.66, MEI: 0.44, ATA: 0.2 } : { GOL: 0.95, ZAG: 0.83, MEI: 0.71, ATA: 0.59 };
+  const linhas: Record<Posicao, number> = meia ? { GOL: 0.88, ZAG: 0.66, LAT: 0.62, VOL: 0.55, MEI: 0.44, PON: 0.26, ATA: 0.2 } : { GOL: 0.95, ZAG: 0.83, LAT: 0.8, VOL: 0.77, MEI: 0.71, PON: 0.62, ATA: 0.59 };
   const lugar = (j: NoCampinho, k: number, n: number, topo: boolean) => {
     let y = linhas[j.posicao];
     if (topo) y = 1 - y;

@@ -2,7 +2,7 @@
  * Como o público escreve Times e Posições nos comentários. Tudo já normalizado
  * (maiúsculas, sem acento), no formato que `normalizar` produz.
  */
-import type { Posicao, PosicaoT4, TimeId } from '@liga/shared';
+import type { PosicaoAteT3, PosicaoT4, TimeId } from '@liga/shared';
 
 export const APELIDOS_DE_TIME: Record<TimeId, string[]> = {
   CAP: ['CAP', 'CAPIVARA', 'CAPIVARAS', 'CAPI', 'ESPORTE CLUBE CAPIVARA'],
@@ -37,7 +37,8 @@ export const APELIDOS_DE_TIME: Record<TimeId, string[]> = {
   ARN: ['ARN', 'ARANHA', 'ARANHAS', 'ARANHA FC', 'ARANHA FUTEBOL CLUBE'],
 };
 
-export const SINONIMOS_DE_POSICAO: Record<Posicao, string[]> = {
+/** Até a T3 (7 em campo): lateral, volante e ponta são zagueiro, meia e atacante. */
+export const SINONIMOS_DE_POSICAO: Record<PosicaoAteT3, string[]> = {
   GOL: ['GOL', 'GOLEIRO', 'GOLEIRA', 'GOLEIROS', 'ARQUEIRO', 'ARQUEIRA', 'GK', 'GOLQUIPER', 'GOLEIRAO'],
   ZAG: ['ZAG', 'ZAGUEIRO', 'ZAGUEIRA', 'ZAGA', 'BEQUE', 'DEFENSOR', 'DEFENSORA', 'DEFESA', 'ZAGUEIRAO', 'LATERAL'],
   MEI: ['MEI', 'MEIA', 'MEIO', 'MEIO CAMPO', 'MEIOCAMPO', 'MEIO DE CAMPO', 'VOLANTE', 'ARMADOR', 'ARMADORA', 'CAMISA 10', 'MEIA ATACANTE',

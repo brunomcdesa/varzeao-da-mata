@@ -1,7 +1,10 @@
 /** Vocabulário de domínio compartilhado entre sim, worker, renderer e site. Ver GLOSSARY.md. */
 
 export const POSICOES = ['GOL', 'ZAG', 'MEI', 'ATA'] as const;
-export type Posicao = (typeof POSICOES)[number];
+/** As Posições de um Jogador. Até a T3 só existem as 4 de `POSICOES`; LAT, VOL e PON entram na T4 (ADR-0148). */
+export type Posicao = PosicaoAteT3 | PosicaoNovaT4;
+/** As 4 Posições de 7 em campo (até a T3). */
+export type PosicaoAteT3 = (typeof POSICOES)[number];
 
 /**
  * Os 24 Times da Liga: os 8 fundadores (Temporada 1), os 8 que chegaram na T2 direto na Série A
@@ -241,7 +244,7 @@ export function doTime(t: TimeId): string {
 }
 
 /** Formação society: 1 GOL, 2 ZAG, 2 MEI, 2 ATA. */
-export const FORMACAO: Readonly<Record<Posicao, number>> = { GOL: 1, ZAG: 2, MEI: 2, ATA: 2 };
+export const FORMACAO: Readonly<Record<Posicao, number>> = { GOL: 1, ZAG: 2, LAT: 0, VOL: 0, MEI: 2, PON: 0, ATA: 2 };
 export const TAMANHO_ESCALACAO = 7;
 
 export const OVR_MIN = 40;
@@ -296,10 +299,10 @@ export const FORMACAO_PADRAO: Formacao = '2-2-2';
 
 /** Quantas vagas cada Posição tem em cada Formação. */
 export const VAGAS_DA_FORMACAO: Readonly<Record<Formacao, Readonly<Record<Posicao, number>>>> = {
-  '2-2-2': { GOL: 1, ZAG: 2, MEI: 2, ATA: 2 },
-  '2-3-1': { GOL: 1, ZAG: 2, MEI: 3, ATA: 1 },
-  '3-2-1': { GOL: 1, ZAG: 3, MEI: 2, ATA: 1 },
-  '3-1-2': { GOL: 1, ZAG: 3, MEI: 1, ATA: 2 },
+  '2-2-2': { GOL: 1, ZAG: 2, LAT: 0, VOL: 0, MEI: 2, PON: 0, ATA: 2 },
+  '2-3-1': { GOL: 1, ZAG: 2, LAT: 0, VOL: 0, MEI: 3, PON: 0, ATA: 1 },
+  '3-2-1': { GOL: 1, ZAG: 3, LAT: 0, VOL: 0, MEI: 2, PON: 0, ATA: 1 },
+  '3-1-2': { GOL: 1, ZAG: 3, LAT: 0, VOL: 0, MEI: 1, PON: 0, ATA: 2 },
 };
 
 /** As Posições de uma Formação, na ordem da Escalação (GOL, ZAG…, MEI…, ATA…). */
@@ -339,6 +342,10 @@ export const ESPECIALIZACOES = {
   MEI: ['ARMADOR', 'VOLANTE', 'MEIA_ATACANTE'],
   ZAG: ['XERIFE', 'BLOQUEADOR', 'ANTECIPACAO'],
   GOL: ['PAREDAO', 'GATO', 'PEGADOR_DE_PENALTI'],
+  // T4 (ADR-0148 e ADR-0154): as das Posições novas.
+  LAT: ['ALA', 'LATERAL_FIXO', 'CONSTRUTOR'],
+  VOL: ['CABECA_DE_AREA', 'VOLANTE_PASSADOR', 'CARREGADOR'],
+  PON: ['PONTA_DRIBLADOR', 'CRUZADOR', 'PONTA_ARTILHEIRO'],
 } as const satisfies Record<Posicao, readonly string[]>;
 export type Especializacao = (typeof ESPECIALIZACOES)[Posicao][number];
 
@@ -356,6 +363,15 @@ export const NOME_DA_ESPECIALIZACAO: Readonly<Record<Especializacao, string>> = 
   PAREDAO: 'Paredão',
   GATO: 'Gato',
   PEGADOR_DE_PENALTI: 'Pegador de pênalti',
+  ALA: 'Ala',
+  LATERAL_FIXO: 'Lateral Fixo',
+  CONSTRUTOR: 'Construtor',
+  CABECA_DE_AREA: 'Cabeça de Área',
+  VOLANTE_PASSADOR: 'Volante Passador',
+  CARREGADOR: 'Carregador',
+  PONTA_DRIBLADOR: 'Driblador',
+  CRUZADOR: 'Cruzador',
+  PONTA_ARTILHEIRO: 'Ponta Artilheiro',
 };
 
 /** O que cada Especialização faz, em uma linha (site e Ajuda). */
@@ -372,6 +388,15 @@ export const DESCRICAO_DA_ESPECIALIZACAO: Readonly<Record<Especializacao, string
   PAREDAO: 'Melhor no chute apertado; pior no chute livre.',
   GATO: 'Melhor no chute livre; pior no chute apertado.',
   PEGADOR_DE_PENALTI: 'Melhor nos pênaltis; um pouco pior no resto do jogo.',
+  ALA: 'Corre e apoia mais; defende pior o ponta.',
+  LATERAL_FIXO: 'Defende melhor o Lado; apoia menos.',
+  CONSTRUTOR: 'Melhor na Saída e no Lançamento; cruza pior.',
+  CABECA_DE_AREA: 'Marca melhor o criador; passa pior na Posse.',
+  VOLANTE_PASSADOR: 'Melhor na Posse e no Lançamento; marca pior.',
+  CARREGADOR: 'Arranca melhor no contra-ataque; marca pior.',
+  PONTA_DRIBLADOR: 'Corta para dentro mais e melhor; cruza pior.',
+  CRUZADOR: 'Cruza melhor; corta para dentro menos.',
+  PONTA_ARTILHEIRO: 'Aparece mais para cabecear no lado oposto; corre pior.',
 };
 
 /** Temporada 2 (ADR-0019): o Grito de guerra de cada Time, na faixa da Arquibancada depois do gol. */
@@ -498,6 +523,7 @@ export * from './rodada.js';
 export * from './habilidades.js';
 export * from './reacoes.js';
 import type { HabilidadeId, Habilidades } from './habilidades.js';
+import type { PosicaoNovaT4 } from './onze.js';
 export * from './aparencia.js';
 export * from './itens.js';
 export * from './apelido.js';

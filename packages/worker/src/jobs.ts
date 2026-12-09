@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FALA_DO_TIME, IDENTIDADE, RODADA_DA_COPA, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, RODADA_DA_COPA, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { momentosDoAoVivo } from '@liga/renderer';
@@ -302,14 +302,16 @@ interface LinhaJob {
   ig_container_id: string | null;
   fase: 'LIGA' | 'MATA_MATA';
   serie: Serie;
+  /** Número da Temporada: a duração do Ao Vivo depende dela (Partida longa, ADR-0155). */
+  temporada: number;
 }
 
 /** Partidas que o job `partida` deve tocar agora: apito nas próximas `janelaMin`, ainda não agendadas. */
 export async function partidasPendentes(banco: Banco, agora: Date, janelaMin = 60): Promise<LinhaJob[]> {
   return (
     await banco.query<LinhaJob>(
-      `SELECT p.id, p.rodada_id, r.numero AS rodada, r.fase, p.apito_inicial, p.status, p.video_url, p.ig_container_id, p.serie
-       FROM partida p JOIN rodada r ON r.id = p.rodada_id
+      `SELECT p.id, p.rodada_id, r.numero AS rodada, r.fase, p.apito_inicial, p.status, p.video_url, p.ig_container_id, p.serie, t.numero AS temporada
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
        WHERE p.status NOT IN ('AGENDADA', 'PUBLICADA') AND p.apito_inicial <= $1
        ORDER BY p.apito_inicial, p.serie`,
       [new Date(agora.getTime() + janelaMin * 60_000).toISOString()],
@@ -326,7 +328,7 @@ async function existe(caminho: string): Promise<boolean> {
 
 /** Sobe a Partida completa (com lances) para o bucket privado: a borda só entrega depois do Apito. */
 async function guardarPartidaPrivada(c: ContextoDoJob, partidaId: number, apito: Date): Promise<void> {
-  const { arquivos } = await exportarSite(c.banco, new Date(apito.getTime() + duracaoAoVivoMs('MATA_MATA') + 60_000));
+  const { arquivos } = await exportarSite(c.banco, new Date(apito.getTime() + duracaoAoVivoMs('MATA_MATA', PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA) + 60_000));
   const completa = arquivos.get(`partidas/${partidaId}.json`) as PartidaPublica | undefined;
   if (!completa) return;
   // Avisos do App (ADR-0042): a borda manda o aviso de gol só depois que ele aparece no Ao Vivo.
@@ -486,8 +488,8 @@ export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
   if (!c.gravarAoVivo) return [];
   const agora = agoraDe(c);
   const faltam = (
-    await c.banco.query<{ id: number; apito_inicial: Date | string; fase: 'LIGA' | 'MATA_MATA' }>(
-      `SELECT p.id, p.apito_inicial, r.fase FROM partida p JOIN rodada r ON r.id = p.rodada_id
+    await c.banco.query<{ id: number; apito_inicial: Date | string; fase: 'LIGA' | 'MATA_MATA'; temporada: number }>(
+      `SELECT p.id, p.apito_inicial, r.fase, t.numero AS temporada FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
        WHERE p.narracao_url IS NULL AND p.status IN ('AGENDADA', 'PUBLICADA') AND p.apito_inicial > $1 AND p.apito_inicial <= $2
        ORDER BY p.apito_inicial`,
       [new Date(agora.getTime() - JANELA_DA_NARRACAO_MS).toISOString(), agora.toISOString()],
@@ -497,7 +499,7 @@ export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
   for (const p of faltam) {
     const apito = new Date(p.apito_inicial);
     // Só depois do fim do Ao Vivo: no meio do jogo, o áudio começaria fora de sincronia.
-    if (agora.getTime() < apito.getTime() + duracaoAoVivoMs(p.fase)) continue;
+    if (agora.getTime() < apito.getTime() + duracaoAoVivoMs(p.fase, p.temporada)) continue;
     const pasta = await mkdtemp(join(tmpdir(), 'varzea-narracao-'));
     try {
       const r = await rodarPartida(c.banco, p.id, { craque: null });
@@ -521,8 +523,8 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
   const log = logDe(c);
   const p = (
     await c.banco.query<LinhaJob>(
-      `SELECT p.id, p.rodada_id, r.numero AS rodada, r.fase, p.apito_inicial, p.status, p.video_url, p.ig_container_id, p.serie
-       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`,
+      `SELECT p.id, p.rodada_id, r.numero AS rodada, r.fase, p.apito_inicial, p.status, p.video_url, p.ig_container_id, p.serie, t.numero AS temporada
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`,
       [partidaId],
     )
   ).rows[0];
@@ -530,7 +532,7 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
   if (!['AGENDADA', 'PUBLICADA'].includes(p.status)) throw new Error(`Partida ${partidaId} ainda não foi jogada (${p.status})`);
   if (!c.gravarReels) throw new Error('regravar precisa do gravador');
   const apito = new Date(p.apito_inicial);
-  if (agoraDe(c).getTime() < apito.getTime() + duracaoAoVivoMs(p.fase)) throw new Error(`Partida ${partidaId}: o Ao Vivo ainda não acabou`);
+  if (agoraDe(c).getTime() < apito.getTime() + duracaoAoVivoMs(p.fase, p.temporada)) throw new Error(`Partida ${partidaId}: o Ao Vivo ainda não acabou`);
   await c.banco.query(`UPDATE partida SET narracao_url = NULL, ig_container_id = NULL WHERE id = $1`, [partidaId]);
   const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-'));
   try {
@@ -626,7 +628,7 @@ export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; espe
         continue;
       }
       // Publica quando o Ao Vivo acaba, para o Reels não estragar o jogo no site.
-      const publicarEm = new Date(Math.max(apito.getTime() + duracaoAoVivoMs(p.fase), agoraDe(c).getTime()));
+      const publicarEm = new Date(Math.max(apito.getTime() + duracaoAoVivoMs(p.fase, p.temporada), agoraDe(c).getTime()));
       const lados = (await c.banco.query<{ mandante_id: TimeId; visitante_id: TimeId }>(`SELECT mandante_id, visitante_id FROM partida WHERE id = $1`, [p.id])).rows[0]!;
       const item = await agendar(c, {
         tipo: 'PARTIDA',
@@ -1094,7 +1096,7 @@ export async function jobBoasVindas(c: ContextoDoJob, o: { enviar: boolean }): P
         WHERE NOT j.banido ORDER BY j.id, c.comentado_em DESC`,
     )
   ).rows;
-  const nome: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+  const nome: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
   let respondidos = 0;
   let pulados = 0;
   let sumidos = 0;
