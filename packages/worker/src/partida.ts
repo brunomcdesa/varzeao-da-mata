@@ -60,7 +60,7 @@ export interface DadosDoVideo {
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo "Amistoso" e abertura "sem valer pontos"; o cartão fica nele. */
   amistoso?: boolean;
-  /** Estatísticas da Partida (ADR-0157): a partir da T4, cartela "Números do jogo" no Reels. */
+  /** Estatísticas da Partida (ADR-0158): a partir da T4, cartela "Números do jogo" no Reels. */
   estatisticas?: boolean;
 }
 
@@ -265,7 +265,7 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   // Chance de vitória (ADR-0142): guardada pela simulação.
   const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;
   if (chance) dados.chance = chance;
-  // Estatísticas da Partida (ADR-0157): a partir da T4.
+  // Estatísticas da Partida (ADR-0158): a partir da T4.
   if (temEstatisticasDaPartida(p.temporada)) dados.estatisticas = true;
   // Capa do Reels (ADR-0106): o Grupo só existe na Fase de Liga com Grupos.
   if (p.fase === 'LIGA') {

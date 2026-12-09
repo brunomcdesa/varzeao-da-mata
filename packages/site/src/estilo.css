@@ -5475,7 +5475,7 @@ body.com-folha .abas-app {
   margin: 0;
 }
 
-/* Números do jogo (ADR-0157, a partir da T4): chutes, chutes no gol e defesas. */
+/* Números do jogo (ADR-0158, a partir da T4): chutes, chutes no gol e defesas. */
 .numeros {
   margin: 0;
   display: grid;

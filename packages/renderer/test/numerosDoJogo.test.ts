@@ -12,7 +12,7 @@ const esc = (time: TimeId, ovr: number): Escalacao => ({
 });
 const slot = { lado: 'mandante' as const, indice: 5 };
 
-describe('Estatísticas da Partida (ADR-0157)', () => {
+describe('Estatísticas da Partida (ADR-0158)', () => {
   it('só a partir da T4', () => {
     expect(temEstatisticasDaPartida(3)).toBe(false);
     expect(temEstatisticasDaPartida(4)).toBe(true);

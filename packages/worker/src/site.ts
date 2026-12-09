@@ -907,7 +907,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       situacao: situacao(p),
       escalacoes: linhas ? { mandante: de(p.mandante_id), visitante: de(p.visitante_id) } : null,
       ...(linhas && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
-      // Estatísticas da Partida (ADR-0157): a partir da T4; o site conta pelos lances do resultado.
+      // Estatísticas da Partida (ADR-0158): a partir da T4; o site conta pelos lances do resultado.
       ...(temEstatisticasDaPartida(numeroDa.get(p.temporada_id) ?? 0) ? { estatisticas: true as const } : {}),
       resultado: revelada(p) ? p.resultado : null,
       video: encerrada(p) && p.video_url?.startsWith('http') ? p.video_url : null,

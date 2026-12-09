@@ -30,7 +30,7 @@ async function primeiraPartida(numero: number) {
   return { job, publica: arquivos.get(`partidas/${p.id}.json`) as PartidaPublica, arquivos };
 }
 
-describe('Números do jogo (ADR-0157)', () => {
+describe('Números do jogo (ADR-0158)', () => {
   it('na T4, o vídeo e a Partida pública marcam as Estatísticas', async () => {
     const { job, publica } = await primeiraPartida(4);
     expect(job.dados.estatisticas).toBe(true);

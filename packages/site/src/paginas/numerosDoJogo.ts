@@ -2,7 +2,7 @@ import { IDENTIDADE, estatisticasDaPartida } from '@liga/shared';
 import type { ResultadoPartida } from '@liga/sim';
 import { curto, html, type Html } from '../ui.js';
 
-/** Números do jogo (ADR-0157, a partir da T4): chutes, chutes no gol e defesas de cada Time. */
+/** Números do jogo (ADR-0158, a partir da T4): chutes, chutes no gol e defesas de cada Time. */
 export function numerosDoJogo(r: ResultadoPartida): Html {
   const e = estatisticasDaPartida(r.lances);
   const cor = { mandante: IDENTIDADE[r.times.mandante].primaria, visitante: IDENTIDADE[r.times.visitante].primaria };
