@@ -73,7 +73,9 @@ if (process.env.RETAS) {
   const pts = new Map<PosicaoT4, [number, number][]>();
   for (let seed = 1; seed <= N; seed++) {
     const a = 55 + r.int(26), b = 55 + r.int(26);
-    const res = simularPartidaT4({ mandante: esc('CAP', a), visitante: esc('ONC', b, '4-3-3', 'R'), seed, fase: 'LIGA', formacao: { mandante: '4-4-2', visitante: '4-3-3' }, postura: neutra, juiz: 'NORMAL' });
+    const FORMS: FormacaoT4[] = ['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '5-3-2'];
+    const fm = FORMS[seed % FORMS.length]!, fv = FORMS[(seed >> 1) % FORMS.length]!;
+    const res = simularPartidaT4({ mandante: esc('CAP', a, fm), visitante: esc('ONC', b, fv, 'R'), seed, fase: 'LIGA', formacao: { mandante: fm, visitante: fv }, postura: neutra, juiz: 'NORMAL' });
     for (const d of res.desempenhos) {
       if (d.substituicao) continue;
       const l = pts.get(d.posicao) ?? [];
