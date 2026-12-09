@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HABILIDADES_DO_TREINO, type JogadorPublico } from '@liga/shared';
 import { blocoDoTreino } from '../src/treino.js';
 
-describe('Treino jogável no painel do dono (ADR-0158)', () => {
+describe('Treino jogável no painel do dono (ADR-0159)', () => {
   it('lista as 8 Habilidades com o valor e começa na primeira', () => {
     const j = { habilidades: { FIN: 68, PAS: 61.2, DRI: 64.5, DEF: 41, GOL: 20, CRU: 55, VEL: 66.3, MAR: 39.8 } } as unknown as JogadorPublico;
     const s = blocoDoTreino(j, true).s;

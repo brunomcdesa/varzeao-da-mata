@@ -1,5 +1,5 @@
 /**
- * Prévia do Treino jogável (ADR-0158), sem voz:
+ * Prévia do Treino jogável (ADR-0159), sem voz:
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-treino.ts <pasta>
  *

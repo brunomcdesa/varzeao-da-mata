@@ -130,7 +130,7 @@ export function lerAtivacao(corpo: unknown): { aparelho: AparelhoDoAviso; times:
   if (typeof p256dh !== 'string' || typeof auth !== 'string' || p256dh.length > 200 || auth.length > 100) return null;
   const times = timesValidos(c?.times, TIMES);
   if (!times) return null;
-  // "Hora do Treino" (ADR-0158): opcional, desligado se não vier.
+  // "Hora do Treino" (ADR-0159): opcional, desligado se não vier.
   return { aparelho: { endpoint: a.endpoint, p256dh, auth }, times, treino: c?.treino === true };
 }
 
