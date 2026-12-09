@@ -89,7 +89,7 @@ const FORMATO: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], RegExp>> = {
 /** A Carteira de Moedas (ADR-0087): saldo e extrato só para o dono, pelo Vínculo. */
 export type ConsultarCarteira = (jogadorId: string) => Promise<unknown | null>;
 
-/** Treino jogável (ADR-0158): começar (sorteia a sessão) e concluir (tempos de cada toque). */
+/** Treino jogável (ADR-0159): começar (sorteia a sessão) e concluir (tempos de cada toque). */
 export type PedidoDeTreino = { acao: 'COMECAR'; habilidade: string } | { acao: 'CONCLUIR'; sessaoId: string; tempos: number[] };
 export type OperarTreino = (jogadorId: string, pedido: PedidoDeTreino) => Promise<unknown | null>;
 /** Um toque leva no máximo uns 10 s; mais que isso nem é número de verdade. */

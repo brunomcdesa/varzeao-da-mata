@@ -1,5 +1,5 @@
 /**
- * Página da prévia do Treino jogável (ADR-0158), com a cara do site/App: tábua no topo, placas
+ * Página da prévia do Treino jogável (ADR-0159), com a cara do site/App: tábua no topo, placas
  * de papel com contorno, fontes Jersey 10 / Pixelify Sans e o boneco do próprio Jogador.
  * Telas: escolha da Habilidade, QTE de Finalização, resultado com a Nota e um trecho do Goleiro.
  * Tudo roteirizado (sem servidor), na grade lógica de 270×480.
@@ -438,8 +438,18 @@ export function desenharTodos(canvas: HTMLCanvasElement, t: number): void {
   ctx.imageSmoothingEnabled = false;
   pin = new Pincel(ctx);
   const k = Math.min(CENAS.length - 1, Math.floor(t / CLIPE));
+  desenharCena(k, t - k * CLIPE);
+  selo();
+}
+
+function selo() {
+  pin.placa(220, 467, 46, 11, { fundo: COR.amarelo });
+  pin.texto('PRÉVIA', 243, 472.5, 7, TEXTO, COR.tinta, { peso: 700 });
+}
+
+/** Uma cena do Treino (índice em CENAS) no instante `a` (s) desde o início do clipe. */
+function desenharCena(k: number, a: number): void {
   const c = CENAS[k]!;
-  const a = t - k * CLIPE;
   const lances: Lance[] = [
     { t: 2.0, r: 'PERFEITO', pos: 0.5 },
     { t: 4.2, r: c.segundo === 'ERRO' ? 'ERROU' : c.segundo, pos: c.segundo === 'ERRO' ? 0.86 : c.segundo === 'BOM' ? 0.6 : 0.49 },
@@ -472,8 +482,6 @@ export function desenharTodos(canvas: HTMLCanvasElement, t: number): void {
   if (q.texto) pin.texto(q.texto, 135, 84, q.texto.length > 12 ? 17 : 22, DISPLAY, COR.placa, { contorno: COR.contorno, espessura: 1.5 });
   qte(a, 0, lances, Math.min(0.16, Math.max(0.06, 0.16 - (c.valor - 40) * 0.002)));
   pin.texto(`Bruninho · ${c.nome} ${virgula(c.valor)} · zona verde pelo valor`, 135, 425, 7.5, TEXTO, COR.placa, { peso: 500 });
-  pin.placa(220, 467, 46, 11, { fundo: COR.amarelo });
-  pin.texto('PRÉVIA', 243, 472.5, 7, TEXTO, COR.tinta, { peso: 700 });
 }
 
 export function desenhar(canvas: HTMLCanvasElement, t: number): void {
@@ -488,9 +496,88 @@ export function desenhar(canvas: HTMLCanvasElement, t: number): void {
   pin.texto('PRÉVIA', 243, 472.5, 7, TEXTO, COR.tinta, { peso: 700 });
 }
 
-const g = globalThis as unknown as { desenhar: typeof desenhar; DURACAO: number; PRONTO: Promise<unknown>; desenharTodos: typeof desenharTodos; DURACAO_TODOS: number };
+// ---------- Reels de anúncio do Treino (prévia) ----------
+const R_ABERTURA = 3.4;
+const R_CLIPES = ['FIN', 'DRI', 'DEF'].map((c) => CENAS.findIndex((x) => x.codigo === c));
+const R_CLIPE = 4.8;
+const R_NOTAS = 4.4;
+const R_REGRAS = 4.4;
+const R_CHAMADA = 3.4;
+export const DURACAO_REELS = R_ABERTURA + R_CLIPES.length * R_CLIPE + R_NOTAS + R_REGRAS + R_CHAMADA;
+
+function cartelaReels(titulo: string, linhas: string[], t: number, rodape?: string) {
+  fundo();
+  topo('Varzeão da Mata', 'Novidade da T4');
+  const f = ease(t / 0.4);
+  cartao(14, 70 + (1 - f) * 20, 242, 40, FUNDO_CARTAO);
+  pin.texto(titulo, 135, 91 + (1 - f) * 20, 22, DISPLAY, COR.placa, { contorno: COR.contorno });
+  linhas.forEach((l, i) => {
+    const fi = ease((t - 0.5 - i * 0.45) / 0.35);
+    if (fi <= 0) return;
+    cartao(14, 128 + i * 52 + (1 - fi) * 14, 242, 44);
+    pin.texto(l, 135, 150 + i * 52 + (1 - fi) * 14, l.length > 24 ? 12 : 15, DISPLAY, COR.tinta);
+  });
+  if (rodape) pin.texto(rodape, 135, 450, 8, TEXTO, COR.placa, { peso: 500 });
+}
+
+function reelsNotas(t: number) {
+  fundo();
+  topo('Notas do Treino', 'Quanto mais perfeito, mais Habilidade');
+  const notas: [string, string, string, string][] = [
+    ['OURO', '#E8B923', 'todos Perfeitos', '100% do ganho'],
+    ['PRATA', '#C8CDD6', '60% dos pontos', '80% do ganho'],
+    ['BRONZE', '#B9773B', '35% dos pontos', '60% do ganho'],
+    ['COMPLETOU', '#9AA58C', 'terminou os 6 toques', '40% do ganho'],
+  ];
+  notas.forEach(([nome, cor, regra, ganho], i) => {
+    const f = ease((t - 0.3 - i * 0.5) / 0.4);
+    if (f <= 0) return;
+    const y = 62 + i * 82 + (1 - f) * 16;
+    cartao(14, y, 242, 72);
+    pin.r(22, y + 10, 52, 52, COR.contorno);
+    pin.r(23, y + 11, 50, 50, cor);
+    pin.texto(nome, 168, y + 24, nome.length > 6 ? 17 : 22, DISPLAY, COR.tinta);
+    pin.texto(regra, 168, y + 44, 8, TEXTO, '#6B5640', { peso: 500 });
+    pin.texto(ganho, 168, y + 58, 8, TEXTO, '#2E7A35', { peso: 700 });
+  });
+}
+
+export function desenharReels(canvas: HTMLCanvasElement, t: number): void {
+  ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  pin = new Pincel(ctx);
+  let r = t;
+  if (r < R_ABERTURA) {
+    cartelaReels('TREINO JOGÁVEL', ['Treinar agora dá', 'Habilidade de verdade', 'Sem precisar jogar'], r, 'Chega com a T4');
+    selo();
+    return;
+  }
+  r -= R_ABERTURA;
+  if (r < R_CLIPES.length * R_CLIPE) {
+    desenharCena(R_CLIPES[Math.floor(r / R_CLIPE)]!, r % R_CLIPE);
+  } else {
+    r -= R_CLIPES.length * R_CLIPE;
+    if (r < R_NOTAS) reelsNotas(r);
+    else if (r < R_NOTAS + R_REGRAS) cartelaReels('COMO FUNCIONA', ['6 toques por Treino', 'Escolha qualquer Habilidade', '1 Treino valendo por dia'], r - R_NOTAS, 'O dia vira à meia-noite');
+    else {
+      fundo();
+      topo('Varzeão da Mata', 'Novidade da T4');
+      const x = r - R_NOTAS - R_REGRAS;
+      boneco('ATA', TIME, NOME, 'FRENTE_COMEMORA', { x: 135, y: 230 }, 7);
+      pin.texto('TREINE HOJE', 135, 290, 26, DISPLAY, COR.placa, { contorno: COR.contorno });
+      pin.texto('7 dias seguidos de Ouro', 135, 318, 10, TEXTO, COR.placa, { peso: 500 });
+      pin.texto('rendem a Conquista Treino de Ouro', 135, 332, 8, TEXTO, COR.placa, { peso: 500 });
+      if (x > 0.8) botao('ABRA O APP', 55, 380, 160, 30, COR.amarelo);
+    }
+  }
+  selo();
+}
+
+const g = globalThis as unknown as { desenhar: typeof desenhar; DURACAO: number; PRONTO: Promise<unknown>; desenharTodos: typeof desenharTodos; DURACAO_TODOS: number; desenharReels: typeof desenharReels; DURACAO_REELS: number };
 g.desenhar = desenhar;
 g.DURACAO = DURACAO;
 g.desenharTodos = desenharTodos;
 g.DURACAO_TODOS = DURACAO_TODOS;
+g.desenharReels = desenharReels;
+g.DURACAO_REELS = DURACAO_REELS;
 g.PRONTO = PRONTO;

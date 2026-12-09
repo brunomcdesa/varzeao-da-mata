@@ -21,7 +21,7 @@ const perfeito = (s: SessaoDoTreino, i: number) => s.travessiaMs[i]! / 2;
 const bom = (s: SessaoDoTreino, i: number) => s.travessiaMs[i]! * (0.5 + s.zona);
 const erro = (s: SessaoDoTreino, i: number) => s.travessiaMs[i]! * 0.97;
 
-describe('Treino jogável: regras puras (ADR-0158)', () => {
+describe('Treino jogável: regras puras (ADR-0159)', () => {
   it('a sessão sai igual da mesma semente', () => {
     expect(montarSessao('FIN', 68, 42)).toEqual(montarSessao('FIN', 68, 42));
     expect(montarSessao('FIN', 68, 42).travessiaMs).not.toEqual(montarSessao('FIN', 68, 43).travessiaMs);
@@ -107,7 +107,7 @@ afterEach(async () => {
 const agora = new Date('2027-01-10T15:00:00Z');
 const depois = (ms: number) => new Date(agora.getTime() + ms);
 
-describe('Treino jogável no banco (ADR-0158)', () => {
+describe('Treino jogável no banco (ADR-0159)', () => {
   it('só abre a partir da Pré-temporada da T4', async () => {
     await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (3, '2026-12-01', 'EM_ANDAMENTO')`);
     const id = await jogadorId();
@@ -197,7 +197,7 @@ describe('Treino jogável no banco (ADR-0158)', () => {
   });
 });
 
-describe('Foco de Treino só até a T3 (ADR-0158)', () => {
+describe('Foco de Treino só até a T3 (ADR-0159)', () => {
   const regras = { suspensos: new Set<string>(), confirmados: new Set<string>() };
   const focoNaEscalacao = async (numero: number) => {
     const temporadaId = (await banco.query<{ id: number }>(`INSERT INTO temporada (numero, inicio, status) VALUES ($1, '2027-01-01', 'EM_ANDAMENTO') RETURNING id`, [numero])).rows[0]!.id;
@@ -214,7 +214,7 @@ describe('Foco de Treino só até a T3 (ADR-0158)', () => {
   });
 });
 
-describe('Hora do Treino e Carreira (ADR-0158)', () => {
+describe('Hora do Treino e Carreira (ADR-0159)', () => {
   const pendentes = async () => (await banco.query<{ n: string }>(`SELECT count(*) AS n FROM aviso_pessoal WHERE tipo = 'TREINO'`)).rows[0]!.n;
 
   it('o Aviso vai só para quem ligou e ainda não treinou, uma vez por dia', async () => {

@@ -491,7 +491,7 @@ export default {
         if (jobs.length) console.log(`disparados: ${jobs.join(', ')}`);
       }),
     );
-    // "Hora do Treino" (ADR-0158): uma vez por dia, às 19h de Brasília; o envio sai no minuto seguinte.
+    // "Hora do Treino" (ADR-0159): uma vez por dia, às 19h de Brasília; o envio sai no minuto seguinte.
     if (env.DATABASE_URL && agora.getUTCHours() === HORA_DO_AVISO_DO_TREINO + 3 && agora.getUTCMinutes() === 0) {
       ctx.waitUntil(
         comBanco(env.DATABASE_URL, (b) => avisarHoraDoTreino(b, agora))

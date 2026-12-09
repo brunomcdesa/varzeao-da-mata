@@ -110,7 +110,7 @@ describe('ativação dos Avisos', () => {
   it('aceita um endereço https e Times que existem', () => {
     expect(lerAtivacao({ assinatura, times: ['ONC', 'ONC', 'BES'] })?.times).toEqual(['ONC', 'BES']);
   });
-  it('"Hora do Treino" (ADR-0158) só liga quando vem true', () => {
+  it('"Hora do Treino" (ADR-0159) só liga quando vem true', () => {
     expect(lerAtivacao({ assinatura, times: ['ONC'] })?.treino).toBe(false);
     expect(lerAtivacao({ assinatura, times: ['ONC'], treino: 'sim' })?.treino).toBe(false);
     expect(lerAtivacao({ assinatura, times: ['ONC'], treino: true })?.treino).toBe(true);

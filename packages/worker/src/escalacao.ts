@@ -150,7 +150,7 @@ export async function lerDisponiveis(banco: Banco, o: { time: TimeId; temporadaI
          WHERE j.time_id = $1 AND NOT j.banido AND j.inscrito_em <= $4
          GROUP BY j.id, j.username, j.apelido, j.numero, j.itens, j.posicao, j.ovr, j.habilidades, j.inscrito_em, j.especializacao, j.treino, j.canto)
        SELECT b.id::text AS id, b.username, b.apelido, b.numero, b.itens, b.posicao, b.ovr, b.habilidades, b.inscrito_em, b.especializacao,
-              -- O foco de Treino só vale até a T3; na T4 o Treino é o mini-jogo (ADR-0158).
+              -- O foco de Treino só vale até a T3; na T4 o Treino é o mini-jogo (ADR-0159).
               CASE WHEN (SELECT numero FROM temporada WHERE id = $2) >= 4 THEN NULL ELSE b.treino END AS treino, b.canto,
               b.jogos, b.ultimo,
               (SELECT count(*) FROM partida q JOIN rodada r ON r.id = q.rodada_id

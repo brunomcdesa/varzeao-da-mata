@@ -1,5 +1,5 @@
 /**
- * Prévia do Treino jogável (ADR-0158), sem voz:
+ * Prévia do Treino jogável (ADR-0159), sem voz:
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-treino.ts <pasta>
  *
@@ -15,7 +15,9 @@ import { chromium } from 'playwright';
 const aqui = dirname(fileURLToPath(import.meta.url));
 const pasta = resolve(process.cwd(), process.argv[2] ?? 'previa-treino');
 /** `todos`: um trecho de cada treino (treinos.mp4); sem nada, a sessão de Finalização (treino.mp4). */
-const todos = process.argv[3] === 'todos';
+const modo = process.argv[3];
+const todos = modo === 'todos';
+const reels = modo === 'reels';
 const FPS = 30;
 
 const ffmpeg = (args: string[]) =>
@@ -32,19 +34,19 @@ async function main() {
   await pagina.setContent('<canvas id="c" width="1080" height="1920"></canvas>');
   await pagina.addScriptTag({ content: js.outputFiles[0]!.text });
   await pagina.evaluate(() => (globalThis as unknown as { PRONTO: Promise<unknown> }).PRONTO);
-  const duracao = await pagina.evaluate((t) => (globalThis as unknown as Record<string, number>)[t ? 'DURACAO_TODOS' : 'DURACAO']!, todos);
+  const duracao = await pagina.evaluate((n) => (globalThis as unknown as Record<string, number>)[n]!, reels ? 'DURACAO_REELS' : todos ? 'DURACAO_TODOS' : 'DURACAO');
   const quadros = join(pasta, 'quadros');
   await mkdir(quadros, { recursive: true });
   const total = duracao * FPS;
   for (let i = 0; i < total; i++) {
-    const url = await pagina.evaluate(([t, todo]) => {
+    const url = await pagina.evaluate(([t, fn]) => {
       const c = document.getElementById('c') as HTMLCanvasElement;
-      (globalThis as unknown as Record<string, (c: HTMLCanvasElement, t: number) => void>)[todo ? 'desenharTodos' : 'desenhar']!(c, t);
+      (globalThis as unknown as Record<string, (c: HTMLCanvasElement, t: number) => void>)[fn as string]!(c, t as number);
       return c.toDataURL('image/png');
-    }, [i / FPS, todos] as const);
+    }, [i / FPS, reels ? 'desenharReels' : todos ? 'desenharTodos' : 'desenhar'] as const);
     await writeFile(join(quadros, `${String(i).padStart(4, '0')}.png`), Buffer.from(url.split(',')[1]!, 'base64'));
   }
-  await ffmpeg(['-framerate', String(FPS), '-i', join(quadros, '%04d.png'), '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', join(pasta, todos ? 'treinos.mp4' : 'treino.mp4')]);
+  await ffmpeg(['-framerate', String(FPS), '-i', join(quadros, '%04d.png'), '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', join(pasta, reels ? 'reels-treino.mp4' : todos ? 'treinos.mp4' : 'treino.mp4')]);
   await navegador.close();
   console.log(`Prévia em ${pasta}`);
 }

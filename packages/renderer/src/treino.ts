@@ -1,5 +1,5 @@
 /**
- * Cenas do Treino jogável (ADR-0158): um lance curto por Habilidade, com o boneco do próprio
+ * Cenas do Treino jogável (ADR-0159): um lance curto por Habilidade, com o boneco do próprio
  * Jogador, desenhado num canvas de 246×196 pixels lógicos (um pedaço do campo ampliado).
  * O site usa durante o mini-jogo; quem decide o toque é o QTE, aqui só se desenha o resultado.
  */
