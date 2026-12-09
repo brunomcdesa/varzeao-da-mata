@@ -17,7 +17,7 @@ import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
 import { escalarPartida, type PartidaEscalada } from './escalacao.js';
 import { pagarPartida } from './moedas.js';
-import { capitaoEmCampo, gritosDaPartida } from './planoDoTime.js';
+import { capitaoEmCampo, gritosDaPartida, tecnicoDecidiuPostura } from './planoDoTime.js';
 import { beiraDaPartida, type BeiraDoCampo } from './beiraDoCampo.js';
 import { batedoresDaPartida, formacoesDaPartida, partidaTemRegrasT2, penduradosAntesDa, posturasDaPartida, tamanhoDosElencos } from './temporada2.js';
 
@@ -149,7 +149,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       // Regras da Temporada 3 (ADRs 0091 e 0094): Juiz sorteado pelo id da Partida e Batedores.
       // Capitão em campo (ADR-0112): cobradores de escanteio e Marcação individual.
       ...(t2 && temRegrasT3(p.temporada)
-        ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), ...(p.amistoso ? { amistoso: true } : {}) } }
+        ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), tecnicoDecidiu: await tecnicoDecidiuPostura(b, partidaId, p.mandante_id, p.visitante_id), ...(p.amistoso ? { amistoso: true } : {}) } }
         : {}),
     };
     const resultado = simularPartida({ ...entrada, seed });

@@ -322,11 +322,11 @@ A descida de um Time da Série A para a Série B no fim da Temporada. Os Jogador
 _Avoid_: descenso, queda, degola
 
 **Capitão**:
-O Jogador com mais Partidas por um Time, que escolhe a Postura e a Formação antes de cada Partida. Se não tiver Vínculo ou estiver suspenso, a faixa passa para o próximo com Vínculo. O dono pode pôr a faixa à mão num Jogador, que fica na frente da ordem até o dono tirar ou ele mudar de Time (ADR-0079). A partir da T3, com Técnico ativo, fica com os Batedores, os cobradores, a Chamada da Presença, a Marcação individual, o Grito da Temporada, a Braçadeira e as Sugestões; sem Técnico, decide também tudo o que seria do Técnico (ADR-0111, ADR-0112). Quem fica 3 jogos do Time sem nenhuma escolha de Capitão perde a faixa até a Temporada seguinte, e ela vai para o próximo ativo da ordem (ADR-0114).
+O Jogador com mais Partidas por um Time, que escolhe a Postura e a Formação antes de cada Partida. Se não tiver Vínculo ou estiver suspenso, a faixa passa para o próximo com Vínculo. O dono pode pôr a faixa à mão num Jogador, que fica na frente da ordem até o dono tirar ou ele mudar de Time (ADR-0079). A partir da T3 fica com os Batedores, os cobradores, a Chamada da Presença, a Marcação individual, o Grito da Temporada e a Braçadeira (ADR-0112). A partir da T4, não decide mais nada do que é do Técnico: sem Técnico, o Time joga no padrão (ADR-0158). Quem fica 3 jogos do Time sem nenhuma escolha de Capitão perde a faixa até a Temporada seguinte, e ela vai para o próximo ativo da ordem (ADR-0114).
 _Avoid_: líder, dono do time
 
 **Técnico**:
-O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites e a Fila. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
+O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites, a Fila e, a partir da T4, o Uniforme. Só ele decide (ADR-0158), e só ele ganha o Bônus tático. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
 _Avoid_: treinador, professor, comandante
 
 **Sem Time**:
@@ -337,11 +337,11 @@ Deixar de jogar para virar Técnico. O Jogador sai do Elenco quando o dono aprov
 _Avoid_: aposentar, parar
 
 **Titular fixado**:
-Um dos até 3 Jogadores que o Técnico (ou o Capitão, sem Técnico) garante no próximo jogo, mesmo sem Presença; as outras vagas seguem o rodízio. O mesmo Jogador só pode ser fixado uma vez a cada 2 jogos do Time (ADR-0111).
+Um dos até 3 Jogadores que o Técnico garante no próximo jogo, mesmo sem Presença; as outras vagas seguem o rodízio. O mesmo Jogador só pode ser fixado uma vez a cada 2 jogos do Time (ADR-0111).
 _Avoid_: titular absoluto, intocável
 
 **Sugestão do Capitão**:
-A Postura, a Formação e até 3 titulares que o Capitão sugere ao Técnico. Vale se o Técnico não decidir até o Corte (ADR-0111).
+(Fim na T4, ADR-0158.) A Postura, a Formação e até 3 titulares que o Capitão sugeria ao Técnico. Não vale mais: Técnico que não decide deixa o Time no padrão.
 _Avoid_: recomendação, palpite
 
 **Pedido de Transferência**:
@@ -381,7 +381,7 @@ O pedaço da beira do campo, logo abaixo da faixa do Time na Arquibancada, com o
 _Avoid_: banco de reservas, casinha
 
 **Postura**:
-A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo pelo Capitão até o Corte. Sem escolha, é Equilibrada.
+A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo até o Corte: pelo Capitão até a T2 e pelo Técnico a partir da T3 (ADR-0158). Sem escolha, é Equilibrada. As três formam um ciclo: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva (Bônus tático).
 _Avoid_: tática, estratégia, esquema
 
 **Batedores**:
@@ -544,7 +544,7 @@ A camisa alternativa que um Time usa quando as suas cores se confundem com as do
 _Avoid_: camisa reserva, uniforme dois
 
 **Montador**:
-Onde o Técnico (sem Técnico, o Capitão) monta o uniforme do Time, na aba Uniforme da página do Time, a partir da T4: o modelo e as cores do Uniforme 1, do Uniforme 2 e do goleiro. Vale a partir do próximo jogo escalado; o dono pode vetar a última troca (ADR-0153).
+Onde o Técnico monta o uniforme do Time, na aba Uniforme da página do Time, a partir da T4: o modelo e as cores do Uniforme 1, do Uniforme 2 e do goleiro. Vale a partir do próximo jogo escalado; o dono pode vetar a última troca (ADR-0153).
 _Avoid_: editor de camisa, criador de uniforme
 
 **Uniforme 1**:
@@ -686,3 +686,6 @@ _Avoid_: anunciante, parceiro, publi
 **Placa**:
 A placa de publicidade na lateral do campo, a partir da T4, que aparece no Reels, no Ao Vivo e no Replay. Sem Patrocinador, mostra anúncios da própria Liga (Apoia-se, App, "Anuncie aqui") (ADR-0108).
 _Avoid_: banner, outdoor, faixa (Faixa é o Encaixe da cabeça)
+
+**Bônus tático**:
+A vantagem do Time com Técnico que decidiu a Postura até o Corte e escolheu a que vence a do rival no ciclo das Posturas: soma 0,02 à chance dele em todo duelo, uns 3 a 4 pontos percentuais de vitória. Time sem Técnico nunca ganha, mas também não perde nada (ADR-0158).

@@ -44,6 +44,11 @@ export interface EntradaPartida {
     escanteio?: Partial<Record<Lado, readonly string[]>>;
     marcacao?: Partial<Record<Lado, { marcador: string; alvo: string }>>;
     /**
+     * Lados cujo Técnico ativo decidiu a Postura (ADR-0158, VERSAO_SIM_T3 24): só eles podem
+     * ganhar o bônus tático do ciclo de Posturas. Sem o campo, ninguém ganha.
+     */
+    tecnicoDecidiu?: Partial<Record<Lado, boolean>>;
+    /**
      * Amistoso (ADR-0129, VERSAO_SIM_T3 23): o ganho das Habilidades cai pela metade e o Clássico
      * não dobra as ações (o Clássico fica só na tela). A `fase` vem como LIGA: empate fica empatado.
      */

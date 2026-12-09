@@ -53,7 +53,7 @@ async function exportar(agora: Date) {
 }
 
 describe('dados públicos do site', () => {
-  it('Time sem Técnico mostra quem decide: o Capitão com Vínculo ou ninguém (ADR-0152)', async () => {
+  it('Time sem Técnico mostra que ninguém decide, mesmo com Capitão com Vínculo (ADR-0152, ADR-0158)', async () => {
     const agora = new Date(partidas[0]!.apito.getTime() + 4 * 60 * minuto);
     await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
     // Vínculo só para os atacantes, menos o do Tatu.
@@ -64,7 +64,8 @@ describe('dados públicos do site', () => {
     const time = (id: string) => liga.times.find((x) => x.id === id)!;
     expect(time('ONC').decide).toBeUndefined();
     expect(time('TAT').decide).toEqual({ tipo: 'NINGUEM' });
-    expect(time('CAP').decide).toMatchObject({ tipo: 'CAPITAO', username: 'cap-ata' });
+    // O Capitão com Vínculo não decide mais: o Time joga no padrão (ADR-0158).
+    expect(time('CAP').decide).toEqual({ tipo: 'NINGUEM' });
     // Sem os Vínculos (publicação do fim do Ao Vivo), não afirma nada.
     expect((await exportar(agora)).liga.times.find((x) => x.id === 'TAT')!.decide).toBeUndefined();
   });

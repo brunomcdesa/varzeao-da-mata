@@ -17,7 +17,7 @@ import type { Banco } from './banco.js';
 import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
-import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
+import { suspensos } from './temporada2.js';
 
 /** O Técnico tem 24 horas para responder (ou até o Corte, se vier antes). */
 export const PRAZO_DO_PEDIDO_MS = 24 * 3600_000;
@@ -40,8 +40,8 @@ export interface TecnicoAtivo {
   time: TimeId;
 }
 
-/** Quem decide pelo Time agora: o Técnico, ou o Capitão com Vínculo (com a Posição dele). */
-export type Decisor = { tipo: 'TECNICO'; jogadorId: string; tecnicoId: number } | { tipo: 'CAPITAO'; jogadorId: string; posicao: Posicao };
+/** Quem decide pelo Time agora: só o Técnico (ADR-0158). */
+export type Decisor = { tipo: 'TECNICO'; jogadorId: string; tecnicoId: number };
 
 export async function tecnicoDoTime(b: Banco, time: TimeId): Promise<TecnicoAtivo | null> {
   const r = (
@@ -71,22 +71,12 @@ export async function tecnicosAtivos(b: Banco): Promise<(TecnicoAtivo & { desde:
 }
 
 /**
- * Quem decide pelo Time: o Técnico ativo; senão o Capitão do próximo jogo, se tem Vínculo (só
- * quem tem Vínculo decide pelo site); senão ninguém (valem as regras automáticas).
+ * Quem decide pelo Time: o Técnico ativo. Sem Técnico, ninguém (valem as regras automáticas):
+ * o Capitão não decide mais o que seria do Técnico (ADR-0158).
  */
-export async function quemDecide(b: Banco, time: TimeId, agora: Date, comVinculo: ReadonlySet<string>): Promise<Decisor | null> {
+export async function quemDecide(b: Banco, time: TimeId, _agora: Date, _comVinculo: ReadonlySet<string>): Promise<Decisor | null> {
   const t = await tecnicoDoTime(b, time);
-  if (t) return { tipo: 'TECNICO', jogadorId: t.jogadorId, tecnicoId: t.id };
-  const p = await proximaPartidaDoTime(b, time, agora);
-  let capitao: string | null;
-  if (p) capitao = await capitaoDaPartida(b, p.id, time, comVinculo);
-  else {
-    // Antes de existir jogo do Time (Pré-temporada sem calendário): o primeiro da ordem com Vínculo.
-    capitao = (await ordemDoCapitao(b, time)).find((id) => comVinculo.has(id)) ?? null;
-  }
-  if (!capitao || !comVinculo.has(capitao)) return null;
-  const posicao = (await b.query<{ posicao: Posicao }>(`SELECT posicao FROM jogador WHERE id = $1`, [capitao])).rows[0]?.posicao;
-  return posicao ? { tipo: 'CAPITAO', jogadorId: capitao, posicao } : null;
+  return t ? { tipo: 'TECNICO', jogadorId: t.jogadorId, tecnicoId: t.id } : null;
 }
 
 /** Prazo de uma decisão: 24 horas, ou o Corte do próximo jogo do Time, o que vier antes. */
@@ -480,9 +470,8 @@ export async function desfazerTecnico(b: Banco, o: { time: TimeId; agora: Date; 
 // ------------------------------------------------------------------ Pedido de Transferência
 
 /**
- * Se a troca precisa do aceite do Time de destino, devolve quem decide (null quando decide o
- * prazo: o Capitão da mesma Posição do pedido) e o prazo. Sem decisor nenhum, ou nas exceções,
- * a troca é direta (devolve null).
+ * Se a troca precisa do aceite do Time de destino, devolve quem decide (o Técnico) e o prazo.
+ * Sem Técnico, ou nas exceções, a troca é direta (devolve null).
  */
 export async function aceiteNecessario(
   b: Banco,
@@ -498,9 +487,7 @@ export async function aceiteNecessario(
   const d = await quemDecide(b, o.para, o.quando, o.comVinculo);
   if (!d) return null;
   const prazo = await prazoDoTime(b, o.para, o.quando);
-  // O Capitão não decide pedido da própria Posição: vale o prazo.
-  const decisorId = d.tipo === 'CAPITAO' && d.posicao === o.posicao ? null : d.jogadorId;
-  return { decisorId, prazo };
+  return { decisorId: d.jogadorId, prazo };
 }
 
 export async function abrirPedido(
@@ -594,8 +581,7 @@ export async function decidirPedido(
   ).rows[0];
   if (!p) return { ok: false, mensagem: 'Esse pedido já foi decidido.' };
   const d = await quemDecide(b, p.para_time, agora, comVinculo);
-  if (!d || d.jogadorId !== decisorId) return { ok: false, mensagem: 'Só o Técnico (ou o Capitão, sem Técnico) do Time decide os pedidos.' };
-  if (d.tipo === 'CAPITAO' && d.posicao === p.posicao) return { ok: false, mensagem: 'O Capitão não decide pedido da própria Posição: vale o prazo.' };
+  if (!d || d.jogadorId !== decisorId) return { ok: false, mensagem: 'Só o Técnico do Time decide os pedidos.' };
   await marcarDecisao(b, decisorId, agora);
   if (!aceitar) {
     await b.query(`UPDATE pedido_transferencia SET status = 'RECUSADO', decidido_em = $2, motivo = 'RECUSADO' WHERE id = $1`, [p.id, iso(agora)]);
@@ -864,15 +850,11 @@ export async function responderTroca(
   const campos: string[] = [];
   if (o.pessoaId === t.jogador_a) campos.push('aceite_a');
   if (o.pessoaId === t.jogador_b) campos.push('aceite_b');
-  let soRecusa = false;
   for (const [lado, time] of [['time_a_ok', t.time_a], ['time_b_ok', t.time_b]] as const) {
     const d = await quemDecide(b, time, o.agora, o.comVinculo);
     if (d?.jogadorId !== o.pessoaId) continue;
-    // Na própria Posição, o Capitão só pode recusar: aceitar fica com o prazo (ADR-0149).
-    if (d.tipo === 'CAPITAO' && d.posicao === t.posicao && o.aceitar) soRecusa = true;
-    else campos.push(lado);
+    campos.push(lado);
   }
-  if (!campos.length && soRecusa) return { ok: false, mensagem: 'Na sua Posição, você só pode recusar a Troca casada. Sem recusa, ela vale no prazo.' };
   if (!campos.length) return { ok: false, mensagem: 'Essa Troca casada não é sua para responder.' };
   if (!o.aceitar) {
     await b.query(`UPDATE troca_casada SET status = 'RECUSADA', decidida_em = $2 WHERE id = $1`, [t.id, iso(o.agora)]);
