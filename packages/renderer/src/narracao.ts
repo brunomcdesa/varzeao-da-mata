@@ -520,7 +520,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     });
   }
 
-  // Números do jogo (ADR-0156, a partir da T4): quando o favorito não vence, o Narrador explica
+  // Números do jogo (ADR-0157, a partir da T4): quando o favorito não vence, o Narrador explica
   // com o que a cartela mostra (chutes, chutes no gol, defesas e a chance de vitória).
   const iNumeros = segs.findIndex((s) => s.tipo === 'NUMEROS');
   const favorito = iNumeros >= 0 ? favoritoQueNaoVenceu(o.chance, r.gols) : null;

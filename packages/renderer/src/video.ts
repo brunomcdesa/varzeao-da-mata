@@ -75,7 +75,7 @@ export interface PartidaParaVideo {
   amistoso?: boolean;
   /** Chance de vitória (ADR-0142), calculada na simulação. */
   chance?: ChanceDaPartida | null;
-  /** Estatísticas da Partida (ADR-0156): a partir da T4, a cartela "Números do jogo" antes do fim. */
+  /** Estatísticas da Partida (ADR-0157): a partir da T4, a cartela "Números do jogo" antes do fim. */
   estatisticas?: boolean;
 }
 
@@ -530,7 +530,7 @@ function desfechoDaBrigaNaTela(b: BrigaPeloMataMata, r: ResultadoPartida): strin
 }
 
 /**
- * Números do jogo (ADR-0156, a partir da T4): chutes, chutes no gol e defesas de cada Time, com
+ * Números do jogo (ADR-0157, a partir da T4): chutes, chutes no gol e defesas de cada Time, com
  * barras nas cores dos Times, e a chance de vitória embaixo quando o favorito não venceu (a fala
  * do Narrador fala desses números).
  */

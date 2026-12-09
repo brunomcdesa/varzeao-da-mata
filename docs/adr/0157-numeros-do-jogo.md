@@ -1,4 +1,4 @@
-# 0156 — Números do jogo (Estatísticas da Partida) na T4
+# 0157 — Números do jogo (Estatísticas da Partida) na T4
 
 - Status: aceito (dono, 08/12/2026). Vale a partir da T4; nada muda na T3. Prévia aprovada antes de ir ao master.
 - Data: 2026-12-08

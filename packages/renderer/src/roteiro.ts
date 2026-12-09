@@ -15,7 +15,7 @@ import { DURACAO_TROCA } from './substituicao.js';
 export const VIDEO_PENALTIS = { intro: 2.4, cobranca: 3, fim: 3 };
 
 /** TROCA: a Substituição do intervalo (ADR-0061), com a placa do juiz. */
-/** NUMEROS (ADR-0156, T4): cartela com as Estatísticas da Partida, logo antes do FIM. */
+/** NUMEROS (ADR-0157, T4): cartela com as Estatísticas da Partida, logo antes do FIM. */
 export type TipoSegmento = 'ABERTURA' | 'LANCE' | 'TROCA' | 'PENALTIS' | 'NUMEROS' | 'FIM';
 
 export interface Segmento {
@@ -60,11 +60,11 @@ export interface OpcoesRoteiro {
    * só `antes` (a duração toda). Calculadas por `exigenciasDaNarracao`.
    */
   minimos?: Record<number, { antes?: number; depois?: number }>;
-  /** Estatísticas da Partida (ADR-0156, a partir da T4): cartela NUMEROS antes do FIM. */
+  /** Estatísticas da Partida (ADR-0157, a partir da T4): cartela NUMEROS antes do FIM. */
   numeros?: boolean;
 }
 
-/** Segundos da cartela NUMEROS (ADR-0156) sem fala; com fala, estica para ela caber. */
+/** Segundos da cartela NUMEROS (ADR-0157) sem fala; com fala, estica para ela caber. */
 export const DURACAO_NUMEROS = 3;
 
 const PADRAO: Required<Omit<OpcoesRoteiro, 'duracaoLance' | 'minimos' | 'bolasParadas' | 'numeros'>> & { duracaoLance: Record<TipoLance, number> } = {

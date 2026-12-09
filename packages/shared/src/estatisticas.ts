@@ -1,5 +1,5 @@
 /**
- * Estatísticas da Partida (ADR-0156): chutes, chutes no gol e defesas de cada Time, contados
+ * Estatísticas da Partida (ADR-0157): chutes, chutes no gol e defesas de cada Time, contados
  * pelos lances que a Partida já guarda (a simulação não muda). Valem a partir da T4: no fim do
  * Reels, na página da Partida e na fala do Narrador quando o favorito não vence.
  */
@@ -42,7 +42,7 @@ export function estatisticasDaPartida(lances: readonly LanceParaEstatisticas[]):
 }
 
 /**
- * O favorito que não venceu no tempo normal (ADR-0156): o lado com mais chance de vitória que
+ * O favorito que não venceu no tempo normal (ADR-0157): o lado com mais chance de vitória que
  * empatou ou perdeu. null quando as chances empatam ou o favorito venceu.
  */
 export function favoritoQueNaoVenceu(
