@@ -89,6 +89,23 @@ const FORMATO: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], RegExp>> = {
 /** A Carteira de Moedas (ADR-0087): saldo e extrato só para o dono, pelo Vínculo. */
 export type ConsultarCarteira = (jogadorId: string) => Promise<unknown | null>;
 
+/** Treino jogável (ADR-0158): começar (sorteia a sessão) e concluir (tempos de cada toque). */
+export type PedidoDeTreino = { acao: 'COMECAR'; habilidade: string } | { acao: 'CONCLUIR'; sessaoId: string; tempos: number[] };
+export type OperarTreino = (jogadorId: string, pedido: PedidoDeTreino) => Promise<unknown | null>;
+/** Um toque leva no máximo uns 10 s; mais que isso nem é número de verdade. */
+const TEMPO_MAXIMO_DO_TOQUE_MS = 60_000;
+
+/** Confere o formato do pedido de Treino (a regra de verdade fica no worker). */
+export function pedidoDeTreino(c: unknown): PedidoDeTreino | null {
+  const x = c as { acao?: unknown; habilidade?: unknown; sessaoId?: unknown; tempos?: unknown };
+  if (x?.acao === 'COMECAR' && typeof x.habilidade === 'string' && /^[A-Z]{3}$/.test(x.habilidade)) return { acao: 'COMECAR', habilidade: x.habilidade };
+  if (
+    x?.acao === 'CONCLUIR' && typeof x.sessaoId === 'string' && /^\d{1,15}$/.test(x.sessaoId) && Array.isArray(x.tempos) && x.tempos.length <= 12 &&
+    x.tempos.every((t) => typeof t === 'number' && Number.isFinite(t) && t >= 0 && t <= TEMPO_MAXIMO_DO_TOQUE_MS)
+  ) return { acao: 'CONCLUIR', sessaoId: x.sessaoId, tempos: x.tempos as number[] };
+  return null;
+}
+
 type Graph = <T>(metodo: 'GET' | 'POST', caminho: string, params: Record<string, string>) => Promise<T>;
 type Disparar = (job: string) => Promise<boolean>;
 
@@ -259,9 +276,21 @@ export async function rotasDoVinculo(
   aplicar: AplicarAgora = async () => null,
   capitania: ConsultarCapitania = async () => null,
   carteira: ConsultarCarteira = async () => null,
+  treino: OperarTreino = async () => null,
 ): Promise<Response | null> {
   const { pathname } = new URL(req.url);
   if (req.method !== 'POST') return null;
+
+  if (pathname === '/treino') {
+    const c = await corpo<{ sessao: string }>(req);
+    if (!sessaoValida(c?.sessao)) return json({ erro: 'Sessão inválida' }, 400);
+    const pedido = pedidoDeTreino(c);
+    if (!pedido) return json({ erro: 'Pedido de Treino inválido' }, 400);
+    const s = await sessaoDe(env, c.sessao);
+    if (!s) return json({ erro: 'Não vinculado' }, 401);
+    const r = await treino(s.jogadorId, pedido);
+    return r ? json(r) : json({ erro: 'Treino indisponível agora' }, 503);
+  }
 
   if (pathname === '/carteira') {
     const c = await corpo<{ sessao: string }>(req);

@@ -323,6 +323,8 @@ export interface JogadorPublico {
   /** Temporada 2 (ADR-0023): Especialização e Treino escolhidos. Ausentes na T1. */
   especializacao?: Especializacao | null;
   treino?: HabilidadeId | null;
+  /** Treino jogável (ADR-0158), da T4 em diante: sequência de dias e os últimos que valeram. */
+  treinos?: { sequencia: number; ultimos: { dia: string; habilidade: string; nota: 'COMPLETOU' | 'BRONZE' | 'PRATA' | 'OURO'; ganho: number }[] };
 }
 
 /**

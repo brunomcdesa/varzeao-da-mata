@@ -1,6 +1,6 @@
 /** #/avisos — liga, troca os Times ou desliga os Avisos do App neste aparelho (ADR-0042). */
-import type { TimeId } from '@liga/shared';
-import { ativarAvisos, desativarAvisos, suporteAosAvisos, timesComAviso, type SuporteAosAvisos } from '../avisosApp.js';
+import { treinoJogavel, type TimeId } from '@liga/shared';
+import { ativarAvisos, desativarAvisos, suporteAosAvisos, timesComAviso, treinoComAviso, type SuporteAosAvisos } from '../avisosApp.js';
 import { jogadores, liga, timesAtivos } from '../dados.js';
 import { appLiberado, temporadaDoApp } from '../instalacao.js';
 import { jogadorVinculado } from '../meuPersonagem.js';
@@ -28,6 +28,9 @@ export const paginaAvisos: Pagina = async (main) => {
   const ativos = timesComAviso();
   const marcados = new Set<TimeId>(ativos ?? (meu ? [meu] : []));
   const suporte = suporteAosAvisos();
+  // "Hora do Treino" (ADR-0158): só com Vínculo e a partir da T4.
+  const comTreino = treinoJogavel(temporadaDoApp(l) ?? 0) && jogadorVinculado() !== null;
+  let treino = treinoComAviso();
 
   const botaoTime = (t: TimeId): Html =>
     html`<button type="button" class="aviso-time" data-time="${t}" aria-pressed="${String(marcados.has(t))}">${escudoImg(t, 2)}<span>${curto(t)}</span></button>`;
@@ -42,6 +45,9 @@ export const paginaAvisos: Pagina = async (main) => {
         <legend>Times que você segue</legend>
         <div class="avisos-grade">${todos.map(botaoTime)}</div>
       </fieldset>
+      ${comTreino
+        ? html`<label class="aviso-treino"><input type="checkbox" data-treino ${treino ? 'checked' : ''} ${suporte === 'ok' ? '' : 'disabled'} /> <span><strong>Hora do Treino</strong> <small>às 19h, se você ainda não treinou no dia</small></span></label>`
+        : html``}
       <div class="instalar-acoes">
         <button type="button" class="botao" data-ativar ${suporte === 'ok' ? '' : 'disabled'}>${ligado ? 'Salvar Times' : 'Ativar avisos'}</button>
         ${ligado ? html`<button type="button" class="botao secundario" data-desativar>Desativar</button>` : html``}
@@ -59,7 +65,8 @@ export const paginaAvisos: Pagina = async (main) => {
     main.querySelector('[data-ativar]')?.addEventListener('click', (e) => {
       if (!marcados.size) return desenhar('Escolha pelo menos um Time.');
       (e.currentTarget as HTMLButtonElement).disabled = true;
-      ativarAvisos([...marcados])
+      treino = main.querySelector<HTMLInputElement>('[data-treino]')?.checked === true;
+      ativarAvisos([...marcados], comTreino && treino)
         .then(() => desenhar(`Pronto! Você recebe os Avisos de ${[...marcados].map(curto).join(', ')}.`))
         .catch((err: Error) => desenhar(err.message));
     });

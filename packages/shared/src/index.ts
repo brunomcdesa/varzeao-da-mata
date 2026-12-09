@@ -540,4 +540,5 @@ export * from './copa.js';
 export * from './moedas.js';
 export * from './cartoes.js';
 export * from './onze.js';
+export * from './treino.js';
 export * from './uniforme.js';

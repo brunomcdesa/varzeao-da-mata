@@ -122,22 +122,23 @@ export function endpointValido(endpoint: unknown): endpoint is string {
   }
 }
 
-export function lerAtivacao(corpo: unknown): { aparelho: AparelhoDoAviso; times: TimeId[] } | null {
-  const c = corpo as { assinatura?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }; times?: unknown } | null;
+export function lerAtivacao(corpo: unknown): { aparelho: AparelhoDoAviso; times: TimeId[]; treino: boolean } | null {
+  const c = corpo as { assinatura?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }; times?: unknown; treino?: unknown } | null;
   const a = c?.assinatura;
   if (!a || !endpointValido(a.endpoint)) return null;
   const { p256dh, auth } = a.keys ?? {};
   if (typeof p256dh !== 'string' || typeof auth !== 'string' || p256dh.length > 200 || auth.length > 100) return null;
   const times = timesValidos(c?.times, TIMES);
   if (!times) return null;
-  return { aparelho: { endpoint: a.endpoint, p256dh, auth }, times };
+  // "Hora do Treino" (ADR-0158): opcional, desligado se não vier.
+  return { aparelho: { endpoint: a.endpoint, p256dh, auth }, times, treino: c?.treino === true };
 }
 
-export async function guardarAparelho(b: Banco, aparelho: AparelhoDoAviso, times: TimeId[]): Promise<void> {
+export async function guardarAparelho(b: Banco, aparelho: AparelhoDoAviso, times: TimeId[], treino = false): Promise<void> {
   await b.query(
-    `INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (endpoint) DO UPDATE SET p256dh = $2, auth = $3, times = $4, atualizado_em = now()`,
-    [aparelho.endpoint, aparelho.p256dh, aparelho.auth, times],
+    `INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times, aviso_treino) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (endpoint) DO UPDATE SET p256dh = $2, auth = $3, times = $4, aviso_treino = $5, atualizado_em = now()`,
+    [aparelho.endpoint, aparelho.p256dh, aparelho.auth, times, treino],
   );
 }
 
@@ -332,7 +333,7 @@ export async function rotaDosAvisos(
   const ativacao = lerAtivacao(corpo);
   if (!ativacao) return resposta({ erro: 'Escolha pelo menos um Time.' }, 400, cors);
   await comBanco(async (b) => {
-    await guardarAparelho(b, ativacao.aparelho, ativacao.times);
+    await guardarAparelho(b, ativacao.aparelho, ativacao.times, ativacao.treino);
     if (pessoa) await ligarAparelhoAPessoa(b, ativacao.aparelho.endpoint, pessoa);
   });
   return resposta({ ok: true, times: ativacao.times }, 200, cors);
