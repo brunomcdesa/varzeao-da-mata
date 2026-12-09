@@ -122,7 +122,7 @@ export const FORMACAO_PADRAO_T4: FormacaoT4 = '4-4-2';
 
 /** Vagas de cada Posição em cada Formação da T4 (11 com o goleiro). */
 export const VAGAS_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, Readonly<Record<PosicaoT4, number>>>> = {
-  '4-4-2': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 2, PON: 0, ATA: 2 },
+  '4-4-2': { GOL: 1, ZAG: 2, LAT: 2, VOL: 0, MEI: 2, PON: 2, ATA: 2 },
   '4-3-3': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 2, PON: 2, ATA: 1 },
   '3-5-2': { GOL: 1, ZAG: 3, LAT: 2, VOL: 1, MEI: 2, PON: 0, ATA: 2 },
   '4-2-3-1': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 1, PON: 2, ATA: 1 },

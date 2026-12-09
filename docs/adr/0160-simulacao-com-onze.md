@@ -86,12 +86,14 @@ Habilidades Cruzamento, Velocidade e Marcação precisam de lances onde valham.
 
 | Confronto | Gols | Goleadas | Empates | Mandante vence | Faltas | Cartões | Escanteios | Trocas |
 |---|---|---|---|---|---|---|---|---|
-| 70 × 70, 4-4-2 | 3,47 | 9,8% | 27,5% | 36,2% | 2,05 | 0,52 | 1,86 | 3,0 |
-| 80 × 65, 4-4-2 | 4,32 | 42,3% | 10,3% | 86,0% | 1,97 | 0,51 | 1,79 | 3,7 |
-| 70 × 70, 4-3-3 × 4-4-2 | 3,50 | 9,7% | 26,8% | 36,6% | 2,10 | 0,54 | 1,86 | 2,9 |
-| 70 × 70, 3-5-2 × 5-3-2 | 3,43 | 9,6% | 26,9% | 34,0% | 1,89 | 0,48 | 1,81 | 3,1 |
+| 70 × 70, 4-4-2 | 3,57 | 10,0% | 27,2% | 35,9% | 2,22 | 0,58 | 1,75 | 3,4 |
+| 80 × 65, 4-4-2 | 4,33 | 40,5% | 10,2% | 86,0% | 2,18 | 0,56 | 1,69 | 3,9 |
+| 70 × 70, 4-3-3 × 4-4-2 | 3,58 | 9,9% | 27,2% | 37,8% | 2,21 | 0,56 | 1,76 | 3,4 |
+| 70 × 70, 3-5-2 × 5-3-2 | 3,48 | 9,6% | 27,1% | 34,4% | 1,97 | 0,48 | 1,77 | 4,2 |
 
-Lances por jogo (70 × 70, 4-4-2): Meio 14,6 (1,74 gol), Lado 10,7 (0,64), Lançamento 4,8 (0,42);
-o resto sai de bola parada. Com Pontas (4-3-3) o Lado sobe para 12,2; no 3-5-2 o Lançamento
+(Números após a 4-4-2 passar a ter 2 meias e 2 pontas, sem volantes, em 09/12/2026.)
+
+Lances por jogo (70 × 70, 4-4-2): Meio 14,6 (1,68 gol), Lado 10,6 (0,73), Lançamento 4,8 (0,45);
+o resto sai de bola parada. Com Pontas (4-3-3) o Lado sobe para cerca de 12; no 3-5-2 o Lançamento
 sobe para 6,4. Entre Times desiguais, o placar abre mais que na T3 longa (goleadas no 80 × 65:
 42% contra 33%), coerente com a escolha de deixar o OVR pesar mais (ADR-0161).

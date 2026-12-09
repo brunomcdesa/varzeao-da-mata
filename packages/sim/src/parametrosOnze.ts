@@ -9,9 +9,9 @@ export const PARAMETROS_ONZE = {
   /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
   fatorLances: 1.6,
   /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
-  rotas: { MEIO: 0.5, LADO: 0.35, LANCAMENTO: 0.15 },
+  rotas: { MEIO: 0.55, LADO: 0.3, LANCAMENTO: 0.15 },
   /** Formação: quanto sai de uma rota para outra. */
-  rotaComPontas: 0.1,
+  rotaComPontas: 0.05,
   rotaNoLosango: 0.1,
   rotaNo352: 0.1,
   /** Postura: Ofensiva vai mais pelo Lado, Defensiva lança mais. */
@@ -169,11 +169,11 @@ export const PESOS_NOTA_ONZE = {
 
 /** Expectativa da Nota por Posição (reta pelo OVR, referência 65), calibrada por `calibrar-onze`. */
 export const EXPECTATIVA_ONZE: Readonly<Record<PosicaoT4, { intercepto: number; inclinacao: number }>> = {
-  GOL: { intercepto: 0.043, inclinacao: 0.0325 },
-  ZAG: { intercepto: 0.328, inclinacao: 0.022 },
-  LAT: { intercepto: 0.578, inclinacao: 0.038 },
-  VOL: { intercepto: 1.426, inclinacao: 0.0232 },
-  MEI: { intercepto: 0.363, inclinacao: 0.0329 },
-  PON: { intercepto: 0.951, inclinacao: 0.0476 },
-  ATA: { intercepto: 1.079, inclinacao: 0.0634 },
+  GOL: { intercepto: 0.057, inclinacao: 0.0519 },
+  ZAG: { intercepto: 0.274, inclinacao: 0.0391 },
+  LAT: { intercepto: 0.410, inclinacao: 0.0506 },
+  VOL: { intercepto: 1.601, inclinacao: 0.0439 },
+  MEI: { intercepto: 0.585, inclinacao: 0.0562 },
+  PON: { intercepto: 0.754, inclinacao: 0.0538 },
+  ATA: { intercepto: 1.094, inclinacao: 0.0798 },
 };

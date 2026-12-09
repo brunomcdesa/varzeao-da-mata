@@ -33,13 +33,20 @@ Posições e Formações novas.
 
   | Formação | ZAG | LAT | VOL | MEI | PON | ATA | Jogada |
   |---|---|---|---|---|---|---|---|
-  | 4-4-2 | 2 | 2 | 2 | 2 | 0 | 2 | — |
+  | 4-4-2 | 2 | 2 | 0 | 2 | 2 | 2 | — |
   | 4-3-3 | 2 | 2 | 1 | 2 | 2 | 1 | — |
   | 3-5-2 | 3 | 2 | 1 | 2 | 0 | 2 | Ligação direta |
   | 4-2-3-1 | 2 | 2 | 2 | 1 | 2 | 1 | — |
   | 5-3-2 | 3 | 2 | 2 | 1 | 0 | 2 | Cobertura |
   | 4-1-2-1-2 | 2 | 2 | 1 | 3 | 0 | 2 | Tabela |
 
+  **Conferência com o futebol real (09/12/2026):** o 4-4-2 em linha tem 2 zagueiros, 2 laterais,
+  2 meias centrais, 2 meias abertos pelas pontas (aqui, Pontas) e 2 atacantes; por isso a padrão
+  deixou de ter volantes. A versão "à brasileira" (2 volantes e 2 meias) é outro desenho, o
+  4-2-2-2, e não é Formação da T4. 4-3-3 (1 volante, 2 meias, 2 pontas, 1 atacante), 3-5-2 (3
+  zagueiros, 2 alas, 1 volante, 2 meias, 2 atacantes), 4-2-3-1 (2 volantes, 1 meia, 2 pontas) e
+  4-1-2-1-2 (losango: 1 volante e 3 meias) já batiam. A 5-3-2 fica com 2 volantes e 1 meia, a
+  versão mais defensiva, para não ser igual à 3-5-2 nas vagas.
   As três Jogadas da Formação de hoje (ADR-0044) são reaproveitadas. As outras Formações ficam
   sem jogada por enquanto.
 - **Limite por Posição**: continua sendo o dobro da maior vaga entre as Formações. Ficam 2 GOL,

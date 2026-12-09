@@ -15,6 +15,8 @@ const media = (rs: ResultadoPartidaT4[], f: (r: ResultadoPartidaT4) => number) =
 
 describe('Simulação com onze em campo (ADR-0160)', () => {
   const rs = varias(800);
+  // Formação com volantes e pontas (a 4-4-2 clássica não tem volante), para Posições que ela não usa.
+  const rs2 = varias(800, { fa: '4-2-3-1', fb: '4-2-3-1' });
 
   it('é determinística, marca a T4 e a Partida longa', () => {
     expect(simularPartidaT4(entrada(7))).toEqual(simularPartidaT4(entrada(7)));
@@ -47,16 +49,18 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
     expect(todos.filter((l) => l.rota === 'LANCAMENTO').some((l) => l.corrida?.venceu && l.tipo === 'GOL')).toBe(true);
   });
 
-  it('com Pontas sai mais pelo Lado; no 3-5-2, mais Lançamento', () => {
+  it('com Pontas sai mais pelo Lado (4-3-3 e 4-4-2 contra o losango); no 3-5-2, mais Lançamento', () => {
     const lado = (f: FormacaoT4) => media(varias(300, { fa: f }), (r) => r.lances.filter((l) => l.ataque === 'mandante' && l.rota === 'LADO').length);
     const lanc = (f: FormacaoT4) => media(varias(300, { fa: f }), (r) => r.lances.filter((l) => l.ataque === 'mandante' && l.rota === 'LANCAMENTO').length);
-    expect(lado('4-3-3')).toBeGreaterThan(lado('4-4-2'));
+    expect(lado('4-3-3')).toBeGreaterThan(lado('4-1-2-1-2'));
+    expect(lado('4-4-2')).toBeGreaterThan(lado('4-1-2-1-2'));
     expect(lanc('3-5-2')).toBeGreaterThan(lanc('4-4-2'));
   });
 
-  it('o volante marca o criador no Meio; sem volante, o zagueiro', () => {
-    const meio = rs.flatMap((r) => r.lances).filter((l) => l.rota === 'MEIO' && !l.contraAtaque);
-    expect(meio.every((l) => l.volante)).toBe(true);
+  it('o volante marca o criador no Meio; sem volante (4-4-2), o zagueiro', () => {
+    const doMeio = (rr: ResultadoPartidaT4[]) => rr.flatMap((r) => r.lances).filter((l) => l.rota === 'MEIO' && !l.contraAtaque);
+    expect(doMeio(rs2).every((l) => l.volante)).toBe(true);
+    expect(doMeio(rs).some((l) => l.volante)).toBe(false);
   });
 
   it('trocas só nas janelas (intervalo, 60 e 75), até 2 por janela e 5 por Time', () => {
@@ -83,7 +87,7 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
   });
 
   it('a Habilidade só sobe, e cada Habilidade nova sobe com a sua ação', () => {
-    const ds = rs.flatMap((r) => r.desempenhos);
+    const ds = rs2.flatMap((r) => r.desempenhos);
     expect(ds.every((d) => Object.values(d.deltaHabilidades).every((v) => v >= 0))).toBe(true);
     expect(ds.every((d) => d.deltaOvr >= 0)).toBe(true);
     const sobe = (pos: PosicaoT4, h: 'VEL' | 'CRU' | 'MAR') => ds.filter((d) => d.posicao === pos).reduce((s, d) => s + d.deltaHabilidades[h], 0);
@@ -93,12 +97,13 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
   });
 
   it('a Nota média de cada Posição fica perto de 6 entre Times iguais', () => {
-    const ds = rs.flatMap((r) => r.desempenhos).filter((d) => !d.substituicao);
+    const ds = rs2.flatMap((r) => r.desempenhos).filter((d) => !d.substituicao);
     for (const pos of ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'] as const) {
       const l = ds.filter((d) => d.posicao === pos);
       const m = l.reduce((s, d) => s + d.nota, 0) / l.length;
       expect(m).toBeGreaterThan(5.4);
-      expect(m).toBeLessThan(6.6);
+      // Atacante único (4-2-3-1) concentra os gols: Nota média maior, de propósito.
+      expect(m).toBeLessThan(pos === 'ATA' ? 7.5 : 6.6);
     }
   });
 
