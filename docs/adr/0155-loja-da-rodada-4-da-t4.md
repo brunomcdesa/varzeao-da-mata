@@ -33,4 +33,4 @@ saída aprovada foi gesto + efeito do bicho em volta do boneco.
 
 - `quadroDaComemoracao` recebe o Time (para o bicho) e pode devolver o efeito do quadro.
 - O estado do quadro ganha `golDe` (quem chutou no lance que vira gol), para o Rastro de fogo.
-- Os 12 Times guardados precisam de gesto próprio quando entrarem na Liga.
+- Os 12 Times guardados (Série B e Expansão) ganharam o gesto próprio depois, aprovado em prévia: Quati fuça, Gambá tampa o nariz, Jabuti come folha, Teiú mostra a língua, Ariranha pesca, Anta esguicha, Seriema bate cobra, Bugio urra, Gato lambe a pata, Rato pega o queijo, Escorpião abre as pinças, Aranha estica as pernas. Todo Time dos 28 tem gesto.
