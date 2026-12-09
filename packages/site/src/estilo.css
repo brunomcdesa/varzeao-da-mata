@@ -3741,6 +3741,21 @@ a.jogo:hover {
   inset: 0 4% 4%;
   border-top: 0;
 }
+/* 11 em campo (T4): campo mais alto e rótulos mais estreitos para ninguém encostar. */
+.campinho.meio-campo.onze {
+  aspect-ratio: 5 / 6;
+}
+.campinho.onze .no-campinho {
+  width: 84px;
+  margin-left: -42px;
+}
+.campinho.onze .nc-rotulo {
+  max-width: 84px;
+}
+.campinho.onze .nc-nome {
+  max-width: 54px;
+  font-size: 0.625rem;
+}
 .campinho ul {
   list-style: none;
   margin: 0;

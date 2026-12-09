@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { habilidadesDoPerfilT4 } from '@liga/shared';
+import { escalacaoProvavelT4, forcaDaEscalacao, habilidadesDoPerfilT4, type Posicao } from '@liga/shared';
 import { POSICOES_EM_ORDEM, pluralDaPosicao, posicoesDaTemporada } from '../src/ui.js';
 
 // A página lê o <meta> do documento ao carregar: um documento mínimo basta para o teste.
@@ -35,5 +35,33 @@ describe('Posições do onze no site (T4, ADR-0148)', () => {
   it('quem ainda tem as 5 Habilidades de antes (ZAG da T3) segue com os pesos antigos', () => {
     const ids = habilidadesDaPosicao('ZAG', { FIN: 40, PAS: 50, DRI: 40, DEF: 70, GOL: 10 });
     expect(ids[0]).toBe('DEF');
+  });
+});
+
+describe('Escalação provável de 11 (T4, ADR-0148)', () => {
+  const jogador = (id: string, posicao: Posicao, ovr: number, jogos = 0) => ({ id, posicao, ovr, jogos, inscritoEm: `2026-12-0${id}` });
+
+  it('põe 11 lugares na 4-4-2, cobre a vaga sem ninguém com o vizinho e deixa a Base onde não há ninguém', () => {
+    const elenco = [jogador('1', 'GOL', 60), jogador('2', 'ZAG', 60), jogador('3', 'ZAG', 61), jogador('4', 'LAT', 62), jogador('5', 'VOL', 63), jogador('6', 'ATA', 64)];
+    const lugares = escalacaoProvavelT4(elenco);
+    expect(lugares).toHaveLength(11);
+    // Falta o 2º lateral: o zagueiro que sobrou não existe, então fica a Base. O ponta não está na 4-4-2.
+    expect(lugares.filter((l) => l.posicao === 'LAT').map((l) => l.jogador?.id ?? null)).toEqual(['4', null]);
+    expect(lugares.filter((l) => l.posicao === 'ATA').map((l) => l.jogador?.id ?? null)).toEqual(['6', null]);
+    expect(lugares.some((l) => l.posicao === 'PON')).toBe(false);
+  });
+
+  it('o rodízio vale (quem jogou menos entra) e o fixado passa na frente', () => {
+    const elenco = [jogador('1', 'MEI', 60, 5), jogador('2', 'MEI', 61, 1), jogador('3', 'MEI', 62, 3)];
+    const sem = escalacaoProvavelT4(elenco).filter((l) => l.posicao === 'MEI').map((l) => l.jogador?.id);
+    expect(sem).toEqual(['2', '3']);
+    const com = escalacaoProvavelT4(elenco, null, null, ['1']).filter((l) => l.posicao === 'MEI').map((l) => l.jogador?.id);
+    expect(com[0]).toBe('1');
+  });
+
+  it('a Força soma laterais e zagueiros na Defesa e pontas no Ataque', () => {
+    const f = forcaDaEscalacao([{ posicao: 'GOL', ovr: 60 }, { posicao: 'LAT', ovr: 80 }, { posicao: 'PON', ovr: 70 }, { posicao: 'ATA', ovr: 90 }]);
+    expect(f.defesa).toBe(70);
+    expect(f.ataque).toBe(80);
   });
 });

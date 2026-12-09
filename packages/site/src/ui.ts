@@ -195,8 +195,14 @@ export function formaHtml(forma: ('V' | 'E' | 'D')[]): Html {
 }
 
 /** x (0 a 1) de cada Jogador numa linha do campinho com `n` Jogadores daquela Posição. */
-export function xDoCampinho(posicao: Posicao, n: number): number[] {
+export function xDoCampinho(posicao: Posicao, n: number, onze = false): number[] {
   if (n <= 1) return [0.5];
+  // 11 em campo (T4): laterais e pontas abertos nas beiradas, o resto espalhado no meio.
+  if (onze) {
+    if (posicao === 'LAT' || posicao === 'PON') return n === 2 ? [0.14, 0.86] : Array.from({ length: n }, (_, i) => 0.14 + (0.72 * i) / (n - 1));
+    if (n === 2) return posicao === 'ATA' ? [0.38, 0.62] : [0.34, 0.66];
+    return Array.from({ length: n }, (_, i) => 0.22 + (0.56 * i) / (n - 1));
+  }
   if (n === 2) return posicao === 'ATA' ? [0.36, 0.64] : [0.28, 0.72];
   return Array.from({ length: n }, (_, i) => 0.2 + (0.6 * i) / (n - 1));
 }
@@ -219,13 +225,15 @@ export interface NoCampinho {
 export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
   const meia = !cima;
   // Dois Times: cada um no seu campo, sem se encostar no meio. Um Time: o campo inteiro dele.
-  const linhas: Record<Posicao, number> = meia ? { GOL: 0.88, ZAG: 0.66, LAT: 0.62, VOL: 0.55, MEI: 0.44, PON: 0.26, ATA: 0.2 } : { GOL: 0.95, ZAG: 0.83, LAT: 0.8, VOL: 0.77, MEI: 0.71, PON: 0.62, ATA: 0.59 };
+  // Com 11 em campo (alguém de LAT, VOL ou PON), as linhas se afastam e o boneco encolhe um pouco.
+  const onze = [...baixo, ...(cima ?? [])].some((j) => j.posicao === 'LAT' || j.posicao === 'VOL' || j.posicao === 'PON');
+  const linhas: Record<Posicao, number> = meia && onze ? { GOL: 0.9, ZAG: 0.72, LAT: 0.64, VOL: 0.54, MEI: 0.42, PON: 0.29, ATA: 0.16 } : meia ? { GOL: 0.88, ZAG: 0.66, LAT: 0.62, VOL: 0.55, MEI: 0.44, PON: 0.26, ATA: 0.2 } : { GOL: 0.95, ZAG: 0.83, LAT: 0.8, VOL: 0.77, MEI: 0.71, PON: 0.62, ATA: 0.59 };
   const lugar = (j: NoCampinho, k: number, n: number, topo: boolean) => {
     let y = linhas[j.posicao];
     if (topo) y = 1 - y;
-    const x = xDoCampinho(j.posicao, n)[k] ?? 0.5;
+    const x = xDoCampinho(j.posicao, n, onze)[k] ?? 0.5;
     const nome = j.username ? j.apelido || `@${j.username}` : 'Base';
-    const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? 2 : 1.5)}<span class="nc-rotulo"><span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
+    const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? (onze ? 1.6 : 2) : 1.5)}<span class="nc-rotulo"><span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
     return html`<li class="no-campinho" style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%">${j.href ? html`<a href="${j.href}">${corpo}</a>` : corpo}</li>`;
   };
   const time = (js: NoCampinho[], topo: boolean) => {
@@ -233,7 +241,7 @@ export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
     const total = (p: Posicao) => js.filter((j) => j.posicao === p).length;
     return js.map((j) => lugar(j, (vistos[j.posicao] = (vistos[j.posicao] ?? -1) + 1), total(j.posicao), topo));
   };
-  return html`<div class="campinho ${meia ? 'meio-campo' : ''}"><ul aria-label="Escalação no campo">${time(baixo, false)}${cima ? time(cima, true) : ''}</ul></div>`;
+  return html`<div class="campinho ${meia ? 'meio-campo' : ''}${onze ? ' onze' : ''}"><ul aria-label="Escalação no campo">${time(baixo, false)}${cima ? time(cima, true) : ''}</ul></div>`;
 }
 
 /** Cartãozinho em pixel (ADR-0116), ao lado dos selos de Suspensão e Pendurado. */
