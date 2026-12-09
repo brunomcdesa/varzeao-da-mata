@@ -41,14 +41,15 @@ describe('Posições do onze no site (T4, ADR-0148)', () => {
 describe('Escalação provável de 11 (T4, ADR-0148)', () => {
   const jogador = (id: string, posicao: Posicao, ovr: number, jogos = 0) => ({ id, posicao, ovr, jogos, inscritoEm: `2026-12-0${id}` });
 
-  it('põe 11 lugares na 4-4-2, cobre a vaga sem ninguém com o vizinho e deixa a Base onde não há ninguém', () => {
-    const elenco = [jogador('1', 'GOL', 60), jogador('2', 'ZAG', 60), jogador('3', 'ZAG', 61), jogador('4', 'LAT', 62), jogador('5', 'VOL', 63), jogador('6', 'ATA', 64)];
+  it('põe 11 lugares na 4-4-2 (2 meias e 2 pontas, sem volante), cobre a vaga sem ninguém com o vizinho e deixa a Base onde não há ninguém', () => {
+    const elenco = [jogador('1', 'GOL', 60), jogador('2', 'ZAG', 60), jogador('3', 'ZAG', 61), jogador('4', 'LAT', 62), jogador('5', 'MEI', 63), jogador('6', 'ATA', 64)];
     const lugares = escalacaoProvavelT4(elenco);
     expect(lugares).toHaveLength(11);
-    // Falta o 2º lateral: o zagueiro que sobrou não existe, então fica a Base. O ponta não está na 4-4-2.
+    // Falta o 2º lateral: o zagueiro que sobrou não existe, então fica a Base.
     expect(lugares.filter((l) => l.posicao === 'LAT').map((l) => l.jogador?.id ?? null)).toEqual(['4', null]);
     expect(lugares.filter((l) => l.posicao === 'ATA').map((l) => l.jogador?.id ?? null)).toEqual(['6', null]);
-    expect(lugares.some((l) => l.posicao === 'PON')).toBe(false);
+    expect(lugares.filter((l) => l.posicao === 'PON')).toHaveLength(2);
+    expect(lugares.some((l) => l.posicao === 'VOL')).toBe(false);
   });
 
   it('o rodízio vale (quem jogou menos entra) e o fixado passa na frente', () => {
