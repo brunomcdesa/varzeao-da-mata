@@ -241,6 +241,11 @@ export async function onzeAgora(b: Banco): Promise<boolean> {
   return !!t && onzeEmCampo(t.numero);
 }
 
+/** Limite por Posição da Temporada atual: o do onze (T4 em diante) ou o de 7 em campo. */
+export async function limitesAgora(b: Banco): Promise<Readonly<Record<Posicao, number>>> {
+  return (await onzeAgora(b)) ? LIMITE_POR_POSICAO_T4 : LIMITE_POR_POSICAO;
+}
+
 async function onzeDaTemporada(b: Banco, temporadaId: number): Promise<boolean> {
   const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporadaId])).rows[0];
   return !!t && onzeEmCampo(t.numero);

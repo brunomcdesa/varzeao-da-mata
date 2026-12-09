@@ -4,9 +4,9 @@
  * casadas e Fila. O Mercado é de cada Jogador: os Convites e Trocas casadas que recebeu, o seu
  * Pedido e a sua vez na Fila. O Plano é segredo do Time: só vai para quem é dele.
  */
-import type { Formacao, Posicao, Postura, TimeId } from '@liga/shared';
+import { POSICOES_T4, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
-import { LIMITE_POR_POSICAO } from './coletar.js';
+import { limitesAgora, onzeAgora } from './coletar.js';
 import { fixadosNoJogoAnterior, planosDaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
@@ -94,8 +94,10 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
   const euDecido = decide?.jogadorId === pessoaId;
 
   const elenco = (await pessoas(b, `time_id = $1 AND papel = 'JOGADOR' AND NOT banido ORDER BY posicao, ovr DESC`, [time])).map((x) => ({ ...x, vinculo: comVinculo.has(x.id) }));
+  const limites = await limitesAgora(b);
+  const posicoesDoPainel: readonly Posicao[] = (await onzeAgora(b)) ? POSICOES_T4 : ['GOL', 'ZAG', 'MEI', 'ATA'];
   const vagas = Object.fromEntries(
-    (['GOL', 'ZAG', 'MEI', 'ATA'] as const).map((pos) => [pos, { ocupadas: elenco.filter((x) => x.posicao === pos).length, limite: LIMITE_POR_POSICAO[pos], fila: 0 }]),
+    posicoesDoPainel.map((pos) => [pos, { ocupadas: elenco.filter((x) => x.posicao === pos).length, limite: limites[pos], fila: 0 }]),
   ) as PainelDoTime['vagas'];
   const filas = (
     await b.query<{ posicao: Posicao; username: string; jogador_id: string | null; time_id: TimeId | null; ovr: number | null }>(
