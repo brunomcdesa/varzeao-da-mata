@@ -248,7 +248,10 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const cobradores = linha(ataque).filter((s) => ['PON', 'LAT', 'MEI'].includes(vagas[ataque][s.indice]!));
     const cobrador = [...(cobradores.length ? cobradores : linha(ataque))].sort((a, b) => hab(b, 'CRU') - hab(a, 'CRU'))[0]!;
     const z = um(rngBP, daPos(defesa, 'ZAG', 'LAT', 'VOL'), () => linha(defesa));
-    const base = { numero: lances.length + 1, minuto: min, ataque, criador: cobrador, bolaParada: 'ESCANTEIO' as const };
+    // Quem vai cabecear (o desenho mostra ele na área mesmo quando o zagueiro afasta).
+    const zagueiroSobe = rngBP.chance(P.chanceZagueiroCabeceia);
+    const cab = zagueiroSobe ? um(rngBP, daPos(ataque, 'ZAG'), () => linha(ataque)) : um(rngBP, daPos(ataque, 'ATA', 'PON', 'MEI'), () => linha(ataque));
+    const base = { numero: lances.length + 1, minuto: min, ataque, criador: cobrador, finalizador: cab, marcador: z, bolaParada: 'ESCANTEIO' as const };
     if (!duelo(rngBP, hab(cobrador, 'CRU'), hab(z, 'DEF'), P.baseCruzamentoEscanteio)) {
       acao(z, 'desarme');
       c(z).desarmes++;
@@ -256,9 +259,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       defendeu(defesa);
       return;
     }
-    const zagueiroSobe = rngBP.chance(P.chanceZagueiroCabeceia);
-    const cab = zagueiroSobe ? um(rngBP, daPos(ataque, 'ZAG'), () => linha(ataque)) : um(rngBP, daPos(ataque, 'ATA', 'PON', 'MEI'), () => linha(ataque));
-    chutarNoGol({ ...base, finalizador: cab, marcador: z }, cab, P.baseCabeceioEscanteio, cobrador, true);
+    chutarNoGol(base, cab, P.baseCabeceioEscanteio, cobrador, true);
   }
 
   /** Falta: lance FALTA e a cobrança logo em seguida. */
@@ -294,7 +295,8 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     // Longe: cruzamento na área, como o escanteio.
     const cobrador = [...linha(ataque)].sort((a, b) => hab(b, 'CRU') - hab(a, 'CRU'))[0]!;
     const z = um(rngBP, daPos(defesa, 'ZAG'), () => linha(defesa));
-    const base = { numero: lances.length + 1, minuto, ataque, criador: cobrador, bolaParada: 'FALTA_CRUZADA' as const };
+    const cab = um(rngBP, daPos(ataque, 'ATA', 'ZAG'), () => linha(ataque));
+    const base = { numero: lances.length + 1, minuto, ataque, criador: cobrador, finalizador: cab, marcador: z, bolaParada: 'FALTA_CRUZADA' as const };
     if (!duelo(rngBP, hab(cobrador, 'CRU'), hab(z, 'DEF'), PARAMETROS_T2.baseCruzamentoFalta)) {
       acao(z, 'desarme');
       c(z).desarmes++;
@@ -302,8 +304,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       defendeu(defesa);
       return;
     }
-    const cab = um(rngBP, daPos(ataque, 'ATA', 'ZAG'), () => linha(ataque));
-    chutarNoGol({ ...base, finalizador: cab, marcador: z }, cab, PARAMETROS_T2.baseCabeceioFalta, cobrador, true);
+    chutarNoGol(base, cab, PARAMETROS_T2.baseCabeceioFalta, cobrador, true);
   };
 
   /** Finalizador contra o zagueiro (drible ou chute marcado) e depois o goleiro, como até a T3. */
