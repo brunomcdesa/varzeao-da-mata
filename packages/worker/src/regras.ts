@@ -56,6 +56,18 @@ export function perfilNaPosicao(semente: string, posicao: Posicao, ovr: number):
   return habilidadesDoPerfil(posicao, ovr, ruido);
 }
 
+/** Perfil da Posição com as 8 Habilidades da T4 (ADR-0148), com a variação derivada da semente. */
+export function perfilNaPosicaoT4(semente: string, posicao: PosicaoT4, ovr: number): HabilidadesT4 {
+  const ruido = Object.fromEntries(HABILIDADES_T4.map((h) => [h, (hash(`${semente}:${h}`) % 2001) / 1000 - 1])) as HabilidadesT4;
+  return habilidadesDoPerfilT4(posicao, ovr, ruido);
+}
+
+/** Inscrição na T4: OVR sorteado como sempre e as 8 Habilidades no perfil da Posição. */
+export function sortearHabilidadesIniciaisT4(semente: string, posicao: PosicaoT4, faixa: FaixaDoOvr = OVR_INICIAL): { ovr: number; habilidades: HabilidadesT4 } {
+  const ovr = sortearOvrInicial(semente, faixa);
+  return { ovr, habilidades: perfilNaPosicaoT4(semente, posicao, ovr) };
+}
+
 /** Habilidades gravadas, ou o perfil da Posição para quem se inscreveu antes delas existirem. */
 export function habilidadesDe(posicao: Posicao, ovr: number, gravadas: Habilidades | string | null | undefined): Habilidades {
   if (!gravadas) return habilidadesDoPerfil(posicao, ovr);

@@ -3,18 +3,18 @@
  * Cada comentário é gravado em `comando` uma única vez; reprocessar o mesmo comentário
  * não muda nada (idempotência pelo ig_comment_id).
  */
-import type { Habilidades, Posicao, PosicaoT4, TimeId } from '@liga/shared';
+import type { Habilidades, HabilidadesT4, Posicao, PosicaoT4, TimeId } from '@liga/shared';
 import { LIMITE_POR_POSICAO_T4, onzeEmCampo } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
 import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { soltarFaixa } from './aMao.js';
-import { CONTA_DA_LIGA, citacoes, interpretar, type Comando } from './comandos.js';
+import { CONTA_DA_LIGA, citacoes, interpretar, interpretarNaT4, type Comando } from './comandos.js';
 import { PREFIXO_SEM_ID } from './instagram.js';
 import { PRIMO_NA_B, seriesAtivas, timesAtivos, type SeriesDaTemporada } from './series.js';
 import { aplicarEscolha } from './temporada2.js';
-import { FOLGA_DE_ELENCO, FORMACAO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, REALOCAR_QUANDO_CHEIO, habilidadesDe, perfilNaPosicao, sortearHabilidadesIniciais, type FaixaDoOvr } from './regras.js';
+import { FOLGA_DE_ELENCO, FORMACAO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, REALOCAR_QUANDO_CHEIO, habilidadesDe, habilidadesT4De, perfilNaPosicao, perfilNaPosicaoT4, sortearHabilidadesIniciais, sortearHabilidadesIniciaisT4, type FaixaDoOvr } from './regras.js';
 import { normalizar } from './vocabulario.js';
 import { jaFoiPerfilDoTime } from './perfilDoTime.js';
 import { CORTE_MINUTOS } from './escalacao.js';
@@ -139,7 +139,7 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
 
   // A própria Liga comenta (respostas, instruções): nunca é Inscrição nem voto.
   const daLiga = `@${c.username}`.toUpperCase() === CONTA_DA_LIGA || c.igUserId === process.env.IG_USER_ID;
-  let comando: Comando = daLiga ? { tipo: 'IGNORADO' } : interpretar(c.texto);
+  let comando: Comando = daLiga ? { tipo: 'IGNORADO' } : (await onzeAgora(b)) ? interpretarNaT4(c.texto) : interpretar(c.texto);
   // Sem o id da conta, só o voto vale (Inscrição e o resto precisam da conta).
   if (semId && comando.tipo !== 'VOTO') comando = { tipo: 'IGNORADO' };
   // Pedido em dois comentários ("Arara" e "Entro como meia"): junta o Time de um com a
@@ -224,14 +224,26 @@ function hashSimples(texto: string): number {
  * A posição que o Time mais precisa: a de menos inscritos por vaga na escalação; no empate,
  * a mais divertida de jogar (atacante, meia, zagueiro, goleiro).
  */
-export async function posicaoMaisVazia(b: Banco, time: TimeId): Promise<Posicao> {
+export async function posicaoMaisVazia(b: Banco, time: TimeId, onze = false): Promise<Posicao> {
   const contagem = new Map<string, number>();
   for (const r of (await b.query<{ posicao: string; n: string }>(`SELECT posicao, count(*) AS n FROM jogador WHERE time_id = $1 AND NOT banido GROUP BY posicao`, [time])).rows) {
     contagem.set(r.posicao, Number(r.n));
   }
-  const vagas = (p: Posicao) => FORMACAO.filter((x) => x === p).length;
-  const ordem: Posicao[] = ['ATA', 'MEI', 'ZAG', 'GOL'];
+  // Com 11 em campo (ADR-0148), as vagas de cada Posição são a metade do Limite do Time.
+  const vagas = (p: Posicao) => (onze ? LIMITE_POR_POSICAO_T4[p] / 2 : FORMACAO.filter((x) => x === p).length);
+  const ordem: Posicao[] = onze ? ['ATA', 'MEI', 'PON', 'VOL', 'ZAG', 'LAT', 'GOL'] : ['ATA', 'MEI', 'ZAG', 'GOL'];
   return ordem.reduce((melhor, p) => ((contagem.get(p) ?? 0) / vagas(p) < (contagem.get(melhor) ?? 0) / vagas(melhor) ? p : melhor));
+}
+
+/** A Temporada atual (a que está na Pré-temporada ou em andamento) já joga com 11 em campo? */
+export async function onzeAgora(b: Banco): Promise<boolean> {
+  const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY status = 'EM_ANDAMENTO' DESC, numero LIMIT 1`)).rows[0];
+  return !!t && onzeEmCampo(t.numero);
+}
+
+async function onzeDaTemporada(b: Banco, temporadaId: number): Promise<boolean> {
+  const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporadaId])).rows[0];
+  return !!t && onzeEmCampo(t.numero);
 }
 
 /**
@@ -358,24 +370,26 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
   let time = pedido;
   let motivo: Motivo = 'PEDIDO';
   // Posição no Time pedido: a pedida, ou a mais vazia dele (só o Time).
-  const noPedido = pedida ?? (await posicaoMaisVazia(b, pedido));
+  const onze = await onzeAgora(b);
+  const limites = onze ? LIMITE_POR_POSICAO_T4 : LIMITE_POR_POSICAO;
+  const noPedido = pedida ?? (await posicaoMaisVazia(b, pedido, onze));
   if (!ctx.forcar) {
     const naPosicaoDaA = series.A.includes(pedido) ? await naPosicaoPorTime(b, series.A, noPedido) : null;
     // A e B de 8 (T3 em diante): o Limite por Posição vale em todos os Times (ADR-0080).
     const comDuasDeOito = series.B.length > 0;
     const naPosicaoDeTodos = comDuasDeOito ? await naPosicaoPorTime(b, ativos, noPedido) : null;
-    const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, LIMITE_POR_POSICAO[noPedido], naPosicaoDeTodos);
+    const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, limites[noPedido], naPosicaoDeTodos);
     if (d.motivo === 'EQUILIBRIO' && !(ctx.realocar ?? REALOCAR_QUANDO_CHEIO)) return 'TIME_CHEIO';
     ({ time, motivo } = d);
   }
   // Mudou por Posição cheia (outro da A ou a B): segue na mesma Posição; realocado por
   // equilíbrio, a pedida ou a mais vazia do Time novo.
-  const posicao = motivo === 'SERIE_B' || motivo === 'OUTRO_DA_A' || motivo === 'OUTRO_TIME' ? noPedido : (pedida ?? (time === pedido ? noPedido : await posicaoMaisVazia(b, time)));
+  const posicao = motivo === 'SERIE_B' || motivo === 'OUTRO_DA_A' || motivo === 'OUTRO_TIME' ? noPedido : (pedida ?? (time === pedido ? noPedido : await posicaoMaisVazia(b, time, onze)));
 
   // T3 (ADR-0111): sem vaga na Posição em nenhum Time, o novato entra na Fila do Time pedido.
   if (!ctx.forcar && series.B.length && (await temporadaAtualComT3(b))) {
     const na = await naPosicaoPorTime(b, [time], posicao as Posicao);
-    if ((na.get(time) ?? 0) >= LIMITE_POR_POSICAO[posicao as Posicao]) {
+    if ((na.get(time) ?? 0) >= limites[posicao as Posicao]) {
       const t = (await b.query<{ id: number }>(`SELECT id FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY status = 'EM_ANDAMENTO' DESC, numero LIMIT 1`)).rows[0]!;
       const vez = await entrarNaFila(b, { time: pedido, posicao: posicao as Posicao, jogadorId: null, igUserId: c.igUserId, username: c.username, ref: c.igCommentId, agora: c.comentadoEm, temporadaId: t.id });
       await ctx.responder?.(
@@ -387,8 +401,10 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
   }
   const pendurado = tecnico && !tecnico.nuncaJogou ? (await b.query<{ posicao: Posicao; ovr: number; habilidades: Habilidades | string | null }>(`SELECT posicao, ovr, habilidades FROM jogador_todos WHERE id = $1`, [tecnico.jogadorId])).rows[0] : null;
   const { ovr, habilidades } = pendurado
-    ? naPosicao(tecnico!.jogadorId, pendurado.posicao, posicao as Posicao, pendurado.ovr, pendurado.habilidades)
-    : sortearHabilidadesIniciais(c.igCommentId, posicao as Posicao, await faixaDoOvrInicial(b));
+    ? naPosicao(tecnico!.jogadorId, pendurado.posicao, posicao as Posicao, pendurado.ovr, pendurado.habilidades, onze)
+    : onze
+      ? sortearHabilidadesIniciaisT4(c.igCommentId, posicao as PosicaoT4, await faixaDoOvrInicial(b))
+      : sortearHabilidadesIniciais(c.igCommentId, posicao as Posicao, await faixaDoOvrInicial(b));
   let novo: string;
   if (tecnico) {
     // Quem era Técnico volta para o Elenco na mesma linha (Carreira, Moedas e Itens seguem).
@@ -549,7 +565,7 @@ export async function transferirJogador(
     const todos = [...series.A, ...series.B];
     const mesmaSerie = series.B.includes(destino) ? series.B : series.A.includes(destino) ? series.A : todos;
     const na = await naPosicaoPorTime(b, mesmaSerie, posicao, jogadorId);
-    const limite = LIMITE_POR_POSICAO[posicao];
+    const limite = (await onzeDaTemporada(b, temporada)) ? LIMITE_POR_POSICAO_T4[posicao] : LIMITE_POR_POSICAO[posicao];
     if ((na.get(destino) ?? 0) >= limite) {
       const comVaga = mesmaSerie
         .filter((t) => t !== destino && t !== j.time_id && (na.get(t) ?? 0) < limite)
@@ -585,7 +601,7 @@ export async function transferirJogador(
     }
   }
 
-  const { ovr, habilidades } = naPosicao(jogadorId, j.posicao, posicao, j.ovr, j.habilidades);
+  const { ovr, habilidades } = naPosicao(jogadorId, j.posicao, posicao, j.ovr, j.habilidades, await onzeDaTemporada(b, temporada));
   // A camisa vai junto, a não ser que o número já tenha dono no Time novo.
   const camisa = destino === j.time_id ? null : (await b.query<{ numero: number | null }>(`SELECT numero FROM jogador WHERE id = $1`, [jogadorId])).rows[0]?.numero ?? null;
   const perdeCamisa = camisa !== null && (await b.query(`SELECT 1 FROM jogador WHERE time_id = $1 AND numero = $2 AND id <> $3 AND NOT banido`, [destino, camisa, jogadorId])).rows.length > 0;
@@ -614,7 +630,10 @@ export function naPosicao(
   para: Posicao,
   ovr: number,
   gravadas: Habilidades | string | null | undefined,
-): { ovr: number; habilidades: Habilidades } {
+  onze = false,
+): { ovr: number; habilidades: Habilidades | HabilidadesT4 } {
+  // Com 11 em campo (T4): as 8 Habilidades; troca de Posição refaz o perfil da Posição nova.
+  if (onze) return { ovr, habilidades: de === para ? habilidadesT4De(de, ovr, gravadas as string | null | undefined) : perfilNaPosicaoT4(`troca:${semente}`, para, ovr) };
   if (de === para) return { ovr, habilidades: habilidadesDe(de, ovr, gravadas) };
   return { ovr, habilidades: perfilNaPosicao(`troca:${semente}`, para, ovr) };
 }
@@ -713,7 +732,7 @@ export async function moverJogador(
   if (!j) throw new Error(`Nenhum Jogador @${username}.`);
   if (!(await timesAtivos(b)).includes(destino)) throw new Error(`O time ${destino} não joga esta Temporada.`);
   const posicao = posicaoPedida ?? j.posicao;
-  const { ovr, habilidades } = naPosicao(j.id, j.posicao, posicao, j.ovr, j.habilidades);
+  const { ovr, habilidades } = naPosicao(j.id, j.posicao, posicao, j.ovr, j.habilidades, await onzeAgora(b));
   const perdeuCamisa =
     destino !== j.time_id &&
     j.numero !== null &&
