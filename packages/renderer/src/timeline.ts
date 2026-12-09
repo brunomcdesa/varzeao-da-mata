@@ -43,7 +43,7 @@ export type { Disputa, EstadoPenaltis, MarcaDePenalti } from './penaltis.js';
 
 export const DURACAO_JOGO = 90 * 60;
 /**
- * Partida longa (T4, ADR-0155): os 90 minutos ocupam 9000 s de Timeline, 7 min 30 s de Ao Vivo
+ * Partida longa (T4, ADR-0161): os 90 minutos ocupam 9000 s de Timeline, 7 min 30 s de Ao Vivo
  * a 20×. A jogada, os passes e as comemorações continuam com a mesma duração na tela; só o minuto
  * do relógio anda mais devagar. Os lances por minuto de tela ficam como na T3.
  */
@@ -123,6 +123,8 @@ export interface EstadoQuadro {
   destaque: Destaque | null;
   /** Lance em andamento (índice em `lances`), ou -1. */
   lanceAtual: number;
+  /** T4 (ADR-0155): o lance em andamento é um gol; quem chutou (para o Rastro de fogo). */
+  golDe?: SlotRef;
   /** Estilo da jogada em andamento, se houver. */
   estilo: EstiloJogada | null;
   encerrada: boolean;
@@ -279,7 +281,7 @@ export class Timeline {
   readonly trocas: Troca[];
   /** T3: instante (s de jogo) em que começam os Acréscimos; null antes da T3. */
   readonly inicioDosAcrescimos: number | null;
-  /** Fim dos 90 minutos na Timeline: 5400 s, ou 9000 na Partida longa (ADR-0155). */
+  /** Fim dos 90 minutos na Timeline: 5400 s, ou 9000 na Partida longa (ADR-0161). */
   readonly duracaoDoJogo: number;
   /** Segundos de Timeline por minuto do relógio: 60, ou 100 na Partida longa. */
   readonly segundosPorMinuto: number;
@@ -651,6 +653,7 @@ export class Timeline {
       jogadores,
       destaque,
       lanceAtual: indice,
+      ...(indice >= 0 && this.resultado.lances[indice]?.tipo === 'GOL' && this.resultado.lances[indice]!.finalizador ? { golDe: this.resultado.lances[indice]!.finalizador! } : {}),
       estilo: indice >= 0 ? this.planos[indice]!.estilo : null,
       encerrada: t >= this.duracaoDoJogo && !this.disputa,
       penaltis: null,

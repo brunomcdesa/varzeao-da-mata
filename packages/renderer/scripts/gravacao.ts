@@ -140,7 +140,7 @@ async function montarPagina(dir: string): Promise<string> {
  */
 async function montarAudio(partida: PartidaParaVideo, dir: string): Promise<{ arquivo: string; roteiro: OpcoesRoteiro }> {
   const timeline = new Timeline(partida.resultado, partida.escalacoes, partida.torcida ? { torcida: partida.torcida } : {});
-  const opcoesNarracao = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, chance: partida.chance ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
+  const opcoesNarracao = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, chance: partida.chance ?? null, femininas: partida.femininas ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
   const narrador = narradorDa(partida.resultado.seed);
   console.log(`  Narrador: ${narrador.nome}`);
   // Teto pelo vídeo final (ADR-0073): entram lances até o Reels, já com a narração, chegar a
@@ -942,6 +942,8 @@ export async function gravarReels(partidaOriginal: PartidaParaVideo, o: OpcoesGr
   const fps = o.fps ?? 30;
   const crf = o.crf ?? 20;
   const partida: PartidaParaVideo = { ...partidaOriginal };
+  // Estatísticas da Partida (ADR-0158, T4): a cartela NUMEROS entra no Roteiro antes do FIM.
+  if (partida.estatisticas) partida.roteiro = { ...partida.roteiro, numeros: true };
   await mkdir(dirname(o.saida), { recursive: true });
   const dir = await mkdtemp(join(tmpdir(), 'varzea-video-'));
   const navegador = await chromium.launch();
@@ -991,7 +993,7 @@ export async function gravarReels(partidaOriginal: PartidaParaVideo, o: OpcoesGr
 export async function gravarNarracaoAoVivo(partida: PartidaParaVideo, saida: string): Promise<{ duracao: number; falas: number }> {
   const inicio = performance.now();
   const timeline = new Timeline(partida.resultado, partida.escalacoes, partida.torcida ? { torcida: partida.torcida } : {});
-  const opcoes = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, chance: partida.chance ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
+  const opcoes = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, chance: partida.chance ?? null, femininas: partida.femininas ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
   const narrador = narradorDa(partida.resultado.seed);
   // Pedidos de até 20 falas novas: um pedido só com o jogo inteiro ficaria longo demais para
   // recortar. Só as que não estão no cache vão (ADR-0059). Sem cota, falha em vez de gravar

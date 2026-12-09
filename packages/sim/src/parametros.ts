@@ -104,11 +104,11 @@ export const VERSAO_SIM_T1 = 12;
  */
 export const VERSAO_SIM_T3 = 23;
 
-/** Temporada 4 (ADR-0155): Partida longa. Só com `entrada.t4` (junto com `t3`). */
+/** Temporada 4 (ADR-0161): Partida longa. Só com `entrada.t4` (junto com `t3`). */
 export const VERSAO_SIM_T4 = 24;
 
 /**
- * Partida longa (T4, ADR-0155): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
+ * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
  * na mesma proporção. Para a média de gols ficar perto de 4, a criação fica mais difícil (os
  * lances a mais viram desarme, bloqueio, defesa ou chute pra fora, decididos pelas Habilidades).
  * A chance de falta por lance cai, para as faltas e os cartões por jogo ficarem iguais (os
@@ -232,7 +232,7 @@ export const ESPECIALIZACAO = {
   PAREDAO: { contraChuteApertado: -0.05, contraChuteLivre: 0.04 },
   GATO: { contraChuteApertado: 0.04, contraChuteLivre: -0.05 },
   PEGADOR_DE_PENALTI: { contraPenalti: -0.08, contraChuteApertado: 0.02, contraChuteLivre: 0.02 },
-  // T4 (ADR-0154): os efeitos entram com os lances do Lado, do Lançamento e da Posse.
+  // T4 (ADR-0160): os efeitos entram com os lances do Lado, do Lançamento e da Posse.
   ALA: {},
   LATERAL_FIXO: {},
   CONSTRUTOR: {},

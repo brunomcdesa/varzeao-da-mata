@@ -1,4 +1,4 @@
-# ADR-0155: Partida longa na T4
+# ADR-0161: Partida longa na T4
 
 - **Situação:** aceita (07/12/2026). Vale a partir da T4, junto com o onze em campo (ADR-0148), no
   branch `t4-onze`. Nada muda na T3.
@@ -66,5 +66,5 @@ Nota média e ganho de Habilidade por jogo ficam a até 0,1 dos da T3 em todas a
 - O Reels continua só com os melhores momentos, com teto de 170 s; com mais lances, há mais
   candidatos a melhor momento.
 - Partidas já jogadas e os Replays antigos não mudam.
-- A simulação com onze em campo (ADR-0154) entra no mesmo caminho da T4 (`entrada.t4`) e recalibra
+- A simulação com onze em campo (ADR-0160) entra no mesmo caminho da T4 (`entrada.t4`) e recalibra
   junto os ajustes daqui.

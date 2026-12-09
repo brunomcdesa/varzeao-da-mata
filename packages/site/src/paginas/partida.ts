@@ -12,6 +12,7 @@ import { bonecoImg, campinho, curto, duelaDeForcas, escudoImg, html, jogadorLink
 import type { Pagina } from './tipos.js';
 import { abas, mostrarAba } from '../abas.js';
 import { barraDaChance } from './comum.js';
+import { numerosDoJogo } from './numerosDoJogo.js';
 
 const CORTE_MIN = 30;
 
@@ -248,6 +249,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
           </section>`
         : ''}
       ${mostrarFinal && timeline ? linhaDoTempo(r, timeline) : ''}
+      ${mostrarFinal && p.estatisticas ? numerosDoJogo(r) : ''}
       ${p.palpite && Date.now() < Date.parse(p.apito) - CORTE_MIN * 60_000 && jogadorVinculado()
         ? html`<section class="placa palpite" aria-labelledby="titulo-palpite">
             <h2 id="titulo-palpite" class="secao">Seu Palpite <small>até o Corte</small></h2>

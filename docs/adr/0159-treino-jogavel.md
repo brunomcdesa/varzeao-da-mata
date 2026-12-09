@@ -34,6 +34,6 @@ Motivo: o Treino de foco só acelerava ganhos de quem já jogava. Com 11 em camp
 
 - O Treino mexe só nas Habilidades fora da Partida. Não muda a simulação, então a `VERSAO_SIM` não sobe. Partidas já jogadas não mudam.
 - Substitui a regra de Treino da ADR-0023. O multiplicador de foco em `evolucao.ts` deixa de ser usado a partir da T4.
-- Novo registro por sessão no banco (`treino_sessao`: Jogador, dia, Habilidade, semente, tempos, toques, nota, ganho), com uma única sessão valendo por Jogador e dia; `aviso_aparelho.aviso_treino` guarda o Aviso (migração 048).
+- Novo registro por sessão no banco (`treino_sessao`: Jogador, dia, Habilidade, semente, tempos, toques, nota, ganho), com uma única sessão valendo por Jogador e dia; `aviso_aparelho.aviso_treino` guarda o Aviso (migração 049).
 - A borda ganha a rota `/treino` (começar e concluir) pelo Vínculo. Quem treina com a Habilidade nova da T4 ainda não gravada é convertido pela virada da ADR-0148 antes do ganho.
 - Entra no branch `t4-treino` e ganha um Reels próprio na série de novidades da T4.

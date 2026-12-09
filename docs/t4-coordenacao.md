@@ -1,6 +1,6 @@
 # T4 (onze em campo): quem faz o quê
 
-Nota para alinhar as sessões que trabalham no `t4-onze` (ADR-0148 e ADR-0154). A mesma nota está
+Nota para alinhar as sessões que trabalham no `t4-onze` (ADR-0148 e ADR-0160). A mesma nota está
 no Projeto (claude/t4-onze-coordenacao.md). Anote aqui o que for pegar antes de mexer.
 
 - **Parte visual da T4** (sessão …SzGE85yz2Sf), num branch próprio `t4-visual` que sai do

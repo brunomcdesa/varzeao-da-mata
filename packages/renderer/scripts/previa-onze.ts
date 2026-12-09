@@ -1,5 +1,5 @@
 /**
- * Prévia do onze em campo (ADR-0148/0154), sem voz:
+ * Prévia do onze em campo (ADR-0148/0160), sem voz:
  *
  *   CHROME=/usr/bin/google-chrome pnpm --filter @liga/renderer exec tsx scripts/previa-onze.ts <pasta>
  *

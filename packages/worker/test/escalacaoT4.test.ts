@@ -33,7 +33,7 @@ const primeiraDoTime = async (temporadaId: number, time: TimeId) =>
     )
   ).rows[0]!;
 
-describe('Escalação com onze em campo (T4, ADR-0148/0154)', () => {
+describe('Escalação com onze em campo (T4, ADR-0148/0160)', () => {
   it('escala 11 nas vagas da 4-4-2, cobre a vaga vazia com o vizinho, completa com a Base e simula no motor da T4', async () => {
     const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
     // Onça: goleiro, 2 zagueiros, 1 lateral (falta o 2º), 2 volantes, 3 meias, 1 atacante (falta o 2º), 1 ponta.

@@ -13,7 +13,7 @@ const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?
 const varias = (n: number, o: Parameters<typeof entrada>[1] = {}): ResultadoPartidaT4[] => Array.from({ length: n }, (_, i) => simularPartidaT4(entrada(i + 1, o)));
 const media = (rs: ResultadoPartidaT4[], f: (r: ResultadoPartidaT4) => number) => rs.reduce((s, r) => s + f(r), 0) / rs.length;
 
-describe('Simulação com onze em campo (ADR-0154)', () => {
+describe('Simulação com onze em campo (ADR-0160)', () => {
   const rs = varias(800);
 
   it('é determinística, marca a T4 e a Partida longa', () => {

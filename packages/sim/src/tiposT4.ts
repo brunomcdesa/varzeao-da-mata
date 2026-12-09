@@ -1,5 +1,5 @@
 /**
- * Tipos da simulação com onze em campo (T4, ADR-0154). Ficam ao lado dos de 7 em campo: até a
+ * Tipos da simulação com onze em campo (T4, ADR-0160). Ficam ao lado dos de 7 em campo: até a
  * T3 nada daqui vale. O Lance é o mesmo da T3, com os campos das rotas novas.
  */
 import type { Canto, Especializacao, EspecializacaoNovaT4, FormacaoT4, HabilidadeT4, HabilidadesT4, PerfilDoJuiz, PosicaoT4, Postura, TimeId } from '@liga/shared';
@@ -42,7 +42,7 @@ export interface EntradaPartidaT4 {
 export type RotaT4 = 'MEIO' | 'LADO' | 'LANCAMENTO';
 
 export interface LanceT4 extends Lance {
-  /** Por onde a jogada nasceu (ADR-0154). Bola parada e Rebote não têm rota. */
+  /** Por onde a jogada nasceu (ADR-0160). Bola parada e Rebote não têm rota. */
   rota?: RotaT4;
   /** Lado e Lançamento: a corrida na Velocidade (`corredor` × `marcador`). */
   corrida?: { corredor: SlotRef; marcador: SlotRef; venceu: boolean };

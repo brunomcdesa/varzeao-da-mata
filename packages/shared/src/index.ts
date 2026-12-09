@@ -342,7 +342,7 @@ export const ESPECIALIZACOES = {
   MEI: ['ARMADOR', 'VOLANTE', 'MEIA_ATACANTE'],
   ZAG: ['XERIFE', 'BLOQUEADOR', 'ANTECIPACAO'],
   GOL: ['PAREDAO', 'GATO', 'PEGADOR_DE_PENALTI'],
-  // T4 (ADR-0148 e ADR-0154): as das Posições novas.
+  // T4 (ADR-0148 e ADR-0160): as das Posições novas.
   LAT: ['ALA', 'LATERAL_FIXO', 'CONSTRUTOR'],
   VOL: ['CABECA_DE_AREA', 'VOLANTE_PASSADOR', 'CARREGADOR'],
   PON: ['PONTA_DRIBLADOR', 'CRUZADOR', 'PONTA_ARTILHEIRO'],
@@ -536,6 +536,7 @@ export * from './chances.js';
 export * from './programados.js';
 export * from './estrelas.js';
 export * from './temporada3.js';
+export * from './estatisticas.js';
 export * from './copa.js';
 export * from './moedas.js';
 export * from './cartoes.js';

@@ -1,4 +1,4 @@
-# ADR-0154: Simulação com onze em campo (T4)
+# ADR-0160: Simulação com onze em campo (T4)
 
 - **Situação:** aceita (07/12/2026). Vale a partir da T4, numa VERSAO_SIM nova. Partidas já jogadas não mudam.
 - **Base:** ADR-0148 (Posições, Habilidades, Formações e Especializações da T4).
@@ -68,7 +68,7 @@ Habilidades Cruzamento, Velocidade e Marcação precisam de lances onde valham.
 
 - `packages/sim/src/partidaT4.ts` (`simularPartidaT4`), com tipos próprios (`tiposT4.ts`) e os
   botões em `parametrosOnze.ts`. O caminho de 7 em campo não mudou (regressão da T1 e testes da
-  T3 iguais). Já nasce Partida longa (ADR-0155): Ritmo da T3 × 1,6, `VERSAO_SIM_T4`.
+  T3 iguais). Já nasce Partida longa (ADR-0161): Ritmo da T3 × 1,6, `VERSAO_SIM_T4`.
 - Também valem na T4, como na T3: faltas e cartões pelo Perfil do Juiz, pênalti, falta direta e
   cruzada, escanteio, Pressão final, Acréscimos, Trave e pênaltis no Mata-mata.
 - Evolução: só sobe (regra da T3), com o ganho maior da T2; os pontos de cada Posição são
@@ -94,4 +94,4 @@ Habilidades Cruzamento, Velocidade e Marcação precisam de lances onde valham.
 Lances por jogo (70 × 70, 4-4-2): Meio 14,6 (1,74 gol), Lado 10,7 (0,64), Lançamento 4,8 (0,42);
 o resto sai de bola parada. Com Pontas (4-3-3) o Lado sobe para 12,2; no 3-5-2 o Lançamento
 sobe para 6,4. Entre Times desiguais, o placar abre mais que na T3 longa (goleadas no 80 × 65:
-42% contra 33%), coerente com a escolha de deixar o OVR pesar mais (ADR-0155).
+42% contra 33%), coerente com a escolha de deixar o OVR pesar mais (ADR-0161).

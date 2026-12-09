@@ -50,7 +50,7 @@ export interface EntradaPartida {
     amistoso?: boolean;
   };
   /**
-   * Regras da Temporada 4 (VERSAO_SIM_T4, ADR-0155). Só valem junto com `t3`. Por enquanto, a
+   * Regras da Temporada 4 (VERSAO_SIM_T4, ADR-0161). Só valem junto com `t3`. Por enquanto, a
    * Partida longa: cerca de 60% mais lances de ataque (o Ao Vivo passa a durar 8 min), com a média
    * de gols, faltas, cartões, escanteios, Nota e evolução por jogo perto das da T3.
    */
@@ -208,7 +208,7 @@ export interface ResultadoPartida {
   /** T3 (ADR-0094): o Perfil do Juiz e os minutos de Acréscimos do 2º tempo. */
   juiz?: PerfilDoJuiz;
   acrescimos?: number;
-  /** T4 (ADR-0155): Partida longa. O Ao Vivo dura 8 min (10 no Mata-mata): os 90 minutos ocupam 9000 s de Timeline. */
+  /** T4 (ADR-0161): Partida longa. O Ao Vivo dura 8 min (10 no Mata-mata): os 90 minutos ocupam 9000 s de Timeline. */
   longa?: true;
 }
 

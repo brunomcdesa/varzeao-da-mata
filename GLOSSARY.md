@@ -107,7 +107,7 @@ A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de
 _Avoid_: live, transmissão, tempo real
 
 **Partida longa**:
-A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0155.
+A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0161.
 _Avoid_: jogo estendido, tempo extra
 
 **Público**:
@@ -263,6 +263,10 @@ _Avoid_: odds, probabilidade de aposta
 
 **Zebra**:
 Vitória de quem tinha 25% ou menos de Chance de vitória; o Narrador diz "Deu zebra!" no fim. ADR-0142.
+
+**Números do jogo**:
+Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. Quando o favorito (o Time com mais Chance de vitória) não vence, a cartela mostra de novo a Chance de vitória e o Narrador explica com esses números. ADR-0158.
+_Avoid_: scout, stats
 
 **Chances**:
 Cartela do Resumo da Rodada, da metade da Fase de Liga (a Rodada 4 de 7) até a penúltima Rodada: a chance de cada Time ir às Semifinais e de cair, por Grupo (ou por Série). Os jogos que faltam são simulados 20 mil vezes, todos com chances iguais, com os desempates da tabela. Quando é certo de verdade, aparece o selo **Na semi**, **Fora**, **Caiu** ou **Salvo**; sem certeza, nunca 0% nem 100% ("<1%", ">99%"). No Resumo da última Rodada, vira a cartela **Fim da Fase de Liga**, só com os selos. ADR-0099.
@@ -568,8 +572,12 @@ O número de 1 a 99 que o Jogador escolhe no site, único dentro do Time. Aparec
 _Avoid_: dorsal, número do jogador
 
 **Aparência**:
-A pele, a cor do cabelo e o penteado do boneco do Jogador, que o dono escolhe de graça no site. Sem escolha, vale a sorteada pelo @ (sempre a mesma).
+O Boneco, a pele, a cor do cabelo e o penteado do boneco do Jogador, que o dono escolhe de graça no site. Sem escolha, vale a sorteada pelo @ (sempre a mesma) e o Boneco masculino.
 _Avoid_: visual, skin, avatar
+
+**Boneco**:
+Masculino ou Feminino, escolhido na Aparência. O feminino tem silhueta e rosto próprios, não mostra a Barba, e o Narrador fala dele no feminino ("a goleira", "a atacante da Onça"). A Escalação guarda o Boneco da época do jogo para a narração (ADR-0156).
+_Avoid_: gênero, sexo, modelo feminino
 
 ### Economia
 
@@ -642,6 +650,34 @@ _Avoid_: selo VIP, selo pago
 **Item de Apoiador**:
 O Item exclusivo de quem teve apoio de R$ 15: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador depois que o apoio acaba. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108).
 _Avoid_: item pago, item premium
+
+**Fase da Loja**:
+O momento em que um lote de Itens entra na Loja. Cada Temporada tem duas, a da abertura e a da Rodada 4, contadas desde a T3 (T3 = 1 e 2, T4 = 3 e 4). O Item fica à venda dali em diante, a não ser que tenha data para sair, como a Faixa da T4 (ADR-0154).
+_Avoid_: lote, temporada da Loja
+
+**Cabelo pintado**:
+O Encaixe da Loja que troca a cor do cabelo do boneco (platinado, vermelho, azul, verde ou rosa), a partir da T4 (ADR-0154).
+_Avoid_: tinta, luzes
+
+**Segunda pele**:
+O Encaixe da Loja que pinta os braços do boneco na cor da manga comprida, a partir da T4 (ADR-0154).
+_Avoid_: manga longa, manguinha
+
+**Na mão**:
+O Encaixe do Técnico para o que ele segura na beira do campo: a Garrafa de café ou o Megafone. Com prancheta, vai na outra mão (ADR-0154).
+_Avoid_: acessório de mão
+
+**Item de Conquista**:
+Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (Artilheiro de raiz), Faixa do Campeão (Campeão) e Luva da Muralha (Muralha), a partir da Rodada 4 da T4 (ADR-0155).
+_Avoid_: item bloqueado, recompensa
+
+**Rastro de fogo**:
+Item épico: o chute que vira gol de quem tem o Item deixa fogo atrás da bola, no Reels, no Ao Vivo e no Replay. Nos outros chutes, o rastro de sempre (ADR-0155).
+_Avoid_: chute de fogo, efeito
+
+**Imitar o bicho**:
+Comemoração de gol rara em que o Jogador faz o gesto do bicho do Time dele, com um efeito em volta (a garra e o arranhão da Onça, o Zzz da Preguiça, o respingo do Jacaré...). Vale o Time de quem marcou naquela Partida (ADR-0155).
+_Avoid_: dança do mascote
 
 **Item de época**:
 Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0150).

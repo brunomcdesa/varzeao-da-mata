@@ -1,5 +1,5 @@
 /** Jogadores: busca e ranking, o Card de cada um e a comparação lado a lado. */
-import { temMoedas, DESTAQUE_DA_POSICAO, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime } from '@liga/shared';
+import { temMoedas, DESTAQUE_DA_POSICAO, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime, temBoneco } from '@liga/shared';
 import { jogadores, liga, semTime, tecnicos, timesAtivos } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
 import type { Pagina } from './tipos.js';
@@ -423,7 +423,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
   // T3 (ADR-0111): os Convites e Trocas casadas que chegaram, só para o dono.
   const lugarDoMercado = main.querySelector<HTMLElement>('[data-mercado]');
   if (lugarDoMercado && jogadorVinculado() === j.id && temRegrasT3(temporadaDoApp(l) ?? 0)) ligarMercado(lugarDoMercado, j.id);
-  return ligarMeuPersonagem(main, j, todos, timesAtivos(l), temRegrasT2(temporadaDoApp(l) ?? 0), temMoedas(temporadaDoApp(l) ?? 0), l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : l.trocasFechadasNaCopa ? 'COPA' : null, treinoJogavel(temporadaDoApp(l) ?? 0));
+  return ligarMeuPersonagem(main, j, todos, timesAtivos(l), temRegrasT2(temporadaDoApp(l) ?? 0), temMoedas(temporadaDoApp(l) ?? 0), l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : l.trocasFechadasNaCopa ? 'COPA' : null, treinoJogavel(temporadaDoApp(l) ?? 0), temBoneco(temporadaDoApp(l) ?? 0));
 };
 
 function numeros(e: Estatisticas, j: JogadorPublico): Html {

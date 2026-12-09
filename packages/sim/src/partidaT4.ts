@@ -1,8 +1,8 @@
 /**
- * Simulação com onze em campo (T4, ADR-0154). Caminho próprio, ao lado do de 7 em campo (que
+ * Simulação com onze em campo (T4, ADR-0160). Caminho próprio, ao lado do de 7 em campo (que
  * continua igual até a T3). Três rotas de ataque: Meio (criador × volante, finalizador ×
  * zagueiro, chute × goleiro), Lado (corrida na Velocidade, cruzamento ou corte) e Lançamento
- * (Passe difícil e corrida do atacante). Já nasce Partida longa (ADR-0155): Ao Vivo de 8 min.
+ * (Passe difícil e corrida do atacante). Já nasce Partida longa (ADR-0161): Ao Vivo de 8 min.
  */
 import {
   HABILIDADE_MAX,
@@ -75,7 +75,7 @@ export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: '
   return umaCasa(limitar(N.base + contribuicao - esperado, 0, 10));
 }
 
-/** Rotas de ataque pela Formação e pela Postura (ADR-0154). */
+/** Rotas de ataque pela Formação e pela Postura (ADR-0160). */
 export function chancesDasRotas(temPontas: boolean, losango: boolean, tresZagueiros352: boolean, postura: keyof typeof P.rotaPostura): Record<RotaT4, number> {
   const r = { ...P.rotas } as Record<RotaT4, number>;
   if (temPontas) (r.LADO += P.rotaComPontas), (r.MEIO -= P.rotaComPontas);
@@ -675,7 +675,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const jogados = (saiu ?? total) - (entrou ?? 0);
       const k = conta[lado][i]!;
       const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total);
-      // Evolução (ADR-0154): só sobe (regra da T3); ganho maior da T2, Clássico e Amistoso.
+      // Evolução (ADR-0160): só sobe (regra da T3); ganho maior da T2, Clássico e Amistoso.
       const antes = j.habilidades;
       const depois = { ...antes };
       const delta = pontosZerados();

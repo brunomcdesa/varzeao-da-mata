@@ -29,7 +29,7 @@ const primeira = async (temporadaId: number) =>
     )
   ).rows[0]!;
 
-describe('Partida longa a partir da T4 (ADR-0155)', () => {
+describe('Partida longa a partir da T4 (ADR-0161)', () => {
   it('duração do Ao Vivo por Temporada: 5/7 min até a T3, 8/10 min a partir da T4', () => {
     expect([duracaoAoVivoMs('LIGA', 3), duracaoAoVivoMs('MATA_MATA', 3), duracaoAoVivoMs('LIGA'), duracaoAoVivoMs('MATA_MATA')]).toEqual([5, 7, 5, 7].map((m) => m * 60_000));
     expect([duracaoAoVivoMs('LIGA', 4), duracaoAoVivoMs('MATA_MATA', 4), duracaoAoVivoMs('LIGA', 5)]).toEqual([8, 10, 8].map((m) => m * 60_000));

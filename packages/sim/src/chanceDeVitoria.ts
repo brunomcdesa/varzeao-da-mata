@@ -45,7 +45,7 @@ export function arredondar(c: Record<keyof ChanceDeVitoria, number>, n: number):
   return { mandante: base[0]!, empate: base[1]!, visitante: base[2]! };
 }
 
-/** Chance de vitória com onze em campo (T4, ADR-0154): a mesma conta, no motor da T4. */
+/** Chance de vitória com onze em campo (T4, ADR-0160): a mesma conta, no motor da T4. */
 export function chanceDeVitoriaT4(entrada: Omit<EntradaPartidaT4, 'seed'>, n = SIMULACOES_DA_CHANCE): ChanceDeVitoria {
   const conta = { mandante: 0, empate: 0, visitante: 0 };
   for (let k = 0; k < n; k++) {

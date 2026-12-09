@@ -6,7 +6,7 @@ import { aparenciaValida, apelidoLiberaEm, chaveDoApelido, podeTrocarApelido, va
 import type { Banco } from './banco.js';
 import { recusaDaCamisaNaPreTemporada } from './rebalanceamento.js';
 
-type Visual = Required<Aparencia>;
+type Visual = Aparencia;
 
 /** Aparências escolhidas, pelo @ (para o vídeo desenhar o boneco como o dono quis). */
 export async function aparenciasEscolhidas(banco: Banco): Promise<Record<string, Visual>> {
@@ -27,8 +27,10 @@ export async function aplicarPerfil(b: Banco, jogadorId: string, p: { visual?: u
   }
   const feitos: string[] = [];
   if (p.visual !== undefined) {
-    if (!aparenciaValida(p.visual)) return { ok: false, mensagem: 'Visual inválido.' };
-    await b.query(`UPDATE jogador SET visual = $2 WHERE id = $1`, [jogadorId, JSON.stringify({ pele: p.visual.pele, cabelo: p.visual.cabelo, penteado: p.visual.penteado })]);
+    // Boneco feminino e penteados novos só a partir da T4 (ADR-0156).
+    const temporada = (await b.query<{ numero: number }>(`SELECT numero FROM temporada ORDER BY numero DESC LIMIT 1`)).rows[0]?.numero ?? 0;
+    if (!aparenciaValida(p.visual, temporada)) return { ok: false, mensagem: 'Visual inválido.' };
+    await b.query(`UPDATE jogador SET visual = $2 WHERE id = $1`, [jogadorId, JSON.stringify({ pele: p.visual.pele, cabelo: p.visual.cabelo, penteado: p.visual.penteado, ...(p.visual.boneco === 'FEMININO' ? { boneco: 'FEMININO' } : {}) })]);
     feitos.push('visual');
   }
   if (p.numero !== undefined) {

@@ -84,7 +84,7 @@ describe('Reels Programados (ADR-0051)', () => {
   });
 
   it('Novidades da T2 (ADR-0063): quatro Reels na quarta, cada um com a sua legenda', () => {
-    const novidades = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-') && !p.id.startsWith('novidades-t3-'));
+    const novidades = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-') && !p.id.startsWith('novidades-t3-') && !p.id.startsWith('novidades-t4-'));
     expect(novidades.map((p) => p.id)).toEqual(['novidades-campo', 'novidades-capitao', 'novidades-jogador', 'novidades-site']);
     expect(new Set(REELS_PROGRAMADOS.map((p) => p.ref)).size).toBe(REELS_PROGRAMADOS.length);
     for (const p of novidades) {
@@ -210,5 +210,24 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
     for (const p of REELS_PROGRAMADOS.filter((x) => Date.parse(x.publicarEm) > Date.parse('2026-11-25T00:00:00Z'))) {
       for (const antes of [90, 60]) expect(coberto(new Date(Date.parse(p.publicarEm) - antes * 60_000)), `${p.id} - ${antes} min`).toBe(true);
     }
+  });
+});
+
+describe('Novidades da T4 (ADR-0157)', () => {
+  it('os três no domingo da Supercopa (12h, 14h e 16h), com legenda própria; o 3/3 avisa a Rodada 4', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-'));
+    expect(t4.map((p) => [p.id, p.publicarEm])).toEqual([
+      ['novidades-t4-uniforme', '2026-12-13T15:00:00Z'],
+      ['novidades-t4-loja', '2026-12-13T17:00:00Z'],
+      ['novidades-t4-loja2', '2026-12-13T19:00:00Z'],
+    ]);
+    for (const p of t4) {
+      const l = legendaDasNovidadesT4(p.id);
+      expect(l.length).toBeLessThan(2200);
+      expect(l).toContain('Link na bio.');
+    }
+    expect(legendaDasNovidadesT4('novidades-t4-uniforme')).toContain('Às 14h: a Loja nova.');
+    expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Rodada 4 (segunda, 21/12)');
   });
 });

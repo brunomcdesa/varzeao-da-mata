@@ -1,12 +1,12 @@
 /**
- * Botões da simulação com onze em campo (T4, ADR-0154), calibrados por `scripts/calibrar-onze.ts`
- * para a média de gols, faltas e cartões ficar perto da T3 (Partida longa, ADR-0155).
+ * Botões da simulação com onze em campo (T4, ADR-0160), calibrados por `scripts/calibrar-onze.ts`
+ * para a média de gols, faltas e cartões ficar perto da T3 (Partida longa, ADR-0161).
  * Mudar qualquer valor muda resultados de seeds antigas: exige subir VERSAO_SIM_T4.
  */
 import type { PosicaoT4 } from '@liga/shared';
 
 export const PARAMETROS_ONZE = {
-  /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0155). */
+  /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
   fatorLances: 1.6,
   /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
   rotas: { MEIO: 0.5, LADO: 0.35, LANCAMENTO: 0.15 },
@@ -69,7 +69,7 @@ export const PARAMETROS_ONZE = {
   chanceZagueiroCabeceia: 0.25,
   baseCruzamentoEscanteio: 0.55,
   baseCabeceioEscanteio: 0.46,
-  /** Trocas (ADR-0154): Nota parcial para sair, e faltas de quem tem amarelo. */
+  /** Trocas (ADR-0160): Nota parcial para sair, e faltas de quem tem amarelo. */
   notaParaSair: 5,
   faltasComAmareloParaSair: 2,
   trocasPorJanela: 2,
@@ -80,7 +80,7 @@ export const PARAMETROS_ONZE = {
 } as const;
 
 /**
- * Especializações na T4 (ADR-0154): soma à chance de quem ataca no Duelo indicado. As chaves
+ * Especializações na T4 (ADR-0160): soma à chance de quem ataca no Duelo indicado. As chaves
  * `contra*` são do defensor, do ponto de vista do ataque (negativo = defende melhor).
  */
 export const ESPECIALIZACAO_ONZE: Readonly<Record<string, Readonly<Record<string, number>>>> = {

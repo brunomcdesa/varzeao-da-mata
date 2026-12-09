@@ -249,7 +249,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
 
   // T3: no Rebote desarmado, o zagueiro chega primeiro na sobra e afasta.
   if (lance.rebote && lance.tipo === 'DESARME') return planoReboteAfastado(lance, entrada, saida);
-  // T4 (ADR-0154): cruzamento cortado pelo zagueiro, como o lançamento interceptado.
+  // T4 (ADR-0160): cruzamento cortado pelo zagueiro, como o lançamento interceptado.
   const t4 = lance as LanceT4;
   if (t4.cruzamento && ((lance.tipo === 'BLOQUEIO' && !lance.finalizador) || lance.tipo === 'DESARME')) return planoCruzamentoCortado(lance, P, cx, rng.next());
   if (lance.tipo === 'DESARME' && lance.bolaParada !== 'ESCANTEIO' && lance.bolaParada !== 'FALTA_CRUZADA') {
@@ -283,7 +283,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
   // Drible certo é sempre jogada individual; chute marcado nunca é (não passou pelo zagueiro).
   if (lance.drible === true) estilo = 'INDIVIDUAL';
   else if (lance.drible === false && estilo === 'INDIVIDUAL') estilo = 'TABELA';
-  // T4 (ADR-0154): a rota decide o desenho. Lado: cruzamento ou corte para dentro; Lançamento:
+  // T4 (ADR-0160): a rota decide o desenho. Lado: cruzamento ou corte para dentro; Lançamento:
   // bola longa para o atacante; Meio: tabela ou jogada individual (o drible manda, como antes).
   if (t4.rota === 'LADO') estilo = t4.cruzamento ? 'CRUZAMENTO' : 'CORTE';
   else if (t4.rota === 'LANCAMENTO') estilo = 'LANCAMENTO';

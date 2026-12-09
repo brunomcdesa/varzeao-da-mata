@@ -32,6 +32,7 @@ interface DisponivelT4 {
   apelido: string | null;
   numero: number | null;
   itens: ItensEquipados | null;
+  feminina: boolean;
   posicao: PosicaoT4;
   ovr: number;
   habilidades: HabilidadesT4;
@@ -69,6 +70,7 @@ export async function montarEscalacaoT4(
         apelido: r.apelido,
         numero: r.numero,
         itens: lerItens(r.itens),
+        feminina: r.feminina === true,
         posicao,
         ovr: r.ovr,
         habilidades: habilidadesT4De(posicao, r.ovr, r.habilidades as Partial<HabilidadesT4> | string | null),
@@ -141,12 +143,14 @@ export async function montarEscalacaoT4(
     apelidos: escolhidos.map((d) => d?.apelido ?? null),
     numeros: escolhidos.map((d) => d?.numero ?? null),
     itens: escolhidos.map((d) => d?.itens ?? null),
+    femininas: escolhidos.map((d) => d?.feminina ?? false),
     ...(doBanco.length
       ? {
           nomesDoBanco: reservas.map((r) => `@${r.username}`),
           apelidosDoBanco: reservas.map((r) => r.apelido),
           numerosDoBanco: reservas.map((r) => r.numero),
           itensDoBanco: reservas.map((r) => r.itens),
+          femininasDoBanco: reservas.map((r) => r.feminina),
         }
       : {}),
   };
