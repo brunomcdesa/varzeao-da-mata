@@ -50,7 +50,7 @@ export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   CAMPO: 12, CAPITAO: 14, JOGADOR: 16, SITE: 18,
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
-  T4_UNIFORME: 14, T4_LOJA: 16, T4_LOJA2: 10,
+  T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -116,7 +116,7 @@ const TITULO: Record<ReelsDeNovidades, string> = {
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_UNIFORME: '', T4_LOJA: 'a loja nova', T4_LOJA2: '',
+  T4_UNIFORME: '', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -413,21 +413,17 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('cortes', 9, 'Cinco cortes novos: moicano, black power, coque, mullet e dreads. E duas barbas: costeleta e barba por fazer.', { cartela: 'CORTES_T4' }),
         c('pecas', 10, 'Tem meião arriado, segunda pele em sete cores, e a faixa da temporada quatro, que só sai nessa temporada. E os raros, de cem moedas: o cordão de ouro e a chuteira de duas cores.', { cartela: 'PECAS_T4' }),
         c('goleiro', 9, 'Pro goleiro, calça comprida, boné e a luva de duas cores. E pro técnico, chapéu de palha, viseira, agasalho retrô, a garrafa de café, e o megafone, que é raro.', { cartela: 'GOL_TEC_T4' }),
-        lista('em-breve', 'Na Rodada 4', [
-          ['Comemorações novas', 'E o Imitar o bicho, cada Time\ncom o seu gesto.'],
-          ['Épicos: 200 Moedas', 'Rastro de fogo no gol e\nItens de Conquista.'],
-        ], 'E na rodada quatro chega a segunda fase: comemorações novas, e o imitar o bicho, com o gesto de cada time. E os épicos, de duzentas moedas: o rastro de fogo e os itens de conquista.', undefined, 8),
-        c('chamada', 4.5, 'Tá tudo na sacola no topo do site e do app, com o vínculo. Link na bio!', { cartela: 'CHAMADA' }, 'animado'),
+        c('chamada', 5, `Tá tudo na sacola no topo do site e do app, com o vínculo.${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
     case 'T4_LOJA2':
       cenas = [
-        c('abertura', 4.5, 'Chegou a segunda fase da loja da temporada quatro!', { cartela: 'ABERTURA' }, 'animado'),
+        c('abertura', 5, 'E na rodada quatro, segunda, dia vinte e um, chega a segunda fase da loja!', { cartela: 'ABERTURA' }, 'animado'),
         c('comemoracoes', 9, 'Quatro comemorações novas: coraçãozinho, pedir silêncio, continência e arqueiro. Item raro, cem moedas.', { cartela: 'COMEMORACOES_T4' }),
         c('bicho', 10, 'E tem o imitar o bicho: cada time tem o seu gesto. A onça mostra a garra, a preguiça boceja, o jacaré abre o bocão, o boto salta do rio. Vale o time de quem fez o gol.', { cartela: 'BICHOS' }),
         c('rastro', 8, 'E o primeiro item épico, de duzentas moedas: o rastro de fogo! No chute que vira gol, a bola deixa fogo pelo caminho.', { cartela: 'RASTRO' }),
         c('conquista', 10, 'E os itens de conquista, também épicos, só pra quem tem a conquista: a chuteira do artilheiro, pra quem fez vinte gols, a faixa do campeão, pra quem tem título, e a luva da muralha, pro goleiro que fechou o gol.', { cartela: 'CONQUISTA_ITENS' }),
-        c('chamada', 4.5, 'Tá tudo na loja, na sacola no topo do site e do app. Link na bio!', { cartela: 'CHAMADA' }, 'animado'),
+        c('chamada', 4.5, 'Vai juntando as moedas: chega tudo na rodada quatro, segunda, dia vinte e um!', { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
   }
@@ -752,7 +748,17 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     }
 
     case 'CHAMADA': {
-      if (d.reels === 'T3_LOJA2' || d.reels === 'T4_LOJA2') {
+      if (d.reels === 'T4_LOJA2') {
+        // Sai na abertura da T4, mas esta parte da Loja só abre na Rodada 4 (ADR-0157).
+        surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
+        surge(entre(t, 0.3, 0.8), () => {
+          pin.texto('Chega na Rodada 4', COLUNAS / 2, 172, pin.caber('Chega na Rodada 4', 240, 30, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
+          pin.texto('Segunda, 21/12', COLUNAS / 2, 208, 22, display, COR.placa, { contorno: COR.contorno });
+          pin.texto('Link na bio', COLUNAS / 2, 246, 18, display, VERDE, { contorno: COR.contorno });
+        });
+        break;
+      }
+      if (d.reels === 'T3_LOJA2') {
         // A Loja nova sai no meio da Temporada: sem estreia, só o convite.
         surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
         surge(entre(t, 0.3, 0.8), () => {
@@ -784,9 +790,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         }
       });
       const serieDaChamada = serieDe(d.reels);
-      // A Loja 2 da T4 sai em outro dia (Rodada 4): a Loja não chama "Hoje" para ela.
-      const seguinte = serieDaChamada.includes(d.reels) ? serieDaChamada[serieDaChamada.indexOf(d.reels) + 1] : undefined;
-      const proximo = seguinte === 'T4_LOJA2' ? undefined : seguinte;
+      const proximo = serieDaChamada.includes(d.reels) ? serieDaChamada[serieDaChamada.indexOf(d.reels) + 1] : undefined;
       surge(entre(t, 1.6, 2.0), () => {
         if (proximo) {
           pin.tabua(34, 318, 202, 58);

@@ -202,7 +202,7 @@ export function legendaDasNovidadesT4(id: string): string {
       '',
       'Vale a partir do próximo jogo escalado. Nas costas, o miolo fica liso para o número aparecer. O Replay nunca muda.',
       '',
-      'Às 16h: a Loja nova.',
+      'Às 14h: a Loja nova.',
     ],
     'novidades-t4-loja': [
       '🛍️ Novidades da Temporada 4 (2/3): Loja nova!',
@@ -214,15 +214,17 @@ export function legendaDasNovidadesT4(id: string): string {
       `Na Rodada 4: comemorações novas, Imitar o bicho e os épicos (${PRECO_DO_ITEM.EPICO}): Rastro de fogo e Itens de Conquista.`,
       '',
       'Tá tudo na sacola no topo do site e do App, com Vínculo.',
+      '',
+      'Às 16h: o que chega na Rodada 4.',
     ],
     'novidades-t4-loja2': [
-      '🎉 Novidades da Temporada 4 (3/3): chegou a segunda fase da Loja!',
+      '🎉 Novidades da Temporada 4 (3/3): na Rodada 4 (segunda, 21/12), chega a segunda fase da Loja!',
       '',
       `Comemorações novas: coraçãozinho, pedir silêncio, continência e arqueiro. E o Imitar o bicho: cada Time com o seu gesto. Raras, ${PRECO_DO_ITEM.RARO} Moedas.`,
       `🔥 Rastro de fogo: no chute que vira gol, a bola deixa fogo pelo caminho. Épico, ${PRECO_DO_ITEM.EPICO} Moedas.`,
       `🏅 Itens de Conquista (épicos, ${PRECO_DO_ITEM.EPICO}): Chuteira do Artilheiro (20 gols), Faixa do Campeão (1 Título) e Luva da Muralha (jogo sem sofrer gol).`,
       '',
-      'Tá tudo na sacola no topo do site e do App, com Vínculo. Vale a partir do próximo jogo.',
+      'Vai juntando as Moedas: abre tudo na Rodada 4, na sacola no topo do site e do App, com Vínculo.',
     ],
   };
   const linhas = corpo[id];
