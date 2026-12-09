@@ -357,7 +357,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     ).rows.map((r) => r.jogador_id),
   );
   const comRegrasT2 = temporada !== undefined && temRegrasT2(temporada.numero);
-  // Treino jogável (ADR-0155): na T4 o foco some e entra o resumo dos Treinos na Carreira.
+  // Treino jogável (ADR-0158): na T4 o foco some e entra o resumo dos Treinos na Carreira.
   const comTreinoJogavel = temporada !== undefined && treinoJogavel(temporada.numero);
   const treinosDe = comTreinoJogavel ? await resumoDosTreinos(banco, agora) : new Map<string, ResumoDoTreino>();
   // Fundadores (ADR-0036): só existem a partir da T2, e só aparecem no site da T2.

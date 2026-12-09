@@ -1,4 +1,4 @@
--- Treino jogável (ADR-0155): cada sessão do mini-jogo. A semente sai do servidor; a nota e o
+-- Treino jogável (ADR-0158): cada sessão do mini-jogo. A semente sai do servidor; a nota e o
 -- ganho são recalculados aqui a partir dos tempos dos toques. Só a primeira sessão concluída de
 -- cada dia (meia-noite de Brasília) vale.
 CREATE TABLE IF NOT EXISTS treino_sessao (

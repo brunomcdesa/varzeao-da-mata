@@ -34,7 +34,7 @@ function seloConquista(codigo: string): Html {
   return q ? html`<span class="selo-conquista nivel-${q.nivel.toLowerCase()}" title="${q.descricao}">${q.nome}</span>` : html``;
 }
 
-/** Treino jogável (ADR-0155): sequência de dias e os últimos Treinos que valeram. */
+/** Treino jogável (ADR-0158): sequência de dias e os últimos Treinos que valeram. */
 function blocoDosTreinos(t: NonNullable<JogadorPublico['treinos']>): Html {
   const nomeDa = (h: string) => NOME_DA_HABILIDADE_T4[h as keyof typeof NOME_DA_HABILIDADE_T4] ?? h;
   const data = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;

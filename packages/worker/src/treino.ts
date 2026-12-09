@@ -1,5 +1,5 @@
 /**
- * Treino jogável (ADR-0155): começar e concluir a sessão do mini-jogo, pelo Vínculo.
+ * Treino jogável (ADR-0158): começar e concluir a sessão do mini-jogo, pelo Vínculo.
  * A semente sai daqui; a nota e o ganho são recalculados pelos tempos dos toques. Só a primeira
  * sessão concluída de cada dia (meia-noite de Brasília) vale e sobe a Habilidade.
  */
@@ -165,7 +165,7 @@ export async function treinosDoJogador(b: Banco, jogadorId: string, agora: Date)
   };
 }
 
-/** O que a Carreira mostra do Treino (ADR-0155): sequência de dias e os últimos que valeram. */
+/** O que a Carreira mostra do Treino (ADR-0158): sequência de dias e os últimos que valeram. */
 export interface ResumoDoTreino {
   sequencia: number;
   ultimos: { dia: string; habilidade: HabilidadeT4; nota: NotaDoTreino; ganho: number }[];
@@ -198,7 +198,7 @@ export async function resumoDosTreinos(b: Banco, agora: Date): Promise<Map<strin
 export const HORA_DO_AVISO_DO_TREINO = 19;
 
 /**
- * Aviso diário "Hora do Treino" (ADR-0155): só para quem ligou no aparelho e ainda não treinou
+ * Aviso diário "Hora do Treino" (ADR-0158): só para quem ligou no aparelho e ainda não treinou
  * hoje. Um por pessoa e por dia, mesmo que o cron chame de novo.
  */
 export async function avisarHoraDoTreino(b: Banco, agora: Date): Promise<number> {

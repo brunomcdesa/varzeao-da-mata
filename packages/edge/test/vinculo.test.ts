@@ -323,7 +323,7 @@ describe('Link de Vínculo: só gasta no toque', () => {
   });
 });
 
-describe('Treino jogável pela borda (ADR-0155)', () => {
+describe('Treino jogável pela borda (ADR-0158)', () => {
   const agora = new Date('2027-01-10T15:00:00Z');
   const vincular = async (t: ReturnType<typeof montar>, sessao: string) => {
     const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessao)))].map((b) => b.toString(16).padStart(2, '0')).join('');

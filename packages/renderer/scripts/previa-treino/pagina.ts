@@ -1,5 +1,5 @@
 /**
- * Página da prévia do Treino jogável (ADR-0155), com a cara do site/App: tábua no topo, placas
+ * Página da prévia do Treino jogável (ADR-0158), com a cara do site/App: tábua no topo, placas
  * de papel com contorno, fontes Jersey 10 / Pixelify Sans e o boneco do próprio Jogador.
  * Telas: escolha da Habilidade, QTE de Finalização, resultado com a Nota e um trecho do Goleiro.
  * Tudo roteirizado (sem servidor), na grade lógica de 270×480.

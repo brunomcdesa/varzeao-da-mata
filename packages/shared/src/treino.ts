@@ -1,5 +1,5 @@
 /**
- * Treino jogável (ADR-0155): QTE de timing no site/App. Regras puras: a sessão sai de uma semente
+ * Treino jogável (ADR-0158): QTE de timing no site/App. Regras puras: a sessão sai de uma semente
  * do servidor, a nota é recalculada pelos toques e o ganho segue a curva da Partida.
  *
  * O marcador anda numa barra de 0 a 1 e volta (onda triangular), começando em 0 a cada toque.

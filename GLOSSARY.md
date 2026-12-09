@@ -436,11 +436,11 @@ A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro
 _Avoid_: estilo, classe, perfil, função
 
 **Treino**:
-O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo. Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0155).
+O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo. Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0158).
 _Avoid_: foco, upgrade, boost, minigame
 
 **Nota do Treino**:
-O resultado da sessão de Treino, pelos toques (Perfeito 2, Bom 1, Erro 0): Ouro só com todos Perfeitos (100% do ganho), Prata a partir de 60% dos pontos (80% do ganho), Bronze a partir de 35% (60%) e Completou abaixo disso (40%). É calculada no servidor a partir dos toques. ADR-0155.
+O resultado da sessão de Treino, pelos toques (Perfeito 2, Bom 1, Erro 0): Ouro só com todos Perfeitos (100% do ganho), Prata a partir de 60% dos pontos (80% do ganho), Bronze a partir de 35% (60%) e Completou abaixo disso (40%). É calculada no servidor a partir dos toques. ADR-0158.
 _Avoid_: medalha, rank, pontuação
 
 **Resenha**:

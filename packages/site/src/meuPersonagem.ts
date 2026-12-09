@@ -354,7 +354,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     if (t2) {
       caixa.insertAdjacentHTML('beforeend', blocoEscolhas().s);
       ligarEscolhas(g);
-      // Treino jogável (ADR-0155): na T4, o mini-jogo no lugar do foco.
+      // Treino jogável (ADR-0158): na T4, o mini-jogo no lugar do foco.
       if (treinoJogavel) ligarTreino(caixa, j, g.sessao, api);
     }
     caixa.insertAdjacentHTML('beforeend', blocoApelido().s);

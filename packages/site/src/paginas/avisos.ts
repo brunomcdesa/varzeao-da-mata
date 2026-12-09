@@ -28,7 +28,7 @@ export const paginaAvisos: Pagina = async (main) => {
   const ativos = timesComAviso();
   const marcados = new Set<TimeId>(ativos ?? (meu ? [meu] : []));
   const suporte = suporteAosAvisos();
-  // "Hora do Treino" (ADR-0155): só com Vínculo e a partir da T4.
+  // "Hora do Treino" (ADR-0158): só com Vínculo e a partir da T4.
   const comTreino = treinoJogavel(temporadaDoApp(l) ?? 0) && jogadorVinculado() !== null;
   let treino = treinoComAviso();
 

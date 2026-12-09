@@ -1,5 +1,5 @@
 /**
- * Treino jogável (ADR-0155) no painel do dono: escolhe a Habilidade, joga o QTE de timing com o
+ * Treino jogável (ADR-0158) no painel do dono: escolhe a Habilidade, joga o QTE de timing com o
  * boneco do próprio Jogador e vê a Nota. A sessão (ritmo e zona) vem da borda; o resultado é
  * recalculado lá pelos tempos dos toques. Aqui o toque só é avaliado para mostrar na hora.
  */

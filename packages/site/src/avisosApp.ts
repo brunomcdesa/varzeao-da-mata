@@ -56,7 +56,7 @@ function pessoaLigada(): string | null {
   }
 }
 
-/** "Hora do Treino" (ADR-0155) ligado neste aparelho. */
+/** "Hora do Treino" (ADR-0158) ligado neste aparelho. */
 export function treinoComAviso(): boolean {
   try {
     return (JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as { treino?: boolean } | null)?.treino === true;
