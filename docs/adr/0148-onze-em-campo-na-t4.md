@@ -64,6 +64,10 @@ Posições e Formações novas.
   câmera **segue a bola**, com zoom de cerca de 1,7× e os bonecos do tamanho de hoje
   (ESCALA_BONECO 1,5). A regra "campo inteiro sem zoom" vale só até a T3. A opção de campo
   inteiro com bonecos menores foi descartada.
+  **Ajuste de 09/12/2026, depois da prévia com 22 em campo:** com zoom de 1,7× e o boneco
+  ampliado junto, a tela ficou poluída. Passa a valer o **campo 1,2× maior**: a câmera segue a bola
+  com zoom 1,2× e o boneco é desenhado menor no campo (escala 1), então na tela ele fica do tamanho
+  que tem hoje no Ao Vivo da T3, com mais espaço entre os Jogadores. Testados também 1,35×, 1,5×, 1,7× e 2× (o dono escolheu 1,2× para aparecer mais técnicos e arquibancada).
 - **Divulgação**: uma série curta de Reels no fim da T3 (11 contra 11, Posições novas com chamada
   para Inscrição, Formações), postados sozinhos depois da prévia aprovada.
 

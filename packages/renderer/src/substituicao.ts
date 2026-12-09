@@ -35,8 +35,10 @@ export function trocasDaPartida(
     const proxima = janelas[x.antesDoLance];
     const anterior = janelas[x.antesDoLance - 1];
     // No intervalo: a partir dos 45', ou logo depois do último lance do 1º tempo, se ele passou.
-    const fim = proxima?.inicio ?? intervalo;
-    const t = Math.max(anterior?.fim ?? 0, Math.min(intervalo, fim - DURACAO_TROCA));
+    // T4 (ADR-0154): as janelas dos 60' e 75' seguem o minuto da troca.
+    const marco = (intervalo * ((x as { minuto?: number }).minuto ?? 45)) / 45;
+    const fim = proxima?.inicio ?? marco;
+    const t = Math.max(anterior?.fim ?? 0, Math.min(marco, fim - DURACAO_TROCA));
     return {
       lado: x.lado,
       lugar: x.lugar,

@@ -1096,9 +1096,32 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fi
   return { janelas, intervalos };
 }
 
+/**
+ * Onze em campo (T4, ADR-0148): lugares de cada Posição pela quantidade dela na Formação. O
+ * primeiro lateral (e o primeiro ponta) é o da esquerda de quem ataca, como na simulação.
+ */
+const BASE_ONZE: Record<Posicao, Record<number, Ponto[]>> = {
+  GOL: { 1: [{ x: 0.5, y: 0.94 }] },
+  ZAG: { 2: [{ x: 0.38, y: 0.83 }, { x: 0.62, y: 0.83 }], 3: [{ x: 0.3, y: 0.82 }, { x: 0.5, y: 0.85 }, { x: 0.7, y: 0.82 }] },
+  LAT: { 1: [{ x: 0.12, y: 0.75 }], 2: [{ x: 0.12, y: 0.75 }, { x: 0.88, y: 0.75 }] },
+  VOL: { 1: [{ x: 0.5, y: 0.71 }], 2: [{ x: 0.4, y: 0.71 }, { x: 0.6, y: 0.71 }] },
+  MEI: { 1: [{ x: 0.5, y: 0.58 }], 2: [{ x: 0.3, y: 0.59 }, { x: 0.7, y: 0.59 }], 3: [{ x: 0.26, y: 0.6 }, { x: 0.5, y: 0.55 }, { x: 0.74, y: 0.6 }] },
+  PON: { 1: [{ x: 0.14, y: 0.45 }], 2: [{ x: 0.14, y: 0.45 }, { x: 0.86, y: 0.45 }] },
+  ATA: { 1: [{ x: 0.5, y: 0.4 }], 2: [{ x: 0.4, y: 0.4 }, { x: 0.6, y: 0.4 }] },
+};
+
 export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
   const usados: Record<Posicao, number> = { GOL: 0, ZAG: 0, LAT: 0, VOL: 0, MEI: 0, PON: 0, ATA: 0 };
-  // Até o desenho da T4 (11 em campo) ficar pronto, as Posições novas ocupam o lugar da família.
+  // Onze em campo (T4): cada Posição no lugar dela.
+  if (escalacao.jogadores.length === 11) {
+    const quantos = (p: Posicao) => escalacao.jogadores.filter((j) => j.posicao === p).length;
+    return escalacao.jogadores.map((j) => {
+      const linha = BASE_ONZE[j.posicao]?.[quantos(j.posicao)] ?? BASE_POR_POSICAO[j.posicao];
+      const ponto = linha[usados[j.posicao]++] ?? linha[0]!;
+      return espelhar(ponto, lado);
+    });
+  }
+  // Até a T3 (7 em campo), as Posições novas ocupam o lugar da família.
   const quantos = (p: Posicao) => escalacao.jogadores.filter((j) => familiaDaPosicao(j.posicao) === p).length;
   return escalacao.jogadores.map((j) => {
     const f = familiaDaPosicao(j.posicao);
