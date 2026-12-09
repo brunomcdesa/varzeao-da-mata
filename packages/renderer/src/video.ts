@@ -227,7 +227,7 @@ export const ZOOM_DO_REELS = 1.5;
  * maior. O campo aparece `ZOOM_DO_ONZE` vezes maior que até a T3 e o boneco fica, na tela, do
  * tamanho de sempre (mais espaço entre os 22).
  */
-export let ZOOM_DO_ONZE = 1.5;
+export let ZOOM_DO_ONZE = 1.2;
 /** Só para prévias: testar outro tamanho de campo. */
 export const definirCampoDoOnze = (z: number): void => {
   ZOOM_DO_ONZE = z;
