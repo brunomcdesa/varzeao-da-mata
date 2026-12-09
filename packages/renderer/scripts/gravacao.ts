@@ -942,6 +942,8 @@ export async function gravarReels(partidaOriginal: PartidaParaVideo, o: OpcoesGr
   const fps = o.fps ?? 30;
   const crf = o.crf ?? 20;
   const partida: PartidaParaVideo = { ...partidaOriginal };
+  // Estatísticas da Partida (ADR-0158, T4): a cartela NUMEROS entra no Roteiro antes do FIM.
+  if (partida.estatisticas) partida.roteiro = { ...partida.roteiro, numeros: true };
   await mkdir(dirname(o.saida), { recursive: true });
   const dir = await mkdtemp(join(tmpdir(), 'varzea-video-'));
   const navegador = await chromium.launch();

@@ -359,6 +359,8 @@ export interface PartidaPublica {
   escalacoes: { mandante: EscalacaoPublica; visitante: EscalacaoPublica } | null;
   /** Chance de vitória (ADR-0142), a partir da Escalação. */
   chance?: ChanceDaPartida;
+  /** Estatísticas da Partida (ADR-0158): a partir da T4, "Números do jogo" no Replay. */
+  estatisticas?: true;
   /** ResultadoPartida completo (lances, desempenhos), só depois do Apito Inicial. */
   resultado: unknown | null;
   video: string | null;

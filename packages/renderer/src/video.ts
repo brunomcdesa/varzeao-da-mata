@@ -4,7 +4,7 @@
  */
 import { ocupanteDoDesempenho } from './substituicao.js';
 import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
@@ -75,6 +75,8 @@ export interface PartidaParaVideo {
   amistoso?: boolean;
   /** Chance de vitória (ADR-0142), calculada na simulação. */
   chance?: ChanceDaPartida | null;
+  /** Estatísticas da Partida (ADR-0158): a partir da T4, a cartela "Números do jogo" antes do fim. */
+  estatisticas?: boolean;
 }
 
 export function desenharQuadroVideo(ctx: CanvasRenderingContext2D, roteiro: Roteiro, tVideo: number, o: OpcoesVideo): QuadroRoteiro {
@@ -99,6 +101,7 @@ export function desenharQuadroVideo(ctx: CanvasRenderingContext2D, roteiro: Rote
     ctx.drawImage(cenario(), 0, 0, COLUNAS * pin.px, LINHAS * pin.px);
   }
   if (tipo === 'ABERTURA') desenharAbertura(pin, roteiro.timeline.resultado, q.progresso, tVideo, o);
+  if (tipo === 'NUMEROS') desenharNumeros(pin, roteiro.timeline.resultado, q.progresso, o);
   if (tipo === 'FIM') desenharFim(pin, roteiro.timeline.resultado, q.progresso, tVideo, o, !!roteiro.timeline.t2);
 
   if (q.escurecer > 0) {
@@ -524,6 +527,64 @@ function desfechoDaBrigaNaTela(b: BrigaPeloMataMata, r: ResultadoPartida): strin
     const s = fim.get(id);
     return [s === 'GARANTIDO' ? `${t} no Mata-mata!` : s === 'ELIMINADO' ? `${t} fora` : `${t} ${dep}`];
   });
+}
+
+/**
+ * Números do jogo (ADR-0158, a partir da T4): chutes, chutes no gol e defesas de cada Time, com
+ * barras nas cores dos Times, e a chance de vitória embaixo quando o favorito não venceu (a fala
+ * do Narrador fala desses números).
+ */
+export function desenharNumeros(pin: Pincel, r: ResultadoPartida, p: number, o: OpcoesVideo): void {
+  const display = o.fonteDisplay ?? FONTE_DISPLAY;
+  const texto = o.fonteTexto ?? FONTE_TEXTO;
+  const e = estatisticasDaPartida(r.lances);
+  const cor = { mandante: IDENTIDADE[r.times.mandante].primaria, visitante: IDENTIDADE[r.times.visitante].primaria };
+  pin.ctx.save();
+  pin.ctx.globalAlpha = entre(p, 0, 0.12);
+  veu(pin, 0.86);
+  desenharTabuaDoPlacar(pin, COLUNAS / 2, 22, 1.12, r.times, r.gols, display);
+  pin.texto('Números do jogo', COLUNAS / 2, 82, pin.caber('Números do jogo', 240, 24, display), display, COR.amarelo, { contorno: COR.contorno });
+
+  const x = 22;
+  const w = COLUNAS - 44;
+  const y = 100;
+  pin.tabua(x, y, w, 168);
+  // Os Times em cima de cada coluna: escudo pequeno e o nome (o placar já está no topo).
+  desenharEscudo(pin, r.times.mandante, x + 10, y + 9, 1);
+  desenharEscudo(pin, r.times.visitante, x + w - 10 - LARGURA_ESCUDO, y + 9, 1);
+  pin.texto(FALA_DO_TIME[r.times.mandante].curto, x + 14 + LARGURA_ESCUDO, y + 9 + ALTURA_ESCUDO / 2, 9, texto, COR.placa, { peso: 700, alinhar: 'left' });
+  pin.texto(FALA_DO_TIME[r.times.visitante].curto, x + w - 14 - LARGURA_ESCUDO, y + 9 + ALTURA_ESCUDO / 2, 9, texto, COR.placa, { peso: 700, alinhar: 'right' });
+
+  const linhas = [
+    { nome: 'Chutes', m: e.mandante.chutes, v: e.visitante.chutes },
+    { nome: 'Chutes no gol', m: e.mandante.noGol, v: e.visitante.noGol },
+    { nome: 'Defesas do goleiro', m: e.mandante.defesas, v: e.visitante.defesas },
+  ];
+  const meio = COLUNAS / 2;
+  const larguraBarra = w / 2 - 34;
+  linhas.forEach((l, k) => {
+    pin.ctx.globalAlpha = entre(p, 0.08 + k * 0.08, 0.2 + k * 0.08);
+    const ly = y + 46 + k * 40;
+    pin.texto(l.nome, meio, ly, 9, texto, '#FFFFFF', { peso: 700 });
+    const maior = Math.max(1, l.m, l.v);
+    const crescer = entre(p, 0.12 + k * 0.08, 0.32 + k * 0.08);
+    const wm = Math.round((larguraBarra * l.m * crescer) / maior);
+    const wv = Math.round((larguraBarra * l.v * crescer) / maior);
+    const by = ly + 9;
+    pin.r(meio - 3 - larguraBarra, by, larguraBarra, 8, 'rgba(0,0,0,0.25)');
+    pin.r(meio + 3, by, larguraBarra, 8, 'rgba(0,0,0,0.25)');
+    if (wm) pin.r(meio - 3 - wm, by, wm, 8, cor.mandante);
+    if (wv) pin.r(meio + 3, by, wv, 8, cor.visitante);
+    plaquinha(pin, x + 16, by - 5, 22, 18, String(l.m), display);
+    plaquinha(pin, x + w - 16, by - 5, 22, 18, String(l.v), display);
+  });
+
+  // Quando o favorito não venceu, a chance de vitória volta para a tela: o Narrador fala dela.
+  if (o.chance && favoritoQueNaoVenceu(o.chance, r.gols)) {
+    pin.ctx.globalAlpha = entre(p, 0.4, 0.55);
+    desenharBarraDaChance(pin, o.chance, r.times, meio, 292, texto);
+  }
+  pin.ctx.restore();
 }
 
 function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number, o: OpcoesVideo, roteiroT2 = false): void {
