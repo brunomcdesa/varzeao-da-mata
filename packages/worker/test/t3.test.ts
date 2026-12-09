@@ -47,8 +47,8 @@ describe('Batedores escolhidos pelo Capitão (ADR-0091)', () => {
     expect((await aplicarEscolha(banco, capitao, { tipo: 'BATEDORES', valor: ['1', '2', '3', '4', '5', '6'] }, antes, vinc)).ok).toBe(false);
     const ok = await aplicarEscolha(banco, capitao, { tipo: 'BATEDORES', valor: [zag, outro] }, antes, vinc);
     expect(ok).toMatchObject({ ok: true, mensagem: '2 Batedores salvos para o próximo jogo.' });
-    // Postura e Formação são do Técnico (ADR-0158): o Capitão não mexe, e os Batedores seguem como estão.
-    expect((await aplicarEscolha(banco, capitao, { tipo: 'FORMACAO', valor: '3-2-1' }, antes, vinc)).ok).toBe(false);
+    // A Formação escolhida depois não apaga os Batedores (a linha guarda tudo).
+    expect((await aplicarEscolha(banco, capitao, { tipo: 'FORMACAO', valor: '3-2-1' }, antes, vinc)).ok).toBe(true);
     const lado = p.mandante_id === 'ONC' ? 'mandante' : 'visitante';
     expect((await batedoresDaPartida(banco, p.id, p.mandante_id, p.visitante_id))[lado]).toEqual([zag, outro]);
 

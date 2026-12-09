@@ -79,8 +79,8 @@ describe('Capitão ativo (ADR-0114)', () => {
     await conferirCapitaes(banco, PRE, vinc);
     await terminar(0);
     await terminar(1);
-    // Os Batedores escolhidos pelo Capitão no site contam como escolha (Postura e Formação são do Técnico, ADR-0158).
-    expect((await aplicarEscolha(banco, b0, { tipo: 'BATEDORES', valor: [b0] }, depois(1), async () => vinc)).ok).toBe(true);
+    // A Formação escolhida pelo Capitão no site conta como escolha.
+    expect((await aplicarEscolha(banco, b0, { tipo: 'FORMACAO', valor: '2-3-1' }, depois(1), async () => vinc)).ok).toBe(true);
     await terminar(2);
     await terminar(3);
     expect(await conferirCapitaes(banco, depois(3), vinc)).toEqual([]);

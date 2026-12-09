@@ -14,7 +14,7 @@ import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } fro
 export const JOGOS_SEM_ESCOLHA_DO_CAPITAO = 3;
 
 /** As escolhas que mostram um Capitão ativo. */
-export const ESCOLHAS_DE_CAPITAO = new Set(['BATEDORES', 'ESCANTEIO', 'MARCACAO', 'GRITO', 'CHAMADA']);
+export const ESCOLHAS_DE_CAPITAO = new Set(['POSTURA', 'FORMACAO', 'FIXADOS', 'BATEDORES', 'ESCANTEIO', 'MARCACAO', 'GRITO', 'CHAMADA']);
 
 const iso = (d: Date) => d.toISOString();
 

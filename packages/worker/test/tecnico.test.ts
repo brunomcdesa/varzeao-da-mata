@@ -1,4 +1,3 @@
-import type { Escolha } from '../src/temporada2.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TIMES_FUNDADORES, TIMES_NOVOS, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
@@ -176,13 +175,16 @@ describe('Pedido de Transferência (ADR-0111)', () => {
     expect(await timeDe('gabi')).toBe('ONC');
   });
 
-  it('sem Técnico, o Capitão não decide (ADR-0158): ninguém decide e o pedido vira troca direta', async () => {
+  it('sem Técnico, o Capitão com Vínculo decide; o pedido da Posição dele espera o prazo', async () => {
     for (const u of ['cap1', 'cap2']) await comentar(u, 'ENTRO Onça atacante');
     await comentar('gabi', 'ENTRO Tatu atacante');
     const capitao = await idDe('cap1');
-    expect(await quemDecide(banco, 'ONC', PRE, new Set([capitao]))).toBeNull();
-    expect(await comentar('gabi', 'TRANSFERIR Onça', '2026-11-28T14:00:00Z', [capitao])).toBe('TRANSFERIDO');
-    expect(await timeDe('gabi')).toBe('ONC');
+    const d = await quemDecide(banco, 'ONC', PRE, new Set([capitao]));
+    expect(d).toMatchObject({ tipo: 'CAPITAO', jogadorId: capitao, posicao: 'ATA' });
+    expect(await comentar('gabi', 'TRANSFERIR Onça', '2026-11-28T14:00:00Z', [capitao])).toBe('PEDIDO_ENVIADO');
+    const p = (await banco.query<{ id: number; decisor_id: string | null }>(`SELECT id, decisor_id FROM pedido_transferencia WHERE status = 'ABERTO'`)).rows[0]!;
+    expect(p.decisor_id).toBeNull();
+    expect(await decidirPedido(banco, capitao, p.id, false, new Date('2026-11-28T15:00:00Z'), new Set([capitao]))).toMatchObject({ ok: false });
   });
 
   it('quem caiu na T2 troca direto para a Série A na Janela da T3', async () => {
@@ -330,6 +332,25 @@ describe('Fila de espera, Convite e Troca casada (ADR-0111)', () => {
     expect((await banco.query(`SELECT 1 FROM troca_casada`)).rows).toHaveLength(0);
   });
 
+  it('o Capitão recusa a Troca casada da própria Posição, mas não aceita por ela (ADR-0149)', async () => {
+    for (let k = 0; k < 4; k++) await comentar(`onc${k}`, 'ENTRO Onça atacante');
+    for (let k = 0; k < 4; k++) await comentar(`tat${k}`, 'ENTRO Tatu atacante');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    const [a, b] = [await idDe('onc0'), await idDe('tat1')];
+    // Só o Capitão do Tatu (atacante) tem Vínculo no Tatu.
+    const sem = new Set([tec.jogadorId]);
+    const capitao = (await quemDecide(banco, 'TAT', PRE, new Set([...sem, ...(await Promise.all(['tat0', 'tat1', 'tat2', 'tat3'].map(idDe)))])))!.jogadorId;
+    const v = new Set([tec.jogadorId, capitao]);
+    expect(await quemDecide(banco, 'TAT', PRE, v)).toMatchObject({ tipo: 'CAPITAO', posicao: 'ATA' });
+    const outro = capitao === b ? await idDe('tat2') : b;
+    expect(await proporTroca(banco, { autorId: tec.jogadorId, jogadorA: a, jogadorB: outro, agora: PRE, comVinculo: v, trocaUsada: async () => false })).toMatchObject({ ok: true });
+    const t = (await banco.query<{ id: number }>(`SELECT id FROM troca_casada WHERE status = 'ABERTA'`)).rows[0]!;
+    expect(await responderTroca(banco, { pessoaId: capitao, trocaId: t.id, aceitar: true, agora: PRE, comVinculo: v })).toMatchObject({ ok: false, mensagem: expect.stringMatching(/só pode recusar/) });
+    expect(await responderTroca(banco, { pessoaId: capitao, trocaId: t.id, aceitar: false, agora: PRE, comVinculo: v })).toMatchObject({ ok: true });
+    await resolverPrazos(banco, new Date('2026-11-29T13:00:00Z'));
+    expect(await timeDe('onc0')).toBe('ONC');
+  });
+
   it('Troca casada: com os dois Jogadores de acordo e os Times em silêncio, acontece no prazo', async () => {
     for (let k = 0; k < 4; k++) await comentar(`onc${k}`, 'ENTRO Onça atacante');
     for (let k = 0; k < 4; k++) await comentar(`tat${k}`, 'ENTRO Tatu atacante');
@@ -368,7 +389,7 @@ describe('Troca casada que não passa inteira (ADR-0147)', () => {
 });
 
 describe('Plano do Time com Técnico (ADRs 0111 e 0112)', () => {
-  it('só o Técnico decide o plano (ADR-0158): o Capitão não sugere, e o que o Técnico não decidiu fica no padrão', async () => {
+  it('o Técnico decide; com Técnico, o Capitão sugere e a Sugestão vale no que ele não decidiu', async () => {
     const { aplicarEscolha } = await import('../src/temporada2.js');
     const { planosDaPartida } = await import('../src/planoDoTime.js');
     for (const u of ['cap1', 'z1', 'm1']) await comentar(u, `ENTRO Onça ${u === 'z1' ? 'zagueiro' : u === 'm1' ? 'meia' : 'atacante'}`);
@@ -377,32 +398,16 @@ describe('Plano do Time com Técnico (ADRs 0111 e 0112)', () => {
     const vinc = async () => new Set([cap, tec.jogadorId]);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '2-3-1' }, PRE, vinc)).ok).toBe(true);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FIXADOS', valor: [z1, m1] }, PRE, vinc)).ok).toBe(true);
-    // O Capitão não mexe em Postura nem Formação, nem para sugerir.
-    expect((await aplicarEscolha(banco, cap, { tipo: 'POSTURA', valor: 'OFENSIVA' }, PRE, vinc)).ok).toBe(false);
-    expect((await aplicarEscolha(banco, cap, { tipo: 'FORMACAO', valor: '3-2-1' }, PRE, vinc)).ok).toBe(false);
+    // O Capitão sugere Postura e Formação: a Formação é do Técnico; a Postura vale a sugestão.
+    expect((await aplicarEscolha(banco, cap, { tipo: 'POSTURA', valor: 'OFENSIVA' }, PRE, vinc)).mensagem).toMatch(/Sugestão/);
+    await aplicarEscolha(banco, cap, { tipo: 'FORMACAO', valor: '3-2-1' }, PRE, vinc);
     // O Capitão não fixa a si mesmo, e o Técnico não faz Presença.
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'PRESENCA' }, PRE, vinc)).ok).toBe(false);
     const p = (await banco.query<{ id: number }>(`SELECT id FROM partida WHERE mandante_id = 'ONC' OR visitante_id = 'ONC' ORDER BY apito_inicial LIMIT 1`)).rows[0]!;
-    expect((await planosDaPartida(banco, p.id)).get('ONC')).toMatchObject({ formacao: '2-3-1', postura: 'EQUILIBRADA', fixados: [z1, m1] });
+    expect((await planosDaPartida(banco, p.id)).get('ONC')).toMatchObject({ formacao: '2-3-1', postura: 'OFENSIVA', fixados: [z1, m1] });
     // Os Batedores continuam do Capitão.
     expect((await aplicarEscolha(banco, cap, { tipo: 'BATEDORES', valor: [cap] }, PRE, vinc)).ok).toBe(true);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'BATEDORES', valor: [cap] }, PRE, vinc)).ok).toBe(false);
-  });
-
-  it('sem Técnico, o Capitão não mexe no plano e o Time joga Equilibrado, na Formação padrão e sem fixados (ADR-0158)', async () => {
-    const { aplicarEscolha } = await import('../src/temporada2.js');
-    const { planosDaPartida } = await import('../src/planoDoTime.js');
-    for (const u of ['cap1', 'z1']) await comentar(u, `ENTRO Onça ${u === 'z1' ? 'zagueiro' : 'atacante'}`);
-    const [cap, z1] = [await idDe('cap1'), await idDe('z1')];
-    const vinc = async () => new Set([cap]);
-    for (const escolha of [{ tipo: 'POSTURA', valor: 'OFENSIVA' }, { tipo: 'FORMACAO', valor: '2-3-1' }, { tipo: 'FIXADOS', valor: [z1] }] satisfies Escolha[])
-      expect((await aplicarEscolha(banco, cap, escolha, PRE, vinc)).ok).toBe(false);
-    const p = (await banco.query<{ id: number }>(`SELECT id FROM partida WHERE mandante_id = 'ONC' OR visitante_id = 'ONC' ORDER BY apito_inicial LIMIT 1`)).rows[0]!;
-    const plano = (await planosDaPartida(banco, p.id)).get('ONC');
-    expect(plano?.postura ?? 'EQUILIBRADA').toBe('EQUILIBRADA');
-    expect(plano?.fixados ?? []).toEqual([]);
-    // O que continua do Capitão: Batedores.
-    expect((await aplicarEscolha(banco, cap, { tipo: 'BATEDORES', valor: [cap] }, PRE, vinc)).ok).toBe(true);
   });
 
   it('o titular fixado entra mesmo sem Presença, na frente do rodízio', async () => {

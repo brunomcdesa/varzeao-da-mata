@@ -24,6 +24,8 @@ export interface PessoaNoPainel {
 
 export interface PainelDoTime {
   papel: 'TECNICO' | 'CAPITAO' | 'JOGADOR';
+  /** Da T4 em diante (ADR-0158): só o Técnico decide o plano. Ausente até a T3. */
+  tecnicoObrigatorio?: boolean;
   time: TimeId;
   tecnico: { username: string; apelido: string | null } | null;
   capitao: string | null;
@@ -80,6 +82,7 @@ const estado = () => html`<p class="estado-escolha" role="status" aria-live="pol
 
 /** Plano do Time (a placa da aba Escalação). */
 export function blocoDoPlanoT3(p: PainelDoTime, agora = new Date()): Html {
+  if (!p.tecnicoObrigatorio) return blocoDoPlanoLegado(p, agora);
   const pl = p.plano;
   const quemDecide =
     p.papel === 'TECNICO'
@@ -107,6 +110,76 @@ export function blocoDoPlanoT3(p: PainelDoTime, agora = new Date()): Html {
     ${decide ? formulariosDoPlano(p) : html`<p class="legenda">${p.tecnico ? 'Só o Técnico muda o plano. Sem decisão dele até o Corte, o Time joga no padrão.' : 'Um Técnico decide Postura, Formação e fixados, e é o único que ganha o Bônus tático. Para ter um, peça o Vínculo de Técnico.'}</p>`}
     ${blocoDoCapitao(p)}
   </section>`;
+}
+
+/** Até a T3 o Capitão decide sem Técnico (comportamento antigo; ADR-0158 só vale da T4). */
+/** Plano do Time (a placa da aba Escalação). */
+function blocoDoPlanoLegado(p: PainelDoTime, agora = new Date()): Html {
+  const pl = p.plano;
+  const quemDecide =
+    p.papel === 'TECNICO'
+      ? html`<span class="cargo">Técnico</span><p><strong>Você</strong> decide${p.jogo ? html` · ${quandoDoJogo(p.jogo.apito, agora)}, ${contraO(p.jogo.adversario)}` : ''}</p>`
+      : p.tecnico
+        ? html`<span class="cargo">Técnico</span><p><strong>${nomeDoTecnico(p)}</strong> decide${p.jogo ? html` · ${quandoDoJogo(p.jogo.apito, agora)}, ${contraO(p.jogo.adversario)}` : ''}</p>`
+        : html`<span class="cargo">Capitão</span><p><strong>${p.papel === 'CAPITAO' ? 'Você' : p.capitao ? `@${p.capitao}` : 'Ninguém ainda'}</strong> decide${p.jogo ? html` · ${quandoDoJogo(p.jogo.apito, agora)}, ${contraO(p.jogo.adversario)}` : ''}</p>`;
+  if (!pl) {
+    return html`<section class="plano-do-capitao placa"><h2 class="secao">Plano do Time <small>só quem é do Time vê</small></h2>
+      <div class="quem-decide enxuto">${quemDecide}</div><p class="legenda">Sem jogo do Time aberto para escolher agora.</p></section>`;
+  }
+  const d = DESCRICAO_DA_FORMACAO[pl.formacao];
+  const sug = pl.sugestao;
+  const temSugestao = sug && (sug.postura || sug.formacao || sug.fixados?.length);
+  const decide = p.papel === 'TECNICO' || (p.papel === 'CAPITAO' && !p.tecnico);
+  const sugere = p.papel === 'CAPITAO' && !!p.tecnico;
+  return html`<section class="plano-do-capitao placa" aria-labelledby="titulo-plano">
+    <h2 id="titulo-plano" class="secao">Plano do Time <small>só quem é do Time vê</small></h2>
+    <div class="quem-decide enxuto">${quemDecide}</div>
+    <div class="plano-corpo">
+      ${desenhoDaFormacao(pl.formacao)}
+      <div><p class="plano-escolha"><span>Formação <strong>${d.nome}</strong>${d.jogada ? html` <em class="jogada-formacao">${d.jogada}</em>` : ''}</span><span>Postura <strong>${NOME_DA_POSTURA[pl.postura]}</strong></span></p></div>
+    </div>
+    <div class="fixados-do-plano"><span>Titulares fixados</span>${
+      pl.fixados.length ? html`<span class="fixados">${pl.fixados.map((id) => html`<span class="fixado">${nomeDe(p, id)}</span>`)}</span>` : html`<span class="legenda">Nenhum: todos pelo rodízio.</span>`
+    }</div>
+    ${temSugestao && p.papel === 'TECNICO'
+      ? html`<div class="sugestao-do-capitao enxuta"><p><strong>Capitão sugere:</strong> ${[sug!.formacao, sug!.postura ? NOME_DA_POSTURA[sug!.postura] : null, sug!.fixados?.length ? `fixar ${sug!.fixados.map((id) => nomeDe(p, id)).join(', ')}` : null].filter(Boolean).join(', ')}</p></div>`
+      : ''}
+    ${decide || sugere ? formulariosLegado(p, sugere) : ''}
+    ${blocoDoCapitao(p)}
+  </section>`;
+}
+
+/** Formação, Postura e titulares fixados (o Capitão com Técnico só sugere). */
+function formulariosLegado(p: PainelDoTime, sugere: boolean): Html {
+  const pl = p.plano!;
+  const base = sugere ? pl.sugestao ?? {} : pl;
+  const formacao = base.formacao ?? pl.formacao;
+  const postura = base.postura ?? pl.postura;
+  const fixados = new Set(base.fixados ?? (sugere ? [] : pl.fixados));
+  const eu = sugere ? 'Sugerir' : 'Salvar';
+  return html`<details class="dobra escolhas-no-time" data-dobra="plano-t3"><summary>${sugere ? 'Sugerir ao Técnico' : 'Mudar o plano'} <small>Formação, Postura e titulares</small></summary>
+    <form class="escolha-t2" data-tipo="FORMACAO">
+      <fieldset class="opcoes-t2 formacoes">${FORMACOES.map((f) => {
+        const x = DESCRICAO_DA_FORMACAO[f];
+        return html`<label class="opcao-t2 opcao-formacao"><input type="radio" name="valor" value="${f}" ${f === formacao ? 'checked' : ''} />${desenhoDaFormacao(f)}<span><strong>${x.nome}${x.jogada ? html` <em class="jogada-formacao">${x.jogada}</em>` : ''}</strong><small>${x.linha}</small></span></label>`;
+      })}</fieldset>
+      <p><button type="submit" class="botao">${eu} a Formação</button></p>${estado()}
+    </form>
+    <form class="escolha-t2" data-tipo="POSTURA">
+      <fieldset class="opcoes-t2">${POSTURAS.map((x) => html`<label class="opcao-t2"><input type="radio" name="valor" value="${x}" ${x === postura ? 'checked' : ''} /><span><strong>${NOME_DA_POSTURA[x]}</strong></span></label>`)}</fieldset>
+      <p><button type="submit" class="botao">${eu} a Postura</button></p>${estado()}
+    </form>
+    <form class="escolha-t2" data-tipo="FIXADOS">
+      <p><strong>Titulares fixados</strong>: até 3 que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.${sugere ? ' O Capitão não sugere a si mesmo.' : ''}</p>
+      <fieldset class="opcoes-t2">${ORDEM.flatMap((pos) =>
+        p.elenco.filter((x) => x.posicao === pos).map((x) => {
+          const descansa = pl.descanso?.includes(x.id) ?? false;
+          return html`<label class="opcao-t2${descansa ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !descansa ? 'checked' : ''} ${descansa ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${descansa ? ' · fixado no jogo anterior' : ''}</small></span></label>`;
+        }),
+      )}</fieldset>
+      <p><button type="submit" class="botao">${eu} os titulares</button></p>${estado()}
+    </form>
+  </details>`;
 }
 
 /** O ciclo das Posturas e o Bônus tático (ADR-0158): só o Técnico vê, porque só ele ganha. */

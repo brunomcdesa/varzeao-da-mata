@@ -16,7 +16,7 @@ import {
   FORMACAO_PADRAO,
   ehFormacao,
   temRegrasT2,
-  temRegrasT3,
+  temRegrasT3, temTecnicoObrigatorio,
   temMoedas,
   QUANTIDADE_DE_BATEDORES,
   type Canto,
@@ -388,8 +388,8 @@ async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha
     }
     case 'POSTURA': {
       if (!(POSTURAS as readonly string[]).includes(e.valor)) return { ok: false, mensagem: 'Postura desconhecida.' };
-      // Da T3 em diante (ADR-0158), só o Técnico decide; sem Técnico, vale o padrão.
-      if (temRegrasT3(t.numero) || (await tecnicoDoTime(b, j.time_id))) return decidirPlano(b, jogadorId, 'postura', e.valor, agora, await comVinculo());
+      // Da T4 em diante (ADR-0158), só o Técnico decide; sem Técnico, vale o padrão.
+      if (temTecnicoObrigatorio(t.numero) || (await tecnicoDoTime(b, j.time_id))) return decidirPlano(b, jogadorId, 'postura', e.valor, agora, await comVinculo());
       const p = await proximaPartidaDoTime(b, j.time_id, agora);
       if (!p) return { ok: false, mensagem: 'Não há jogo do seu Time aberto para escolher a Postura agora.' };
       const capitao = await capitaoDaPartida(b, p.id, j.time_id, await comVinculo());
@@ -405,7 +405,7 @@ async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha
       // ADR-0044: mesma regra da Postura (só o Capitão, até o Corte); a linha guarda as duas.
       if (!ehFormacao(e.valor)) return { ok: false, mensagem: 'Formação desconhecida.' };
       // Da T3 em diante (ADR-0158), só o Técnico decide; sem Técnico, vale o padrão.
-      if (temRegrasT3(t.numero) || (await tecnicoDoTime(b, j.time_id))) return decidirPlano(b, jogadorId, 'formacao', e.valor, agora, await comVinculo());
+      if (temTecnicoObrigatorio(t.numero) || (await tecnicoDoTime(b, j.time_id))) return decidirPlano(b, jogadorId, 'formacao', e.valor, agora, await comVinculo());
       const p = await proximaPartidaDoTime(b, j.time_id, agora);
       if (!p) return { ok: false, mensagem: 'Não há jogo do seu Time aberto para escolher a Formação agora.' };
       const capitao = await capitaoDaPartida(b, p.id, j.time_id, await comVinculo());

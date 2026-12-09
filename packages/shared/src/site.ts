@@ -24,9 +24,9 @@ export interface TimePublico {
   tecnico?: { id: string; username: string; apelido: string | null };
   /**
    * Quem decide no Time sem Técnico (ADR-0152): o Capitão com Vínculo, ou NINGUEM (ninguém responde
-   * pelo Time, ADR-0149 e ADR-0151). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
+   * pelo Time, ADR-0149 e ADR-0151), ou PADRAO (da T4 em diante, ADR-0158: sem Técnico o Time joga no padrão). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
    */
-  decide?: { tipo: 'CAPITAO'; id: string; username: string; apelido: string | null } | { tipo: 'NINGUEM' };
+  decide?: { tipo: 'CAPITAO'; id: string; username: string; apelido: string | null } | { tipo: 'NINGUEM' } | { tipo: 'PADRAO' };
   /** Fila de espera por Posição (ADR-0111): quantos esperam vaga. */
   fila?: Partial<Record<'GOL' | 'ZAG' | 'MEI' | 'ATA', number>>;
   /** Uniforme montado (ADR-0153), a partir da T4: o que vale no próximo jogo escalado. */

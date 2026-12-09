@@ -4,6 +4,8 @@ A partir da T4, o Técnico passa a valer a pena: sem Técnico o Time joga no pad
 
 ## Decisão
 
+- **Vale só da T4 em diante** (`temTecnicoObrigatorio`, em `@liga/shared`). Na T3 o Capitão segue decidindo sem Técnico e sugerindo com Técnico, como antes, e a simulação não recebe `tecnicoDecidiu`. O painel do site recebe `tecnicoObrigatorio` do worker e, até a T3, mostra o painel antigo.
+- **Anúncio:** Reels de Novidades `T4_TECNICO` (`novidades-t4-tecnico`), 1/4 da série da T4, domingo 13/12 às 10h de Brasília, antes do Uniforme (12h), da Loja (14h) e da Loja 2 (16h).
 - **Só o Técnico decide o Plano:** Postura, Formação e titulares fixados, e também os Pedidos de Transferência, os Convites, a Troca casada, a Fila e o Uniforme. Sem Técnico, `quemDecide` devolve ninguém: o Time joga Equilibrado, na Formação padrão e sem fixados, e Pedido e Convite valem as regras automáticas de antes (troca direta).
 - **A Sugestão do Capitão acaba.** Técnico que não decide até o Corte deixa o Time no padrão naquele campo.
 - **O Capitão continua com o que é de campo** (ADR-0112): Batedores, cobradores de escanteio, Chamada da Presença, Marcação individual, Grito da Temporada e Braçadeira.

@@ -213,11 +213,12 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
   });
 });
 
-describe('Novidades da T4 (ADR-0157)', () => {
-  it('os três no domingo da Supercopa (12h, 14h e 16h), com legenda própria; o 3/3 avisa a Rodada 4', async () => {
+describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
+  it('os quatro no domingo da Supercopa (10h, 12h, 14h e 16h), com legenda própria; o 4/4 avisa a Rodada 4', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
     const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-'));
     expect(t4.map((p) => [p.id, p.publicarEm])).toEqual([
+      ['novidades-t4-tecnico', '2026-12-13T13:00:00Z'],
       ['novidades-t4-uniforme', '2026-12-13T15:00:00Z'],
       ['novidades-t4-loja', '2026-12-13T17:00:00Z'],
       ['novidades-t4-loja2', '2026-12-13T19:00:00Z'],
@@ -227,6 +228,8 @@ describe('Novidades da T4 (ADR-0157)', () => {
       expect(l.length).toBeLessThan(2200);
       expect(l).toContain('Link na bio.');
     }
+    expect(legendaDasNovidadesT4('novidades-t4-tecnico')).toContain('Bônus tático');
+    expect(legendaDasNovidadesT4('novidades-t4-tecnico')).toContain('Às 12h: o Uniforme.');
     expect(legendaDasNovidadesT4('novidades-t4-uniforme')).toContain('Às 14h: a Loja nova.');
     expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Rodada 4 (segunda, 21/12)');
   });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { blocoDoPlanoT3, type PainelDoTime } from '../src/painelDoTime.js';
 
-const painel = (papel: PainelDoTime['papel'], tecnico: PainelDoTime['tecnico']): PainelDoTime =>
+const painel = (papel: PainelDoTime['papel'], tecnico: PainelDoTime['tecnico'], obrigatorio = true): PainelDoTime =>
   ({
     papel,
+    tecnicoObrigatorio: obrigatorio,
     time: 'ONC',
     tecnico,
     capitao: 'cap-ata',
@@ -43,5 +44,14 @@ describe('Plano do Time sem poderes do Capitão (ADR-0158)', () => {
 
   it('quem é só Jogador do Time com Técnico não vê o Bônus tático', () => {
     expect(desenho(painel('JOGADOR', { username: 'seu.tonho', apelido: null }))).not.toContain('ciclo-de-posturas');
+  });
+
+  it('até a T3 nada muda: Capitão sem Técnico ainda decide e sugere', () => {
+    const sem = desenho(painel('CAPITAO', null, false));
+    expect(sem).toContain('Mudar o plano');
+    expect(sem).not.toContain('ciclo-de-posturas');
+    expect(sem).not.toContain('O Time joga no padrão');
+    const com = desenho(painel('CAPITAO', { username: 'seu.tonho', apelido: null }, false));
+    expect(com).toContain('Sugerir');
   });
 });
