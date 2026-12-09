@@ -3,7 +3,7 @@
  *
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
  *   USUARIO=fulano pnpm liga consultar-jogador     só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas
- *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
+ *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: OVR e Habilidades jogo a jogo; Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
  *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)

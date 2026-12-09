@@ -20,7 +20,7 @@ function partida(seed: number, fa: FormacaoT4 = '4-3-3', fb: FormacaoT4 = '4-4-2
   return { r: r as unknown as ResultadoPartida, escalacoes, tl: new Timeline(r as unknown as ResultadoPartida, escalacoes) };
 }
 
-describe('Onze em campo no desenho (ADR-0148/0154)', () => {
+describe('Onze em campo no desenho (ADR-0148/0160)', () => {
   it('cada Posição no seu lugar: laterais e pontas nas beiradas, o primeiro à esquerda de quem ataca', () => {
     const { escalacoes } = partida(1);
     const b = posicoesBase(escalacoes.mandante, 'mandante');

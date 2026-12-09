@@ -45,7 +45,7 @@ export const EXPECTATIVA: Readonly<Record<Posicao, { intercepto: number; inclina
   ZAG: { intercepto: 0.901, inclinacao: 0.0247 },
   MEI: { intercepto: 0.844, inclinacao: 0.0264 },
   ATA: { intercepto: 0.787, inclinacao: 0.0193 },
-  // T4: pela família até a calibração da ADR-0154.
+  // T4: pela família até a calibração da ADR-0160.
   LAT: { intercepto: 0.901, inclinacao: 0.0247 },
   VOL: { intercepto: 0.844, inclinacao: 0.0264 },
   PON: { intercepto: 0.787, inclinacao: 0.0193 },

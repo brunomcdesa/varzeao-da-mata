@@ -141,7 +141,7 @@ export interface LojaDoJogador {
   donos: string[];
   equipados: ItensEquipados;
   goleiro: boolean;
-  fase: 1 | 2;
+  fase: number;
   /** Técnico (ADR-0111): a Loja mostra só os Itens do boneco do Técnico. */
   tecnico?: true;
 }

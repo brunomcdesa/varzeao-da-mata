@@ -15,7 +15,8 @@ import { DURACAO_TROCA } from './substituicao.js';
 export const VIDEO_PENALTIS = { intro: 2.4, cobranca: 3, fim: 3 };
 
 /** TROCA: a Substituição do intervalo (ADR-0061), com a placa do juiz. */
-export type TipoSegmento = 'ABERTURA' | 'LANCE' | 'TROCA' | 'PENALTIS' | 'FIM';
+/** NUMEROS (ADR-0158, T4): cartela com as Estatísticas da Partida, logo antes do FIM. */
+export type TipoSegmento = 'ABERTURA' | 'LANCE' | 'TROCA' | 'PENALTIS' | 'NUMEROS' | 'FIM';
 
 export interface Segmento {
   tipo: TipoSegmento;
@@ -59,9 +60,14 @@ export interface OpcoesRoteiro {
    * só `antes` (a duração toda). Calculadas por `exigenciasDaNarracao`.
    */
   minimos?: Record<number, { antes?: number; depois?: number }>;
+  /** Estatísticas da Partida (ADR-0158, a partir da T4): cartela NUMEROS antes do FIM. */
+  numeros?: boolean;
 }
 
-const PADRAO: Required<Omit<OpcoesRoteiro, 'duracaoLance' | 'minimos' | 'bolasParadas'>> & { duracaoLance: Record<TipoLance, number> } = {
+/** Segundos da cartela NUMEROS (ADR-0158) sem fala; com fala, estica para ela caber. */
+export const DURACAO_NUMEROS = 3;
+
+const PADRAO: Required<Omit<OpcoesRoteiro, 'duracaoLance' | 'minimos' | 'bolasParadas' | 'numeros'>> & { duracaoLance: Record<TipoLance, number> } = {
   duracaoLance: { GOL: 8, DEFESA: 5, BLOQUEIO: 5, FORA: 4, DESARME: 0, FALTA: 4 },
   duracaoAbertura: 3,
   duracaoFim: 4,
@@ -126,7 +132,7 @@ export class Roteiro {
     const soltouParaORebote = new Set(escolhidos.filter((i) => i > 0 && lances[i]!.rebote && lances[i - 1]!.tipo === 'DEFESA').map((i) => i - 1));
     escolhidos = escolhidos.filter((i) => !soltouParaORebote.has(i));
     const total = (lista: number[]) =>
-      o.duracaoAbertura + o.duracaoFim + lista.reduce((s, i) => s + o.duracaoLance[lances[i]!.tipo], 0);
+      o.duracaoAbertura + o.duracaoFim + (opcoes.numeros ? DURACAO_NUMEROS : 0) + lista.reduce((s, i) => s + o.duracaoLance[lances[i]!.tipo], 0);
 
     // Falta (T2) que vira gol (pênalti ou cobrança) ou dá vermelho fica junto com o gol:
     // sem ela o pênalti apareceria do nada e o expulso sumiria sem explicação.
@@ -196,6 +202,7 @@ export class Roteiro {
       cursor += Math.max(base, minimo(segmentos.length).antes ?? 0);
       segmentos.push({ tipo: 'PENALTIS', inicio, fim: cursor, jogoInicio: d.inicio, jogoFim: d.fim });
     }
+    if (opcoes.numeros) segmentos.push({ tipo: 'NUMEROS', inicio: cursor, fim: (cursor += Math.max(DURACAO_NUMEROS, minimo(segmentos.length).antes ?? 0)) });
     segmentos.push({ tipo: 'FIM', inicio: cursor, fim: (cursor += Math.max(o.duracaoFim, minimo(segmentos.length).antes ?? 0)) });
 
     this.segmentos = segmentos;
@@ -258,7 +265,7 @@ export class Roteiro {
     }
     else if (segmento.tipo === 'TROCA') tJogo = segmento.jogoInicio! + (segmento.jogoFim! - segmento.jogoInicio!) * progresso;
     else if (segmento.tipo === 'PENALTIS') tJogo = this.jogoDosPenaltis(segmento, tVideo);
-    else if (segmento.tipo === 'FIM') tJogo = this.timeline.duracao;
+    else if (segmento.tipo === 'FIM' || segmento.tipo === 'NUMEROS') tJogo = this.timeline.duracao;
 
     // Escurece nas bordas de cada corte (não no começo nem no fim do vídeo).
     const meio = this.corte / 2;

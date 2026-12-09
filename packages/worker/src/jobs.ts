@@ -302,7 +302,7 @@ interface LinhaJob {
   ig_container_id: string | null;
   fase: 'LIGA' | 'MATA_MATA';
   serie: Serie;
-  /** Número da Temporada: a duração do Ao Vivo depende dela (Partida longa, ADR-0155). */
+  /** Número da Temporada: a duração do Ao Vivo depende dela (Partida longa, ADR-0161). */
   temporada: number;
 }
 

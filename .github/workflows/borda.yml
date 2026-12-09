@@ -8,8 +8,10 @@ name: borda
 on:
   push:
     branches: [master]
-    # A lista dos Reels Programados (shared) entra no pacote da borda, que dispara o job na hora.
-    paths: ['packages/edge/**', 'packages/shared/src/programados.ts', '.github/workflows/borda.yml']
+    # O pacote da borda leva junto o shared e partes do worker (Loja, escolhas, Transferência,
+    # Reels Programados): mudou qualquer um deles, a borda tem que ser publicada de novo. Sem isso
+    # a borda ficou com a Loja antiga e recusava o Gorro de Natal (ADR-0150) que o site já mostrava.
+    paths: ['packages/edge/**', 'packages/shared/src/**', 'packages/worker/src/**', '.github/workflows/borda.yml']
   workflow_dispatch:
 concurrency: borda
 jobs:

@@ -1,6 +1,6 @@
 /**
- * Calibração da simulação com onze em campo (ADR-0154): média de gols, faltas, cartões e
- * escanteios perto da T3 com a Partida longa (ADR-0155), divisão das rotas e Nota por Posição.
+ * Calibração da simulação com onze em campo (ADR-0160): média de gols, faltas, cartões e
+ * escanteios perto da T3 com a Partida longa (ADR-0161), divisão das rotas e Nota por Posição.
  *
  *   N=4000 pnpm --filter @liga/sim exec tsx scripts/calibrar-onze.ts
  */

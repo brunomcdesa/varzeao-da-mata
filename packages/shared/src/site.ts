@@ -80,7 +80,7 @@ export interface PartidaNoCalendario {
   copa?: import('./copa.js').EtapaDaCopa;
   /** Amistoso (ADR-0129): fora da competição; bloco próprio na Rodada e opção em Jogos. */
   amistoso?: true;
-  /** Partida longa (T4+, ADR-0155): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
+  /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
   longa?: true;
 }
 
@@ -130,7 +130,7 @@ export interface LigaPublica {
   /** Copa em andamento (ADR-0088): da hora em que a Janela fecha até a Copa ter campeão, ninguém troca de Time. */
   trocasFechadasNaCopa?: boolean;
   /** Fase da Loja agora (ADR-0101), para quem vê a Loja sem Vínculo (sem a Carteira). */
-  faseDaLoja?: 1 | 2;
+  faseDaLoja?: number;
   /** Antes da Supercopa (ADR-0118): a Janela só abre quando ela termina. */
   trocasFechadasAteASupercopa?: boolean;
   rodadas: RodadaPublica[];
@@ -363,6 +363,8 @@ export interface PartidaPublica {
   escalacoes: { mandante: EscalacaoPublica; visitante: EscalacaoPublica } | null;
   /** Chance de vitória (ADR-0142), a partir da Escalação. */
   chance?: ChanceDaPartida;
+  /** Estatísticas da Partida (ADR-0158): a partir da T4, "Números do jogo" no Replay. */
+  estatisticas?: true;
   /** ResultadoPartida completo (lances, desempenhos), só depois do Apito Inicial. */
   resultado: unknown | null;
   video: string | null;
@@ -389,7 +391,7 @@ export interface PartidaPublica {
   momentos?: MomentosDoAoVivo;
   /** Amistoso (ADR-0129): fora da competição; o Mata-mata e a Briga não se aplicam. */
   amistoso?: true;
-  /** Partida longa (T4+, ADR-0155): Ao Vivo de 8 min (10 no Mata-mata). */
+  /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). */
   longa?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;

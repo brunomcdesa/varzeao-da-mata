@@ -398,14 +398,14 @@ export async function rotasDoVinculo(
   }
 
   if (pathname === '/perfil' || pathname === '/perfil/estado') {
-    const c = await corpo<{ sessao: string; visual: { pele: string; cabelo: string; penteado: string }; numero: number; apelido: string }>(req);
+    const c = await corpo<{ sessao: string; visual: { pele: string; cabelo: string; penteado: string; boneco?: string }; numero: number; apelido: string }>(req);
     if (!sessaoValida(c?.sessao)) return json({ erro: 'Sessão inválida' }, 400);
     const s = await sessaoDe(env, c.sessao);
     if (!s) return json({ erro: 'Não vinculado' }, 401);
     const chave = `perfil-site/${s.jogadorId}`;
     if (pathname === '/perfil/estado') return json((await env.AGENDA.get(chave, 'json')) ?? {});
     const v = c.visual;
-    const visual = v && typeof v === 'object' ? { pele: String(v.pele).slice(0, 9), cabelo: String(v.cabelo).slice(0, 9), penteado: String(v.penteado).slice(0, 12) } : undefined;
+    const visual = v && typeof v === 'object' ? { pele: String(v.pele).slice(0, 9), cabelo: String(v.cabelo).slice(0, 9), penteado: String(v.penteado).slice(0, 12), ...(v.boneco !== undefined ? { boneco: String(v.boneco).slice(0, 10) } : {}) } : undefined;
     const numero = c.numero !== undefined && c.numero !== null ? Number(c.numero) : undefined;
     if (numero !== undefined && (!Number.isInteger(numero) || numero < 1 || numero > 99)) return json({ erro: 'O número da camisa vai de 1 a 99.' }, 400);
     const apelido = typeof c.apelido === 'string' ? c.apelido.slice(0, 40) : undefined;

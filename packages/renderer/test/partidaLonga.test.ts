@@ -23,7 +23,7 @@ function partida(seed: number, longa: boolean, fase: 'LIGA' | 'MATA_MATA' = 'LIG
   return { resultado, escalacoes, fase };
 }
 
-describe('Partida longa no Ao Vivo (ADR-0155)', () => {
+describe('Partida longa no Ao Vivo (ADR-0161)', () => {
   it('os 90 minutos ocupam 7 min 30 s de Ao Vivo, com a jogada do mesmo tamanho na tela', () => {
     for (let seed = 1; seed <= 8; seed++) {
       const tl = timelineDaPartida(partida(seed, true))!;

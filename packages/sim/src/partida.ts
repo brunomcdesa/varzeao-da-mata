@@ -115,7 +115,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
   const t3 = t2 ? entrada.t3 : undefined;
   const rngT3 = criarRng(((entrada.seed >>> 0) ^ 0x7feb352d) >>> 0);
   const juiz = t3?.juiz ?? 'NORMAL';
-  // Regras da Temporada 4 (ADR-0155): só junto com as da T3. Partida longa: mais lances, com
+  // Regras da Temporada 4 (ADR-0161): só junto com as da T3. Partida longa: mais lances, com
   // menos falta por lance (as mesmas faltas por jogo).
   const t4 = t3 ? entrada.t4 : undefined;
   const fatorFalta = (t3 ? PARAMETROS_T3.juizFalta[juiz] : 1) * (t4 ? PARAMETROS_T4.fatorFalta : 1);
@@ -635,7 +635,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
         Math.max(PARAMETROS.ritmoMinimo, ritmoDaPartida(entrada.seed) + PARAMETROS_T2.posturaRitmo[posturaDe('mandante')] + PARAMETROS_T2.posturaRitmo[posturaDe('visitante')]),
       )
     : ritmoDaPartida(entrada.seed);
-  // Partida longa (T4, ADR-0155): o mesmo Ritmo, com 60% mais lances.
+  // Partida longa (T4, ADR-0161): o mesmo Ritmo, com 60% mais lances.
   const totalDeLances = t4 ? Math.round(ritmoBase * PARAMETROS_T4.fatorLances) : ritmoBase;
   // Acréscimos (T3, ADR-0094): de 1 a 4 minutos (sorteio próprio). Um dos lances do Ritmo a
   // cada 2 minutos passa para os Acréscimos: a Partida tem o mesmo número de lances de sempre.
@@ -971,7 +971,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
       const { depois, delta } = daBase ? { depois: antes, delta: zeradas() } : evoluir(antes, t2 ? protegerPerdas(pontos[lado][indice]!, protecao[lado][indice]!, familiaDaPosicao(escalacoes[lado].jogadores[lugar]!.posicao)) : pontos[lado][indice]!, classico && !t3?.amistoso, treino, ganhos, t2 ? PARAMETROS_T2.referenciaGanho : undefined, { semQueda: t3 !== undefined, ...(t3?.amistoso || t4 ? { escalaDoGanho: (t3?.amistoso ? PARAMETROS_T3.escalaDoGanhoNoAmistoso : 1) * (t4 ? PARAMETROS_T4.escalaDoGanho[escalacoes[lado].jogadores[lugar]!.posicao] : 1) } : {}) });
       // A vaga do lugar: o reserva fora de posição joga com o OVR da vaga (como na Formação).
       const posicao = escalacoes[lado].jogadores[lugar]!.posicao;
-      // Até a simulação da T4 (ADR-0154), as regras de OVR e Nota usam a família da Posição.
+      // Até a simulação da T4 (ADR-0160), as regras de OVR e Nota usam a família da Posição.
       const ovrAntes = ovrDasHabilidades(familiaDaPosicao(posicao), antes);
       const ovrDepois = ovrDasHabilidades(familiaDaPosicao(posicao), depois);
       // Quem trocou no intervalo tem a Nota pela parte do jogo em que esteve em campo.

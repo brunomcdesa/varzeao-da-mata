@@ -41,7 +41,7 @@ describe('Onze em campo na T4 (ADR-0148) no worker', () => {
   });
 });
 
-describe('Banco aceita as Posições e Formações da T4 (migração 046)', () => {
+describe('Banco aceita as Posições e Formações da T4 (migração 048)', () => {
   it('as restrições de Posição, Formação e Treino aceitam as da T4', async () => {
     const { bancoDeTeste } = await import('./banco-de-teste.js');
     const b = await bancoDeTeste();

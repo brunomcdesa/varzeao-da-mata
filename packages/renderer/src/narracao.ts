@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -38,6 +38,12 @@ export interface EventoSonoro {
 
 /** Nome falado de cada Posição (as 3 novas só aparecem a partir da T4, ADR-0148). */
 const POSICAO: Readonly<Record<PosicaoT4, string>> = NOME_DA_POSICAO_T4;
+/** Boneco feminino (ADR-0156): "a goleira", "a zagueira"; as outras só trocam o artigo. */
+const POSICAO_FEMININA: Readonly<Record<PosicaoT4, string>> = { ...NOME_DA_POSICAO_T4, GOL: 'goleira', ZAG: 'zagueira' };
+/** O nome da Posição no gênero do Boneco. */
+export const nomeDaPosicao = (pos: PosicaoT4, feminina = false) => (feminina ? POSICAO_FEMININA : POSICAO)[pos];
+/** "o goleiro" ou "a goleira". */
+export const aPosicao = (pos: PosicaoT4, feminina = false) => `${feminina ? 'a' : 'o'} ${nomeDaPosicao(pos, feminina)}`;
 
 /** Tempo de vídeo de um instante de jogo dentro de um trecho LANCE (inverso do Roteiro). */
 function videoDoJogo(s: Segmento, tJogo: number): number | null {
@@ -87,6 +93,11 @@ export interface OpcoesNarracao {
   suspensao?: SuspensaoNaPartida | null;
   /** Amistoso (ADR-0129): a abertura diz que é Amistoso, sem valer pontos. */
   amistoso?: boolean;
+  /**
+   * Boneco feminino de cada ocupante (titulares e depois o Banco), guardado na Escalação
+   * (ADR-0156): o Narrador diz "a goleira", "a atacante da Onça".
+   */
+  femininas?: Partial<Record<Lado, boolean[]>> | null;
 }
 
 /** "Seu Tonho, técnico da Onça" ou "o técnico da Onça" (ADR-0111). */
@@ -107,7 +118,8 @@ export function falaDaTroca(
   trocas: readonly Troca[],
   esc: Record<Lado, Escalacao>,
   time: (lado: Lado) => TimeId,
-  ref: (lado: Lado, ocupante: number, posicao: PosicaoT4) => string = (_l, _o, pos) => `o ${POSICAO[pos]}`,
+  ref: (lado: Lado, ocupante: number, posicao: PosicaoT4) => string = (_l, _o, pos) => aPosicao(pos),
+  feminina: (lado: Lado, ocupante: number) => boolean = () => false,
 ): string {
   const partes: string[] = [];
   for (const lado of ['mandante', 'visitante'] as const) {
@@ -120,7 +132,7 @@ export function falaDaTroca(
     const entra = (x: Troca) => {
       const reserva = esc[lado].banco?.[x.ocupante - titulares];
       const pos = ref(lado, x.ocupante, reserva?.posicao ?? vaga(x));
-      return x.foraDePosicao ? `${pos}, pra jogar de ${POSICAO[vaga(x)]}` : pos;
+      return x.foraDePosicao ? `${pos}, pra jogar de ${nomeDaPosicao(vaga(x), feminina(lado, x.ocupante))}` : pos;
     };
     partes.push(
       minhas.length === 1
@@ -140,6 +152,8 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   const comApelido = !!tl.t2;
   /** `indice` aqui é o ocupante (titulares e depois o Banco, ADR-0061), não o lugar. */
   const nomeDe = (s: SlotRef) => (comApelido ? apelidoFalavel(apelidos?.[s.lado]?.[s.indice]) : null);
+  /** Boneco feminino do ocupante (ADR-0156). */
+  const feminina = (lado: Lado, indice: number) => o.femininas?.[lado]?.[indice] === true;
   /** Substituição (ADR-0061): quem estava no lugar no lance `iLance` e a Posição da vaga dele. */
   const ocupanteNo = (s: SlotRef, iLance: number): SlotRef => ({ lado: s.lado, indice: ocupanteNoLance(r, esc[s.lado].jogadores.length, s.lado, s.indice, iLance) });
   const posicaoDoOcupante = new Map<string, PosicaoT4>();
@@ -149,9 +163,14 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     const pos = esc[s.lado].jogadores[s.indice]!.posicao;
     // A primeira menção decide a Posição dita (a da troca, para o reserva fora de posição).
     if (!posicaoDoOcupante.has(`${o.lado}.${o.indice}`)) posicaoDoOcupante.set(`${o.lado}.${o.indice}`, pos);
-    return nomeDe(o) ? marcaDoApelido(o, comTime) : `o ${POSICAO[pos]}${comTime ? ` ${doTime(time(s.lado))}` : ''}`;
+    return nomeDe(o) ? marcaDoApelido(o, comTime) : `${aPosicao(pos, feminina(o.lado, o.indice))}${comTime ? ` ${doTime(time(s.lado))}` : ''}`;
   };
   const quem = (lance: Lance, papel: 'criador' | 'finalizador' | 'defensor') => referencia(lance[papel]!, true, r.lances.indexOf(lance));
+  /** O goleiro (ou a goleira) do lado, sem o Time: "O goleiro não segura!". */
+  const goleiroDe = (lado: Lado, iLance: number) => {
+    const indice = esc[lado].jogadores.findIndex((j) => j.posicao === 'GOL');
+    return indice < 0 ? 'o goleiro' : referencia({ lado, indice }, false, iLance);
+  };
   /** Só a posição, quando o Time já foi dito na mesma frase: "o atacante". */
   const posicao = (lance: Lance, papel: 'criador' | 'finalizador' | 'defensor') => referencia(lance[papel]!, false, r.lances.indexOf(lance));
   const curto = (lado: Lado) => FALA_DO_TIME[time(lado)].curto;
@@ -225,9 +244,9 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     // T2: com apelido, "Sai Bruninho, o zagueiro, entra Juca, o meia" (ADR-0059 e ADR-0061).
     const ref = (lado: Lado, ocupante: number, pos: PosicaoT4) => {
       if (!posicaoDoOcupante.has(`${lado}.${ocupante}`)) posicaoDoOcupante.set(`${lado}.${ocupante}`, pos);
-      return nomeDe({ lado, indice: ocupante }) ? marcaDoApelido({ lado, indice: ocupante }, false) : `o ${POSICAO[pos]}`;
+      return nomeDe({ lado, indice: ocupante }) ? marcaDoApelido({ lado, indice: ocupante }, false) : aPosicao(pos, feminina(lado, ocupante));
     };
-    const texto = falaDaTroca(tl.trocas, esc, time, ref);
+    const texto = falaDaTroca(tl.trocas, esc, time, ref, feminina);
     if (texto) falas.push({ id: 'troca', texto, inicio: s.inicio + 0.2, limite: s.fim, tom: 'normal', segmento: indice, parte: 'antes' });
   });
 
@@ -249,13 +268,13 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
       CHUTE_DE_LONGE: [`${cap(f)} ajeita... vai arriscar de longe!`, `Olha ${f}, de fora da área!`, `Espaço ${pro(f)} bater...`],
       LANCAMENTO: [`Lançamento longo ${doTime(time(atq))}!`, `${cap(c)} vira o jogo, bola longa ${pro(pf)}!`, `Bola esticada ${doTime(time(atq))}...`],
       CRUZAMENTO: [`${cap(c)} vai pela ponta... cruzou!`, `Cruzamento ${doTime(time(atq))}, ${pf} sobe!`, `Bola na área ${doTime(time(atq))}...`],
-      INDIVIDUAL: [`${cap(f)} parte pra cima do zagueiro...`, `${cap(f)} limpa a marcação...`, `${cap(f)} vai no drible...`],
+      INDIVIDUAL: [`${cap(f)} parte pra cima da zaga...`, `${cap(f)} limpa a marcação...`, `${cap(f)} vai no drible...`],
       DESARME: [`${cap(c)} conduz a bola...`, `Vem ${doTime(time(atq))} pelo meio...`, `${cap(c)} tenta a jogada...`],
     };
     // Frases aprovadas em 11/11 (ADR-0045): mais opções de construção.
     const chegando = [`${cap(FALA_DO_TIME[time(atq)].artigo)} ${curto(atq)} vem trabalhando a bola...`, `${cap(c)} carrega pelo meio...`, `Olha ${FALA_DO_TIME[time(atq)].artigo} ${curto(atq)} chegando!`];
     for (const k of ['TABELA', 'LANCAMENTO', 'CRUZAMENTO', 'DESARME']) construcao[k] = [...construcao[k]!, ...chegando];
-    // Onze em campo (T4, ADR-0154): a rota da jogada (Lado com corrida, Lançamento, volante no Meio).
+    // Onze em campo (T4, ADR-0160): a rota da jogada (Lado com corrida, Lançamento, volante no Meio).
     const t4 = lance as LanceT4;
     const flanco = t4.flanco === 'ESQUERDA' ? 'pela esquerda' : t4.flanco === 'DIREITA' ? 'pela direita' : 'pela ponta';
     construcao.CORTE = [`${cap(c)} dispara ${flanco}... corta pra dentro!`, `${cap(c)} ganha do lateral e puxa pro meio...`, `${cap(c)} na velocidade ${flanco}, vem pro chute!`];
@@ -266,7 +285,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     if (t4.rota === 'MEIO' && t4.volante && lance.tipo === 'DESARME' && !lance.finalizador) construcao.DESARME = [`${cap(c)} tenta passar pelo meio...`, `${cap(c)} procura o passe... o volante está de olho!`, ...chegando];
     // Marcação dupla com passe (ADR-0045): os dois zagueiros fecham e a bola sai para quem está livre.
     if (lance.dobra?.passe) {
-      for (const k of Object.keys(construcao)) construcao[k] = [`Dobraram a marcação... e a bola sai pro companheiro livre!`, `Dois zagueiros em cima... tocou ${pro(pf)}, livre!`];
+      for (const k of Object.keys(construcao)) construcao[k] = [`Dobraram a marcação... e a bola sai pro companheiro livre!`, `Marcação dupla em cima... tocou ${pro(pf)}, livre!`];
     } else if (lance.dobra && !lance.bolaParada) {
       construcao[plano.estilo] = [...construcao[plano.estilo]!, `A zaga ${doTime(time(lance.dobra.zagueiro.lado))} dobra a marcação ${comPreposicao(f, 'no')}!`];
     }
@@ -296,12 +315,12 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
       construcao.DESARME = [`${cap(c)} acha ${f}... vai pra cima!`, `${cap(f)} recebe e tenta o drible...`, `${cap(f)} parte pra cima do marcador...`];
     }
     // T3 (ADR-0094): Rebote, Chute de longe de verdade e Pressão final, que aparecem na tela.
-    construcao.REBOTE = [`Soltou! A bola sobra na área...`, `Rebote! ${cap(f)} vai na sobra...`, `O goleiro não segura! Bola viva na área...`];
+    construcao.REBOTE = [`Soltou! A bola sobra na área...`, `Rebote! ${cap(f)} vai na sobra...`, `${cap(goleiroDe(lance.ataque === 'mandante' ? 'visitante' : 'mandante', r.lances.indexOf(lance)))} não segura! Bola viva na área...`];
     if (lance.chuteDeLonge && lance.finalizador) {
       const mesmo = lance.finalizador.indice === lance.criador.indice;
       const doZagueiro = esc[atq].jogadores[lance.finalizador.indice]?.posicao === 'ZAG';
       construcao.CHUTE_DE_LONGE = doZagueiro
-        ? [`${cap(pc)} rola pro zagueiro que subiu... vai arriscar de longe!`, `Olha o zagueiro ${doTime(time(atq))} chegando de trás pra bater!`]
+        ? [`${cap(pc)} rola ${pro(pf)} que subiu... vai arriscar de longe!`, `Olha ${f} chegando de trás pra bater!`]
         : mesmo
           ? [`${cap(c)} ajeita... vai arriscar de longe!`, `Olha ${c}, de fora da área!`, `${cap(c)} carrega e solta a bomba!`]
           : construcao.CHUTE_DE_LONGE!;
@@ -317,7 +336,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
       for (const k of ['TABELA', 'INDIVIDUAL', 'DESARME', 'FALTA']) construcao[k] = tabela;
     }
     if (lance.jogadaDaFormacao === 'LIGACAO_DIRETA' && !lance.contraAtaque && lance.bolaParada !== 'LATERAL') {
-      const ligacao = [`Ligação direta ${doTime(time(atq))}! ${cap(pc)} lança lá da defesa!`, `Ligação direta! O zagueiro ${doTime(time(atq))} manda lá na frente!`, `Bola longa da zaga ${doTime(time(atq))}, ligação direta!`];
+      const ligacao = [`Ligação direta ${doTime(time(atq))}! ${cap(pc)} lança lá da defesa!`, `Ligação direta! A zaga ${doTime(time(atq))} manda lá na frente!`, `Bola longa da zaga ${doTime(time(atq))}, ligação direta!`];
       for (const k of ['LANCAMENTO', 'INDIVIDUAL', 'DESARME', 'FALTA']) construcao[k] = ligacao;
     }
     if (lance.cobertura && lance.finalizador && !lance.contraAtaque && lance.bolaParada !== 'LATERAL') {
@@ -399,13 +418,13 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     if (lance.bolaParada === 'FALTA_DIRETA') {
       resolucao.BLOQUEIO = [[`Na barreira! ${cap(def)} trava a cobrança!`, 'animado'], [`Bateu na barreira!`, 'animado']];
       resolucao.GOL = [[`Gol de falta ${doTime(time(atq))}! Por cima da barreira!`, 'grito'], [`Que cobrança! Gol de falta!`, 'grito']];
-      resolucao.DEFESA = [[`Passou da barreira... e o goleiro pega!`, 'animado'], [`Cobrança forte, ${def} espalma!`, 'animado']];
+      resolucao.DEFESA = [[`Passou da barreira... e ${def} pega!`, 'animado'], [`Cobrança forte, ${def} espalma!`, 'animado']];
       resolucao.FORA = [[`Passou da barreira... e raspou a trave!`, 'animado'], [`Por cima do gol!`, 'animado']];
     }
     if (lance.bolaParada === 'FALTA_CURTA') resolucao.GOL = [[`Jogada ensaiada e gol ${doTime(time(atq))}!`, 'grito'], [`Ensaiou e marcou! Gooool!`, 'grito']];
     if (lance.bolaParada === 'ESCANTEIO' || lance.bolaParada === 'FALTA_CRUZADA') {
       resolucao.DESARME = [[`A zaga afasta! ${cap(def)} sobe mais alto.`, 'normal'], [`Cortou de cabeça ${def}!`, 'normal'], [`Afastou o perigo!`, 'normal']];
-      resolucao.DEFESA = [[`Cabeceou! E o goleiro pega!`, 'animado'], [`Testada firme... defendeu!`, 'animado']];
+      resolucao.DEFESA = [[`Cabeceou! E ${def} pega!`, 'animado'], [`Testada firme... defendeu!`, 'animado']];
       resolucao.FORA = [[`Cabeceou pra fora!`, 'animado'], [`Subiu sozinho... por cima!`, 'animado']];
       resolucao.GOL = [[`Gol de cabeça ${doTime(time(atq))}!`, 'grito'], [`Subiu e marcou! Gooool ${doTime(time(atq))}!`, 'grito']];
     }
@@ -511,6 +530,31 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     });
   }
 
+  // Números do jogo (ADR-0158, a partir da T4): quando o favorito não vence, o Narrador explica
+  // com o que a cartela mostra (chutes, chutes no gol, defesas e a chance de vitória).
+  const iNumeros = segs.findIndex((s) => s.tipo === 'NUMEROS');
+  const favorito = iNumeros >= 0 ? favoritoQueNaoVenceu(o.chance, r.gols) : null;
+  if (favorito && o.chance) {
+    const rival: Lado = favorito === 'mandante' ? 'visitante' : 'mandante';
+    const e = estatisticasDaPartida(r.lances);
+    const f = e[favorito];
+    const v = e[rival];
+    const vezes = (n: number) => `${n} ${n === 1 ? 'vez' : 'vezes'}`;
+    const abre = `${cap(artigoDe(time(favorito)))} ${curto(favorito)} era o favorito, com ${o.chance[favorito]} por cento`;
+    // O goleiro rival: quem fez a última defesa num chute do favorito.
+    const defesa = [...r.lances].reverse().find((l) => l.ataque === favorito && l.tipo === 'DEFESA');
+    const goleiro = defesa ? referencia(defesa.defensor, true, r.lances.indexOf(defesa)) : `o goleiro ${doTime(time(rival))}`;
+    const texto =
+      f.chutes > v.chutes && v.defesas >= 3
+        ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. Mas ${goleiro} fez ${v.defesas} defesas e fechou o gol!`
+        : f.chutes > v.chutes && f.noGol * 2 <= f.chutes
+          ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. Mas ${f.noGol === 0 ? 'nenhum foi' : f.noGol === 1 ? 'só 1 foi' : `só ${f.noGol} foram`} no gol: faltou pontaria!`
+          : f.chutes > v.chutes
+            ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. ${r.gols.mandante === r.gols.visitante ? 'Mas parou no empate!' : `Mas ${artigoDe(time(rival))} ${curto(rival)} aproveitou melhor!`}`
+          : `${abre}, mas quem criou mais foi ${artigoDe(time(rival))} ${curto(rival)}: ${v.chutes} chutes, contra ${f.chutes}.`;
+    falas.push({ id: 'numeros', texto, inicio: segs[iNumeros]!.inicio + 0.35, limite: segs[iNumeros]!.fim, tom: 'normal', segmento: iNumeros, parte: 'antes' });
+  }
+
   // Fim
   const fim = segs[segs.length - 1]!;
   const g = r.gols;
@@ -533,8 +577,9 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   const apresentados = new Set<string>();
   for (const f of falas) f.texto = resolverApelidos(f.texto, apresentados, (lado, indice) => ({
     nome: nomeDe({ lado, indice })!,
-    posicao: POSICAO[posicaoDoOcupante.get(`${lado}.${indice}`) ?? esc[lado].jogadores[indice]!.posicao],
+    posicao: nomeDaPosicao(posicaoDoOcupante.get(`${lado}.${indice}`) ?? esc[lado].jogadores[indice]!.posicao, feminina(lado, indice)),
     time: doTime(time(lado)),
+    feminina: feminina(lado, indice),
   }));
   return falas;
 }
@@ -595,9 +640,11 @@ function marcaDoApelido(s: SlotRef, comTime: boolean, preposicao = ''): string {
   return `\u0001${s.lado}.${s.indice}.${comTime ? 'T' : 'P'}.${preposicao}\u0002`;
 }
 
-/** "o goleiro" → "do goleiro"; com apelido, "de Bruninho" (sem artigo: não sabemos o gênero). */
+/** "o goleiro" → "do goleiro", "a goleira" → "da goleira"; com apelido, "de Bruninho" (nome sem artigo). */
+const PREPOSICAO_FEMININA: Record<'do' | 'no' | 'pro', string> = { do: 'da', no: 'na', pro: 'pra' };
 export function comPreposicao(ref: string, p: 'do' | 'no' | 'pro'): string {
   if (ref.startsWith('\u0001')) return ref.replace(/\.\w*\u0002$/, `.${p}\u0002`);
+  if (ref.startsWith('a ')) return ref.replace(/^a /, `${PREPOSICAO_FEMININA[p]} `);
   return ref.replace(/^o /, `${p} `);
 }
 
@@ -610,7 +657,7 @@ const PREPOSICAO_DO_NOME: Record<string, string> = { do: 'de ', no: 'em ', pro: 
 export function resolverApelidos(
   texto: string,
   apresentados: Set<string>,
-  dados: (lado: Lado, indice: number) => { nome: string; posicao: string; time: string },
+  dados: (lado: Lado, indice: number) => { nome: string; posicao: string; time: string; feminina?: boolean },
 ): string {
   if (!texto.includes('\u0001')) return texto;
   const VIRGULA = '\u0003';
@@ -621,7 +668,7 @@ export function resolverApelidos(
       const antes = PREPOSICAO_DO_NOME[prep] ?? '';
       if (apresentados.has(chave)) return `${antes}${d.nome}`;
       apresentados.add(chave);
-      return `${antes}${d.nome}, ${modo === 'T' ? `${d.posicao} ${d.time}` : `o ${d.posicao}`}${VIRGULA}`;
+      return `${antes}${d.nome}, ${modo === 'T' ? `${d.posicao} ${d.time}` : `${d.feminina ? 'a' : 'o'} ${d.posicao}`}${VIRGULA}`;
     })
     .replace(/\u0003(?=\s*[,.!?…]|\s*$)/g, '')
     .replace(/\u0003/g, ',');

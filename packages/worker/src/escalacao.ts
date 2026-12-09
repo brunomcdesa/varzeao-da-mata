@@ -35,7 +35,7 @@ import { congelarTecnicos } from './beiraDoCampo.js';
 
 /** O Corte mora no shared: o site usa o mesmo número na escalação provável. */
 export { CORTE_MINUTOS } from '@liga/shared';
-import { CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, itensValidos, onzeEmCampo, temRegrasT3, type ItensEquipados } from '@liga/shared';
+import { CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados } from '@liga/shared';
 import { montarEscalacaoT4 } from './escalacaoT4.js';
 
 /**
@@ -57,11 +57,14 @@ export interface EscalacaoMontada {
   numeros: (number | null)[];
   /** Itens equipados de cada lugar na hora da Escalação (ADR-0101); null = sem Itens. */
   itens: (ItensEquipados | null)[];
+  /** Boneco feminino de cada lugar na hora da Escalação (ADR-0156): o Narrador diz "a goleira". */
+  femininas?: boolean[];
   /** Banco (T2, ADR-0061): @ e apelido de cada reserva, na ordem do Banco. */
   nomesDoBanco?: (string | null)[];
   apelidosDoBanco?: (string | null)[];
   numerosDoBanco?: (number | null)[];
   itensDoBanco?: (ItensEquipados | null)[];
+  femininasDoBanco?: boolean[];
 }
 
 /** Joga: titular, ou reserva que entrou (ADR-0061). Para contar jogos na tabela `escalacao e`. */
@@ -73,6 +76,7 @@ interface Disponivel {
   apelido?: string | null;
   numero?: number | null;
   itens?: ItensEquipados | null;
+  feminina?: boolean;
   posicao: Posicao;
   ovr: number;
   habilidades: Habilidades;
@@ -134,22 +138,22 @@ export function ordemDoRodizio(a: Disponivel, b: Disponivel, craque: string | nu
 }
 
 /** Linha crua de quem pode ser escalado no Time (inscrito até o corte, não banido). */
-export interface LinhaDisponivel { id: string; username: string; apelido: string | null; numero: number | null; itens: ItensEquipados | string | null; posicao: string; ovr: number; habilidades: Record<string, number> | string | null; jogos: string; ultimo: string | Date | null; inscrito_em: string | Date; fora: string; especializacao: string | null; treino: string | null; canto: Canto | null }
+export interface LinhaDisponivel { id: string; username: string; apelido: string | null; numero: number | null; itens: ItensEquipados | string | null; feminina?: boolean | null; posicao: string; ovr: number; habilidades: Record<string, number> | string | null; jogos: string; ultimo: string | Date | null; inscrito_em: string | Date; fora: string; especializacao: string | null; treino: string | null; canto: Canto | null }
 
 /** O Elenco do Time na hora da Escalação, com jogos na Temporada, último jogo e Partidas fora. */
 export async function lerDisponiveis(banco: Banco, o: { time: TimeId; temporadaId: number; corte: Date }, inscritosAte: Date): Promise<LinhaDisponivel[]> {
   return (
     await banco.query<LinhaDisponivel>(
       `WITH base AS (
-         SELECT j.id, j.username, j.apelido, j.numero, j.itens, j.posicao, j.ovr, j.habilidades, j.inscrito_em, j.especializacao, j.treino, j.canto,
+         SELECT j.id, j.username, j.apelido, j.numero, j.itens, (j.visual->>'boneco') = 'FEMININO' AS feminina, j.posicao, j.ovr, j.habilidades, j.inscrito_em, j.especializacao, j.treino, j.canto,
                 count(p.id) AS jogos, max(p.apito_inicial) AS ultimo
          FROM jogador j
          LEFT JOIN escalacao e ON e.jogador_id = j.id AND ${JOGOU}
          LEFT JOIN partida p ON p.id = e.partida_id
            AND p.rodada_id IN (SELECT id FROM rodada WHERE temporada_id = $2)
          WHERE j.time_id = $1 AND NOT j.banido AND j.inscrito_em <= $4
-         GROUP BY j.id, j.username, j.apelido, j.numero, j.itens, j.posicao, j.ovr, j.habilidades, j.inscrito_em, j.especializacao, j.treino, j.canto)
-       SELECT b.id::text AS id, b.username, b.apelido, b.numero, b.itens, b.posicao, b.ovr, b.habilidades, b.inscrito_em, b.especializacao,
+         GROUP BY j.id, j.username, j.apelido, j.numero, j.itens, j.visual, j.posicao, j.ovr, j.habilidades, j.inscrito_em, j.especializacao, j.treino, j.canto)
+       SELECT b.id::text AS id, b.username, b.apelido, b.numero, b.itens, b.feminina, b.posicao, b.ovr, b.habilidades, b.inscrito_em, b.especializacao,
               -- O foco de Treino só vale até a T3; na T4 o Treino é o mini-jogo (ADR-0159).
               CASE WHEN (SELECT numero FROM temporada WHERE id = $2) >= 4 THEN NULL ELSE b.treino END AS treino, b.canto,
               b.jogos, b.ultimo,
@@ -189,6 +193,7 @@ export async function montarEscalacao(
       apelido: r.apelido,
       numero: r.numero,
       itens: lerItens(r.itens),
+      feminina: r.feminina === true,
       posicao: r.posicao as Posicao,
       ovr: r.ovr,
       habilidades: habilidadesDe(r.posicao as Posicao, r.ovr, r.habilidades as Habilidades | string | null),
@@ -247,6 +252,7 @@ export async function montarEscalacao(
   const apelidos: (string | null)[] = [];
   const numeros: (number | null)[] = [];
   const itens: (ItensEquipados | null)[] = [];
+  const femininas: boolean[] = [];
   vagas.forEach((posicao, lugar) => {
     const proximo = escolhidos[lugar];
     const fora = foraDePosicao.has(lugar);
@@ -271,6 +277,7 @@ export async function montarEscalacao(
     apelidos.push(proximo?.apelido ?? null);
     numeros.push(proximo?.numero ?? null);
     itens.push(proximo?.itens ?? null);
+    femininas.push(proximo?.feminina ?? false);
   });
   const emCampo = new Set(escolhidos.flatMap((d) => (d ? [d.id] : [])));
   const cortados = formacao ? [...noPadrao].filter((id) => !emCampo.has(id)) : [];
@@ -295,8 +302,9 @@ export async function montarEscalacao(
     apelidos,
     numeros,
     itens,
+    femininas,
     ...(formacao ? { cortados } : {}),
-    ...(doBanco.length ? { nomesDoBanco: reservas.map((r) => `@${r.username}`), apelidosDoBanco: reservas.map((r) => r.apelido ?? null), numerosDoBanco: reservas.map((r) => r.numero ?? null), itensDoBanco: reservas.map((r) => r.itens ?? null) } : {}),
+    ...(doBanco.length ? { nomesDoBanco: reservas.map((r) => `@${r.username}`), apelidosDoBanco: reservas.map((r) => r.apelido ?? null), numerosDoBanco: reservas.map((r) => r.numero ?? null), itensDoBanco: reservas.map((r) => r.itens ?? null), femininasDoBanco: reservas.map((r) => r.feminina ?? false) } : {}),
   };
 }
 
@@ -349,6 +357,7 @@ export interface ReservaEscalada {
   apelido: string | null;
   numero: number | null;
   itens?: ItensEquipados | null;
+  feminina?: boolean;
 }
 
 export interface PartidaEscalada {
@@ -360,6 +369,8 @@ export interface PartidaEscalada {
   numeros: { mandante: (number | null)[]; visitante: (number | null)[] };
   /** Itens equipados de cada lugar na hora da Escalação (ADR-0101). */
   itens: { mandante: (ItensEquipados | null)[]; visitante: (ItensEquipados | null)[] };
+  /** Boneco feminino de cada lugar na hora da Escalação (ADR-0156). */
+  femininas?: { mandante: boolean[]; visitante: boolean[] };
   /** Banco (T2, ADR-0061): @, apelido e número de cada reserva, na ordem do Banco. */
   banco?: { mandante: ReservaEscalada[]; visitante: ReservaEscalada[] };
 }
@@ -471,16 +482,16 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
     for (const m of [mandante, visitante]) {
       for (const [lugar, j] of m.escalacao.jogadores.entries()) {
         await b.query(
-          `INSERT INTO escalacao (partida_id, time_id, lugar, jogador_id, posicao, ovr_antes, habilidades_antes, apelido, especializacao, treino, canto, resenha, posicao_de_origem, bonus_t1, numero, itens) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
-          [partidaId, m.escalacao.time, lugar, j.jogadorId, j.posicao, j.ovr, JSON.stringify(j.habilidades), m.apelidos[lugar] ?? null, j.especializacao ?? null, j.treino ?? null, j.canto ?? null, j.resenha ?? false, j.posicaoDeOrigem ?? null, j.bonusT1 ?? false, m.numeros[lugar] ?? null, jsonDosItens(m.itens[lugar])],
+          `INSERT INTO escalacao (partida_id, time_id, lugar, jogador_id, posicao, ovr_antes, habilidades_antes, apelido, especializacao, treino, canto, resenha, posicao_de_origem, bonus_t1, numero, itens, feminina) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+          [partidaId, m.escalacao.time, lugar, j.jogadorId, j.posicao, j.ovr, JSON.stringify(j.habilidades), m.apelidos[lugar] ?? null, j.especializacao ?? null, j.treino ?? null, j.canto ?? null, j.resenha ?? false, j.posicaoDeOrigem ?? null, j.bonusT1 ?? false, m.numeros[lugar] ?? null, jsonDosItens(m.itens[lugar]), temBoneco(p.numero) && (m.femininas?.[lugar] ?? false)],
         );
       }
       // Banco (ADR-0061): nos lugares depois dos titulares, marcados como reserva.
       for (const [k, j] of (m.escalacao.banco ?? []).entries()) {
         const lugar = m.escalacao.jogadores.length + k;
         await b.query(
-          `INSERT INTO escalacao (partida_id, time_id, lugar, jogador_id, posicao, ovr_antes, habilidades_antes, apelido, especializacao, treino, canto, resenha, bonus_t1, reserva, numero, itens) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true, $14, $15)`,
-          [partidaId, m.escalacao.time, lugar, j.jogadorId, j.posicao, j.ovr, JSON.stringify(j.habilidades), m.apelidosDoBanco?.[k] ?? null, j.especializacao ?? null, j.treino ?? null, j.canto ?? null, j.resenha ?? false, j.bonusT1 ?? false, m.numerosDoBanco?.[k] ?? null, jsonDosItens(m.itensDoBanco?.[k])],
+          `INSERT INTO escalacao (partida_id, time_id, lugar, jogador_id, posicao, ovr_antes, habilidades_antes, apelido, especializacao, treino, canto, resenha, bonus_t1, reserva, numero, itens, feminina) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true, $14, $15, $16)`,
+          [partidaId, m.escalacao.time, lugar, j.jogadorId, j.posicao, j.ovr, JSON.stringify(j.habilidades), m.apelidosDoBanco?.[k] ?? null, j.especializacao ?? null, j.treino ?? null, j.canto ?? null, j.resenha ?? false, j.bonusT1 ?? false, m.numerosDoBanco?.[k] ?? null, jsonDosItens(m.itensDoBanco?.[k]), temBoneco(p.numero) && (m.femininasDoBanco?.[k] ?? false)],
         );
       }
       // Marca na Escalação quem entrou por ter sido fixado (a cartela mostra).
@@ -504,7 +515,7 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
     // Uniforme montado (ADR-0153): o de cada Time na hora da Escalação.
     await congelarUniformes(b, partidaId, [p.mandante_id, p.visitante_id], p.numero);
     await b.query(`UPDATE partida SET status = 'ESCALADA' WHERE id = $1`, [partidaId]);
-    const doBanco = (m: EscalacaoMontada) => (m.nomesDoBanco ?? []).map((nome, k) => ({ nome, apelido: m.apelidosDoBanco?.[k] ?? null, numero: m.numerosDoBanco?.[k] ?? null, itens: m.itensDoBanco?.[k] ?? null }));
+    const doBanco = (m: EscalacaoMontada) => (m.nomesDoBanco ?? []).map((nome, k) => ({ nome, apelido: m.apelidosDoBanco?.[k] ?? null, numero: m.numerosDoBanco?.[k] ?? null, itens: m.itensDoBanco?.[k] ?? null, feminina: temBoneco(p.numero) && (m.femininasDoBanco?.[k] ?? false) }));
     return {
       partidaId,
       escalacoes: { mandante: mandante.escalacao, visitante: visitante.escalacao },
@@ -512,6 +523,8 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
       apelidos: { mandante: mandante.apelidos, visitante: visitante.apelidos },
       numeros: { mandante: mandante.numeros, visitante: visitante.numeros },
       itens: { mandante: mandante.itens, visitante: visitante.itens },
+      // Boneco feminino (ADR-0156): só a partir da T4.
+      femininas: { mandante: (mandante.femininas ?? []).map((f) => temBoneco(p.numero) && f), visitante: (visitante.femininas ?? []).map((f) => temBoneco(p.numero) && f) },
       ...(mandante.nomesDoBanco || visitante.nomesDoBanco ? { banco: { mandante: doBanco(mandante), visitante: doBanco(visitante) } } : {}),
     };
   });
@@ -519,8 +532,8 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
 
 async function lerEscalacao(b: Banco, partidaId: number, mandante: TimeId, visitante: TimeId): Promise<PartidaEscalada> {
   const linhas = (
-    await b.query<{ time_id: TimeId; jogador_id: string | null; posicao: Posicao; ovr_antes: number; habilidades_antes: Habilidades | string | null; username: string | null; apelido: string | null; numero: number | null; itens: ItensEquipados | string | null; especializacao: Especializacao | null; treino: HabilidadeId | null; canto: Canto | null; resenha: boolean; posicao_de_origem: Posicao | null; bonus_t1: boolean; reserva: boolean }>(
-      `SELECT e.time_id, e.jogador_id::text AS jogador_id, e.posicao, e.ovr_antes, e.habilidades_antes, j.username, e.apelido, e.numero, e.itens, e.especializacao, e.treino, e.canto, e.resenha, e.posicao_de_origem, e.bonus_t1, e.reserva
+    await b.query<{ time_id: TimeId; jogador_id: string | null; posicao: Posicao; ovr_antes: number; habilidades_antes: Habilidades | string | null; username: string | null; apelido: string | null; numero: number | null; itens: ItensEquipados | string | null; feminina: boolean | null; especializacao: Especializacao | null; treino: HabilidadeId | null; canto: Canto | null; resenha: boolean; posicao_de_origem: Posicao | null; bonus_t1: boolean; reserva: boolean }>(
+      `SELECT e.time_id, e.jogador_id::text AS jogador_id, e.posicao, e.ovr_antes, e.habilidades_antes, j.username, e.apelido, e.numero, e.itens, e.feminina, e.especializacao, e.treino, e.canto, e.resenha, e.posicao_de_origem, e.bonus_t1, e.reserva
        FROM escalacao e LEFT JOIN jogador_todos j ON j.id = e.jogador_id
        WHERE e.partida_id = $1 ORDER BY e.lugar`,
       [partidaId],
@@ -563,11 +576,12 @@ async function lerEscalacao(b: Banco, partidaId: number, mandante: TimeId, visit
       apelidos: minhas.map((l) => l.apelido ?? null),
       numeros: minhas.map((l) => l.numero ?? null),
       itens: minhas.map((l) => lerItens(l.itens)),
+      femininas: minhas.map((l) => l.feminina === true),
     };
   };
   const m = de(mandante);
   const v = de(visitante);
-  const nomesDoBanco = (time: TimeId) => reservasDe(time).map((l) => ({ nome: l.username ? `@${l.username}` : null, apelido: l.apelido ?? null, numero: l.numero ?? null, itens: lerItens(l.itens) }));
+  const nomesDoBanco = (time: TimeId) => reservasDe(time).map((l) => ({ nome: l.username ? `@${l.username}` : null, apelido: l.apelido ?? null, numero: l.numero ?? null, itens: lerItens(l.itens), feminina: l.feminina === true }));
   const comBanco = reservasDe(mandante).length || reservasDe(visitante).length;
   return {
     partidaId,
@@ -576,6 +590,7 @@ async function lerEscalacao(b: Banco, partidaId: number, mandante: TimeId, visit
     apelidos: { mandante: m.apelidos, visitante: v.apelidos },
     numeros: { mandante: m.numeros, visitante: v.numeros },
     itens: { mandante: m.itens, visitante: v.itens },
+    femininas: { mandante: m.femininas, visitante: v.femininas },
     ...(comBanco ? { banco: { mandante: nomesDoBanco(mandante), visitante: nomesDoBanco(visitante) } } : {}),
   };
 }

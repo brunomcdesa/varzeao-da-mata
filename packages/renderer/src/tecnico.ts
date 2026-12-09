@@ -97,7 +97,19 @@ export function vestirTecnico(grade: readonly string[], gesto: GestoDoTecnico, i
     return !!item && item.encaixe === e;
   };
   const olhos = OLHOS[gesto];
-  if (tem('BONE') && ITEM_POR_CODIGO.get(itens?.BONE ?? '')?.estilo === 'GORRO_NATAL') {
+  const estilo = (e: keyof ItensEquipados) => (tem(e) ? ITEM_POR_CODIGO.get(itens?.[e] ?? '')?.estilo : undefined);
+  const linha = (y: number, l: string) => [...l].forEach((c, x) => c !== '?' && g[y] && (g[y]![x] = c));
+  if (estilo('BONE') === 'PALHA') {
+    // Chapéu de palha (ADR-0154): copa com fita (x) e aba larga até as pontas.
+    linha(0, '???KXXXXK???');
+    linha(1, '??KXXXXXXK??');
+    linha(2, 'KKXXxxxXXXKK');
+    linha(3, '?KKKKKKKKKK?');
+  } else if (estilo('BONE') === 'VISEIRA') {
+    // Viseira: faixa branca na testa e a aba para a frente.
+    linha(2, '??KrrrrrrKK?');
+    linha(3, '??K?????rrK?');
+  } else if (estilo('BONE') === 'GORRO_NATAL') {
     // Gorro de Natal (ADR-0150): no lugar do Boné, igual ao do Jogador de frente.
     comGorro(g.map((l) => l.join(''))).slice(0, 3).forEach((l, y) => (g[y] = [...l]));
   } else if (tem('BONE')) {
@@ -110,7 +122,10 @@ export function vestirTecnico(grade: readonly string[], gesto: GestoDoTecnico, i
     for (const x of [3, 4, 7, 8]) if (l[x] === 'S' || l[x] === 'K') l[x] = 'O';
     for (const x of [5, 6]) if (l[x] === 'S') l[x] = 'K';
   }
-  if (tem('ROUPA')) {
+  if (estilo('ROUPA') === 'RETRO') {
+    // Agasalho retrô (ADR-0154): mangas brancas.
+    for (const y of [8, 9]) for (const x of [1, 2, 9, 10]) if (g[y]![x] === 'C') g[y]![x] = 'r';
+  } else if (tem('ROUPA')) {
     // Terno: a gola da camisa branca e a gravata no lugar do zíper.
     for (let x = 5; x <= 6; x++) if (g[7]![x] === 'C') g[7]![x] = 't';
     for (let y = 8; y <= 10; y++) for (let x = 0; x < 12; x++) if (g[y]![x] === 'c') g[y]![x] = 'g';
@@ -126,6 +141,13 @@ export function vestirTecnico(grade: readonly string[], gesto: GestoDoTecnico, i
     // Na mão esquerda (a da direita da tela), encostada no corpo.
     const placa = ['KKKK', 'KqqK', 'KqqK', 'KQQK', 'KKKK'];
     placa.forEach((l, k) => [...l].forEach((c, i) => (g[8 + k]![gesto === 'RECLAMA' ? i : 8 + i] = c)));
+  }
+  const mao = estilo('MAO');
+  if (mao && (gesto === 'PARADO' || gesto === 'RECLAMA')) {
+    // Na mão (ADR-0154): do lado direito da tela; com prancheta, do outro lado.
+    const x = tem('PRANCHETA') || gesto === 'RECLAMA' ? 0 : 11;
+    if (mao === 'CAFE') { g[9]![x] = 'R'; g[10]![x] = 'w'; }
+    if (mao === 'MEGAFONE') { g[8]![x] = 'r'; g[9]![x] = 'r'; g[10]![x] = 'r'; g[9]![x === 0 ? 1 : 10] = 'r'; }
   }
   return g.map((l) => l.join(''));
 }
@@ -150,7 +172,7 @@ const escurecer = (hex: string, f: number) => {
 export function coresDoTecnico(time: TimeId, nome: string, itens: ItensEquipados | null | undefined): Record<string, string> {
   const id = IDENTIDADE[time];
   const a = aparencia(nome);
-  const terno = ITEM_POR_CODIGO.get(itens?.ROUPA ?? '')?.encaixe === 'ROUPA';
+  const terno = ITEM_POR_CODIGO.get(itens?.ROUPA ?? '')?.estilo === 'TERNO';
   return {
     K: '#15110E',
     H: a.cabelo,
@@ -168,6 +190,9 @@ export function coresDoTecnico(time: TimeId, nome: string, itens: ItensEquipados
     Q: '#A0703C',
     q: '#F2F2EE',
     ...COR_DO_GORRO,
+    X: '#E2C46A',
+    x: '#8B2A1F',
+    w: '#C8CCD2',
   };
 }
 
