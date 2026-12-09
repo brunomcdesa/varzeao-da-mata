@@ -1,8 +1,8 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
 import { blocoDoUniforme, ligarVisaoDoUniforme } from '../montador.js';
-import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador } from '@liga/shared';
+import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, foraDoMataMata, forcaProvavel, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo } from '@liga/shared';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
-import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
+import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
 import { blocoDoPlano, planoDaCapitania, valorDoFormulario, type Capitania } from '../planoDoTime.js';
 import { chaveDaCopa, chaveamento } from './chave.js';
@@ -297,9 +297,9 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
           ? html`<div class="grupo-posicao"><h3>Técnico</h3><ul class="elenco">${linhaDoTecnico(t, tecnicoDoTime, tecs.find((x) => x.id === tecnicoDoTime.id)?.itens)}</ul></div>`
           : ''}
         ${elenco.length
-          ? POSICOES_EM_ORDEM.map((pos) => {
+          ? posicoesDaTemporada(onzeEmCampo(temporadaDoApp(l) ?? 0)).map((pos) => {
               const da = elenco.filter((j) => j.posicao === pos);
-              return html`<div class="grupo-posicao"><h3>${NOME_DA_POSICAO[pos]}s <small>${da.length}</small></h3>
+              return html`<div class="grupo-posicao"><h3>${pluralDaPosicao(pos)} <small>${da.length}</small></h3>
                 ${da.length ? html`<ul class="elenco">${da.map((j) => linhaDoElenco(j, inscritosAte, l.temporada ? `T${l.temporada.numero + 1}` : undefined))}</ul>` : html`<p class="vazio-pequeno">Ninguém ainda: a Base completa a vaga.</p>`}</div>`;
             })
           : html`<p class="placa vazio">Ninguém inscrito ainda. Comente <span class="comando pequeno">ENTRO ${curto(t).toUpperCase()} ATACANTE</span> para ser o primeiro.</p>`}

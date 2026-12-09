@@ -3,13 +3,13 @@
  * aba Contratações para quem é do Time, ou "Jogar no Time" e "Trazer do Time" para quem é de
  * outro; no painel do Jogador, os Convites e as Trocas casadas que chegaram.
  */
-import { type JogadorPublico, type LigaPublica, type Posicao, type TimeId } from '@liga/shared';
+import { LIMITE_POR_POSICAO_T4, onzeEmCampo, temporadaDoApp, type JogadorPublico, type LigaPublica, type Posicao, type TimeId } from '@liga/shared';
 import { enviarEscolhaDoVinculo, painelDoVinculo, painelGuardado, pedirTransferenciaDoVinculo, type TipoDeEscolha } from './meuPersonagem.js';
 import { abaContratacoes, blocoDoMercado, blocoDoOutroTime, blocoDoPlanoT3, blocoSerTecnico, valorDoPainel, type MercadoDoJogador, type PainelDoTime } from './painelDoTime.js';
 import { ligarMontador } from './montador.js';
 import { html } from './ui.js';
 
-// Limite de 7 em campo; o painel da T4 (30 por Time, ADR-0148) entra com o site da T4.
+// Limite de 7 em campo; com 11 em campo (T4, ADR-0148), o de 30 por Time.
 const LIMITE: Record<Posicao, number> = { GOL: 2, ZAG: 4, LAT: 0, VOL: 0, MEI: 4, PON: 0, ATA: 4 };
 
 /** Responde no lugar do formulário ou do botão e, se deu certo, redesenha com o painel novo. */
@@ -99,7 +99,7 @@ export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaP
     if (!doTime) {
       const eu = o.todos.find((x) => x.id === r.jogadorId) ?? null;
       const tecnico = o.l.times.find((x) => x.id === o.time)?.tecnico;
-      const bloco = html`<div class="painel-outro-time">${blocoDoOutroTime(o.time, eu, p, o.elenco, o.l.times.find((x) => x.id === o.time)?.fila ?? {}, tecnico ? (tecnico.apelido ?? `@${tecnico.username}`) : null, LIMITE, o.l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : o.l.trocasFechadasNaCopa ? 'COPA' : null, p ? o.todos.filter((x) => x.time === p.time) : [])}${
+      const bloco = html`<div class="painel-outro-time">${blocoDoOutroTime(o.time, eu, p, o.elenco, o.l.times.find((x) => x.id === o.time)?.fila ?? {}, tecnico ? (tecnico.apelido ?? `@${tecnico.username}`) : null, onzeEmCampo(temporadaDoApp(o.l) ?? 0) ? LIMITE_POR_POSICAO_T4 : LIMITE, o.l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : o.l.trocasFechadasNaCopa ? 'COPA' : null, p ? o.todos.filter((x) => x.time === p.time) : [])}${
         eu && !tecnico ? blocoSerTecnico(o.time) : ''
       }</div>`;
       main.querySelector('.time-colunas')?.insertAdjacentHTML('beforebegin', bloco.s);

@@ -94,7 +94,13 @@ export function bonecoDoTecnicoImg(time: TimeId, username: string, itens: ItensE
 }
 
 export const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'Goleiro', ZAG: 'Zagueiro', LAT: 'Lateral', VOL: 'Volante', MEI: 'Meia', PON: 'Ponta', ATA: 'Atacante' };
+/** Plural da Posição: "Lateral" vira "Laterais", o resto leva "s" ("Pontas", "Volantes"). */
+export const pluralDaPosicao = (p: Posicao): string => (p === 'LAT' ? 'Laterais' : `${NOME_DA_POSICAO[p]}s`);
 export const POSICOES_EM_ORDEM: Posicao[] = ['GOL', 'ZAG', 'MEI', 'ATA'];
+/** As Posições da T4 em diante (11 em campo, ADR-0148), da defesa para o ataque. */
+export const POSICOES_DO_ONZE_EM_ORDEM: Posicao[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'];
+/** A lista de Posições da Temporada: 7 com 11 em campo, 4 antes. */
+export const posicoesDaTemporada = (onze: boolean): Posicao[] => (onze ? POSICOES_DO_ONZE_EM_ORDEM : POSICOES_EM_ORDEM);
 
 export const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 

@@ -11,7 +11,7 @@ import { DESCRICAO_DA_FORMACAO, FALA_DO_TIME, FORMACOES, GRITOS_DA_TEMPORADA, PO
 import { desenhoDaFormacao } from './formacao.js';
 import { NOME_DA_POSTURA } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
-import { curto, escudoImg, html, NOME_DA_POSICAO, type Html } from './ui.js';
+import { curto, escudoImg, html, NOME_DA_POSICAO, POSICOES_DO_ONZE_EM_ORDEM, pluralDaPosicao, type Html } from './ui.js';
 
 export interface PessoaNoPainel {
   id: string;
@@ -63,6 +63,8 @@ export interface MercadoDoJogador {
 }
 
 const ORDEM: Posicao[] = ['GOL', 'ZAG', 'MEI', 'ATA'];
+/** As Posições do painel: as que o Time tem vaga (4 até a T3, 7 com 11 em campo). */
+const ordemDe = (vagas: Partial<Record<Posicao, unknown>>): Posicao[] => POSICOES_DO_ONZE_EM_ORDEM.filter((p) => vagas[p] !== undefined && (typeof vagas[p] !== 'number' || (vagas[p] as number) > 0));
 /** "o Tatu" / "a Onça" e "no Tatu" / "na Onça". */
 const oTime = (t: TimeId) => `${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t].curto}`;
 const noTime = (t: TimeId) => `${FALA_DO_TIME[t].artigo === 'a' ? 'na' : 'no'} ${FALA_DO_TIME[t].curto}`;
@@ -136,7 +138,7 @@ function formulariosDoPlano(p: PainelDoTime, sugere: boolean): Html {
     </form>
     <form class="escolha-t2" data-tipo="FIXADOS">
       <p><strong>Titulares fixados</strong>: até 3 que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.${sugere ? ' O Capitão não sugere a si mesmo.' : ''}</p>
-      <fieldset class="opcoes-t2">${ORDEM.flatMap((pos) =>
+      <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
           const descansa = pl.descanso?.includes(x.id) ?? false;
           return html`<label class="opcao-t2${descansa ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !descansa ? 'checked' : ''} ${descansa ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${descansa ? ' · fixado no jogo anterior' : ''}</small></span></label>`;
@@ -154,7 +156,7 @@ function blocoDoCapitao(p: PainelDoTime): Html {
   const escanteio = pl.escanteio.length ? pl.escanteio.map((id, k) => (k ? `reserva ${nomeDe(p, id)}` : nomeDe(p, id))).join(', ') : 'sorteado';
   const marcacao = pl.marcacao ? html`${nomeDe(p, pl.marcacao.marcador)} em ${nomeDe(p, pl.marcacao.alvo)} <span class="segredo">segredo</span>` : html`sem Marcação`;
   const linha = p.elenco.filter((x) => x.posicao !== 'GOL');
-  const marcadores = p.elenco.filter((x) => x.posicao === 'ZAG' || x.posicao === 'MEI');
+  const marcadores = p.elenco.filter((x) => x.posicao === 'ZAG' || x.posicao === 'LAT' || x.posicao === 'VOL' || x.posicao === 'MEI');
   return html`<details class="dobra do-capitao" data-dobra="do-capitao"><summary>Do Capitão <small>escanteio, Marcação, Grito e Chamada</small></summary>
     <ul class="linhas-do-plano">
       <li><span>Escanteio</span><span>${escanteio}</span></li>
@@ -193,7 +195,7 @@ export function abaContratacoes(p: PainelDoTime, agora = Date.now()): Html {
   const convites = p.convites ?? [];
   return html`<section class="placa mesa-do-tecnico" aria-labelledby="titulo-vagas">
     <h2 id="titulo-vagas" class="secao">Vagas ${doTime(p.time)}</h2>
-    <div class="vagas-posicao">${ORDEM.map((pos) => {
+    <div class="vagas-posicao">${ordemDe(p.vagas).map((pos) => {
       const v = p.vagas[pos];
       const cheia = v.ocupadas >= v.limite;
       return html`<div class="vaga-posicao ${cheia ? 'cheia' : ''}"><small>${NOME_DA_POSICAO[pos]}</small><strong>${v.ocupadas}/${v.limite}</strong><small>${v.fila ? `fila: ${v.fila}` : cheia ? 'completo' : `${v.limite - v.ocupadas} vaga${v.limite - v.ocupadas > 1 ? 's' : ''}`}</small></div>`;
@@ -229,7 +231,7 @@ export function abaContratacoes(p: PainelDoTime, agora = Date.now()): Html {
     <h3>Fila de espera</h3>
     ${p.fila?.length
       ? html`<div class="lista-mercado">${p.fila.map(
-          (f) => html`<div class="cartao-mercado fila-posicao"><h4>${NOME_DA_POSICAO[f.posicao]}s</h4><ol>${f.lista.map((x, k) => html`<li><b>${k + 1}</b><span>@${x.username} <small>(${x.time ? `${curto(x.time)}, OVR ${x.ovr}` : 'novato'})</small></span></li>`)}</ol></div>`,
+          (f) => html`<div class="cartao-mercado fila-posicao"><h4>${pluralDaPosicao(f.posicao)}</h4><ol>${f.lista.map((x, k) => html`<li><b>${k + 1}</b><span>@${x.username} <small>(${x.time ? `${curto(x.time)}, OVR ${x.ovr}` : 'novato'})</small></span></li>`)}</ol></div>`,
         )}</div><p class="legenda">Quando abrir vaga, o primeiro da Fila vira pedido para você (novato entra direto).</p>`
       : html`<p class="legenda">Ninguém na Fila.</p>`}
   </section>`;
@@ -262,7 +264,7 @@ export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fec
     <h2 id="titulo-disponiveis" class="secao">Jogadores disponíveis <small>${lista.length} · por OVR</small></h2>
     <p class="legenda">De outros Times, com a troca livre: quem dá para trazer agora. Quem não tem Vínculo não responde pelo site: o Convite vale como aceito no fim do prazo (24 horas, ou o Corte), a não ser que o Time dele segure; na Troca casada, o aceite dele já conta.</p>
     ${fechado ? html`<p>${fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: Convites e Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: Convites e Trocas casadas começam quando ela terminar.'}</p>` : ''}
-    <label class="filtro-disponiveis"><span>Posição</span><select data-filtro-disponiveis><option value="">Todas</option>${ORDEM.map((pos) => html`<option value="${pos}" ${filtro === pos ? 'selected' : ''}>${NOME_DA_POSICAO[pos]}</option>`)}</select></label>
+    <label class="filtro-disponiveis"><span>Posição</span><select data-filtro-disponiveis><option value="">Todas</option>${ordemDe(p.vagas).map((pos) => html`<option value="${pos}" ${filtro === pos ? 'selected' : ''}>${NOME_DA_POSICAO[pos]}</option>`)}</select></label>
     ${lista.length
       ? html`<ul class="lista-mercado">${lista.map(
           (x) => html`<li class="cartao-mercado disponivel"><div class="quem">${escudoImg(x.time, 1)}<p><a href="#/jogador/${x.id}"><strong>${x.nome}</strong></a><small>${NOME_DA_POSICAO[x.posicao]} · ${curto(x.time)}${x.vinculo === false ? ' · sem Vínculo' : ''}</small></p><span class="ovr">${x.ovr}</span></div>${acao(x)}</li>`,
@@ -288,7 +290,7 @@ export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPai
         <h2 id="titulo-jogar" class="secao">Jogar ${noTime(time)} <small>${tecnico ? `Técnico: ${tecnico}` : 'sem Técnico'}</small></h2>
         <p>Escolha a Posição.${tecnico ? ' O Técnico tem até 24h para responder; sem resposta, você entra.' : ''}</p>
         <form class="escolha-t2" data-tipo="JOGAR_AQUI" data-time="${time}">
-          <fieldset class="opcoes-t2">${ORDEM.map((pos) => {
+          <fieldset class="opcoes-t2">${ordemDe(limite).map((pos) => {
             const cheia = n(pos) >= limite[pos];
             const fila = filas[pos] ?? 0;
             return html`<label class="opcao-t2 ${cheia ? 'cheia' : ''}"><input type="radio" name="valor" value="${pos}" ${pos === eu.posicao ? 'checked' : ''} /><span><strong>${NOME_DA_POSICAO[pos]}</strong><small>${cheia ? `Cheio (${n(pos)}/${limite[pos]}) · entra na Fila${fila ? ` (${fila} esperando)` : ''}` : `${limite[pos] - n(pos)} vaga${limite[pos] - n(pos) > 1 ? 's' : ''}`}${pos === eu.posicao ? ' · sua Posição hoje' : ''}</small></span></label>`;
