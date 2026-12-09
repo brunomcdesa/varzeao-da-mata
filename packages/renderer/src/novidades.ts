@@ -5,7 +5,7 @@
  * legenda embaixo); o resto em cartelas, no estilo dos outros Reels de anúncio. Cada Reels tem o
  * seu Narrador; no de dentro de campo, os cinco Narradores se apresentam com a própria voz.
  */
-import { ESPECIALIZACOES, IDENTIDADE, MODELOS_DA_CAMISA, NOME_DO_MODELO, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, PALETA_DO_UNIFORME, coresDosItens, type ComemoracaoDaLoja, type ItensEquipados, type Posicao, type TimeId } from '@liga/shared';
+import { ESPECIALIZACOES, IDENTIDADE, MODELOS_DA_CAMISA, NOME_DO_MODELO, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, PALETA_DO_UNIFORME, coresDosItens, type ComemoracaoDaLoja, type Penteado, type ItensEquipados, type Posicao, type TimeId } from '@liga/shared';
 import { boneco, uniforme } from './apresentacao.js';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro } from './desenho.js';
@@ -90,7 +90,7 @@ type CartelaId =
   /** Segunda fase da Loja (ADR-0101). */
   | 'CORTES' | 'COMEMORACOES'
   /** T4 (ADR-0157): Uniforme e Loja. */
-  | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
+  | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
 
 export interface CenaNovidade {
   id: string;
@@ -413,6 +413,8 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('cortes', 9, 'Cinco cortes novos: moicano, black power, coque, mullet e dreads. E duas barbas: costeleta e barba por fazer.', { cartela: 'CORTES_T4' }),
         c('pecas', 10, 'Tem meião arriado, segunda pele em sete cores, e a faixa da temporada quatro, que só sai nessa temporada. E os raros, de cem moedas: o cordão de ouro e a chuteira de duas cores.', { cartela: 'PECAS_T4' }),
         c('goleiro', 9, 'Pro goleiro, calça comprida, boné e a luva de duas cores. E pro técnico, chapéu de palha, viseira, agasalho retrô, a garrafa de café, e o megafone, que é raro.', { cartela: 'GOL_TEC_T4' }),
+        // Boneco feminino (ADR-0156): grátis, no Meu Personagem, fora da Loja.
+        c('boneco', 10, 'E de graça, no meu personagem: agora tem boneco feminino! Com corpo e rosto próprios, e o narrador fala no feminino: a goleira, a atacante. E três penteados novos pra todo mundo: rabo de cavalo, longo solto e tranças longas.', { cartela: 'BONECO_T4' }),
         lista('em-breve', 'Na Rodada 4', [
           ['Comemorações novas', 'E o Imitar o bicho, cada Time\ncom o seu gesto.'],
           ['Épicos: 200 Moedas', 'Rastro de fogo no gol e\nItens de Conquista.'],
@@ -1141,6 +1143,41 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         });
       });
       surge(entre(t, 5.0, 5.4), () => linha('20 Moedas cada', 400, 14, VERDE, 226));
+      break;
+    }
+    case 'BONECO_T4': {
+      titulo('Boneco feminino');
+      // Os dois Bonecos, girando: frente, lado, costas e a comemoração.
+      const giro: Pose[] = ['FRENTE_PARADO', 'LADO_PARADO', 'COSTAS_PARADO', 'FRENTE_COMEMORA'];
+      const pose = giro[Math.floor(passo / 3) % giro.length]!;
+      const dupla: [string, Visual][] = [
+        ['Masculino', { ...uniforme('ONC', 'ATA', 'boneco-m'), pele: '#C68B59', cabelo: '#2E1D12', penteado: 'CURTO' }],
+        ['Feminino', { ...uniforme('ONC', 'ATA', 'boneco-f'), pele: '#C68B59', cabelo: '#2E1D12', penteado: 'RABO', boneco: 'FEMININO' }],
+      ];
+      dupla.forEach(([nome, v], k) => {
+        const x = COLUNAS / 2 - 104 + k * 112;
+        surge(entre(t, 0.3 + k * 0.5, 0.7 + k * 0.5), () => {
+          pin.tabua(x, 72, 96, 122);
+          boneco(pin, pose, v, x + 18, 80, 5);
+          pin.texto(nome, x + 48, 178, pin.caber(nome, 88, 14, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 3.2, 3.6), () => linha('"A goleira", "a atacante da Onça"', 216, 13, VERDE));
+      // Os três penteados novos, no Boneco feminino.
+      const penteados: [string, Penteado, string, string][] = [
+        ['Rabo de cavalo', 'RABO', '#E2AE80', '#7A4A22'],
+        ['Longo solto', 'SOLTO', '#6E4426', '#111111'],
+        ['Tranças longas', 'TRANCADO', '#9A6238', '#B98A3E'],
+      ];
+      penteados.forEach(([nome, penteado, pele, cabelo], k) => {
+        const x = COLUNAS / 2 - 93 + k * 62;
+        surge(entre(t, 5.6 + k * 0.6, 6.0 + k * 0.6), () => {
+          pin.tabua(x + 2, 246, 58, 106);
+          boneco(pin, passo % 6 < 3 ? 'FRENTE_PARADO' : 'COSTAS_PARADO', { ...uniforme('JAC', 'MEI', `penteado-${k}`), pele, cabelo, penteado, boneco: 'FEMININO' }, x + 7, 254, 4);
+          pin.texto(nome, x + 31, 338, pin.caber(nome, 54, 12, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 7.8, 8.2), () => linha('De graça, no Meu Personagem', 380, 14, VERDE));
       break;
     }
     case 'PECAS_T4': {
