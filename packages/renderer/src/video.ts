@@ -7,7 +7,7 @@ import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
 import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime } from '@liga/shared';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
-import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
+import { ESCALA_BONECO, FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
 import type { EstadoQuadro, Timeline } from './timeline.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
 import { ALTURA_ESCUDO, LARGURA_ESCUDO } from './escudos.js';
@@ -222,6 +222,19 @@ export function desenharCartaoGigante(pin: Pincel, m: MomentoDoCartao, f: number
 
 /** Zoom da câmera do Reels: 1 pixel lógico vira 1,5 (6 px no vídeo de 1080, sem borrar o pixel). */
 export const ZOOM_DO_REELS = 1.5;
+/**
+ * Onze em campo (T4, ADR-0148): Ao Vivo, Replay e Reels com a câmera seguindo a bola num campo
+ * maior. O campo aparece `ZOOM_DO_ONZE` vezes maior que até a T3 e o boneco fica, na tela, do
+ * tamanho de sempre (mais espaço entre os 22).
+ */
+export let ZOOM_DO_ONZE = 1.5;
+/** Só para prévias: testar outro tamanho de campo. */
+export const definirCampoDoOnze = (z: number): void => {
+  ZOOM_DO_ONZE = z;
+};
+/** Câmera do onze: segue a bola no campo maior, com o boneco no tamanho de sempre na tela. */
+export const cameraDoOnze = (tl: Timeline, jogoEm: (d: number) => number): Camera => ({ ...cameraQueSegue(tl, jogoEm, ZOOM_DO_ONZE), escalaBoneco: ESCALA_BONECO / ZOOM_DO_ONZE });
+export const ehOnze = (tl: Timeline): boolean => tl.escalacoes.mandante.jogadores.length === 11;
 
 /**
  * Câmera e rastro de um quadro de LANCE no Reels (ADR-0072). Tudo sai do tempo de vídeo,
@@ -234,7 +247,7 @@ export function daCamera(roteiro: Roteiro, q: QuadroRoteiro, tVideo: number, est
   const tl = roteiro.timeline;
   const s = q.segmento;
   const jogoEm = (tv: number) => roteiro.quadroEm(Math.min(s.fim - 1e-6, Math.max(s.inicio, tv))).tJogo;
-  const camera = cameraQueSegue(tl, (d) => jogoEm(tVideo + d));
+  const camera = ehOnze(tl) ? cameraDoOnze(tl, (d) => jogoEm(tVideo + d)) : cameraQueSegue(tl, (d) => jogoEm(tVideo + d));
   const lance = tl.resultado.lances[s.lance!]!;
   if (lance.tipo === 'GOL' && s.resolucao !== undefined) {
     const dt = tVideo - s.resolucao;
@@ -251,7 +264,7 @@ export function daCamera(roteiro: Roteiro, q: QuadroRoteiro, tVideo: number, est
  * pouco acima por causa do placar, sem sair do cenário. `jogoEm(d)` dá o s de jogo d s de
  * vídeo à frente (ou atrás) do quadro atual. Também usada nos trechos dos Reels de novidades.
  */
-export function cameraQueSegue(tl: Timeline, jogoEm: (d: number) => number): Camera {
+export function cameraQueSegue(tl: Timeline, jogoEm: (d: number) => number, zoom: number = ZOOM_DO_REELS): Camera {
   let sx = 0;
   let sy = 0;
   let peso = 0;
@@ -262,7 +275,7 @@ export function cameraQueSegue(tl: Timeline, jogoEm: (d: number) => number): Cam
     sy += b.y * w;
     peso += w;
   }
-  const z = ZOOM_DO_REELS;
+  const z = zoom;
   const meiaL = COLUNAS / 2 / z;
   const meiaA = LINHAS / 2 / z;
   return {

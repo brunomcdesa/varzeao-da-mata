@@ -5,7 +5,7 @@
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
 import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
-import { criarRng, type Lado, type Lance, type SlotRef } from '@liga/sim';
+import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
 import type { Roteiro, Segmento } from './roteiro.js';
@@ -255,6 +255,15 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     // Frases aprovadas em 11/11 (ADR-0045): mais opções de construção.
     const chegando = [`${cap(FALA_DO_TIME[time(atq)].artigo)} ${curto(atq)} vem trabalhando a bola...`, `${cap(c)} carrega pelo meio...`, `Olha ${FALA_DO_TIME[time(atq)].artigo} ${curto(atq)} chegando!`];
     for (const k of ['TABELA', 'LANCAMENTO', 'CRUZAMENTO', 'DESARME']) construcao[k] = [...construcao[k]!, ...chegando];
+    // Onze em campo (T4, ADR-0154): a rota da jogada (Lado com corrida, Lançamento, volante no Meio).
+    const t4 = lance as LanceT4;
+    const flanco = t4.flanco === 'ESQUERDA' ? 'pela esquerda' : t4.flanco === 'DIREITA' ? 'pela direita' : 'pela ponta';
+    construcao.CORTE = [`${cap(c)} dispara ${flanco}... corta pra dentro!`, `${cap(c)} ganha do lateral e puxa pro meio...`, `${cap(c)} na velocidade ${flanco}, vem pro chute!`];
+    if (t4.rota === 'LADO' && t4.cruzamento) construcao.CRUZAMENTO = [`${cap(c)} dispara ${flanco}... cruzou!`, `${cap(c)} ganha na corrida e levanta na área!`, `${cap(c)} vai ao fundo ${flanco}... cruzamento!`];
+    if (t4.rota === 'LADO' && t4.corrida && !t4.corrida.venceu) construcao.DESARME = [`${cap(c)} tenta a arrancada ${flanco}...`, `${cap(c)} acelera ${flanco}... o lateral vai junto!`];
+    if (t4.cruzamento && (lance.tipo === 'DESARME' || lance.tipo === 'BLOQUEIO')) construcao.DESARME = [`${cap(c)} vai ao fundo ${flanco}... cruzou!`, `${cap(c)} ganha na corrida e levanta na área!`];
+    if (t4.rota === 'LANCAMENTO') construcao.LANCAMENTO = [`${cap(c)} lança nas costas da zaga!`, `Bola longa ${pro(pf)}... corrida com o zagueiro!`, `Lançamento ${doTime(time(atq))}, ${pf} dispara!`];
+    if (t4.rota === 'MEIO' && t4.volante && lance.tipo === 'DESARME' && !lance.finalizador) construcao.DESARME = [`${cap(c)} tenta passar pelo meio...`, `${cap(c)} procura o passe... o volante está de olho!`, ...chegando];
     // Marcação dupla com passe (ADR-0045): os dois zagueiros fecham e a bola sai para quem está livre.
     if (lance.dobra?.passe) {
       for (const k of Object.keys(construcao)) construcao[k] = [`Dobraram a marcação... e a bola sai pro companheiro livre!`, `Dois zagueiros em cima... tocou ${pro(pf)}, livre!`];
