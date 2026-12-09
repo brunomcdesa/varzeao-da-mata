@@ -389,7 +389,7 @@ describe('Plano do Time com Técnico (ADRs 0111 e 0112)', () => {
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'BATEDORES', valor: [cap] }, PRE, vinc)).ok).toBe(false);
   });
 
-  it('sem Técnico, o Capitão não mexe no plano e o Time joga Equilibrado, no 4-4-2, sem fixados (ADR-0158)', async () => {
+  it('sem Técnico, o Capitão não mexe no plano e o Time joga Equilibrado, na Formação padrão e sem fixados (ADR-0158)', async () => {
     const { aplicarEscolha } = await import('../src/temporada2.js');
     const { planosDaPartida } = await import('../src/planoDoTime.js');
     for (const u of ['cap1', 'z1']) await comentar(u, `ENTRO Onça ${u === 'z1' ? 'zagueiro' : 'atacante'}`);

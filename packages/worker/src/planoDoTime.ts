@@ -25,7 +25,7 @@ interface Sugestao {
   fixados?: string[];
 }
 
-/** O Plano que vale na Escalação: o campo que o Técnico decidiu; senão o padrão (Equilibrada, 4-4-2, sem fixados). */
+/** O Plano que vale na Escalação: o campo que o Técnico decidiu; senão o padrão (Equilibrada, Formação padrão, sem fixados). */
 export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<TimeId, LinhaDoPlano>> {
   const linhas = (
     await b.query<{ time_id: TimeId; postura: Postura | null; formacao: Formacao | null; fixados: string[] | null; escanteio: string[] | null; marcacao: { marcador: string; alvo: string } | null; sugestao: Sugestao | null; do_tecnico: Campo[] | null }>(
@@ -116,7 +116,7 @@ export async function decidirPlano(
 ): Promise<ResultadoDoPlano> {
   const papel = await papelNoTime(b, pessoaId, agora, comVinculo);
   if (!papel) return { ok: false, mensagem: 'Não há jogo do seu Time aberto para escolher agora.' };
-  if (!papel.tecnico) return { ok: false, mensagem: 'Só o Técnico mexe no plano. Sem Técnico, o Time joga Equilibrado, no 4-4-2.' };
+  if (!papel.tecnico) return { ok: false, mensagem: 'Só o Técnico mexe no plano. Sem Técnico, o Time joga no padrão.' };
   let v: unknown = valor;
   if (campo === 'postura' && !(POSTURAS as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Postura desconhecida.' };
   if (campo === 'formacao' && !ehFormacao(String(valor))) return { ok: false, mensagem: 'Formação desconhecida.' };
