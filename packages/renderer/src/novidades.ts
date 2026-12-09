@@ -28,11 +28,10 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   // Técnico e Interesse (ADR-0111) abre a série da T3, às 10h.
   3: ['T3_TECNICO', 'T3_CAMPO', 'T3_LOJA', 'T3_PALPITE', 'T3_CAPITAO'],
   // T4 (ADR-0157): Uniforme e Loja na abertura da T4; a segunda fase da Loja, 3ª da série, sai na Rodada 4.
-  4: ['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2'],
+  4: ['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-/** Fora das séries: o Treino jogável da T4 (ADR-0158). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_TREINO'];
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4]];
 export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
@@ -52,7 +51,7 @@ export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   CAMPO: 12, CAPITAO: 14, JOGADOR: 16, SITE: 18,
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
-  T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 10,
+  T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -118,7 +117,7 @@ const TITULO: Record<ReelsDeNovidades, string> = {
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_UNIFORME: '', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: '',
+  T4_UNIFORME: '', T4_LOJA: 'a loja nova', T4_LOJA2: '', T4_TREINO: 'o treino jogável',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -441,7 +440,7 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
           ['Fica mais difícil', 'Quanto maior a Habilidade,\nmenor a zona verde.'],
           ['Treino de Ouro', '7 dias seguidos com nota Ouro\ndão a Conquista.'],
         ], 'Só um treino vale por dia, e o dia vira à meia-noite. Os outros são só prática, sem ganho. Quanto maior a habilidade, menor a zona verde. E sete dias seguidos com nota ouro dão a conquista Treino de Ouro.', 'Precisa do Vínculo com o App', 10),
-        c('chamada', 5, 'Treina hoje! O treino jogável já está no site e no app.', { cartela: 'CHAMADA' }, 'animado'),
+        c('chamada', 5, 'Treina o seu jogador!', { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
     case 'T4_LOJA2':
@@ -451,7 +450,7 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('bicho', 10, 'E tem o imitar o bicho: cada time tem o seu gesto. A onça mostra a garra, a preguiça boceja, o jacaré abre o bocão, o boto salta do rio. Vale o time de quem fez o gol.', { cartela: 'BICHOS' }),
         c('rastro', 8, 'E o primeiro item épico, de duzentas moedas: o rastro de fogo! No chute que vira gol, a bola deixa fogo pelo caminho.', { cartela: 'RASTRO' }),
         c('conquista', 10, 'E os itens de conquista, também épicos, só pra quem tem a conquista: a chuteira do artilheiro, pra quem fez vinte gols, a faixa do campeão, pra quem tem título, e a luva da muralha, pro goleiro que fechou o gol.', { cartela: 'CONQUISTA_ITENS' }),
-        c('chamada', 4.5, 'Vai juntando as moedas: chega tudo na rodada quatro, segunda, dia vinte e um!', { cartela: 'CHAMADA' }, 'animado'),
+        c('chamada', 4.5, `Vai juntando as moedas: chega tudo na rodada quatro, segunda, dia vinte e um!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
   }
@@ -779,20 +778,6 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     }
 
     case 'CHAMADA': {
-      if (d.reels === 'T4_TREINO') {
-        // Sem estreia: o Treino já está no ar.
-        surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
-        surge(entre(t, 0.3, 0.8), () => {
-          pin.texto('Treine hoje', COLUNAS / 2, 172, pin.caber('Treine hoje', 240, 34, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
-          pin.texto('No site e no App', COLUNAS / 2, 208, 22, display, COR.placa, { contorno: COR.contorno });
-          pin.texto('Link na bio', COLUNAS / 2, 246, 18, display, VERDE, { contorno: COR.contorno });
-        });
-        surge(entre(t, 1.2, 1.6), () => {
-          boneco(pin, 'FRENTE_COMEMORA', uniforme('ONC', 'ATA', 'chamada-a'), 50, 330, 2.4);
-          boneco(pin, (passo % 2 ? 'FRENTE_COMEMORA' : 'FRENTE_PARADO') as Pose, uniforme('JAC', 'MEI', 'chamada-b'), 192, 330, 2.4);
-        });
-        break;
-      }
       if (d.reels === 'T4_LOJA2') {
         // Sai na abertura da T4, mas esta parte da Loja só abre na Rodada 4 (ADR-0157).
         surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
@@ -800,6 +785,11 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
           pin.texto('Chega na Rodada 4', COLUNAS / 2, 172, pin.caber('Chega na Rodada 4', 240, 30, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
           pin.texto('Segunda, 21/12', COLUNAS / 2, 208, 22, display, COR.placa, { contorno: COR.contorno });
           pin.texto('Link na bio', COLUNAS / 2, 246, 18, display, VERDE, { contorno: COR.contorno });
+        });
+        surge(entre(t, 1.2, 1.6), () => {
+          pin.tabua(34, 290, 202, 58);
+          linha(`Hoje, ${HORA_DAS_NOVIDADES.T4_TREINO}h`, 308, 13, VERDE);
+          pin.texto(TITULO.T4_TREINO, COLUNAS / 2, 330, pin.caber(TITULO.T4_TREINO, 180, 24, display), display, COR.amarelo, { contorno: COR.contorno });
         });
         break;
       }

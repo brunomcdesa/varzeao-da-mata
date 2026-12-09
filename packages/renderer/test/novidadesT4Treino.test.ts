@@ -4,9 +4,11 @@ import { REELS_DE_NOVIDADES, SERIE_DE_NOVIDADES, cenasDasNovidades } from '../sr
 const dados = { reels: 'T4_TREINO' as const, estreia: '2026-12-13', publicadoEm: '2026-12-12T15:00:00Z', partidas: [], clipes: {} };
 
 describe('Reels do Treino jogável (ADR-0158)', () => {
-  it('fica fora da série da T4 e é gravável', () => {
-    expect(SERIE_DE_NOVIDADES[4]).not.toContain('T4_TREINO');
+  it('é o 4/4 da série da T4, chamado pela Loja 2 às cinco da tarde', () => {
+    expect(SERIE_DE_NOVIDADES[4]).toEqual(['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO']);
     expect(REELS_DE_NOVIDADES).toContain('T4_TREINO');
+    const fim = cenasDasNovidades({ ...dados, reels: 'T4_LOJA2' }).at(-1)!.fala;
+    expect(fim).toContain('às cinco da tarde, tem mais: o treino jogável!');
   });
   it('não chama outro Reels e termina no convite', () => {
     const cenas = cenasDasNovidades(dados);
