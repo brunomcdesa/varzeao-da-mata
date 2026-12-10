@@ -115,6 +115,31 @@ export function habilidadesNaViradaT4(posicao: Posicao, h: Habilidades, ovrAntes
   return depois;
 }
 
+/**
+ * OVR à mão na T4 (ADR-0079 e ADR-0148): as 8 Habilidades na mesma proporção, para o OVR
+ * (arredondado) dar `alvo`. O ajuste fino fica na principal da Posição; no teto ou piso dela,
+ * as que pesam no OVR e ainda têm espaço completam por igual.
+ */
+export function habilidadesComOvrT4(posicao: PosicaoT4, h: HabilidadesT4, alvo: number): HabilidadesT4 {
+  if (!Number.isInteger(alvo) || alvo < HABILIDADE_MIN || alvo > HABILIDADE_MAX) throw new Error(`OVR ${alvo} inválido: use um número inteiro de ${HABILIDADE_MIN} a ${HABILIDADE_MAX}.`);
+  const atual = ovrExatoT4(posicao, h);
+  const fator = atual > 0 ? alvo / atual : 1;
+  const depois = {} as HabilidadesT4;
+  for (const hab of HABILIDADES_T4) depois[hab] = limitar(umaCasa(h[hab] * fator));
+  const principal = PRINCIPAL_T4[posicao];
+  const peso = PESOS_OVR_T4[posicao][principal]!;
+  for (let i = 0; i < 6 && ovrT4(posicao, depois) !== alvo; i++) depois[principal] = limitar(umaCasa(depois[principal] + (alvo - ovrExatoT4(posicao, depois)) / peso));
+  for (let i = 0; i < 30 && ovrT4(posicao, depois) !== alvo; i++) {
+    const falta = alvo - ovrExatoT4(posicao, depois);
+    const livres = (Object.entries(PESOS_OVR_T4[posicao]) as [HabilidadeT4, number][]).filter(([hab]) => (falta > 0 ? depois[hab] < HABILIDADE_MAX : depois[hab] > HABILIDADE_MIN));
+    const pesoLivre = livres.reduce((x, [, p]) => x + p, 0);
+    if (!pesoLivre) break;
+    for (const [hab] of livres) depois[hab] = limitar(umaCasa(depois[hab] + falta / pesoLivre + Math.sign(falta) * 0.05));
+  }
+  if (ovrT4(posicao, depois) !== alvo) throw new Error(`Não dá para chegar no OVR ${alvo} com Habilidades entre ${HABILIDADE_MIN} e ${HABILIDADE_MAX}.`);
+  return depois;
+}
+
 // ── Formações ──────────────────────────────────────────────────────────────────────────────
 export const FORMACOES_T4 = ['4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2'] as const;
 export type FormacaoT4 = (typeof FORMACOES_T4)[number];
@@ -122,7 +147,7 @@ export const FORMACAO_PADRAO_T4: FormacaoT4 = '4-4-2';
 
 /** Vagas de cada Posição em cada Formação da T4 (11 com o goleiro). */
 export const VAGAS_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, Readonly<Record<PosicaoT4, number>>>> = {
-  '4-4-2': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 2, PON: 0, ATA: 2 },
+  '4-4-2': { GOL: 1, ZAG: 2, LAT: 2, VOL: 0, MEI: 2, PON: 2, ATA: 2 },
   '4-3-3': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 2, PON: 2, ATA: 1 },
   '3-5-2': { GOL: 1, ZAG: 3, LAT: 2, VOL: 1, MEI: 2, PON: 0, ATA: 2 },
   '4-2-3-1': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 1, PON: 2, ATA: 1 },
@@ -146,6 +171,16 @@ export const JOGADA_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, 'TABELA' | 'COBE
   '4-2-3-1': null,
   '5-3-2': 'COBERTURA',
   '4-1-2-1-2': 'TABELA',
+};
+
+/** O que cada Formação da T4 faz, em uma linha (seletor do Capitão no site). */
+export const DESCRICAO_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, { nome: string; jogada: string | null; linha: string }>> = {
+  '4-4-2': { nome: '4-4-2', jogada: null, linha: 'Clássica: dois meias, dois pontas e dupla de ataque. Sem volante.' },
+  '4-3-3': { nome: '4-3-3', jogada: null, linha: 'Ataque aberto: um volante guarda o meio, dois pontas e um centroavante.' },
+  '3-5-2': { nome: '3-5-2', jogada: 'Ligação direta', linha: 'Três zagueiros e laterais de ala; o zagueiro lança direto para a dupla de ataque.' },
+  '4-2-3-1': { nome: '4-2-3-1', jogada: null, linha: 'Dois volantes protegem a defesa; um meia e dois pontas apoiam o atacante sozinho.' },
+  '5-3-2': { nome: '5-3-2', jogada: 'Cobertura', linha: 'Defesa forte: o 3º zagueiro faz a Cobertura, com 2 volantes e 1 meia; o ataque perde força.' },
+  '4-1-2-1-2': { nome: '4-1-2-1-2', jogada: 'Tabela', linha: 'Losango: um volante, três meias que tabelam e dupla de ataque; sem pontas, o jogo é pelo meio.' },
 };
 
 // ── Limite por Posição e fora de posição ───────────────────────────────────────────────────

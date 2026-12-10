@@ -69,8 +69,8 @@ function serieDoVoto(letra: string | undefined): { serie?: Serie } {
  * Com 11 em campo (T4, ADR-0148): "lateral", "volante" e "ponta" viram as Posições novas, em vez
  * de zagueiro, meia e atacante.
  */
-export function interpretarNaT4(texto: string): Comando<PosicaoT4> {
-  return interpretarCom(texto, POSICOES_T4) as Comando<PosicaoT4>;
+export function interpretarNaT4(texto: string, autor?: string): Comando<PosicaoT4> {
+  return interpretarCom(texto, POSICOES_T4, autor) as Comando<PosicaoT4>;
 }
 
 /**

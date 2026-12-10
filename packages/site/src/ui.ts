@@ -94,7 +94,13 @@ export function bonecoDoTecnicoImg(time: TimeId, username: string, itens: ItensE
 }
 
 export const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'Goleiro', ZAG: 'Zagueiro', LAT: 'Lateral', VOL: 'Volante', MEI: 'Meia', PON: 'Ponta', ATA: 'Atacante' };
+/** Plural da Posição: "Lateral" vira "Laterais", o resto leva "s" ("Pontas", "Volantes"). */
+export const pluralDaPosicao = (p: Posicao): string => (p === 'LAT' ? 'Laterais' : `${NOME_DA_POSICAO[p]}s`);
 export const POSICOES_EM_ORDEM: Posicao[] = ['GOL', 'ZAG', 'MEI', 'ATA'];
+/** As Posições da T4 em diante (11 em campo, ADR-0148), da defesa para o ataque. */
+export const POSICOES_DO_ONZE_EM_ORDEM: Posicao[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'];
+/** A lista de Posições da Temporada: 7 com 11 em campo, 4 antes. */
+export const posicoesDaTemporada = (onze: boolean): Posicao[] => (onze ? POSICOES_DO_ONZE_EM_ORDEM : POSICOES_EM_ORDEM);
 
 export const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 
@@ -189,8 +195,14 @@ export function formaHtml(forma: ('V' | 'E' | 'D')[]): Html {
 }
 
 /** x (0 a 1) de cada Jogador numa linha do campinho com `n` Jogadores daquela Posição. */
-export function xDoCampinho(posicao: Posicao, n: number): number[] {
+export function xDoCampinho(posicao: Posicao, n: number, onze = false): number[] {
   if (n <= 1) return [0.5];
+  // 11 em campo (T4): laterais e pontas abertos nas beiradas, o resto espalhado no meio.
+  if (onze) {
+    if (posicao === 'LAT' || posicao === 'PON') return n === 2 ? [0.14, 0.86] : Array.from({ length: n }, (_, i) => 0.14 + (0.72 * i) / (n - 1));
+    if (n === 2) return posicao === 'ATA' ? [0.33, 0.67] : posicao === 'ZAG' ? [0.36, 0.64] : [0.32, 0.68];
+    return Array.from({ length: n }, (_, i) => 0.24 + (0.52 * i) / (n - 1));
+  }
   if (n === 2) return posicao === 'ATA' ? [0.36, 0.64] : [0.28, 0.72];
   return Array.from({ length: n }, (_, i) => 0.2 + (0.6 * i) / (n - 1));
 }
@@ -212,22 +224,37 @@ export interface NoCampinho {
  */
 export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
   const meia = !cima;
+  // Com 11 em campo (alguém de LAT, VOL ou PON), as linhas se repartem pelo campo e o boneco encolhe um pouco.
+  const onze = [...baixo, ...(cima ?? [])].some((j) => j.posicao === 'LAT' || j.posicao === 'VOL' || j.posicao === 'PON');
   // Dois Times: cada um no seu campo, sem se encostar no meio. Um Time: o campo inteiro dele.
   const linhas: Record<Posicao, number> = meia ? { GOL: 0.88, ZAG: 0.66, LAT: 0.62, VOL: 0.55, MEI: 0.44, PON: 0.26, ATA: 0.2 } : { GOL: 0.95, ZAG: 0.83, LAT: 0.8, VOL: 0.77, MEI: 0.71, PON: 0.62, ATA: 0.59 };
-  const lugar = (j: NoCampinho, k: number, n: number, topo: boolean) => {
-    let y = linhas[j.posicao];
+  const lugar = (j: NoCampinho, k: number, n: number, topo: boolean, ys: Record<Posicao, number>) => {
+    let y = ys[j.posicao];
     if (topo) y = 1 - y;
-    const x = xDoCampinho(j.posicao, n)[k] ?? 0.5;
+    const x = xDoCampinho(j.posicao, n, onze)[k] ?? 0.5;
     const nome = j.username ? j.apelido || `@${j.username}` : 'Base';
-    const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? 2 : 1.5)}<span class="nc-rotulo"><span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
+    const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? (onze ? 1.6 : 2) : 1.5)}<span class="nc-rotulo"><span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
     return html`<li class="no-campinho" style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%">${j.href ? html`<a href="${j.href}">${corpo}</a>` : corpo}</li>`;
   };
   const time = (js: NoCampinho[], topo: boolean) => {
     const vistos: Record<string, number> = {};
     const total = (p: Posicao) => js.filter((j) => j.posicao === p).length;
-    return js.map((j) => lugar(j, (vistos[j.posicao] = (vistos[j.posicao] ?? -1) + 1), total(j.posicao), topo));
+    const ys = onze ? linhasDoOnze(js) : linhas;
+    return js.map((j) => lugar(j, (vistos[j.posicao] = (vistos[j.posicao] ?? -1) + 1), total(j.posicao), topo, ys));
   };
-  return html`<div class="campinho ${meia ? 'meio-campo' : ''}"><ul aria-label="Escalação no campo">${time(baixo, false)}${cima ? time(cima, true) : ''}</ul></div>`;
+  return html`<div class="campinho ${meia ? 'meio-campo' : ''}${onze ? ' onze' : ''}"><ul aria-label="Escalação no campo">${time(baixo, false)}${cima ? time(cima, true) : ''}</ul></div>`;
+}
+
+/**
+ * Linhas do campinho com 11 em campo: goleiro, defesa (zagueiros e laterais), volantes, meias e
+ * ataque (atacantes e pontas). Só as linhas que a Formação usa, repartidas por igual no campo.
+ */
+function linhasDoOnze(js: NoCampinho[]): Record<Posicao, number> {
+  const linhaDe: Record<Posicao, number> = { GOL: 0, ZAG: 1, LAT: 1, VOL: 2, MEI: 3, PON: 4, ATA: 4 };
+  const usadas = [...new Set(js.map((j) => linhaDe[j.posicao]))].sort((a, b) => a - b);
+  const y = (linha: number) => (usadas.length < 2 ? 0.5 : 0.88 - (0.88 - 0.17) * (usadas.indexOf(linha) / (usadas.length - 1)));
+  // Pontas um pouco atrás do centroavante, como no 4-3-3.
+  return { GOL: y(0), ZAG: y(1), LAT: y(1), VOL: y(2), MEI: y(3), PON: y(4) + 0.04, ATA: y(4) };
 }
 
 /** Cartãozinho em pixel (ADR-0116), ao lado dos selos de Suspensão e Pendurado. */

@@ -1,7 +1,7 @@
 /** Jogadores: busca e ranking, o Card de cada um e a comparação lado a lado. */
-import { temMoedas, DESTAQUE_DA_POSICAO, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime, temBoneco } from '@liga/shared';
+import { temMoedas, DESTAQUE_DA_POSICAO, NOME_DA_HABILIDADE_T4, PESOS_OVR_T4, onzeEmCampo, type HabilidadeT4, type PosicaoT4, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime, temBoneco } from '@liga/shared';
 import { jogadores, liga, semTime, tecnicos, timesAtivos } from '../dados.js';
-import { bonecoDoTecnicoImg, bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, POSICOES_EM_ORDEM, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
+import { bonecoDoTecnicoImg, bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
 import type { Pagina } from './tipos.js';
 import { abas } from '../abas.js';
 import { blocoDoDono, enviarEscolhaDoVinculo, jogadorVinculado, ligarMeuPersonagem } from '../meuPersonagem.js';
@@ -40,7 +40,7 @@ export const paginaJogadores: Pagina = async (main) => {
     <form class="filtros" role="search">
       <label class="busca"><span class="sr">Buscar pelo @</span><input type="search" name="busca" placeholder="Buscar @" autocomplete="off" value="${filtros.busca}" /></label>
       <label><span>Time</span><select name="time"><option value="">Todos</option>${timesAtivos(l).map((t) => html`<option value="${t}" ${filtros.time === t ? 'selected' : ''}>${curto(t)}</option>`)}${sem.length ? html`<option value="SEM" ${filtros.time === 'SEM' ? 'selected' : ''}>Sem Time</option>` : ''}</select></label>
-      <label><span>Posição</span><select name="posicao"><option value="">Todas</option>${POSICOES_EM_ORDEM.map((p) => html`<option value="${p}" ${filtros.posicao === p ? 'selected' : ''}>${NOME_DA_POSICAO[p]}</option>`)}${tecs.length ? html`<option value="TEC" ${filtros.posicao === 'TEC' ? 'selected' : ''}>Técnico</option>` : ''}</select></label>
+      <label><span>Posição</span><select name="posicao"><option value="">Todas</option>${posicoesDaTemporada(onzeEmCampo(temporadaDoApp(l) ?? 0)).map((p) => html`<option value="${p}" ${filtros.posicao === p ? 'selected' : ''}>${NOME_DA_POSICAO[p]}</option>`)}${tecs.length ? html`<option value="TEC" ${filtros.posicao === 'TEC' ? 'selected' : ''}>Técnico</option>` : ''}</select></label>
       <label><span>Período</span><select name="periodo"><option value="temporada" ${filtros.periodo === 'temporada' ? 'selected' : ''}>Esta Temporada</option><option value="carreira" ${filtros.periodo === 'carreira' ? 'selected' : ''}>Carreira</option></select></label>
       <label><span>Ordenar por</span><select name="criterio">${(Object.keys(CRITERIOS) as Criterio[]).map((c) => html`<option value="${c}" ${filtros.criterio === c ? 'selected' : ''}>${CRITERIOS[c]}</option>`)}</select></label>
     </form>
@@ -185,17 +185,25 @@ function salaDeTrofeus(j: JogadorPublico): Html {
 }
 
 /** Habilidades que pesam no OVR da Posição, da mais importante para a menos. */
-export function habilidadesDaPosicao(posicao: Posicao): HabilidadeId[] {
-  return (Object.entries(PESOS_OVR[posicao]) as [HabilidadeId, number][]).sort((a, b) => b[1] - a[1]).map(([h]) => h);
+export function habilidadesDaPosicao(posicao: Posicao, h?: Partial<Record<HabilidadeT4, number>>): HabilidadeT4[] {
+  // Posições novas da T4 e quem já tem as 8 Habilidades pesam pelo OVR da T4 (ADR-0148).
+  const t4 = !(posicao in PESOS_OVR) || typeof h?.CRU === 'number';
+  const pesos = t4 ? PESOS_OVR_T4[posicao as PosicaoT4] : PESOS_OVR[posicao];
+  return (Object.entries(pesos) as [HabilidadeT4, number][]).sort((a, b) => b[1] - a[1]).map(([k]) => k);
 }
+
+/** Quem desarma (zagueiro, lateral, volante) mostra Desarmes; goleiro, Defesas; o resto, Gols. */
+const desarma = (p: Posicao): boolean => p === 'ZAG' || p === 'LAT' || p === 'VOL';
 
 /** Barras de Habilidade em gomos (cada gomo = 10 pontos), como num jogo de futebol antigo. */
 export function barrasDeHabilidade(posicao: Posicao, h: Habilidades, antes?: Habilidades): Html {
-  return html`<dl class="habilidades">${habilidadesDaPosicao(posicao).map((id) => {
-    const v = Math.round(h[id]);
-    const d = antes ? v - Math.round(antes[id]) : 0;
-    return html`<div class="hab" title="${NOME_DA_HABILIDADE[id]}: ${v}${d ? ` (${d > 0 ? '+' : ''}${d} desde a estreia)` : ''}">
-      <dt><span class="hab-nome">${NOME_DA_HABILIDADE[id]}</span><abbr class="hab-sigla" title="${NOME_DA_HABILIDADE[id]}">${id}</abbr></dt>
+  const hs = h as unknown as Partial<Record<HabilidadeT4, number>>;
+  const as = antes as unknown as Partial<Record<HabilidadeT4, number>> | undefined;
+  return html`<dl class="habilidades">${habilidadesDaPosicao(posicao, hs).map((id) => {
+    const v = Math.round(hs[id] ?? 0);
+    const d = as?.[id] !== undefined ? v - Math.round(as[id]!) : 0;
+    return html`<div class="hab" title="${NOME_DA_HABILIDADE_T4[id]}: ${v}${d ? ` (${d > 0 ? '+' : ''}${d} desde a estreia)` : ''}">
+      <dt><span class="hab-nome">${NOME_DA_HABILIDADE_T4[id]}</span><abbr class="hab-sigla" title="${NOME_DA_HABILIDADE_T4[id]}">${id}</abbr></dt>
       <dd><span class="hab-barra" style="--v:${v}" aria-hidden="true"></span><b>${v}</b>${d ? html`<small class="${d > 0 ? 'sobe' : 'desce'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</small>` : ''}</dd>
     </div>`;
   })}</dl>`;
@@ -218,7 +226,7 @@ export function card(j: JogadorPublico, o: { pequeno?: boolean } = {}): Html {
     ${barrasDeHabilidade(j.posicao, j.habilidades, o.pequeno ? undefined : (j.base?.habilidades ?? j.habilidadesIniciais))}
     <dl class="card-numeros">
       <div><dt>Jogos</dt><dd>${j.jogos}</dd></div>
-      <div><dt>${j.posicao === 'GOL' ? 'Defesas' : j.posicao === 'ZAG' ? 'Desarmes' : 'Gols'}</dt><dd>${j.posicao === 'GOL' ? j.defesas : j.posicao === 'ZAG' ? j.desarmes : j.gols}</dd></div>
+      <div><dt>${j.posicao === 'GOL' ? 'Defesas' : desarma(j.posicao) ? 'Desarmes' : 'Gols'}</dt><dd>${j.posicao === 'GOL' ? j.defesas : desarma(j.posicao) ? j.desarmes : j.gols}</dd></div>
       <div><dt>Nota</dt><dd>${nota(j.notaMedia)}</dd></div>
     </dl>
     ${delta ? html`<p class="card-delta ${delta > 0 ? 'sobe' : 'desce'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)} ${desde}</p>` : ''}
@@ -359,7 +367,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
     ${card(j)}
     <div class="jogador-detalhes">
       <h1 class="sr">${j.apelido ? `${j.apelido} (@${j.username})` : `@${j.username}`}</h1>
-      <p class="ranking-frase">${rankOvr}º maior OVR da Liga · ${rankPos}º entre ${daPosicao.length} ${NOME_DA_POSICAO[j.posicao].toLowerCase()}s</p>
+      <p class="ranking-frase">${rankOvr}º maior OVR da Liga · ${rankPos}º entre ${daPosicao.length} ${pluralDaPosicao(j.posicao).toLowerCase()}</p>
       ${avisoDosCartoes(j)}
       ${temRegrasT2(temporadaDoApp(l) ?? 0) ? html`<p><a class="botao secundario" href="#/carreira/${j.id}">Ver a Carreira, temporada por temporada</a></p>` : ''}
       ${salaDeTrofeus(j)}
@@ -435,7 +443,7 @@ function numeros(e: Estatisticas, j: JogadorPublico): Html {
     <div><dt>Vitórias</dt><dd>${e.vitorias}<small>${e.empates}E ${e.derrotas}D</small></dd></div>
     <div><dt>Nota média</dt><dd>${nota(e.notaMedia)}</dd></div>
     <div><dt>Melhor nota</dt><dd>${nota(e.melhorNota)}</dd></div>
-    ${j.posicao === 'ZAG'
+    ${desarma(j.posicao)
       ? html`<div><dt>Bloqueios</dt><dd>${e.bloqueios ?? 0}</dd></div>`
       : j.posicao === 'GOL'
         ? html`<div><dt>Sofridos por jogo</dt><dd>${e.jogos ? (e.golsSofridos / e.jogos).toFixed(1).replace('.', ',') : '–'}</dd></div>`
@@ -465,8 +473,9 @@ const LINHAS: { rotulo: string; v: (j: JogadorPublico) => number | null; fmt?: (
 
 /** Habilidades que pesam para pelo menos um dos dois, na ordem de importância. */
 function linhasDeHabilidade(a: JogadorPublico, b: JogadorPublico): typeof LINHAS {
-  const ids = [...new Set([...habilidadesDaPosicao(a.posicao), ...habilidadesDaPosicao(b.posicao)])];
-  return ids.map((id) => ({ rotulo: NOME_DA_HABILIDADE[id], v: (j: JogadorPublico) => Math.round(j.habilidades[id]) }));
+  const de = (j: JogadorPublico) => habilidadesDaPosicao(j.posicao, j.habilidades as unknown as Partial<Record<HabilidadeT4, number>>);
+  const ids = [...new Set([...de(a), ...de(b)])];
+  return ids.map((id) => ({ rotulo: NOME_DA_HABILIDADE_T4[id], v: (j: JogadorPublico) => Math.round((j.habilidades as unknown as Partial<Record<HabilidadeT4, number>>)[id] ?? 0) }));
 }
 
 export const paginaComparar: Pagina = async (main, [a, b]) => {

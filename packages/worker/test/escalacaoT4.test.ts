@@ -36,21 +36,21 @@ const primeiraDoTime = async (temporadaId: number, time: TimeId) =>
 describe('Escalação com onze em campo (T4, ADR-0148/0160)', () => {
   it('escala 11 nas vagas da 4-4-2, cobre a vaga vazia com o vizinho, completa com a Base e simula no motor da T4', async () => {
     const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
-    // Onça: goleiro, 2 zagueiros, 1 lateral (falta o 2º), 2 volantes, 3 meias, 1 atacante (falta o 2º), 1 ponta.
+    // Onça: goleiro, 2 zagueiros, 1 lateral (falta o 2º), 3 meias, 1 ponta (falta o 2º), 2 atacantes e 1 volante (a 4-4-2 não tem volante).
     const ids: Record<string, string[]> = {};
-    for (const p of ['GOL', 'ZAG', 'ZAG', 'LAT', 'VOL', 'VOL', 'MEI', 'MEI', 'MEI', 'ATA', 'PON'] as PosicaoT4[]) (ids[p] ??= []).push(await inscrever('ONC', p));
+    for (const p of ['GOL', 'ZAG', 'ZAG', 'LAT', 'VOL', 'MEI', 'MEI', 'MEI', 'PON', 'ATA', 'ATA'] as PosicaoT4[]) (ids[p] ??= []).push(await inscrever('ONC', p));
     const p = await primeiraDoTime(t4, 'ONC');
     const job = await rodarPartida(banco, p.id, { seed: 5 });
     const lado = p.mandante_id === 'ONC' ? 'mandante' : 'visitante';
     const esc = job.dados.escalacoes[lado];
     expect(esc.jogadores.map((j) => j.posicao)).toEqual(posicoesDaFormacaoT4('4-4-2'));
-    // A 2ª vaga de LAT fica com um zagueiro? Não há zagueiro sobrando: entra o ponta (vizinho da lista).
+    // A 2ª vaga de LAT: não há zagueiro nem ponta sobrando, entra o volante (que a 4-4-2 não usa).
     const lats = esc.jogadores.filter((j) => (j.posicao as string) === 'LAT');
     expect(lats.map((j) => j.jogadorId)).toContain(ids.LAT![0]);
-    expect(lats.some((j) => j.jogadorId === ids.PON![0] && (j.posicaoDeOrigem as string) === 'PON')).toBe(true);
-    // A 2ª vaga de ATA: o meia que sobrou (a cobertura do ATA começa pelo ponta, já usado).
-    const atas = esc.jogadores.filter((j) => j.posicao === 'ATA');
-    expect(atas.some((j) => j.posicaoDeOrigem === 'MEI')).toBe(true);
+    expect(lats.some((j) => j.jogadorId === ids.VOL![0] && (j.posicaoDeOrigem as string) === 'VOL')).toBe(true);
+    // A 2ª vaga de PON: o meia que sobrou (a cobertura do PON começa pelo atacante e pelo lateral, já usados).
+    const pons = esc.jogadores.filter((j) => (j.posicao as string) === 'PON');
+    expect(pons.some((j) => j.posicaoDeOrigem === 'MEI')).toBe(true);
     expect(esc.jogadores.filter((j) => j.jogadorId !== null)).toHaveLength(11);
     // Habilidades da T4 (8) na Escalação, nascidas na virada.
     for (const j of esc.jogadores) for (const h of HABILIDADES_T4) expect(typeof (j.habilidades as Record<string, number>)[h]).toBe('number');

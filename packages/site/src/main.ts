@@ -11,8 +11,9 @@ import { paginaAvisos } from './paginas/avisos.js';
 import { paginaLoja } from './paginas/loja.js';
 import { paginaMeuTime } from './paginas/meuTime.js';
 import { mostrarCarteiraDoTopo } from './carteiraDoTopo.js';
-import { temMoedas } from '@liga/shared';
+import { onzeEmCampo, temMoedas } from '@liga/shared';
 import { temporadaDoApp } from './instalacao.js';
+import { definirOnzeNoSite } from './planoDoTime.js';
 import { adiantarEstadoDasEscolhas, carteiraDoVinculo, jogadorVinculado, painelGuardado, paginaVincular } from './meuPersonagem.js';
 import type { Pagina } from './paginas/tipos.js';
 import { html } from './ui.js';
@@ -108,6 +109,7 @@ void ligarAvisosPessoais().catch(() => undefined);
 // Loja (ADR-0101): a sacola no canto do topo, a partir da T3; com Vínculo, o saldo junto.
 void liga()
   .then(async (l) => {
+    definirOnzeNoSite(onzeEmCampo(temporadaDoApp(l) ?? 0));
     if (!temMoedas(temporadaDoApp(l) ?? 0)) return;
     mostrarCarteiraDoTopo(null);
     if (!jogadorVinculado()) return;

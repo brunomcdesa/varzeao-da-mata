@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { interpretar } from '../src/comandos.js';
+import { interpretar, interpretarNaT4 } from '../src/comandos.js';
 
 describe('Inscrição', () => {
   it('"Entrou" no lugar de "Entro": "Entrou arara ponta esquerda"', () => {
@@ -197,5 +197,12 @@ describe('Transferência (ADR-0012)', () => {
 
   it.each(['Vamos onça🔥', 'a onça vai ir pra final', 'o atacante da onça vai trocar de chuteira', 'vou pra cima onça'])('não é Transferência: %s', (texto) => {
     expect(interpretar(texto).tipo).not.toBe('TRANSFERENCIA');
+  });
+});
+
+describe('Marcação do próprio autor com onze em campo (T4)', () => {
+  it('o @ do próprio autor também é ignorado em interpretarNaT4', () => {
+    const c = interpretarNaT4('@fulano entro no tatu volante', 'fulano');
+    expect(c.tipo).toBe('INSCRICAO');
   });
 });
