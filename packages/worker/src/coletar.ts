@@ -107,10 +107,10 @@ export async function processarComentario(banco: Banco, c: Comentario, ctx: Cont
       if (await comentarioDeAntesDaTroca(b, c.igUserId, c.comentadoEm)) return 'REPETIDO';
       // Voto que o leitor antigo não entendeu ("Craque da Temporada 1", "vou de 3"): volta a ser
       // lido, mas só no post da votação aberta, para não puxar voto de outra Rodada (ADR-0076).
-      const votoRelido = interpretar(c.texto).tipo === 'VOTO' && !!ctx.postDaVotacao && c.igMediaId === ctx.postDaVotacao;
+      const votoRelido = interpretar(c.texto, c.username).tipo === 'VOTO' && !!ctx.postDaVotacao && c.igMediaId === ctx.postDaVotacao;
       if (votoRelido) return lerComando(b, c, ctx, false);
       const inscrito = (await b.query<{ inscrito_em: Date | string }>(`SELECT inscrito_em FROM jogador WHERE ig_user_id = $1`, [c.igUserId])).rows[0];
-      const agoraLe = interpretar(c.texto).tipo;
+      const agoraLe = interpretar(c.texto, c.username).tipo;
       // Inscrito: só volta a ler pedido de Transferência feito depois de entrar (o leitor
       // passou a entender "posso ir pro time da preguiça?").
       if (inscrito) {
@@ -139,7 +139,7 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
 
   // A própria Liga comenta (respostas, instruções): nunca é Inscrição nem voto.
   const daLiga = `@${c.username}`.toUpperCase() === CONTA_DA_LIGA || c.igUserId === process.env.IG_USER_ID;
-  let comando: Comando = daLiga ? { tipo: 'IGNORADO' } : (await onzeAgora(b)) ? interpretarNaT4(c.texto) : interpretar(c.texto);
+  let comando: Comando = daLiga ? { tipo: 'IGNORADO' } : (await onzeAgora(b)) ? interpretarNaT4(c.texto, c.username) : interpretar(c.texto, c.username);
   // Sem o id da conta, só o voto vale (Inscrição e o resto precisam da conta).
   if (semId && comando.tipo !== 'VOTO') comando = { tipo: 'IGNORADO' };
   // Pedido em dois comentários ("Arara" e "Entro como meia"): junta o Time de um com a
