@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HABILIDADES_T4, TIMES_FUNDADORES, TIMES_NOVOS, LIMITE_POR_POSICAO_T4, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
-import { processarComentario } from '../src/coletar.js';
+import { forcarOvr } from '../src/aMao.js';
+import { corrigirTrocasDePosicao, processarComentario } from '../src/coletar.js';
 import { planejarCorrecao } from '../src/limitePorPosicao.js';
 import { vagasLivres } from '../src/storiesDoDia.js';
 import { posicaoCheia } from '../src/tecnico.js';
@@ -84,5 +85,40 @@ describe('Inscrição com onze em campo (T4, ADR-0148)', () => {
     const plano = planejarCorrecao(elenco, () => [['ONC', 'PRE'] as TimeId[]], true);
     expect(plano).toHaveLength(1);
     expect(planejarCorrecao(elenco, () => [['ONC', 'PRE'] as TimeId[]], false)).toHaveLength(0);
+  });
+});
+
+describe('corrigirTrocasDePosicao com onze em campo (T4, ADR-0148)', () => {
+  it('mantém as 8 Habilidades e confere o OVR pelos pesos da T4', async () => {
+    await abrirT4();
+    const { quem } = await comentar('ENTRO ONC ATACANTE');
+    const antes = (await banco.query<{ id: string; ovr: number }>(`SELECT id::text AS id, ovr FROM jogador WHERE ig_user_id = $1`, [quem])).rows[0]!;
+    // Trocou de Atacante para Lateral pela regra antiga: ficou com OVR baixo, sem refazer o perfil.
+    await banco.query(`UPDATE jogador SET posicao = 'LAT', ovr = $2 WHERE id = $1`, [antes.id, antes.ovr - 15]);
+    const temporada = (await banco.query<{ id: number }>(`SELECT id FROM temporada WHERE numero = 4`)).rows[0]!.id;
+    await banco.query(`INSERT INTO transferencia (jogador_id, temporada_id, de_time, para_time, de_posicao, para_posicao, ig_comment_id, feita_em, janela) VALUES ($1, $2, 'ONC', 'ONC', 'ATA', 'LAT', 'x', now(), false)`, [antes.id, temporada]);
+    const feitas = await corrigirTrocasDePosicao(banco);
+    expect(feitas).toHaveLength(1);
+    expect(feitas[0]!.depois).toBeGreaterThan(feitas[0]!.antes);
+    const j = await jogador(quem);
+    const h = typeof j.habilidades === 'string' ? (JSON.parse(j.habilidades) as Record<string, number>) : j.habilidades;
+    for (const k of HABILIDADES_T4) expect(typeof h[k], k).toBe('number');
+    expect(j.posicao).toBe('LAT');
+    expect(await corrigirTrocasDePosicao(banco)).toEqual([]);
+  });
+});
+
+describe('OVR à mão com onze em campo (T4, ADR-0079 e ADR-0148)', () => {
+  it('ajusta as 8 Habilidades e bate o OVR pedido, para uma Posição nova', async () => {
+    await abrirT4();
+    const { quem } = await comentar('ENTRO ONC VOLANTE');
+    const j = await jogador(quem);
+    const alvo = Math.min(99, j.ovr + 8);
+    const r = await forcarOvr(banco, `jogador_${n}`, alvo, { gravar: true, agora: new Date('2026-12-21T12:00:00Z') });
+    expect(r.ovrDepois).toBe(alvo);
+    const depois = await jogador(quem);
+    const h = typeof depois.habilidades === 'string' ? (JSON.parse(depois.habilidades) as Record<string, number>) : depois.habilidades;
+    expect(depois.ovr).toBe(alvo);
+    for (const k of HABILIDADES_T4) expect(typeof h[k], k).toBe('number');
   });
 });

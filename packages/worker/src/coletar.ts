@@ -4,7 +4,7 @@
  * não muda nada (idempotência pelo ig_comment_id).
  */
 import type { Habilidades, HabilidadesT4, Posicao, PosicaoT4, TimeId } from '@liga/shared';
-import { LIMITE_POR_POSICAO_T4, onzeEmCampo } from '@liga/shared';
+import { LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
 import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
@@ -672,7 +672,7 @@ export async function vincularConta(b: Banco, username: string): Promise<{ id: s
  */
 export async function corrigirTrocasDePosicao(b: Banco): Promise<{ username: string; antes: number; depois: number }[]> {
   const trocas = (
-    await b.query<{ id: string; username: string; posicao: Posicao; ovr: number; habilidades: Habilidades | string | null; de_posicao: Posicao }>(
+    await b.query<{ id: string; username: string; posicao: PosicaoT4; ovr: number; habilidades: Habilidades | HabilidadesT4 | string | null; de_posicao: PosicaoT4 }>(
       `SELECT DISTINCT ON (j.id) j.id::text AS id, j.username, j.posicao, j.ovr, j.habilidades, t.de_posicao
          FROM transferencia t JOIN jogador j ON j.id = t.jogador_id
         WHERE t.de_posicao <> t.para_posicao AND j.posicao = t.para_posicao AND NOT j.banido
@@ -681,9 +681,16 @@ export async function corrigirTrocasDePosicao(b: Banco): Promise<{ username: str
   ).rows;
   const feitas: { username: string; antes: number; depois: number }[] = [];
   for (const t of trocas) {
-    const ovr = Math.round(ovrDasHabilidades(t.de_posicao, habilidadesDe(t.posicao, t.ovr, t.habilidades)));
+    // Quem já tem as 8 Habilidades da T4 (Cruzamento, Velocidade, Marcação) ou joga numa Posição nova
+    // fica com as 8: o perfil de 5 apagaria as três novas (ADR-0148).
+    const gravadas = typeof t.habilidades === 'string' ? (JSON.parse(t.habilidades) as Partial<HabilidadesT4>) : t.habilidades;
+    const naT4 = !(POSICOES as readonly string[]).includes(t.posicao) || !(POSICOES as readonly string[]).includes(t.de_posicao) || typeof (gravadas as Partial<HabilidadesT4> | null)?.CRU === 'number';
+    const ovr = naT4
+      ? Math.round(ovrExatoT4(t.de_posicao, habilidadesT4De(t.posicao, t.ovr, gravadas as Partial<HabilidadesT4> | null)))
+      : Math.round(ovrDasHabilidades(t.de_posicao as Posicao, habilidadesDe(t.posicao as Posicao, t.ovr, t.habilidades as Habilidades | string | null)));
     if (ovr <= t.ovr) continue;
-    await b.query(`UPDATE jogador SET ovr = $2, habilidades = $3 WHERE id = $1`, [t.id, ovr, JSON.stringify(perfilNaPosicao(`troca:${t.id}`, t.posicao, ovr))]);
+    const novas = naT4 ? perfilNaPosicaoT4(`troca:${t.id}`, t.posicao, ovr) : perfilNaPosicao(`troca:${t.id}`, t.posicao as Posicao, ovr);
+    await b.query(`UPDATE jogador SET ovr = $2, habilidades = $3 WHERE id = $1`, [t.id, ovr, JSON.stringify(novas)]);
     feitas.push({ username: t.username, antes: t.ovr, depois: ovr });
   }
   return feitas;
