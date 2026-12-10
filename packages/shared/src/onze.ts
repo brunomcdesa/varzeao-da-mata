@@ -173,6 +173,16 @@ export const JOGADA_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, 'TABELA' | 'COBE
   '4-1-2-1-2': 'TABELA',
 };
 
+/** O que cada Formação da T4 faz, em uma linha (seletor do Capitão no site). */
+export const DESCRICAO_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, { nome: string; jogada: string | null; linha: string }>> = {
+  '4-4-2': { nome: '4-4-2', jogada: null, linha: 'Clássica: dois meias, dois pontas e dupla de ataque. Sem volante.' },
+  '4-3-3': { nome: '4-3-3', jogada: null, linha: 'Ataque aberto: um volante guarda o meio, dois pontas e um centroavante.' },
+  '3-5-2': { nome: '3-5-2', jogada: 'Ligação direta', linha: 'Três zagueiros e laterais de ala; o zagueiro lança direto para a dupla de ataque.' },
+  '4-2-3-1': { nome: '4-2-3-1', jogada: null, linha: 'Dois volantes protegem a defesa; um meia e dois pontas apoiam o atacante sozinho.' },
+  '5-3-2': { nome: '5-3-2', jogada: 'Cobertura', linha: 'Defesa forte: o 3º zagueiro faz a Cobertura, com 2 volantes e 1 meia; o ataque perde força.' },
+  '4-1-2-1-2': { nome: '4-1-2-1-2', jogada: 'Tabela', linha: 'Losango: um volante, três meias que tabelam e dupla de ataque; sem pontas, o jogo é pelo meio.' },
+};
+
 // ── Limite por Posição e fora de posição ───────────────────────────────────────────────────
 /** O dobro da maior vaga da Posição entre as Formações da T4 (2 GOL, 6 ZAG, 4 LAT…, 30 por Time). */
 export const LIMITE_POR_POSICAO_T4: Readonly<Record<PosicaoT4, number>> = Object.fromEntries(
