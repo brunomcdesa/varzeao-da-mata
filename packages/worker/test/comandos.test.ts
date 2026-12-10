@@ -107,6 +107,16 @@ describe('Voto', () => {
   });
 });
 
+describe('Marcação do próprio autor', () => {
+  it('"@mayke.pxp entro no tatu, zagueiro" escrito por mayke.pxp → Inscrição', () => {
+    expect(interpretar('@mayke.pxp entro no tatu, zagueiro', 'mayke.pxp')).toEqual({ tipo: 'INSCRICAO', time: 'TAT', posicao: 'ZAG' });
+  });
+  it('marcar outra pessoa continua não valendo', () => {
+    expect(interpretar('@amigo entro no tatu, zagueiro', 'mayke.pxp')).toEqual({ tipo: 'IGNORADO' });
+    expect(interpretar('entro @amigo tatu zagueiro', 'mayke.pxp')).toEqual({ tipo: 'INVALIDO', prefixo: 'ENTRO', motivo: 'MARCOU_TERCEIRO' });
+  });
+});
+
 describe('Comentários sem Comando', () => {
   it('pedido sem o ENTRO no começo também vale', () => {
     expect(interpretar('vou entrar na capivara')).toEqual({ tipo: 'INSCRICAO', time: 'CAP' });

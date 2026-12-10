@@ -69,22 +69,27 @@ function serieDoVoto(letra: string | undefined): { serie?: Serie } {
  * Com 11 em campo (T4, ADR-0148): "lateral", "volante" e "ponta" viram as Posições novas, em vez
  * de zagueiro, meia e atacante.
  */
-export function interpretarNaT4(texto: string): Comando<PosicaoT4> {
-  return interpretarCom(texto, POSICOES_T4) as Comando<PosicaoT4>;
+export function interpretarNaT4(texto: string, autor?: string): Comando<PosicaoT4> {
+  return interpretarCom(texto, POSICOES_T4, autor) as Comando<PosicaoT4>;
 }
 
-export function interpretar(texto: string): Comando {
-  return interpretarCom(texto, POSICOES) as Comando;
+/**
+ * `autor`: o @ de quem comentou (com ou sem o @). O Instagram marca a própria pessoa quando ela
+ * responde ao próprio comentário ("@fulano entro no tatu"); esse @ não é terceiro nem atrapalha.
+ */
+export function interpretar(texto: string, autor?: string): Comando {
+  return interpretarCom(texto, POSICOES, autor) as Comando;
 }
 
-function interpretarCom(texto: string, indicePosicoes: Indice): Comando<string> {
+function interpretarCom(texto: string, indicePosicoes: Indice, autor?: string): Comando<string> {
+  const doAutor = autor ? normalizar(`@${autor.replace(/^@/, '')}`) : undefined;
   const palavras = normalizar(texto)
     // "meu nome é Fulano": o nome não é Time nem posição, e não atrapalha o pedido.
     .replace(/\b(MEU NOME (E |EH )?|ME CHAMO |AQUI E (O |A )?)\S+/g, ' ')
     // "bote o meu, goleiro, onça": o "meu" de quem pede para pôr o próprio boneco.
     .replace(/\b(BOTA|BOTE|COLOCA|COLOQUE|POE) (O )?MEU\b/g, '$1')
     .split(' ')
-    .filter((p) => p && p !== CONTA_DA_LIGA);
+    .filter((p) => p && p !== CONTA_DA_LIGA && p !== doAutor);
   const prefixo = palavras[0];
 
   // Voto por número (ADR-0011): não marca ninguém nos comentários.
