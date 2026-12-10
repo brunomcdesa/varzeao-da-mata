@@ -7,9 +7,9 @@
  * Os dados vêm da borda (`escolha/estado`) só para quem tem Vínculo; cada botão manda uma
  * escolha (`/escolha`) e a regra fica no worker.
  */
-import { DESCRICAO_DA_FORMACAO, FALA_DO_TIME, FORMACOES, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, type Formacao, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
-import { NOME_DA_POSTURA } from './planoDoTime.js';
+import { NOME_DA_POSTURA, descricaoDaFormacao, formacoesDaTemporada } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
 import { curto, escudoImg, html, NOME_DA_POSICAO, POSICOES_DO_ONZE_EM_ORDEM, pluralDaPosicao, type Html } from './ui.js';
 
@@ -30,13 +30,13 @@ export interface PainelDoTime {
   jogo: { apito: string; adversario: TimeId } | null;
   plano: {
     postura: Postura;
-    formacao: Formacao;
+    formacao: Formacao | FormacaoT4;
     fixados: string[];
     /** Fixados no jogo anterior (ADR-0111): neste jogo, só pela Presença. */
     descanso?: string[];
     escanteio: string[];
     marcacao: { marcador: string; alvo: string } | null;
-    sugestao: { postura?: Postura; formacao?: Formacao; fixados?: string[] } | null;
+    sugestao: { postura?: Postura; formacao?: Formacao | FormacaoT4; fixados?: string[] } | null;
   } | null;
   elenco: PessoaNoPainel[];
   adversarios?: PessoaNoPainel[];
@@ -93,7 +93,7 @@ export function blocoDoPlanoT3(p: PainelDoTime, agora = new Date()): Html {
     return html`<section class="plano-do-capitao placa"><h2 class="secao">Plano do Time <small>só quem é do Time vê</small></h2>
       <div class="quem-decide enxuto">${quemDecide}</div><p class="legenda">Sem jogo do Time aberto para escolher agora.</p></section>`;
   }
-  const d = DESCRICAO_DA_FORMACAO[pl.formacao];
+  const d = descricaoDaFormacao(pl.formacao);
   const sug = pl.sugestao;
   const temSugestao = sug && (sug.postura || sug.formacao || sug.fixados?.length);
   const decide = p.papel === 'TECNICO' || (p.papel === 'CAPITAO' && !p.tecnico);
@@ -126,8 +126,8 @@ function formulariosDoPlano(p: PainelDoTime, sugere: boolean): Html {
   const eu = sugere ? 'Sugerir' : 'Salvar';
   return html`<details class="dobra escolhas-no-time" data-dobra="plano-t3"><summary>${sugere ? 'Sugerir ao Técnico' : 'Mudar o plano'} <small>Formação, Postura e titulares</small></summary>
     <form class="escolha-t2" data-tipo="FORMACAO">
-      <fieldset class="opcoes-t2 formacoes">${FORMACOES.map((f) => {
-        const x = DESCRICAO_DA_FORMACAO[f];
+      <fieldset class="opcoes-t2 formacoes">${formacoesDaTemporada().map((f) => {
+        const x = descricaoDaFormacao(f);
         return html`<label class="opcao-t2 opcao-formacao"><input type="radio" name="valor" value="${f}" ${f === formacao ? 'checked' : ''} />${desenhoDaFormacao(f)}<span><strong>${x.nome}${x.jogada ? html` <em class="jogada-formacao">${x.jogada}</em>` : ''}</strong><small>${x.linha}</small></span></label>`;
       })}</fieldset>
       <p><button type="submit" class="botao">${eu} a Formação</button></p>${estado()}
@@ -400,5 +400,5 @@ export function valorDoPainel(form: HTMLFormElement): string | string[] | null {
 }
 
 /** Postura e Formação da Sugestão (ou do Plano) para a escalação provável. */
-export const formacaoDoPainel = (p: PainelDoTime | null): Formacao | null => p?.plano?.formacao ?? null;
+export const formacaoDoPainel = (p: PainelDoTime | null): Formacao | FormacaoT4 | null => p?.plano?.formacao ?? null;
 export type { Postura };
