@@ -15,3 +15,9 @@ no Projeto (claude/t4-onze-coordenacao.md). Anote aqui o que for pegar antes de 
 - **09/12/2026 (sessão …NyzYMrshRTCAF1akdYsYRZ):** `shared/src/onze.ts`: a 4-4-2 passou a ter
   2 meias e 2 pontas (sem volantes), como o 4-4-2 em linha do futebol real. Quem usa
   `VAGAS_DA_FORMACAO_T4` ou a Formação padrão já vê a mudança. Ver ADR-0148.
+
+- **09/12/2026 (sessão do Paulo, a pedido do Bruno):** `shared/src/onze.ts` ganhou
+  `habilidadesComOvrT4` (OVR à mão com as 8 Habilidades) no branch `t4-worker-onze`, e
+  `DESCRICAO_DA_FORMACAO_T4` no branch `t4-seletor-formacao` (seletor de Formação do Capitão no
+  site, ADR-0162, aguardando a aprovação da prévia). Sprites de LAT, VOL e PON ficam com a sessão
+  do `t4-visual`; não mexi em `packages/renderer`.
