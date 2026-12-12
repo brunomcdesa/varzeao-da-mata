@@ -11,7 +11,7 @@ import { DIAS_DA_COPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PIS
 import type { Banco } from './banco.js';
 import { gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
 import type { Instagram } from './instagram.js';
-import type { DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
+import type { DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoAgradecimentoT3, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
 import { TIME_PRIMO } from './rebalanceamento.js';
 import { seriesDaTemporada } from './series.js';
 import { PARAMETROS_T2 } from '@liga/sim';
@@ -543,6 +543,51 @@ export function legendaDoAgradecimentoT2(d: DadosDoAgradecimentoT2): string {
     `📊 ${d.jogadores} Jogadores em campo, ${d.jogos} jogos e ${d.gols} gols, tudo nos comentários de vocês.`,
     `🪙 Presente: na Temporada 3 chegam as Moedas, e quem jogou já começa com ${bonus} Moedas por Temporada jogada (jogou a T1 e a T2: ${2 * bonus}). Já estão na sua sacola, no site e no App, para gastar na Loja do boneco.`,
     d.aberturaAs !== undefined ? `👀 Hoje, às ${d.aberturaAs}h, sai a Abertura da Temporada 3.${copa} Ativa as notificações!` : `👀 A Temporada 3 vem aí.${copa} Ativa as notificações!`,
+    '',
+    '#varzeaodamata #futebol #varzea',
+  ].join('\n');
+}
+
+/** Números e Times do Reels de Fim da Temporada 3, incluindo Copa e Fase de Liga. */
+export async function dadosDoAgradecimentoT3(banco: Banco): Promise<DadosDoAgradecimentoT3> {
+  const j = (
+    await banco.query<{ jogos: number; gols: number; pendentes: number }>(
+      `SELECT count(*) FILTER (WHERE p.gols_mandante IS NOT NULL AND p.gols_visitante IS NOT NULL)::int AS jogos,
+              coalesce(sum(p.gols_mandante + p.gols_visitante), 0)::int AS gols,
+              count(*) FILTER (WHERE p.gols_mandante IS NULL OR p.gols_visitante IS NULL)::int AS pendentes
+         FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
+        WHERE t.numero = 3`,
+    )
+  ).rows[0]!;
+  if (!j.jogos) throw new Error('A Temporada 3 ainda não tem jogos.');
+  if (j.pendentes) throw new Error(`A Temporada 3 ainda tem ${j.pendentes} jogo(s) sem resultado: o Reels de agradecimento espera.`);
+  const jogadores = (
+    await banco.query<{ n: number }>(
+      `SELECT count(DISTINCT e.jogador_id)::int AS n FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id
+         JOIN temporada t ON t.id = r.temporada_id JOIN jogador_todos j ON j.id = e.jogador_id
+        WHERE t.numero = 3 AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL AND NOT j.banido`,
+    )
+  ).rows[0]!.n;
+  const times = (
+    await banco.query<{ time: TimeId }>(
+      `SELECT time FROM (
+         SELECT p.mandante_id AS time FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE t.numero = 3
+         UNION
+         SELECT p.visitante_id AS time FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE t.numero = 3
+       ) participantes ORDER BY time`,
+    )
+  ).rows.map((r) => r.time);
+  return { jogadores, jogos: j.jogos, gols: j.gols, times };
+}
+
+/** Legenda do Reels de Fim da Temporada 3. */
+export function legendaDoAgradecimentoT3(d: DadosDoAgradecimentoT3): string {
+  return [
+    '🏆 Fim da Temporada 3! Obrigado a cada um que comentou, confirmou Presença, palpitou, escolheu a Formação e torceu pelo seu Time.',
+    '',
+    `📊 ${d.jogadores} Jogadores em campo, ${d.jogos} jogos e ${d.gols} gols, tudo nos comentários de vocês.`,
+    '⚽ Na Temporada 4 são onze em campo, com novas Posições e Formações.',
+    '👀 A T4 vem aí. Quer jogar? Comente ENTRO, o Time e a Posição!',
     '',
     '#varzeaodamata #futebol #varzea',
   ].join('\n');
