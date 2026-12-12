@@ -36,7 +36,7 @@ export async function montarUniforme(b: Banco, pessoaId: string, codigo: unknown
   if (n === null || !temMontador(n)) return { ok: false, mensagem: 'O uniforme montado chega na Temporada 4.' };
   const papel = await papelNoTime(b, pessoaId, agora, comVinculo);
   if (!papel) return { ok: false, mensagem: 'Não há jogo do seu Time aberto para escolher agora.' };
-  if (!papel.tecnico && !(papel.capitao && !papel.temTecnico)) return { ok: false, mensagem: 'Só o Técnico monta o uniforme (sem Técnico, o Capitão).' };
+  if (!papel.tecnico) return { ok: false, mensagem: 'Só o Técnico monta o uniforme.' };
   const u = uniformeDoCodigo(papel.time, String(codigo ?? ''));
   if (!u) return { ok: false, mensagem: 'Uniforme inválido.' };
   const erro = erroDoUniforme(papel.time, u);

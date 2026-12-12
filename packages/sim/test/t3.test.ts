@@ -271,3 +271,36 @@ describe('Amistoso (ADR-0129)', () => {
     expect(amistoso).toBeLessThan(oficial * 0.4);
   });
 });
+
+describe('Bônus tático do Técnico (ADR-0158)', () => {
+  type P = 'OFENSIVA' | 'EQUILIBRADA' | 'DEFENSIVA';
+  const rodar = (m: P, v: P, tecnicoDecidiu: Partial<Record<'mandante' | 'visitante', boolean>> | undefined, n = 3000) =>
+    Array.from({ length: n }, (_, i) =>
+      simularPartida({ mandante: a, visitante: b, seed: i + 1, fase: 'LIGA', t2: { postura: { mandante: m, visitante: v } }, t3: { juiz: 'NORMAL', ...(tecnicoDecidiu ? { tecnicoDecidiu } : {}) } }),
+    );
+  const saldo = (rs: ResultadoPartida[]) => media(rs, (r) => r.gols.mandante - r.gols.visitante);
+
+  it('sem `tecnicoDecidiu`, a Partida sai igual (nenhum bônus)', () => {
+    const sem = rodar('OFENSIVA', 'EQUILIBRADA', undefined, 300);
+    const vazio = rodar('OFENSIVA', 'EQUILIBRADA', {}, 300);
+    expect(vazio.map((r) => r.gols)).toEqual(sem.map((r) => r.gols));
+  });
+
+  it('Técnico que decidiu e escolheu a Postura que vence a do rival ganha vantagem', () => {
+    const sem = saldo(rodar('OFENSIVA', 'EQUILIBRADA', undefined));
+    const com = saldo(rodar('OFENSIVA', 'EQUILIBRADA', { mandante: true }));
+    expect(com).toBeGreaterThan(sem);
+  });
+
+  it('o ciclo vale nos três sentidos e o mesmo lado sem Técnico não ganha nada', () => {
+    for (const [m, v] of [['OFENSIVA', 'EQUILIBRADA'], ['EQUILIBRADA', 'DEFENSIVA'], ['DEFENSIVA', 'OFENSIVA']] as const) {
+      expect(saldo(rodar(m, v, { mandante: true }))).toBeGreaterThan(saldo(rodar(m, v, undefined)));
+      expect(saldo(rodar(m, v, { visitante: true }))).toBeCloseTo(saldo(rodar(m, v, undefined)), 10);
+    }
+  });
+
+  it('Postura que não vence a do rival não ganha bônus (e mesma Postura nos dois lados, nada)', () => {
+    for (const [m, v] of [['EQUILIBRADA', 'OFENSIVA'], ['DEFENSIVA', 'EQUILIBRADA'], ['OFENSIVA', 'DEFENSIVA'], ['EQUILIBRADA', 'EQUILIBRADA']] as const)
+      expect(saldo(rodar(m, v, { mandante: true }))).toBeCloseTo(saldo(rodar(m, v, undefined)), 10);
+  });
+});

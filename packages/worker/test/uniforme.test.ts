@@ -68,7 +68,7 @@ describe('Uniforme montado no banco (ADR-0153)', () => {
     const t = await criarTemporada(banco, { numero: 4, primeiraRodada: '2026-12-16', seed: 4, series });
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: new Date('2026-12-10T12:00:00Z'), naJanela: true });
     const jog = await inscrever('ONC', 'ATA', 'jogador.onca');
-    expect((await montar(jog, onca())).mensagem).toBe('Só o Técnico monta o uniforme (sem Técnico, o Capitão).');
+    expect((await montar(jog, onca())).mensagem).toBe('Só o Técnico monta o uniforme.');
     expect((await montar(tec.jogadorId, { ...onca(), goleiro: '#E7B73C' })).ok).toBe(false);
     const r = await montar(tec.jogadorId, onca());
     expect(r).toMatchObject({ ok: true, mensagem: 'Uniforme salvo. Vale a partir do próximo jogo escalado.' });

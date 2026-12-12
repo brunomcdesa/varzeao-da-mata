@@ -8,13 +8,14 @@
  * Os prazos (24 horas ou até o Corte do próximo jogo do Time) são resolvidos na coleta
  * (`resolverPrazos`): o silêncio do Técnico vale como aceito.
  */
-import { CORTE_MINUTOS, FALA_DO_TIME, temRegrasT3, type Posicao, type TimeId } from '@liga/shared';
+import { CORTE_MINUTOS, FALA_DO_TIME, temRegrasT3, temTecnicoObrigatorio, type Posicao, type TimeId } from '@liga/shared';
 
 const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 const doTimeCurto = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t].curto}`;
 import { avisarPessoas, avisoDaTransferencia } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
-import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NA_COPA, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
+import { tecnicoObrigatorioNaPartida } from './planoDoTime.js';
+import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
@@ -71,13 +72,16 @@ export async function tecnicosAtivos(b: Banco): Promise<(TecnicoAtivo & { desde:
 }
 
 /**
- * Quem decide pelo Time: o Técnico ativo; senão o Capitão do próximo jogo, se tem Vínculo (só
- * quem tem Vínculo decide pelo site); senão ninguém (valem as regras automáticas).
+ * Quem decide pelo Time: o Técnico ativo; senão, até a T3, o Capitão do próximo jogo, se tem Vínculo
+ * (só quem tem Vínculo decide pelo site); senão ninguém (valem as regras automáticas). Da T4 em
+ * diante, só o Técnico (ADR-0158).
  */
 export async function quemDecide(b: Banco, time: TimeId, agora: Date, comVinculo: ReadonlySet<string>): Promise<Decisor | null> {
   const t = await tecnicoDoTime(b, time);
   if (t) return { tipo: 'TECNICO', jogadorId: t.jogadorId, tecnicoId: t.id };
   const p = await proximaPartidaDoTime(b, time, agora);
+  // Da T4 em diante (ADR-0158), o Capitão não decide pelo Time sem Técnico: valem as regras automáticas.
+  if (p ? await tecnicoObrigatorioNaPartida(b, p.id) : temTecnicoObrigatorio((await b.query<{ n: number | null }>(`SELECT MAX(numero) AS n FROM temporada`)).rows[0]?.n ?? 0)) return null;
   let capitao: string | null;
   if (p) capitao = await capitaoDaPartida(b, p.id, time, comVinculo);
   else {

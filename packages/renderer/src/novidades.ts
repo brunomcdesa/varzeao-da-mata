@@ -21,14 +21,15 @@ import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
 export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
   // Técnico e Interesse (ADR-0111) abre a série da T3, às 10h.
   3: ['T3_TECNICO', 'T3_CAMPO', 'T3_LOJA', 'T3_PALPITE', 'T3_CAPITAO'],
   // T4 (ADR-0157): Uniforme e Loja na abertura da T4; a segunda fase da Loja, 3ª da série, sai na Rodada 4.
-  4: ['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
+  // O Técnico obrigatório (ADR-0158) abre a série, às 10h.
+  4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
 export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4]];
@@ -39,19 +40,19 @@ export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'novidades-campo', CAPITAO: 'novidades-capitao', JOGADOR: 'novidades-jogador', SITE: 'novidades-site',
   T3_CAMPO: 'novidades-t3-campo', T3_LOJA: 'novidades-t3-loja', T3_PALPITE: 'novidades-t3-palpite', T3_CAPITAO: 'novidades-t3-capitao',
   T3_LOJA2: 'novidades-t3-loja2', T3_TECNICO: 'novidades-t3-tecnico',
-  T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
+  T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'RITA', CAPITAO: 'TURBO', JOGADOR: 'BETO', SITE: 'ZE',
   T3_CAMPO: 'TURBO', T3_LOJA: 'ZE', T3_PALPITE: 'BETO', T3_CAPITAO: 'RITA', T3_LOJA2: 'ZE', T3_TECNICO: 'BETO',
-  T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO',
+  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   CAMPO: 12, CAPITAO: 14, JOGADOR: 16, SITE: 18,
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
-  T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
+  T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -111,13 +112,13 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
-  T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável',
+  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_UNIFORME: '', T4_LOJA: 'a loja nova', T4_LOJA2: '', T4_TREINO: 'o treino jogável',
+  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -386,6 +387,26 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
           ['Vale do próximo jogo', 'A Escalação guarda o que estava\nequipado no Corte.'],
         ], 'Tá tudo na loja, na sacola no topo do site e do app, com o vínculo. E vale a partir do próximo jogo.', undefined, 6.5),
         c('chamada', 4.5, 'Corre lá e deixa o seu jogador com a sua cara! Link na bio.', { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_TECNICO':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora todo time precisa de um técnico!', { cartela: 'ABERTURA' }, 'animado'),
+        lista('mudou', 'O que muda', [
+          ['Só o Técnico decide', 'Postura, Formação, titulares fixados,\nPedidos, Convites e Uniforme.'],
+          ['Sem Técnico', 'O Time joga no padrão: Postura\nEquilibrada e Formação de sempre.'],
+          ['O Capitão', 'Continua em campo: braçadeira,\nbatedores, escanteio, marcação e grito.'],
+        ], 'Na temporada quatro, quem decide pelo time é o técnico. Postura, formação, titulares fixados, pedidos, convites e uniforme. Time sem técnico joga no padrão: postura equilibrada, formação de sempre e nada fixado. O capitão continua em campo: braçadeira, batedores, escanteio, marcação e o grito do time.', 'O Capitão não sugere mais o plano', 10),
+        lista('bonus', 'Bônus tático', [
+          ['Ciclo de Posturas', 'Ofensiva vence Equilibrada, que vence\nDefensiva, que vence Ofensiva.'],
+          ['Vantagem', 'Postura que vence a do rival: +2\nem todo duelo, uns 3 a 4 pontos.'],
+          ['Só do Técnico', 'Vale se ele decidir a Postura\naté o Corte.'],
+        ], 'E tem recompensa pra quem tem técnico: o bônus tático. É um pedra, papel e tesoura das posturas. A ofensiva vence a equilibrada, a equilibrada vence a defensiva, e a defensiva vence a ofensiva. Se a postura do seu time vence a do rival, o time ganha mais dois em todo duelo, algo como três a quatro pontos de chance de vitória. Mas só vale se o técnico escolher a postura até o corte.', 'Sem Técnico, sem bônus (e sem castigo)', 12),
+        lista('como', 'Como ter um', [
+          ['Pede o Vínculo', 'De Técnico, pelo site ou na DM.'],
+          ['Painel do Técnico', 'Tudo na aba Escalação do Time,\nno site e no App.'],
+        ], 'Quer ser técnico? Pede o vínculo de técnico. O painel fica na aba escalação do time, no site e no app. Quem já joga pode pendurar as chuteiras.', undefined, 8),
+        c('chamada', 5, `Cada time precisa do seu técnico. Pede o vínculo e assume o time!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
     case 'T4_UNIFORME':

@@ -5071,6 +5071,35 @@ body.com-folha .abas-app {
   border-left: 4px solid var(--amarelo);
   font-size: 0.9375rem;
 }
+/* Bônus tático (ADR-0158): o ciclo das Posturas, só para o Técnico. */
+.bonus-tatico {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  background: #fffaf0;
+  border-left: 4px solid var(--terrao);
+  font-size: 0.9375rem;
+}
+.bonus-tatico p {
+  margin: 0 0 4px;
+}
+.ciclo-de-posturas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.ciclo-de-posturas em {
+  font-style: normal;
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+.chip-postura {
+  padding: 2px 8px;
+  background: var(--tinta);
+  color: var(--placa);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
 /* Vagas por Posição: 4 quadros; cheio fica em terra. */
 .vagas-posicao {
   display: grid;

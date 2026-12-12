@@ -200,9 +200,10 @@ function linhaDoElenco(j: JogadorPublico, inscritosAte: string | null = null, pr
  * O Técnico no Elenco (ADR-0122): posição TEC, boneco de agasalho e link para a página dele. Não
  * entra na contagem do Elenco nem na escalação provável.
  */
-/** Time sem Técnico: quem decide os Pedidos, Convites e Trocas casadas (ADR-0152). */
+/** Time sem Técnico: quem decide os Pedidos, Convites e Trocas casadas (ADR-0152); da T4, joga no padrão (ADR-0158). */
 export function quemDecideNoTime(d: TimePublico['decide']): ReturnType<typeof html> | '' {
   if (!d) return '';
+  if (d.tipo === 'PADRAO') return html`<p class="tecnico-do-time sem-decisor"><span class="cargo">Sem Técnico</span> O Time joga no padrão: um Técnico decide Postura, Formação e Pedidos</p>`;
   if (d.tipo === 'CAPITAO')
     return html`<p class="tecnico-do-time"><span class="cargo">Sem Técnico</span> Quem decide é o Capitão, ${d.apelido ?? `@${d.username}`}</p>`;
   return html`<p class="tecnico-do-time sem-decisor"><span class="cargo">Sem Técnico</span> Nem Capitão com Vínculo: ninguém responde pelo Time</p>`;

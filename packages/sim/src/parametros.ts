@@ -101,8 +101,9 @@ export const VERSAO_SIM_T1 = 12;
  * Perfil do Juiz, Gol de placa e Batedores. Só com `entrada.t3`; a T2 segue na VERSAO_SIM.
  * 21 com as ações principais que protegem o OVR (ADR-0105); 19 antes. 22 com o Capitão em campo:
  * cobradores de escanteio, pênalti do primeiro Batedor e Marcação individual (ADR-0112).
+ * 24 com o bônus tático do Técnico (ADR-0158).
  */
-export const VERSAO_SIM_T3 = 23;
+export const VERSAO_SIM_T3 = 24;
 
 /** Temporada 4 (ADR-0161): Partida longa. Só com `entrada.t4` (junto com `t3`). */
 export const VERSAO_SIM_T4 = 24;
@@ -289,6 +290,13 @@ export const PARAMETROS_T3 = {
   chuteDeLongeMinimo: 0.03,
   chuteDeLongeMaximo: 0.22,
   chuteDeLongePostura: { OFENSIVA: 0.04, EQUILIBRADA: 0, DEFENSIVA: -0.03 },
+  /**
+   * Bônus tático (ADR-0158, VERSAO_SIM_T3 24): ciclo de Posturas Ofensiva > Equilibrada >
+   * Defensiva > Ofensiva. O Time com Técnico que decidiu a Postura e escolheu a que vence a do
+   * rival soma isto à chance dele em todo duelo (ataque e defesa). Sem Técnico, nunca soma.
+   */
+  bonusTatico: 0.02,
+  posturaVence: { OFENSIVA: 'EQUILIBRADA', EQUILIBRADA: 'DEFENSIVA', DEFENSIVA: 'OFENSIVA' } as const,
   chanceZagueiroArrisca: 0.15,
   /** Chute de longe contra o goleiro, e quanto a mais vai para fora. */
   baseChuteDeLonge: 0.27,

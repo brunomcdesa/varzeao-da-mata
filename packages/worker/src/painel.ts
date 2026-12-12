@@ -4,10 +4,10 @@
  * casadas e Fila. O Mercado é de cada Jogador: os Convites e Trocas casadas que recebeu, o seu
  * Pedido e a sua vez na Fila. O Plano é segredo do Time: só vai para quem é dele.
  */
-import { POSICOES_T4, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { POSICOES_T4, temTecnicoObrigatorio, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
-import { limitesAgora, onzeAgora } from './coletar.js';
-import { fixadosNoJogoAnterior, planosDaPartida } from './planoDoTime.js';
+import { LIMITE_POR_POSICAO, limitesAgora, onzeAgora } from './coletar.js';
+import { fixadosNoJogoAnterior, planosDaPartida, tecnicoObrigatorioNaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
 import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
@@ -23,6 +23,8 @@ export interface PessoaNoPainel {
 
 export interface PainelDoTime {
   papel: 'TECNICO' | 'CAPITAO' | 'JOGADOR';
+  /** Da T4 em diante (ADR-0158): só o Técnico decide o plano. */
+  tecnicoObrigatorio?: boolean;
   time: TimeId;
   tecnico: { username: string; apelido: string | null } | null;
   capitao: string | null;
@@ -91,6 +93,7 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
   const capitaoId = p ? await capitaoDaPartida(b, p.id, time, comVinculo) : null;
   const papel: PainelDoTime['papel'] = cargo ? 'TECNICO' : capitaoId === pessoaId && comVinculo.has(pessoaId) ? 'CAPITAO' : 'JOGADOR';
   const decide = await quemDecide(b, time, agora, comVinculo);
+  const obrigatorio = p ? await tecnicoObrigatorioNaPartida(b, p.id) : temTecnicoObrigatorio((await b.query<{ n: number | null }>('SELECT MAX(numero) AS n FROM temporada')).rows[0]?.n ?? 0);
   const euDecido = decide?.jogadorId === pessoaId;
 
   const elenco = (await pessoas(b, `time_id = $1 AND papel = 'JOGADOR' AND NOT banido ORDER BY posicao, ovr DESC`, [time])).map((x) => ({ ...x, vinculo: comVinculo.has(x.id) }));
@@ -133,6 +136,7 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
 
   const painel: PainelDoTime = {
     papel,
+    ...(obrigatorio ? { tecnicoObrigatorio: true } : {}),
     time,
     tecnico: tec ? { username: tec.username, apelido: tec.apelido } : null,
     capitao,

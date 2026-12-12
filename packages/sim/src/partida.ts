@@ -152,10 +152,15 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
    * Quanto a Postura e a Formação dos dois Times somam à chance de quem ataca (0 na T1). Postura
    * e Formação somam, com limite no lado de quem ataca e no de quem defende (ADR-0044).
    */
+  /** Bônus tático (ADR-0158): o lado com Técnico que decidiu e escolheu a Postura que vence a do rival. */
+  const vantagemTatica = (lado: Lado): number =>
+    t3?.tecnicoDecidiu?.[lado] && PARAMETROS_T3.posturaVence[posturaDe(lado)] === posturaDe(outro(lado)) ? PARAMETROS_T3.bonusTatico : 0;
   const ajustePostura = (ataque: Lado): number => {
     if (!t2) return 0;
     const defesa = outro(ataque);
     return (
+      vantagemTatica(ataque) -
+      vantagemTatica(defesa) +
       limitarTatico(PARAMETROS_T2.posturaAtaque[posturaDe(ataque)] + PARAMETROS_T2.formacaoAtaque[formacaoDe(ataque)]) +
       limitarTatico(PARAMETROS_T2.posturaDefesa[posturaDe(defesa)] + PARAMETROS_T2.formacaoDefesa[formacaoDe(defesa)]) +
       (pressionando.has(ataque) ? PARAMETROS_T3.pressaoAtaque : 0)

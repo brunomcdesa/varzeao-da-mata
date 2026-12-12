@@ -24,7 +24,7 @@ import { horaDeBrasilia } from './briga.js';
 import { habilidadesDe } from './regras.js';
 import { beirasDasPartidas, bracadeiraDosJogadores } from './beiraDoCampo.js';
 import { uniformesAtuais, uniformesDasPartidas } from './uniforme.js';
-import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, treinoJogavel } from '@liga/shared';
+import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, temTecnicoObrigatorio, treinoJogavel } from '@liga/shared';
 import { resumoDosTreinos, type ResumoDoTreino } from './treino.js';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
@@ -170,6 +170,10 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   if (o.vinculos) {
     for (const id of TIMES) {
       if (tecnicos.has(id)) continue;
+      if (temTecnicoObrigatorio(temporada?.numero ?? 0)) {
+        decisores.set(id, { tipo: 'PADRAO' });
+        continue;
+      }
       const d = await quemDecide(banco, id, agora, o.vinculos);
       const p = d ? (await banco.query<{ username: string; apelido: string | null }>(`SELECT username, apelido FROM jogador WHERE id = $1`, [d.jogadorId])).rows[0] : undefined;
       decisores.set(id, d && p ? { tipo: 'CAPITAO', id: d.jogadorId, username: p.username, apelido: p.apelido } : { tipo: 'NINGUEM' });
