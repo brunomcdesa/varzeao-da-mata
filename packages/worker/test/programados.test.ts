@@ -234,10 +234,10 @@ describe('Novidades da T4 (ADR-0157)', () => {
     expect(legendaDasNovidadesT4('novidades-t4-treino')).toContain('(4/4)');
   });
 
-  it('a Partida longa sai domingo 13/12 às 10h, antes da série, com a Supercopa das 18h na legenda', async () => {
+  it('a Partida longa sai domingo 13/12 às 11h, antes da série, com a Supercopa das 18h na legenda', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
     const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-partida-longa')!;
-    expect(p.publicarEm).toBe('2026-12-13T13:00:00Z');
+    expect(p.publicarEm).toBe('2026-12-13T14:00:00Z');
     expect(Date.parse(p.publicarEm)).toBeLessThan(Date.parse('2026-12-13T15:00:00Z'));
     expect(REELS_PROGRAMADOS.filter((x) => x.ref === p.ref)).toHaveLength(1);
     const l = legendaDasNovidadesT4(p.id);
