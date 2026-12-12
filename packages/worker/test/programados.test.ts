@@ -216,7 +216,7 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
 describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
   it('os cinco no domingo da Supercopa (10h, 12h, 14h, 16h e 17h), com legenda própria', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
-    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-'));
+    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && p.id !== 'novidades-t4-partida-longa' && p.id !== 'novidades-t4-onze');
     expect(t4.map((p) => [p.id, p.publicarEm])).toEqual([
       ['novidades-t4-tecnico', '2026-12-13T13:00:00Z'],
       ['novidades-t4-uniforme', '2026-12-13T15:00:00Z'],
@@ -235,5 +235,36 @@ describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
     expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Rodada 4 (segunda, 21/12)');
     expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Às 17h: o Treino jogável.');
     expect(legendaDasNovidadesT4('novidades-t4-treino')).toContain('(4/4)');
+  });
+
+  it('o Onze em campo sai domingo 13/12, às 11h, depois do Técnico, e chama a Partida longa da 1 da tarde', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-onze')!;
+    const longa = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-partida-longa')!;
+    const tecnico = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-tecnico')!;
+    expect(p.publicarEm).toBe('2026-12-13T14:00:00Z');
+    expect(Date.parse(tecnico.publicarEm)).toBeLessThan(Date.parse(p.publicarEm));
+    expect(Date.parse(p.publicarEm)).toBeLessThan(Date.parse(longa.publicarEm));
+    expect(new Set(REELS_PROGRAMADOS.map((x) => x.ref)).size).toBe(REELS_PROGRAMADOS.length);
+    const l = legendaDasNovidadesT4(p.id);
+    for (const t of ['11 contra 11', 'Lateral, Volante e Ponta', '4-1-2-1-2', 'ENTRO + Time + Posição', '30 vagas por Time', 'À 1 da tarde: a Partida longa.', 'Link na bio.']) expect(l).toContain(t);
+    expect(l.length).toBeLessThan(2200);
+    expect(l).not.toMatch(/undefined|NaN|@/);
+  });
+
+  it('a Partida longa sai domingo 13/12 à 1 da tarde, entre o Uniforme e a Loja, com a Supercopa das 18h na legenda', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-partida-longa')!;
+    expect(p.publicarEm).toBe('2026-12-13T16:00:00Z');
+    expect(Date.parse(p.publicarEm)).toBeGreaterThan(Date.parse('2026-12-13T15:00:00Z'));
+    expect(Date.parse(p.publicarEm)).toBeLessThan(Date.parse('2026-12-13T17:00:00Z'));
+    expect(REELS_PROGRAMADOS.filter((x) => x.ref === p.ref)).toHaveLength(1);
+    const l = legendaDasNovidadesT4(p.id);
+    expect(l).toContain('de 5 para 8 minutos');
+    expect(l).toContain('de 7 para 10 minutos, já com os pênaltis');
+    expect(l).toContain('Supercopa abre a Temporada 4 hoje, às 18h');
+    expect(l).toContain('Link na bio.');
+    expect(l.length).toBeLessThan(2200);
+    expect(l).not.toMatch(/undefined|NaN|@/);
   });
 });

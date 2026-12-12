@@ -21,7 +21,7 @@ import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
 export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
@@ -32,7 +32,7 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4]];
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA'];
 export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
@@ -41,18 +41,21 @@ export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   T3_CAMPO: 'novidades-t3-campo', T3_LOJA: 'novidades-t3-loja', T3_PALPITE: 'novidades-t3-palpite', T3_CAPITAO: 'novidades-t3-capitao',
   T3_LOJA2: 'novidades-t3-loja2', T3_TECNICO: 'novidades-t3-tecnico',
   T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
+  T4_ONZE: 'novidades-t4-onze', T4_PARTIDA_LONGA: 'novidades-t4-partida-longa',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'RITA', CAPITAO: 'TURBO', JOGADOR: 'BETO', SITE: 'ZE',
   T3_CAMPO: 'TURBO', T3_LOJA: 'ZE', T3_PALPITE: 'BETO', T3_CAPITAO: 'RITA', T3_LOJA2: 'ZE', T3_TECNICO: 'BETO',
-  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO',
+  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO', T4_ONZE: 'RITA', T4_PARTIDA_LONGA: 'BETO',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   CAMPO: 12, CAPITAO: 14, JOGADOR: 16, SITE: 18,
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
   T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
+  // Fora da série: o Onze às 11h e a Partida longa à 1 da tarde, entre os Reels da série.
+  T4_ONZE: 11, T4_PARTIDA_LONGA: 13,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -92,7 +95,7 @@ type CartelaId =
   /** Segunda fase da Loja (ADR-0101). */
   | 'CORTES' | 'COMEMORACOES'
   /** T4 (ADR-0157): Uniforme e Loja. */
-  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
+  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
 
 export interface CenaNovidade {
   id: string;
@@ -112,13 +115,13 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
-  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável',
+  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável',
+  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -438,6 +441,43 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         // Boneco feminino (ADR-0156): grátis, no Meu Personagem, fora da Loja.
         c('boneco', 10, 'E de graça, no meu personagem: agora tem boneco feminino! Com corpo e rosto próprios, e o narrador fala no feminino: a goleira, a atacante. E três penteados novos pra todo mundo: rabo de cavalo, longo solto e tranças longas.', { cartela: 'BONECO_T4' }),
         c('chamada', 5, `Tá tudo na sacola no topo do site e do app, com o vínculo.${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_ONZE':
+      // ADR-0148 e ADR-0162: onze em campo, Posições novas, 6 Formações e a Inscrição.
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora são onze em campo! Onze contra onze, em todo jogo.', { cartela: 'ABERTURA' }, 'animado'),
+        c('onze', 9, 'Até a temporada três, cada time jogava com sete: o goleiro e mais seis. Agora são onze em campo, com mais gente do seu time em cada jogo.', { cartela: 'ONZE_T4' }),
+        lista('posicoes', 'Posições novas', [
+          ['Lateral', 'Corre pela beirada, cruza\ne ajuda a marcar.'],
+          ['Volante', 'Protege a defesa e\nmarca o meio.'],
+          ['Ponta', 'Dribla e acelera\npelos lados.'],
+        ], 'Chegam três posições: o lateral, que corre pela beirada e cruza. O volante, que protege a defesa e marca o meio. E o ponta, que dribla e acelera pelos lados. Com três habilidades novas: cruzamento, velocidade e marcação.', 'Entram Cruzamento, Velocidade e Marcação', 10),
+        c('formacoes', 9, 'E são seis formações: quatro quatro dois, quatro três três, três cinco dois, quatro dois três um, cinco três dois e quatro um dois um dois. O capitão escolhe no site, e o técnico também.', { cartela: 'FORMACOES_T4' }),
+        lista('entrar', 'Como entrar', [
+          ['Quem ainda não joga', 'Comente ENTRO, o Time\ne a Posição.'],
+          ['Quem já joga', 'Na Janela, troca pra Posição nova\nsem gastar a Transferência.'],
+          ['Mais vagas', 'Trinta por Time, para\ncaber muito mais gente.'],
+        ], 'Quem ainda não joga comenta entro, o time e a posição. Quem já joga pode trocar pra uma posição nova na janela, sem gastar a transferência. E agora cabem trinta jogadores por time.', undefined, 9),
+        c('chamada', 6, `A temporada quatro abre hoje, às seis da tarde, com a supercopa, já com onze contra onze. E ${HORA_FALADA[HORA_DAS_NOVIDADES.T4_PARTIDA_LONGA]}, tem mais: ${CHAMADA_DO_PROXIMO.T4_PARTIDA_LONGA}! Link na bio!`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_PARTIDA_LONGA':
+      // ADR-0161. Valores conferidos com `duracaoAoVivoMs` e a Timeline de 9000 s.
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora o jogo é mais longo! Mais tempo pra ver a sua partida ao vivo.', { cartela: 'ABERTURA' }, 'animado'),
+        c('duracao', 10, 'O ao vivo da liga e dos amistosos agora dura oito minutos, em vez de cinco. E o mata-mata, a copa e a supercopa passam de sete pra dez minutos, já com os pênaltis.', { cartela: 'DURACAO_T4' }),
+        lista('dentro', 'Dentro do jogo', [
+          ['Mais lances', 'Mais ataque, desarme, defesa\ne chute pra fora.'],
+          ['Relógio mais devagar', 'Um minuto de jogo a cada\ncinco segundos de tela.'],
+          ['Mesma média', 'Gols, faltas e cartões por jogo\ncontinuam como eram.'],
+        ], 'O jogo tem mais lances: mais ataque, mais desarme, mais defesa e mais chute pra fora. O relógio anda mais devagar: um minuto de jogo a cada cinco segundos. Mas a média de gols, de faltas e de cartões por jogo continua a mesma.', undefined, 10),
+        lista('jogador', 'Pro seu Jogador', [
+          ['Evolução igual', 'A Habilidade sobe no mesmo\nritmo da temporada três.'],
+          ['Nota igual', 'A Nota é ajustada pelo\ntamanho do jogo.'],
+          ['Mais narração', 'O Narrador tem mais\npra contar em campo.'],
+        ], 'Pra quem joga, nada muda: a habilidade sobe no mesmo ritmo da temporada três, e a nota é ajustada pelo tamanho do jogo. E o narrador tem mais pra contar.', undefined, 8),
+        c('chamada', 5, `Chama a galera e vem assistir ao vivo!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
     case 'T4_TREINO':
@@ -1129,6 +1169,94 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         pin.texto(ultimo ? (ultimo.r === 'PERFEITO' ? 'Perfeito!' : 'Bom') : 'Toque na zona verde', COLUNAS / 2, 351, 9, texto, COR.placa, { peso: 700 });
       });
       surge(entre(t, 0.6, 1.0), () => linha(info.sub, 392, 12, VERDE, 226));
+      break;
+    }
+    case 'ONZE_T4': {
+      titulo('Onze em campo');
+      // Dois mini-campos na mesma escala: o goleiro embaixo e as linhas subindo (7 até a T3, 11 na T4).
+      const campos: [string, string, number[], string][] = [
+        ['Até a Temporada 3', '7 em campo', [2, 2, 2], '#9AA58C'],
+        ['Temporada 4', '11 em campo', [4, 4, 2], COR.amarelo],
+      ];
+      campos.forEach(([nome, qtd, linhas, cor], g) => {
+        const y = 80 + g * 178;
+        surge(entre(t, 0.3 + g * 3, 0.7 + g * 3), () => {
+          pin.tabua(14, y, 242, 168);
+          pin.texto(nome, 135, y + 16, pin.caber(nome, 220, 17, display), display, cor, { contorno: COR.contorno });
+          pin.r(36, y + 30, 198, 96, COR.contorno);
+          pin.r(37, y + 31, 196, 94, COR.grama);
+          pin.r(37, y + 78, 196, 1, COR.cal);
+          const ponto = (px: number, py: number, cp: string) => {
+            pin.r(px - 4, py - 4, 8, 8, COR.contorno);
+            pin.r(px - 3, py - 3, 6, 6, cp);
+          };
+          ponto(135, y + 116, '#2B2B2B');
+          const ys = [y + 98, y + 74, y + 46];
+          const cores = ['#5B8FD9', VERDE, '#D9534F'];
+          linhas.forEach((n, l) => {
+            for (let i = 0; i < n; i++) ponto(135 + (i - (n - 1) / 2) * 38, ys[l]!, cores[l]!);
+          });
+          pin.texto(qtd, 135, y + 144, pin.caber(qtd, 220, 20, display), display, '#FFFFFF', { contorno: COR.contorno });
+        }, 10);
+      });
+      surge(entre(t, 6, 6.4), () => linha('Onze contra onze, em todo jogo', 440, 12, VERDE, 226));
+      break;
+    }
+    case 'FORMACOES_T4': {
+      titulo('6 Formações');
+      const formacoes: [string, string | null][] = [
+        ['4-4-2', 'Padrão'], ['4-3-3', null], ['3-5-2', 'Ligação direta'], ['4-2-3-1', null], ['5-3-2', 'Cobertura'], ['4-1-2-1-2', 'Tabela'],
+      ];
+      formacoes.forEach(([nome, jogada], k) => {
+        const x = 16 + (k % 2) * 122;
+        const y = 70 + Math.floor(k / 2) * 122;
+        surge(entre(t, 0.3 + k * 0.5, 0.7 + k * 0.5), () => {
+          pin.tabua(x, y, 116, 116);
+          const cx = x + 58;
+          pin.r(x + 8, y + 8, 100, 70, COR.contorno);
+          pin.r(x + 9, y + 9, 98, 68, COR.grama);
+          pin.r(x + 9, y + 43, 98, 1, COR.cal);
+          const ponto = (px: number, py: number, cp: string) => {
+            pin.r(px - 3, py - 3, 6, 6, COR.contorno);
+            pin.r(px - 2, py - 2, 4, 4, cp);
+          };
+          ponto(cx, y + 72, '#2B2B2B');
+          const linhas = nome.split('-').map(Number);
+          const passo = 54 / linhas.length;
+          linhas.forEach((n, l) => {
+            const cp = l === 0 ? '#5B8FD9' : l === linhas.length - 1 ? '#D9534F' : VERDE;
+            for (let i = 0; i < n; i++) ponto(cx + (i - (n - 1) / 2) * 17, y + 62 - passo * (l + 0.5), cp);
+          });
+          pin.texto(nome, cx, y + 92, pin.caber(nome, 106, 17, display), display, COR.amarelo, { contorno: COR.contorno });
+          if (jogada) pin.texto(jogada, cx, y + 108, pin.caber(jogada, 104, 10, texto, 700), texto, jogada === 'Padrão' ? COR.placaSombra : VERDE, { peso: 700 });
+        }, 12);
+      });
+      surge(entre(t, 3.6, 4.0), () => linha('O Capitão escolhe no site', 440, 12, VERDE));
+      break;
+    }
+    case 'DURACAO_T4': {
+      titulo('Ao Vivo mais longo');
+      // Barras na mesma escala (10 min = barra inteira). O Mata-mata já conta os pênaltis.
+      const grupos: [string, [string, number, string][]][] = [
+        ['Até a Temporada 3', [['Liga e Amistosos', 5, '#9AA58C'], ['Mata-mata e Copa', 7, '#9AA58C']]],
+        ['Temporada 4', [['Liga e Amistosos', 8, VERDE], ['Mata-mata, Copa e Supercopa', 10, COR.amarelo]]],
+      ];
+      grupos.forEach(([nome, barras], g) => {
+        const y = 84 + g * 168;
+        surge(entre(t, 0.3 + g * 2.2, 0.7 + g * 2.2), () => {
+          pin.tabua(14, y, 242, 156);
+          pin.texto(nome, 135, y + 18, pin.caber(nome, 220, 18, display), display, COR.amarelo, { contorno: COR.contorno });
+          barras.forEach(([quem, min, cor], k) => {
+            const yb = y + 38 + k * 56;
+            pin.texto(quem, 135, yb + 6, pin.caber(quem, 220, 11, texto, 700), texto, COR.placa, { peso: 700 });
+            const cresce = entre(t, 0.6 + g * 2.2 + k * 0.4, 1.4 + g * 2.2 + k * 0.4);
+            pin.r(26, yb + 16, 204, 24, COR.contorno);
+            pin.r(28, yb + 18, Math.max(1, Math.round((min / 10) * 200 * cresce)), 20, cor);
+            pin.texto(`${min} min`, 135, yb + 29, 14, display, '#FFFFFF', { contorno: COR.contorno });
+          });
+        }, 10);
+      });
+      surge(entre(t, 5.5, 5.9), () => linha('O Mata-mata já conta os pênaltis', 436, 12, VERDE, 226));
       break;
     }
     case 'NOTAS_TREINO': {
@@ -1878,7 +2006,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
 
 /** Quanto o conteúdo de cada cartela desce para ficar no meio da tela (a LISTA se centraliza sozinha). */
 const DESCE: Partial<Record<string, number>> = {
-  TREINO_JOGO: 0, NOTAS_TREINO: 0,
+  TREINO_JOGO: 0, NOTAS_TREINO: 0, DURACAO_T4: 0, ONZE_T4: 0, FORMACOES_T4: 0,
   CAPITAO: 34, POSTURA: 22, FORMACAO: 16, NARRADORES: 14, NARRADOR: 14,
   VINCULO: 44, APELIDO: 52, ESPECIALIZACAO: 14, TREINO: 58, PRESENCA: 58, RESENHA: 56, SELECAO: 24,
   APP: 14, ESTRELA: 40,
