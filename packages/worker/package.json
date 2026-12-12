@@ -17,6 +17,7 @@
     "postar-explicacao": "tsx scripts/postar-explicacao.ts",
     "postar-explicacao-ovr": "tsx scripts/postar-explicacao-ovr.ts",
     "postar-agradecimento-t1": "tsx scripts/postar-agradecimento-t1.ts",
+    "postar-agradecimento-t3": "tsx scripts/postar-agradecimento-t3.ts",
     "job": "tsx scripts/job.ts",
     "simular": "tsx scripts/simular-temporada.ts"
   },
