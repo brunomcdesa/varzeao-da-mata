@@ -58,6 +58,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t4-loja': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja2': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-treino': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-onze': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-partida-longa': { temporada: 4, estreia: '2026-12-13' },
 };
 
@@ -241,6 +242,17 @@ export function legendaDasNovidadesT4(id: string): string {
       'Treino é no site e no App, com Vínculo.',
       '',
       '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa.',
+    ],
+    'novidades-t4-onze': [
+      '🏟️ Novidades da Temporada 4: agora são onze em campo!',
+      '',
+      'Até a Temporada 3 cada Time jogava com 7. Agora são 11 contra 11, em todo jogo.',
+      '📍 Posições novas: Lateral, Volante e Ponta, com as Habilidades novas Cruzamento, Velocidade e Marcação.',
+      '📋 6 Formações: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2. Quem escolhe é o Técnico (sem Técnico, o Capitão), no site e no App.',
+      '',
+      'Pra entrar, comente ENTRO + Time + Posição. Quem já joga troca para uma Posição nova na Janela, sem gastar a Transferência. Agora são 30 vagas por Time.',
+      '',
+      '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa, já com onze contra onze. Às 11h: a Partida longa.',
     ],
     'novidades-t4-partida-longa': [
       '⏱️ Novidades da Temporada 4: a Partida ficou mais longa!',

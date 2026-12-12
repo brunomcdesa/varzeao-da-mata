@@ -216,7 +216,7 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
 describe('Novidades da T4 (ADR-0157)', () => {
   it('os quatro no domingo da Supercopa (12h, 14h, 16h e 17h), com legenda própria; o 3/3 avisa a Rodada 4 e o 4/4 é o Treino', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
-    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && p.id !== 'novidades-t4-partida-longa');
+    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && p.id !== 'novidades-t4-partida-longa' && p.id !== 'novidades-t4-onze');
     expect(t4.map((p) => [p.id, p.publicarEm])).toEqual([
       ['novidades-t4-uniforme', '2026-12-13T15:00:00Z'],
       ['novidades-t4-loja', '2026-12-13T17:00:00Z'],
@@ -232,6 +232,19 @@ describe('Novidades da T4 (ADR-0157)', () => {
     expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Rodada 4 (segunda, 21/12)');
     expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Às 17h: o Treino jogável.');
     expect(legendaDasNovidadesT4('novidades-t4-treino')).toContain('(4/4)');
+  });
+
+  it('o Onze em campo abre o domingo 13/12, às 10h, e chama a Partida longa das 11h', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-onze')!;
+    const longa = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-partida-longa')!;
+    expect(p.publicarEm).toBe('2026-12-13T13:00:00Z');
+    expect(Date.parse(p.publicarEm)).toBeLessThan(Date.parse(longa.publicarEm));
+    expect(new Set(REELS_PROGRAMADOS.map((x) => x.ref)).size).toBe(REELS_PROGRAMADOS.length);
+    const l = legendaDasNovidadesT4(p.id);
+    for (const t of ['11 contra 11', 'Lateral, Volante e Ponta', '4-1-2-1-2', 'ENTRO + Time + Posição', '30 vagas por Time', 'Às 11h: a Partida longa.', 'Link na bio.']) expect(l).toContain(t);
+    expect(l.length).toBeLessThan(2200);
+    expect(l).not.toMatch(/undefined|NaN|@/);
   });
 
   it('a Partida longa sai domingo 13/12 às 11h, antes da série, com a Supercopa das 18h na legenda', async () => {

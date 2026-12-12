@@ -60,6 +60,8 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t4-loja', ref: 2020, publicarEm: '2026-12-13T17:00:00Z' },
   { id: 'novidades-t4-loja2', ref: 2021, publicarEm: '2026-12-13T19:00:00Z' },
   { id: 'novidades-t4-treino', ref: 2022, publicarEm: '2026-12-13T20:00:00Z' },
+  // Onze em campo (ADR-0148): domingo 13/12, 10h de Brasília, o primeiro do dia, antes da Partida longa (11h).
+  { id: 'novidades-t4-onze', ref: 2024, publicarEm: '2026-12-13T13:00:00Z' },
   // Partida longa (ADR-0161): domingo 13/12, 11h de Brasília, antes das Novidades da T4 (como o Técnico
   // da T3; às 10h vai o Reel do Onze em campo, ainda em prévia). Fica fora da série (n/4) e vale para a
   // Supercopa das 18h, a primeira Partida de 10 min.
