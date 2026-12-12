@@ -60,6 +60,9 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t4-loja', ref: 2020, publicarEm: '2026-12-13T17:00:00Z' },
   { id: 'novidades-t4-loja2', ref: 2021, publicarEm: '2026-12-13T19:00:00Z' },
   { id: 'novidades-t4-treino', ref: 2022, publicarEm: '2026-12-13T20:00:00Z' },
+  // Partida longa (ADR-0161): domingo 13/12, 10h de Brasília, antes das Novidades da T4 (como o Técnico
+  // da T3). Fica fora da série (n/4) e vale para a Supercopa das 18h, a primeira Partida de 10 min.
+  { id: 'novidades-t4-partida-longa', ref: 2023, publicarEm: '2026-12-13T13:00:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */

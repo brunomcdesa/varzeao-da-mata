@@ -54,7 +54,7 @@ export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
   T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
   // Prévia: a hora e o lugar na série saem da aprovação do dono (ainda não agendado).
-  T4_PARTIDA_LONGA: 15,
+  T4_PARTIDA_LONGA: 10,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */

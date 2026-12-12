@@ -58,6 +58,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t4-loja': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja2': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-treino': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-partida-longa': { temporada: 4, estreia: '2026-12-13' },
 };
 
 /** Legenda de cada Programado. */
@@ -240,6 +241,15 @@ export function legendaDasNovidadesT4(id: string): string {
       'Treino é no site e no App, com Vínculo.',
       '',
       '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa.',
+    ],
+    'novidades-t4-partida-longa': [
+      '⏱️ Novidades da Temporada 4: a Partida ficou mais longa!',
+      '',
+      'Liga e Amistosos ao vivo: de 5 para 8 minutos. Mata-mata, Copa e Supercopa: de 7 para 10 minutos, já com os pênaltis.',
+      'Mais lances por jogo e o relógio anda mais devagar. A média de gols, faltas e cartões é a mesma.',
+      'Pro seu Jogador: a evolução das Habilidades e a Nota continuam iguais, e o Narrador tem mais para contar.',
+      '',
+      '⚽ A Supercopa abre a Temporada 4 hoje, às 18h, já com a Partida longa. Chama a galera e vem assistir ao vivo!',
     ],
   };
   const linhas = corpo[id];
