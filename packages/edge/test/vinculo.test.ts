@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { responder, type Env } from '../src/index.js';
-import { CHAVE_METADADOS_OK, codigoNaMensagem, completarMetadadosDasSessoes, jogadoresVinculados, rotasDoVinculo } from '../src/vinculo.js';
+import { CHAVE_METADADOS_OK, codigoNaMensagem, completarMetadadosDasSessoes, jogadoresVinculados, pedidoDeTreino, rotasDoVinculo, type OperarTreino } from '../src/vinculo.js';
 
 function kv() {
   const m = new Map<string, string>();
@@ -320,5 +320,42 @@ describe('Link de Vínculo: só gasta no toque', () => {
     for (let i = 0; i < 3; i++) expect(await (await t.post('/vinculo/link/ver', { token })).json()).toEqual({ jogadorId: '7', username: 'Fulano_10' });
     expect(await (await t.post('/vinculo/link', { token })).json()).toMatchObject({ vinculado: true, jogadorId: '7' });
     expect((await t.post('/vinculo/link/ver', { token })).status).toBe(410);
+  });
+});
+
+describe('Treino jogável pela borda (ADR-0159)', () => {
+  const agora = new Date('2027-01-10T15:00:00Z');
+  const vincular = async (t: ReturnType<typeof montar>, sessao: string) => {
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessao)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    await t.AGENDA.put(`vinculo/sessao/${h}`, JSON.stringify({ jogadorId: '7', username: 'Fulano_10', vinculadoEm: agora.toISOString() }));
+  };
+  const pedir = (t: ReturnType<typeof montar>, corpo: unknown, treino: OperarTreino) =>
+    rotasDoVinculo(new Request('https://borda/treino', { method: 'POST', body: JSON.stringify(corpo) }), t.env, agora, async () => ({}) as never, async () => true, async () => null, async () => null, async () => null, treino);
+
+  it('começa e conclui pelo Vínculo, com o Jogador da sessão', async () => {
+    const t = montar([]);
+    const sessao = 't'.repeat(43);
+    await vincular(t, sessao);
+    const vistos: unknown[] = [];
+    const treino: OperarTreino = async (id, p) => {
+      vistos.push([id, p]);
+      return { ok: true };
+    };
+    expect(await (await pedir(t, { sessao, acao: 'COMECAR', habilidade: 'FIN' }, treino))!.json()).toEqual({ ok: true });
+    await pedir(t, { sessao, acao: 'CONCLUIR', sessaoId: '12', tempos: [500, 600] }, treino);
+    expect(vistos).toEqual([
+      ['7', { acao: 'COMECAR', habilidade: 'FIN' }],
+      ['7', { acao: 'CONCLUIR', sessaoId: '12', tempos: [500, 600] }],
+    ]);
+  });
+
+  it('recusa sem Vínculo e pedido fora do formato', async () => {
+    const t = montar([]);
+    const treino: OperarTreino = async () => ({ ok: true });
+    expect((await pedir(t, { sessao: 'x'.repeat(43), acao: 'COMECAR', habilidade: 'FIN' }, treino))!.status).toBe(401);
+    expect(pedidoDeTreino({ acao: 'COMECAR', habilidade: 'fin;drop' })).toBeNull();
+    expect(pedidoDeTreino({ acao: 'CONCLUIR', sessaoId: '1', tempos: ['a'] })).toBeNull();
+    expect(pedidoDeTreino({ acao: 'CONCLUIR', sessaoId: '1', tempos: [1e9] })).toBeNull();
+    expect(pedidoDeTreino({ acao: 'CONCLUIR', sessaoId: '1', tempos: [300, 400] })).toEqual({ acao: 'CONCLUIR', sessaoId: '1', tempos: [300, 400] });
   });
 });

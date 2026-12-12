@@ -6,7 +6,7 @@
  * campo com terrão e cal, mata em volta e faixa de torcida no gol.
  */
 import { COR_DO_EFEITO } from './comemoracoesT4.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type PosicaoT4, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
@@ -66,10 +66,18 @@ export interface Camera {
   zoom: number;
   tremor?: Ponto;
   flash?: number;
+  /** Onze em campo (T4): escala do boneco no campo (sem ela, ESCALA_BONECO). */
+  escalaBoneco?: number;
 }
 
 /** Tamanho do pixel do boneco em pixels lógicos. */
 export const ESCALA_BONECO = 1.5;
+/**
+ * Escala do boneco no quadro que está sendo desenhado. Onze em campo (T4, ADR-0148): a câmera
+ * pode pedir bonecos menores no campo (`Camera.escalaBoneco`) para o campo parecer maior e os
+ * bonecos ficarem, na tela, do tamanho de sempre, com mais espaço entre eles.
+ */
+let escalaAtual = ESCALA_BONECO;
 
 export const FONTE_DISPLAY = '"Jersey 10", sans-serif';
 export const FONTE_TEXTO = '"Pixelify Sans", sans-serif';
@@ -85,6 +93,9 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   ctx.imageSmoothingEnabled = false;
   // Câmera (Reels, ADR-0072): o campo e tudo que está nele passam pela câmera; placar e letreiros não.
   const cam = o.camera;
+  escalaAtual = cam?.escalaBoneco ?? ESCALA_BONECO;
+  // Sombra e nomes acompanham o boneco menor (campo maior).
+  const k = escalaAtual / ESCALA_BONECO;
   const naTela = (p: Ponto): Ponto => (cam ? { x: (p.x - cam.cx) * cam.zoom + COLUNAS / 2 + (cam.tremor?.x ?? 0), y: (p.y - cam.cy) * cam.zoom + LINHAS / 2 + (cam.tremor?.y ?? 0) } : p);
   ctx.save();
   if (cam) {
@@ -99,7 +110,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   // Temporada 2 (ADR-0019): Arquibancada nas laterais e lama ou poças no gramado.
   if (estado.t2) {
     desenharArquibancada(pin, estado, o.times);
-    desenharTecnicos(pin, estado, o.times, o.tecnicos, ESCALA_BONECO);
+    desenharTecnicos(pin, estado, o.times, o.tecnicos, escalaAtual);
     desenharClimaNoChao(pin, estado);
   }
 
@@ -109,7 +120,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   // O juiz (T2, ADR-0054) entra na mesma ordem de profundidade, com a sua sombra.
   const juiz = estado.juiz;
   for (const p of [...ordem.map((j) => noCampo(j.pos)), ...(juiz ? [noCampo(juiz.pos)] : [])]) {
-    pin.r(p.x - 6, p.y - 1, 12, 3, 'rgba(0,0,0,0.28)');
+    pin.r(p.x - 6 * k, p.y - k, 12 * k, 3 * k, 'rgba(0,0,0,0.28)');
   }
   const bolaChao = noCampo(estado.bola);
   pin.r(bolaChao.x - 3, bolaChao.y, 6, 2, 'rgba(0,0,0,0.35)');
@@ -140,7 +151,8 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   if (estado.t2) desenharCartao(pin, estado, noCampo);
   ctx.restore();
   // Reels (ADR-0073): o @ de todos, no tamanho de sempre, logo abaixo do boneco já com zoom.
-  if (cam) for (const j of comNome) desenharNome(pin, j, o, texto, naTela(noCampo(j.pos)), 4 + 2 * cam.zoom, estado.cartoes);
+  if (cam) for (const j of comNome) desenharNome(pin, j, o, texto, naTela(noCampo(j.pos)), 4 + 2 * cam.zoom * k, estado.cartoes);
+  escalaAtual = ESCALA_BONECO;
   if (estado.t2) desenharClimaNoAr(pin, estado);
   if (cam?.flash) pin.r(0, 0, COLUNAS, LINHAS, `rgba(255,250,235,${(0.45 * cam.flash).toFixed(3)})`);
 
@@ -190,7 +202,7 @@ const pecasNoBoneco = (p: PecasDoUniforme): Pick<Visual, 'camisa' | 'detalhe' | 
  * uniforme montado (ADR-0153), a linha veste o Uniforme 1 e o goleiro a cor dele, sempre lisa,
  * com a luva na cor principal do Time.
  */
-export function visualDoJogador(time: TimeId, posicao: Posicao, nome: string, uniforme?: UniformeDoTime | null): Visual {
+export function visualDoJogador(time: TimeId, posicao: PosicaoT4, nome: string, uniforme?: UniformeDoTime | null): Visual {
   const id = IDENTIDADE[time];
   const goleiro = posicao === 'GOL';
   const pecas = !uniforme
@@ -218,7 +230,7 @@ function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase
   const espelhar = escolha.espelhar && !noSprite;
   const img = sprite(pose, visual, noSprite);
   // 1 pixel do boneco = 1,5 pixel lógico (6 px no vídeo de 1080).
-  const s = pin.px * ESCALA_BONECO;
+  const s = pin.px * escalaAtual;
   const x = Math.round(p.x * pin.px - (LARGURA_SPRITE / 2) * s);
   const y = Math.round((p.y + 1) * pin.px - ALTURA_SPRITE * s - pulo * s);
   const c = pin.ctx;
@@ -240,7 +252,7 @@ function desenharComemoracao(pin: Pincel, j: JogadorNoQuadro, visual: Visual, f:
   const q = quadroDaComemoracao(visual.comemoracao!, f, time);
   const p = noCampo(j.pos);
   const img = sprite(q.pose, visual);
-  const s = pin.px * ESCALA_BONECO;
+  const s = pin.px * escalaAtual;
   const c = pin.ctx;
   c.save();
   // Gira em volta do meio do boneco, que fica no lugar de sempre (o pé em `p`).
@@ -262,7 +274,7 @@ function desenharComemoracao(pin: Pincel, j: JogadorNoQuadro, visual: Visual, f:
 
 /** Canto superior esquerdo do boneco na grade lógica (o pé fica em `p`). */
 function cantoDoBoneco(pin: Pincel, p: Ponto, pulo: number): { x: number; y: number; s: number } {
-  const s = pin.px * ESCALA_BONECO;
+  const s = pin.px * escalaAtual;
   return { x: Math.round(p.x * pin.px - (LARGURA_SPRITE / 2) * s), y: Math.round((p.y + 1) * pin.px - ALTURA_SPRITE * s - pulo * s), s };
 }
 
@@ -295,8 +307,8 @@ function desenharCartaoDoJuiz(pin: Pincel, j: JuizNoQuadro): void {
   if (j.acao !== 'CARTAO' || !j.cartao) return;
   const { x, y } = cantoDoBoneco(pin, noCampo(j.pos), 0);
   {
-    const mx = x / pin.px + MAO_DO_APITO.x * ESCALA_BONECO - 1.5;
-    const my = y / pin.px + MAO_DO_APITO.y * ESCALA_BONECO - 9;
+    const mx = x / pin.px + MAO_DO_APITO.x * escalaAtual - 1.5;
+    const my = y / pin.px + MAO_DO_APITO.y * escalaAtual - 9;
     pin.r(mx - 1, my - 1, 7, 10, COR.contorno);
     pin.r(mx, my, 5, 8, j.cartao === 'VERMELHO' ? '#D7263D' : '#F6D02F');
     pin.r(mx, my, 5, 1, 'rgba(255,255,255,0.5)');
@@ -309,8 +321,8 @@ function desenharCartaoDoJuiz(pin: Pincel, j: JuizNoQuadro): void {
  */
 function desenharPlacaDoJuiz(pin: Pincel, j: JuizNoQuadro): void {
   const { x, y } = cantoDoBoneco(pin, noCampo(j.pos), 0);
-  const mx = x / pin.px + MAO_DO_APITO.x * ESCALA_BONECO - 5;
-  const my = y / pin.px + MAO_DO_APITO.y * ESCALA_BONECO - 15;
+  const mx = x / pin.px + MAO_DO_APITO.x * escalaAtual - 5;
+  const my = y / pin.px + MAO_DO_APITO.y * escalaAtual - 15;
   pin.r(mx - 1, my - 1, 14, 16, COR.contorno);
   pin.r(mx, my, 12, 14, '#1E1E1E');
   // Seta verde para cima (entra) e vermelha para baixo (sai).

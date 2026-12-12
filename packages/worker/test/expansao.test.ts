@@ -62,6 +62,12 @@ describe('Expansão por lotação (ADR-0093)', () => {
     expect(await conferirExpansao(banco, t3)).toBe(true);
   });
 
+  it('na T4, com 11 em campo, a régua conta 30 vagas por Time (ADR-0148)', async () => {
+    const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 4, series });
+    expect((await lotacao(banco, t4)).vagas).toBe(16 * 30);
+    expect((await lotacao(banco, t4)).precisa).toBe(432);
+  });
+
   it('a Rodada a mais da Expansão: B das 9h às 13h e A das 14h às 18h, um jogo por hora', () => {
     expect(horariosDaLiga('B', true, 5)).toEqual([9, 10, 11, 12, 13]);
     expect(horariosDaLiga('A', true, 5)).toEqual([14, 15, 16, 17, 18]);

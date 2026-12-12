@@ -21,6 +21,7 @@ import { aplicarPerfil } from '../../worker/src/perfil.js';
 import { aplicarEscolha, capitaniaDoJogador, type Escolha } from '../../worker/src/temporada2.js';
 import { mercadoDoJogador, painelDoTime } from '../../worker/src/painel.js';
 import { carteiraDoJogador } from '../../worker/src/carteira.js';
+import { HORA_DO_AVISO_DO_TREINO, avisarHoraDoTreino, comecarTreino, concluirTreino } from '../../worker/src/treino.js';
 import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from '../../worker/src/avisosPessoais.js';
 import { aprovarTecnico, janelaDoTecnico, pedidosDeTecnico, recusarPedidoDeTecnico } from '../../worker/src/tecnico.js';
 import { seriesAtivas } from '../../worker/src/series.js';
@@ -161,8 +162,11 @@ const comVinculo = (env: Env) => jogadoresVinculados(env.AGENDA);
 
 // ------------------------------------------------------------------ leitura
 
-/** Igual a duracaoAoVivoMs do @liga/shared: 5 min, 7 no Mata-mata (pênaltis). */
-const duracaoAoVivoMs = (fase?: string) => (fase === 'MATA_MATA' ? 7 : 5) * 60_000;
+/**
+ * Igual a duracaoAoVivoMs do @liga/shared: 5 min, 7 no Mata-mata (pênaltis); na Partida longa
+ * (T4+, ADR-0161, campo `longa` no JSON da Partida) 8 e 10.
+ */
+const duracaoAoVivoMs = (fase?: string, longa?: boolean) => (fase === 'MATA_MATA' ? (longa ? 10 : 7) : longa ? 8 : 5) * 60_000;
 
 export async function responder(req: Request, env: Env, agora = new Date(), f: Fetch = fetch): Promise<Response> {
   // Painel do Dono (ADR-0121): antes de tudo, sem CORS; sem o JWT do Access, 404.
@@ -220,6 +224,12 @@ export async function responder(req: Request, env: Env, agora = new Date(), f: F
       return { capitania, painel, mercado };
     },
     async (jogadorId) => (env.DATABASE_URL ? carteiraDoJogador(bancoDeLeitura(env.DATABASE_URL), jogadorId, agora) : null),
+    async (jogadorId, pedido) => {
+      if (!env.DATABASE_URL) return null;
+      return comBanco<unknown>(env.DATABASE_URL, (b) =>
+        pedido.acao === 'COMECAR' ? comecarTreino(b, jogadorId, pedido.habilidade, agora) : concluirTreino(b, jogadorId, pedido.sessaoId, pedido.tempos, agora),
+      );
+    },
   ).catch((e: Error) => json({ erro: `Não deu agora: ${e.message.slice(0, 200)}` }, 502));
   if (vinculo) return vinculo;
   if (req.method !== 'GET' && req.method !== 'HEAD') return json({ erro: 'método não permitido' }, 405);
@@ -231,13 +241,13 @@ export async function responder(req: Request, env: Env, agora = new Date(), f: F
   if (m) {
     const obj = await env.PRIVADO.get(`partidas/${m[1]}.json`);
     if (!obj) return json({ erro: 'Partida não encontrada' }, 404, { 'cache-control': 'public, max-age=30' });
-    const p = (await obj.json()) as { apito: string; fase?: string; situacao?: string };
+    const p = (await obj.json()) as { apito: string; fase?: string; situacao?: string; longa?: boolean };
     const apito = Date.parse(p.apito);
     if (agora.getTime() < apito) {
       const segundos = Math.ceil((apito - agora.getTime()) / 1000);
       return json({ erro: 'Ainda não começou', apito: p.apito }, 425, { 'retry-after': String(segundos), 'cache-control': 'no-store' });
     }
-    const encerrada = agora.getTime() >= apito + duracaoAoVivoMs(p.fase);
+    const encerrada = agora.getTime() >= apito + duracaoAoVivoMs(p.fase, p.longa);
     p.situacao = encerrada ? 'ENCERRADA' : 'AO_VIVO';
     return json(p, 200, { 'cache-control': encerrada ? 'public, max-age=86400' : 'public, max-age=30' });
   }
@@ -263,9 +273,9 @@ async function entrarNaSala(req: Request, env: Env, id: string, agora: Date): Pr
   if (!env.SALAS) return json({ erro: 'sala desligada' }, 503);
   const obj = await env.PRIVADO.get(`partidas/${id}.json`);
   if (!obj) return json({ erro: 'Partida não encontrada' }, 404);
-  const p = (await obj.json()) as { apito: string; fase?: string };
+  const p = (await obj.json()) as { apito: string; fase?: string; longa?: boolean };
   const apito = Date.parse(p.apito);
-  const fim = apito + duracaoAoVivoMs(p.fase);
+  const fim = apito + duracaoAoVivoMs(p.fase, p.longa);
   if (agora.getTime() < apito) return json({ erro: 'Ainda não começou', apito: p.apito }, 425);
   if (agora.getTime() >= fim) return json({ erro: 'O Ao Vivo acabou' }, 410);
   const cabecalhos = new Headers(req.headers);
@@ -481,6 +491,16 @@ export default {
         if (jobs.length) console.log(`disparados: ${jobs.join(', ')}`);
       }),
     );
+    // "Hora do Treino" (ADR-0159): uma vez por dia, às 19h de Brasília; o envio sai no minuto seguinte.
+    if (env.DATABASE_URL && agora.getUTCHours() === HORA_DO_AVISO_DO_TREINO + 3 && agora.getUTCMinutes() === 0) {
+      ctx.waitUntil(
+        comBanco(env.DATABASE_URL, (b) => avisarHoraDoTreino(b, agora))
+          .then(async (n) => {
+            if (n) await env.AGENDA.put(CHAVE_AVISO_PESSOAL, '1', { expirationTtl: 86400 });
+          })
+          .catch((e: Error) => console.error(`hora do treino: ${e.message}`)),
+      );
+    }
     ctx.waitUntil(
       rodarAvisos(env, agora, (fn) => comBanco(env.DATABASE_URL!, fn))
         .then((n) => {

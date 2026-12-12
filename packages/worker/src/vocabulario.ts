@@ -2,7 +2,7 @@
  * Como o público escreve Times e Posições nos comentários. Tudo já normalizado
  * (maiúsculas, sem acento), no formato que `normalizar` produz.
  */
-import type { Posicao, TimeId } from '@liga/shared';
+import type { PosicaoAteT3, PosicaoT4, TimeId } from '@liga/shared';
 
 export const APELIDOS_DE_TIME: Record<TimeId, string[]> = {
   CAP: ['CAP', 'CAPIVARA', 'CAPIVARAS', 'CAPI', 'ESPORTE CLUBE CAPIVARA'],
@@ -37,12 +37,27 @@ export const APELIDOS_DE_TIME: Record<TimeId, string[]> = {
   ARN: ['ARN', 'ARANHA', 'ARANHAS', 'ARANHA FC', 'ARANHA FUTEBOL CLUBE'],
 };
 
-export const SINONIMOS_DE_POSICAO: Record<Posicao, string[]> = {
+/** Até a T3 (7 em campo): lateral, volante e ponta são zagueiro, meia e atacante. */
+export const SINONIMOS_DE_POSICAO: Record<PosicaoAteT3, string[]> = {
   GOL: ['GOL', 'GOLEIRO', 'GOLEIRA', 'GOLEIROS', 'ARQUEIRO', 'ARQUEIRA', 'GK', 'GOLQUIPER', 'GOLEIRAO'],
   ZAG: ['ZAG', 'ZAGUEIRO', 'ZAGUEIRA', 'ZAGA', 'BEQUE', 'DEFENSOR', 'DEFENSORA', 'DEFESA', 'ZAGUEIRAO', 'LATERAL'],
   MEI: ['MEI', 'MEIA', 'MEIO', 'MEIO CAMPO', 'MEIOCAMPO', 'MEIO DE CAMPO', 'VOLANTE', 'ARMADOR', 'ARMADORA', 'CAMISA 10', 'MEIA ATACANTE',
     'MEIO CAMPISTA', 'MEIOCAMPISTA', 'MEIO CAMPISTA CENTRAL', 'MEIA CENTRAL', 'MEIO CENTRAL'],
   ATA: ['ATA', 'ATACANTE', 'ATAQUE', 'CENTROAVANTE', 'ARTILHEIRO', 'ARTILHEIRA', 'PONTA', 'CAMISA 9', 'CA', 'FINALIZADOR', 'FINALIZADORA'],
+};
+
+/**
+ * Com 11 em campo (T4, ADR-0148): lateral, volante e ponta deixam de ser zagueiro, meia e
+ * atacante e viram Posições próprias.
+ */
+export const SINONIMOS_DE_POSICAO_T4: Record<PosicaoT4, string[]> = {
+  GOL: SINONIMOS_DE_POSICAO.GOL,
+  ZAG: SINONIMOS_DE_POSICAO.ZAG.filter((x) => x !== 'LATERAL'),
+  LAT: ['LAT', 'LATERAL', 'LATERAIS', 'LATERAL ESQUERDO', 'LATERAL DIREITO', 'LATERAL ESQUERDA', 'LATERAL DIREITA', 'ALA', 'ALAS', 'LATERAL OFENSIVO'],
+  VOL: ['VOL', 'VOLANTE', 'VOLANTES', 'PRIMEIRO VOLANTE', 'SEGUNDO VOLANTE', 'CABECA DE AREA', 'CAO DE GUARDA'],
+  MEI: SINONIMOS_DE_POSICAO.MEI.filter((x) => x !== 'VOLANTE'),
+  PON: ['PON', 'PONTA', 'PONTAS', 'PONTA ESQUERDA', 'PONTA DIREITA', 'PONTEIRO', 'PONTEIRA', 'EXTREMO', 'EXTREMA', 'WINGER'],
+  ATA: SINONIMOS_DE_POSICAO.ATA.filter((x) => x !== 'PONTA'),
 };
 
 /** Palavras de ligação que não mudam o sentido ("entro NA onça COMO goleiro"). */

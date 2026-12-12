@@ -53,13 +53,13 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   // Amistosos (ADR-0129): segunda 30/11, 20h de Brasília, véspera dos primeiros Amistosos (dia das
   // Quartas da Copa), depois do Resumo do dia (19h).
   { id: 'amistosos', ref: 2018, publicarEm: '2026-11-30T23:00:00Z' },
-  // T4 (ADR-0157): os quatro no dia da abertura da T4 (Supercopa às 18h, domingo 13/12), às 10h, 12h,
-  // 14h e 16h. O 4/4 avisa a segunda fase da Loja, que abre na Rodada 4 (segunda 21/12).
-  // O Técnico obrigatório (ADR-0158) abre a série, às 10h.
-  { id: 'novidades-t4-tecnico', ref: 2022, publicarEm: '2026-12-13T13:00:00Z' },
+  // T4 (ADRs 0157 e 0158): Técnico, Uniforme, Loja, Loja 2 e Treino no dia da abertura
+  // da T4 (Supercopa às 18h), às 10h, 12h, 14h, 16h e 17h.
+  { id: 'novidades-t4-tecnico', ref: 2023, publicarEm: '2026-12-13T13:00:00Z' },
   { id: 'novidades-t4-uniforme', ref: 2019, publicarEm: '2026-12-13T15:00:00Z' },
   { id: 'novidades-t4-loja', ref: 2020, publicarEm: '2026-12-13T17:00:00Z' },
   { id: 'novidades-t4-loja2', ref: 2021, publicarEm: '2026-12-13T19:00:00Z' },
+  { id: 'novidades-t4-treino', ref: 2022, publicarEm: '2026-12-13T20:00:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */

@@ -109,3 +109,37 @@ describe('Batedores e escolhas na página do Time (ADR-0091)', () => {
     expect(t2).not.toContain('Batedores');
   });
 });
+
+describe('seletor de Formação do Capitão na T4 (ADR-0148)', () => {
+  it('até a T3 lista as 4 Formações de 7 em campo; na T4, as 6 de 11', async () => {
+    const { definirOnzeNoSite, formacoesDaTemporada } = await import('../src/planoDoTime.js');
+    definirOnzeNoSite(false);
+    expect(formacoesDaTemporada()).toEqual(['2-2-2', '2-3-1', '3-2-1', '3-1-2']);
+    definirOnzeNoSite(true);
+    expect(formacoesDaTemporada()).toEqual(['4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2']);
+    definirOnzeNoSite(false);
+  });
+
+  it('Formação de outra Temporada não vale: cai na padrão (2-2-2 até a T3, 4-4-2 na T4)', async () => {
+    const { definirOnzeNoSite, formacaoValendo } = await import('../src/planoDoTime.js');
+    definirOnzeNoSite(false);
+    expect(formacaoValendo('4-3-3')).toBe('2-2-2');
+    expect(formacaoValendo('2-3-1')).toBe('2-3-1');
+    definirOnzeNoSite(true);
+    expect(formacaoValendo('2-3-1')).toBe('4-4-2');
+    expect(formacaoValendo('5-3-2')).toBe('5-3-2');
+    definirOnzeNoSite(false);
+  });
+
+  it('cada Formação da T4 tem descrição e desenha 11 vagas, com laterais e pontas nas bordas', async () => {
+    const { DESCRICAO_DA_FORMACAO_T4, FORMACOES_T4 } = await import('@liga/shared');
+    const { vagasDoOnze } = await import('../src/formacao.js');
+    for (const f of FORMACOES_T4) {
+      expect(DESCRICAO_DA_FORMACAO_T4[f].linha.length).toBeGreaterThan(10);
+      const v = vagasDoOnze(f);
+      expect(v).toHaveLength(11);
+      expect(v.filter((x) => x.posicao === 'LAT').map((x) => x.x)).toEqual([5, 43]);
+      for (const x of v) expect(x.x).toBeGreaterThanOrEqual(5), expect(x.x).toBeLessThanOrEqual(43);
+    }
+  });
+});

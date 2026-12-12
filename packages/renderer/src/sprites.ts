@@ -743,8 +743,8 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
       return { pose: `T4_${c}_${i}`, angulo: 0, pulo: 0, espelhar: false };
     }
     case 'BICHO': {
-      // Imitar o bicho (ADR-0155): o gesto do Time de quem marcou, com o efeito em volta. Time sem
-      // gesto desenhado (os que ainda não estão na Liga) comemora de braços para cima.
+      // Imitar o bicho (ADR-0155): o gesto do Time de quem marcou, com o efeito em volta. Sem Time
+      // (ou sem gesto) comemora de braços para cima.
       const quadros = time ? QUADROS_DO_BICHO[time] : undefined;
       if (!quadros) return { pose: 'FRENTE_COMEMORA', angulo: 0, pulo: 0, espelhar: false };
       const i = x < 0.2 ? 0 : x < 0.45 ? 1 : 2;

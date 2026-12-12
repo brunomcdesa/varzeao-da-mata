@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESTAQUE_DA_POSICAO, destaquesDaRodada, destaquesDaTemporada, numeroDoDestaque, type DesempenhoParaDestaque, type Posicao } from '@liga/shared';
+import { DESTAQUE_DA_POSICAO, NOME_DA_ESPECIALIZACAO, destaquesDaRodada, destaquesDaTemporada, numeroDoDestaque, type DesempenhoParaDestaque, type Posicao } from '@liga/shared';
 
 const d = (jogadorId: string | null, posicao: Posicao, nota: number, extra: Partial<DesempenhoParaDestaque> = {}): DesempenhoParaDestaque => ({
   jogadorId, posicao, nota, gols: 0, assistencias: 0, desarmes: 0, bloqueios: 0, defesas: 0, golsSofridos: 0, ...extra,
@@ -47,8 +47,8 @@ describe('Seleção da Rodada e da Temporada (ADR-0041)', () => {
   });
 
   it('os nomes não repetem os das Especializações', () => {
-    expect(Object.values(DESTAQUE_DA_POSICAO)).toEqual(['Muralha', 'Carrapato', 'Garçom', 'Matador']);
-    for (const n of ['Xerife', 'Paredão', 'Artilheiro', 'Armador']) expect(Object.values(DESTAQUE_DA_POSICAO)).not.toContain(n);
+    expect(Object.values(DESTAQUE_DA_POSICAO)).toEqual(['Muralha', 'Carrapato', 'Motorzinho', 'Cão de Guarda', 'Garçom', 'Liso', 'Matador']);
+    for (const n of Object.values(NOME_DA_ESPECIALIZACAO)) expect(Object.values(DESTAQUE_DA_POSICAO)).not.toContain(n);
   });
 
   it('legenda no singular', () => {

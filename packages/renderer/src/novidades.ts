@@ -8,6 +8,7 @@
 import { ESPECIALIZACOES, IDENTIDADE, MODELOS_DA_CAMISA, NOME_DO_MODELO, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, PALETA_DO_UNIFORME, coresDosItens, type ComemoracaoDaLoja, type Penteado, type ItensEquipados, type Posicao, type TimeId } from '@liga/shared';
 import { boneco, uniforme } from './apresentacao.js';
 import { cenario } from './cenario.js';
+import { ALTURA_DA_CENA, LARGURA_DA_CENA, NOME_DO_TREINO, desenharCenaDoTreino } from './treino.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro } from './desenho.js';
 import type { EventoSonoro, Fala } from './narracao.js';
 import { NARRADORES } from './narradores.js';
@@ -20,7 +21,7 @@ import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
 export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
@@ -28,7 +29,7 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   3: ['T3_TECNICO', 'T3_CAMPO', 'T3_LOJA', 'T3_PALPITE', 'T3_CAPITAO'],
   // T4 (ADR-0157): Uniforme e Loja na abertura da T4; a segunda fase da Loja, 3ª da série, sai na Rodada 4.
   // O Técnico obrigatório (ADR-0158) abre a série, às 10h.
-  4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2'],
+  4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
 export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4]];
@@ -39,19 +40,19 @@ export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'novidades-campo', CAPITAO: 'novidades-capitao', JOGADOR: 'novidades-jogador', SITE: 'novidades-site',
   T3_CAMPO: 'novidades-t3-campo', T3_LOJA: 'novidades-t3-loja', T3_PALPITE: 'novidades-t3-palpite', T3_CAPITAO: 'novidades-t3-capitao',
   T3_LOJA2: 'novidades-t3-loja2', T3_TECNICO: 'novidades-t3-tecnico',
-  T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2',
+  T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'RITA', CAPITAO: 'TURBO', JOGADOR: 'BETO', SITE: 'ZE',
   T3_CAMPO: 'TURBO', T3_LOJA: 'ZE', T3_PALPITE: 'BETO', T3_CAPITAO: 'RITA', T3_LOJA2: 'ZE', T3_TECNICO: 'BETO',
-  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE',
+  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   CAMPO: 12, CAPITAO: 14, JOGADOR: 16, SITE: 18,
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
-  T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16,
+  T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -91,7 +92,7 @@ type CartelaId =
   /** Segunda fase da Loja (ADR-0101). */
   | 'CORTES' | 'COMEMORACOES'
   /** T4 (ADR-0157): Uniforme e Loja. */
-  | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
+  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
 
 export interface CenaNovidade {
   id: string;
@@ -111,13 +112,13 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
-  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja',
+  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro',
+  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -439,6 +440,32 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('chamada', 5, `Tá tudo na sacola no topo do site e do app, com o vínculo.${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
+    case 'T4_TREINO':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora o treino é jogável! Treinar de verdade dá habilidade de verdade.', { cartela: 'ABERTURA' }, 'animado'),
+        lista('como', 'Como funciona', [
+          ['Escolha a Habilidade', 'Qualquer uma, para qualquer Posição.'],
+          ['Seis toques', 'Toque quando o marcador passar\npela zona verde.'],
+          ['Sobe na hora', 'A Habilidade sobe na hora,\nsem precisar jogar.'],
+        ], 'É assim: você escolhe a habilidade que quer treinar, qualquer uma, pra qualquer posição. São seis toques: é só tocar quando o marcador passar pela zona verde. E a habilidade sobe na hora, sem precisar jogar.', undefined, 9),
+        c('finalizacao', 8, 'No treino de finalização, é o chute no canto antes do goleiro. Toque certo, e a bola entra.', { cartela: 'TREINO_JOGO', k: 0 }),
+        c('drible', 8, 'No de drible, é passar pelo marcador sem perder a bola.', { cartela: 'TREINO_JOGO', k: 1 }),
+        c('goleiro', 8, 'E o goleiro treina defesa: a bola vem, e é só tocar na hora certa pra pular no canto.', { cartela: 'TREINO_JOGO', k: 2 }),
+        lista('outros', 'E tem mais treino', [
+          ['Passe e Cruzamento', 'A bola no pé de quem corre,\ne na cabeça do atacante.'],
+          ['Velocidade e Defesa', 'O arranque e o carrinho\nna hora certa.'],
+          ['Marcação', 'Chegar junto antes do atacante.'],
+        ], 'E tem mais: passe, cruzamento, velocidade, defesa e marcação. Cada habilidade tem o seu treino.', undefined, 8),
+        c('notas', 9, 'No fim, vem a nota. Ouro, se todos os toques forem perfeitos, e leva o ganho inteiro. Prata, bronze, e completou, que levam menos. Quanto mais perfeito, mais habilidade.', { cartela: 'NOTAS_TREINO' }),
+        lista('regras', 'Como vale', [
+          ['Um por dia', 'Só um Treino vale por dia.\nO dia vira à meia-noite.'],
+          ['Os outros são prática', 'Dá pra treinar de novo,\nmas sem ganho.'],
+          ['Fica mais difícil', 'Quanto maior a Habilidade,\nmenor a zona verde.'],
+          ['Treino de Ouro', '7 dias seguidos com nota Ouro\ndão a Conquista.'],
+        ], 'Só um treino vale por dia, e o dia vira à meia-noite. Os outros são só prática, sem ganho. Quanto maior a habilidade, menor a zona verde. E sete dias seguidos com nota ouro dão a conquista Treino de Ouro.', 'Precisa do Vínculo com o App', 10),
+        c('chamada', 5, 'Treina o seu jogador!', { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
     case 'T4_LOJA2':
       cenas = [
         c('abertura', 5, 'E na rodada quatro, segunda, dia vinte e um, chega a segunda fase da loja!', { cartela: 'ABERTURA' }, 'animado'),
@@ -446,7 +473,7 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('bicho', 10, 'E tem o imitar o bicho: cada time tem o seu gesto. A onça mostra a garra, a preguiça boceja, o jacaré abre o bocão, o boto salta do rio. Vale o time de quem fez o gol.', { cartela: 'BICHOS' }),
         c('rastro', 8, 'E o primeiro item épico, de duzentas moedas: o rastro de fogo! No chute que vira gol, a bola deixa fogo pelo caminho.', { cartela: 'RASTRO' }),
         c('conquista', 10, 'E os itens de conquista, também épicos, só pra quem tem a conquista: a chuteira do artilheiro, pra quem fez vinte gols, a faixa do campeão, pra quem tem título, e a luva da muralha, pro goleiro que fechou o gol.', { cartela: 'CONQUISTA_ITENS' }),
-        c('chamada', 4.5, 'Vai juntando as moedas: chega tudo na rodada quatro, segunda, dia vinte e um!', { cartela: 'CHAMADA' }, 'animado'),
+        c('chamada', 4.5, `Vai juntando as moedas: chega tudo na rodada quatro, segunda, dia vinte e um!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
   }
@@ -599,6 +626,9 @@ function opcoesDoJogo(p: PartidaParaVideo, o: OpcoesNovidades) {
     ...(o.fonteTexto ? { fonteTexto: o.fonteTexto } : {}),
   };
 }
+
+/** Canvas da cena do Treino, reaproveitado entre os quadros. */
+let cenaDoTreino: HTMLCanvasElement | OffscreenCanvas | null = null;
 
 export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: RoteiroNovidades, tVideo: number, o: OpcoesNovidades = {}): void {
   const pin = new Pincel(ctx);
@@ -778,6 +808,11 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
           pin.texto('Chega na Rodada 4', COLUNAS / 2, 172, pin.caber('Chega na Rodada 4', 240, 30, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
           pin.texto('Segunda, 21/12', COLUNAS / 2, 208, 22, display, COR.placa, { contorno: COR.contorno });
           pin.texto('Link na bio', COLUNAS / 2, 246, 18, display, VERDE, { contorno: COR.contorno });
+        });
+        surge(entre(t, 1.2, 1.6), () => {
+          pin.tabua(34, 290, 202, 58);
+          linha(`Hoje, ${HORA_DAS_NOVIDADES.T4_TREINO}h`, 308, 13, VERDE);
+          pin.texto(TITULO.T4_TREINO, COLUNAS / 2, 330, pin.caber(TITULO.T4_TREINO, 180, 24, display), display, COR.amarelo, { contorno: COR.contorno });
         });
         break;
       }
@@ -1065,6 +1100,58 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       break;
     }
     // ---------------------------------------------------------------- T4 (ADR-0157)
+    case 'TREINO_JOGO': {
+      const hab = (['FIN', 'DRI', 'GOL'] as const)[cena.visual.k ?? 0]!;
+      const info = NOME_DO_TREINO[hab];
+      titulo(`Treino de ${info.nome}`);
+      const dur = q.segmento.fim - q.segmento.inicio;
+      const px = pin.px;
+      surge(entre(t, 0.2, 0.5), () => {
+        pin.r(13, 79, 244, 198, COR.contorno);
+        if (!cenaDoTreino) cenaDoTreino = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(LARGURA_DA_CENA * px, ALTURA_DA_CENA * px) : Object.assign(document.createElement('canvas'), { width: LARGURA_DA_CENA * px, height: ALTURA_DA_CENA * px });
+        if (cenaDoTreino.width !== LARGURA_DA_CENA * px) { cenaDoTreino.width = LARGURA_DA_CENA * px; cenaDoTreino.height = ALTURA_DA_CENA * px; }
+        // Dois toques: o primeiro Perfeito e o segundo Bom, espaçados pela duração da cena.
+        const t1 = dur * 0.36, t2 = dur * 0.72;
+        const ultimo = t >= t2 ? { r: 'BOM' as const, d: t - t2 } : t >= t1 ? { r: 'PERFEITO' as const, d: t - t1 } : null;
+        const texto2 = desenharCenaDoTreino(cenaDoTreino, hab, { time: 'ONC', posicao: hab === 'GOL' ? 'GOL' : hab === 'DRI' ? 'MEI' : 'ATA', nome: 'treino-reels' }, t, ultimo?.r ?? null, ultimo?.d ?? 0);
+        ctx.drawImage(cenaDoTreino as CanvasImageSource, 14 * px, 80 * px, 242 * px, 196 * px);
+        if (texto2 && ultimo && ultimo.d < 1.4) pin.texto(texto2, COLUNAS / 2, 110, pin.caber(texto2, 220, 24, display), display, COR.placa, { contorno: COR.contorno, espessura: 1.5 });
+        // Barra do QTE: o marcador vai e volta; para onde o toque pegou.
+        pin.tabua(14, 290, 242, 70);
+        pin.r(28, 306, 214, 14, COR.contorno);
+        pin.r(29, 307, 212, 12, COR.placaSombra);
+        pin.r(105, 307, 60, 12, '#E8B923');
+        pin.r(121, 307, 28, 12, '#5FB04A');
+        const onda = (x: number) => { const m = x % 1.6 / 1.6; return m < 0.5 ? m * 2 : 2 - m * 2; };
+        const pos = ultimo ? (ultimo.r === 'PERFEITO' ? 0.5 : 0.58) : onda(t);
+        pin.r(28 + Math.round(212 * pos), 301, 3, 24, '#FFFFFF');
+        pin.texto('PERFEITO', COLUNAS / 2, 336, 11, display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto(ultimo ? (ultimo.r === 'PERFEITO' ? 'Perfeito!' : 'Bom') : 'Toque na zona verde', COLUNAS / 2, 351, 9, texto, COR.placa, { peso: 700 });
+      });
+      surge(entre(t, 0.6, 1.0), () => linha(info.sub, 392, 12, VERDE, 226));
+      break;
+    }
+    case 'NOTAS_TREINO': {
+      titulo('A nota do Treino');
+      const notas: [string, string, string, string][] = [
+        ['Ouro', '#E8B923', 'Todos os toques Perfeitos', '100% do ganho'],
+        ['Prata', '#C8CDD6', '60% dos pontos', '80% do ganho'],
+        ['Bronze', '#B9773B', '35% dos pontos', '60% do ganho'],
+        ['Completou', '#9AA58C', 'Os seis toques', '40% do ganho'],
+      ];
+      notas.forEach(([nome, cor, regra, ganho], k) => {
+        const y = 84 + k * 76;
+        surge(entre(t, 0.3 + k * 0.9, 0.7 + k * 0.9), () => {
+          pin.tabua(14, y, 242, 66);
+          pin.r(26, y + 11, 44, 44, COR.contorno);
+          pin.r(27, y + 12, 42, 42, cor);
+          pin.texto(nome, 86, y + 21, pin.caber(nome, 160, 20, display), display, COR.amarelo, { alinhar: 'left', contorno: COR.contorno });
+          pin.texto(regra, 86, y + 40, pin.caber(regra, 160, 11, texto, 700), texto, COR.placa, { alinhar: 'left', peso: 700 });
+          pin.texto(ganho, 86, y + 55, 10, texto, VERDE, { alinhar: 'left', peso: 700 });
+        }, 10);
+      });
+      break;
+    }
     case 'MODELOS': {
       titulo('7 modelos de camisa');
       MODELOS_DA_CAMISA.forEach((m, k) => {
@@ -1791,6 +1878,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
 
 /** Quanto o conteúdo de cada cartela desce para ficar no meio da tela (a LISTA se centraliza sozinha). */
 const DESCE: Partial<Record<string, number>> = {
+  TREINO_JOGO: 0, NOTAS_TREINO: 0,
   CAPITAO: 34, POSTURA: 22, FORMACAO: 16, NARRADORES: 14, NARRADOR: 14,
   VINCULO: 44, APELIDO: 52, ESPECIALIZACAO: 14, TREINO: 58, PRESENCA: 58, RESENHA: 56, SELECAO: 24,
   APP: 14, ESTRELA: 40,

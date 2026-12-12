@@ -4,8 +4,8 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, estatisticasDaPartida, favoritoQueNaoVenceu, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
-import { criarRng, type Lado, type Lance, type SlotRef } from '@liga/sim';
+import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
+import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
 import type { Roteiro, Segmento } from './roteiro.js';
@@ -36,13 +36,14 @@ export interface EventoSonoro {
   t: number;
 }
 
-const POSICAO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
-/** Boneco feminino (ADR-0156): "a goleira", "a zagueira"; meia e atacante só trocam o artigo. */
-const POSICAO_FEMININA: Record<Posicao, string> = { GOL: 'goleira', ZAG: 'zagueira', MEI: 'meia', ATA: 'atacante' };
+/** Nome falado de cada Posição (as 3 novas só aparecem a partir da T4, ADR-0148). */
+const POSICAO: Readonly<Record<PosicaoT4, string>> = NOME_DA_POSICAO_T4;
+/** Boneco feminino (ADR-0156): "a goleira", "a zagueira"; as outras só trocam o artigo. */
+const POSICAO_FEMININA: Readonly<Record<PosicaoT4, string>> = { ...NOME_DA_POSICAO_T4, GOL: 'goleira', ZAG: 'zagueira' };
 /** O nome da Posição no gênero do Boneco. */
-export const nomeDaPosicao = (pos: Posicao, feminina = false) => (feminina ? POSICAO_FEMININA : POSICAO)[pos];
+export const nomeDaPosicao = (pos: PosicaoT4, feminina = false) => (feminina ? POSICAO_FEMININA : POSICAO)[pos];
 /** "o goleiro" ou "a goleira". */
-export const aPosicao = (pos: Posicao, feminina = false) => `${feminina ? 'a' : 'o'} ${nomeDaPosicao(pos, feminina)}`;
+export const aPosicao = (pos: PosicaoT4, feminina = false) => `${feminina ? 'a' : 'o'} ${nomeDaPosicao(pos, feminina)}`;
 
 /** Tempo de vídeo de um instante de jogo dentro de um trecho LANCE (inverso do Roteiro). */
 function videoDoJogo(s: Segmento, tJogo: number): number | null {
@@ -117,7 +118,7 @@ export function falaDaTroca(
   trocas: readonly Troca[],
   esc: Record<Lado, Escalacao>,
   time: (lado: Lado) => TimeId,
-  ref: (lado: Lado, ocupante: number, posicao: Posicao) => string = (_l, _o, pos) => aPosicao(pos),
+  ref: (lado: Lado, ocupante: number, posicao: PosicaoT4) => string = (_l, _o, pos) => aPosicao(pos),
   feminina: (lado: Lado, ocupante: number) => boolean = () => false,
 ): string {
   const partes: string[] = [];
@@ -155,7 +156,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   const feminina = (lado: Lado, indice: number) => o.femininas?.[lado]?.[indice] === true;
   /** Substituição (ADR-0061): quem estava no lugar no lance `iLance` e a Posição da vaga dele. */
   const ocupanteNo = (s: SlotRef, iLance: number): SlotRef => ({ lado: s.lado, indice: ocupanteNoLance(r, esc[s.lado].jogadores.length, s.lado, s.indice, iLance) });
-  const posicaoDoOcupante = new Map<string, Posicao>();
+  const posicaoDoOcupante = new Map<string, PosicaoT4>();
   /** "o atacante da Onça", ou a marca do apelido, resolvida no fim (primeira vez ou não). */
   const referencia = (s: SlotRef, comTime: boolean, iLance = 0) => {
     const o = ocupanteNo(s, iLance);
@@ -241,7 +242,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   segs.forEach((s, indice) => {
     if (s.tipo !== 'TROCA') return;
     // T2: com apelido, "Sai Bruninho, o zagueiro, entra Juca, o meia" (ADR-0059 e ADR-0061).
-    const ref = (lado: Lado, ocupante: number, pos: Posicao) => {
+    const ref = (lado: Lado, ocupante: number, pos: PosicaoT4) => {
       if (!posicaoDoOcupante.has(`${lado}.${ocupante}`)) posicaoDoOcupante.set(`${lado}.${ocupante}`, pos);
       return nomeDe({ lado, indice: ocupante }) ? marcaDoApelido({ lado, indice: ocupante }, false) : aPosicao(pos, feminina(lado, ocupante));
     };
@@ -273,6 +274,15 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     // Frases aprovadas em 11/11 (ADR-0045): mais opções de construção.
     const chegando = [`${cap(FALA_DO_TIME[time(atq)].artigo)} ${curto(atq)} vem trabalhando a bola...`, `${cap(c)} carrega pelo meio...`, `Olha ${FALA_DO_TIME[time(atq)].artigo} ${curto(atq)} chegando!`];
     for (const k of ['TABELA', 'LANCAMENTO', 'CRUZAMENTO', 'DESARME']) construcao[k] = [...construcao[k]!, ...chegando];
+    // Onze em campo (T4, ADR-0160): a rota da jogada (Lado com corrida, Lançamento, volante no Meio).
+    const t4 = lance as LanceT4;
+    const flanco = t4.flanco === 'ESQUERDA' ? 'pela esquerda' : t4.flanco === 'DIREITA' ? 'pela direita' : 'pela ponta';
+    construcao.CORTE = [`${cap(c)} dispara ${flanco}... corta pra dentro!`, `${cap(c)} ganha do lateral e puxa pro meio...`, `${cap(c)} na velocidade ${flanco}, vem pro chute!`];
+    if (t4.rota === 'LADO' && t4.cruzamento) construcao.CRUZAMENTO = [`${cap(c)} dispara ${flanco}... cruzou!`, `${cap(c)} ganha na corrida e levanta na área!`, `${cap(c)} vai ao fundo ${flanco}... cruzamento!`];
+    if (t4.rota === 'LADO' && t4.corrida && !t4.corrida.venceu) construcao.DESARME = [`${cap(c)} tenta a arrancada ${flanco}...`, `${cap(c)} acelera ${flanco}... o lateral vai junto!`];
+    if (t4.cruzamento && (lance.tipo === 'DESARME' || lance.tipo === 'BLOQUEIO')) construcao.DESARME = [`${cap(c)} vai ao fundo ${flanco}... cruzou!`, `${cap(c)} ganha na corrida e levanta na área!`];
+    if (t4.rota === 'LANCAMENTO') construcao.LANCAMENTO = [`${cap(c)} lança nas costas da zaga!`, `Bola longa ${pro(pf)}... corrida com o zagueiro!`, `Lançamento ${doTime(time(atq))}, ${pf} dispara!`];
+    if (t4.rota === 'MEIO' && t4.volante && lance.tipo === 'DESARME' && !lance.finalizador) construcao.DESARME = [`${cap(c)} tenta passar pelo meio...`, `${cap(c)} procura o passe... o volante está de olho!`, ...chegando];
     // Marcação dupla com passe (ADR-0045): os dois zagueiros fecham e a bola sai para quem está livre.
     if (lance.dobra?.passe) {
       for (const k of Object.keys(construcao)) construcao[k] = [`Dobraram a marcação... e a bola sai pro companheiro livre!`, `Marcação dupla em cima... tocou ${pro(pf)}, livre!`];

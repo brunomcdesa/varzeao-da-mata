@@ -103,8 +103,12 @@ O horário marcado de uma Partida (12h, 14h, 16h ou 18h). Antes dele, o resultad
 _Avoid_: kickoff, início, horário do jogo
 
 **Ao Vivo**:
-A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo correndo 15 vezes mais rápido, de modo que os 90 minutos passam em cerca de 6.
+A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo acelerado. Até a Temporada 3 os 90 minutos passam em 4 min 30 s (o Ao Vivo dura 5 min, 7 no Mata-mata); a partir da T4, na Partida longa, em 7 min 30 s.
 _Avoid_: live, transmissão, tempo real
+
+**Partida longa**:
+A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0161.
+_Avoid_: jogo estendido, tempo extra
 
 **Público**:
 Quantas pessoas estão assistindo a um Ao Vivo naquele momento, mostrado no placar da página da Partida ("37 assistindo"). Só existe durante o Ao Vivo (ADR-0046).
@@ -436,12 +440,16 @@ As Partidas seguidas do próprio Time em que o Jogador ficou fora da Escalação
 _Avoid_: banco, jejum, tempo parado
 
 **Especialização**:
-A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro, Volante, Xerife ou Paredão), que dá um bônus num Duelo e um custo pequeno em outro. São 3 por Posição, no máximo uma valendo em cada jogo, trocada uma vez por Rodada. ADR-0023.
+A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro, Volante, Xerife ou Paredão), que dá um bônus num Duelo e um custo pequeno em outro. São 3 por Posição, no máximo uma valendo em cada jogo, trocada uma vez por Rodada. ADR-0023. Na T4 a Especialização Volante do meia passa a se chamar Marcador, para não confundir com a Posição Volante, e as Posições novas ganham as suas: Ala, Lateral Fixo e Construtor (LAT); Cabeça de Área, Volante Passador e Carregador (VOL); Driblador, Cruzador e Ponta Artilheiro (PON) (ADR-0148).
 _Avoid_: estilo, classe, perfil, função
 
 **Treino**:
-A Habilidade de foco que o Jogador escolhe pelo site; os ganhos dela sobem mais rápido. ADR-0023.
-_Avoid_: foco, upgrade, boost
+O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo. Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0159).
+_Avoid_: foco, upgrade, boost, minigame
+
+**Nota do Treino**:
+O resultado da sessão de Treino, pelos toques (Perfeito 2, Bom 1, Erro 0): Ouro só com todos Perfeitos (100% do ganho), Prata a partir de 60% dos pontos (80% do ganho), Bronze a partir de 35% (60%) e Completou abaixo disso (40%). É calculada no servidor a partir dos toques. ADR-0159.
+_Avoid_: medalha, rank, pontuação
 
 **Resenha**:
 O comentário do Jogador no Reels do último jogo do próprio Time, feito até o Corte da Partida seguinte. Quem tem Resenha e é escalado ganha Habilidade 50% mais rápido naquela Partida. A partir da T2, se a Partida seguinte for o Clássico, quem tem Resenha também passa na frente no rodízio da Escalação, logo depois do Craque e no mesmo nível da Presença. ADRs 0034 e 0039.

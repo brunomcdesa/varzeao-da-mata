@@ -4,7 +4,7 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { FALA_DO_TIME, FORMACAO_PADRAO, POSTURAS, ehFormacao, gritoDoTime, temTecnicoObrigatorio, type Formacao, type Postura, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, FORMACAO_PADRAO, POSTURAS, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type Formacao, type Postura, type TimeId } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { MAXIMO_DE_FIXADOS, cargoDe, marcarDecisao, quemDecide, tecnicoDoTime } from './tecnico.js';
@@ -140,10 +140,13 @@ export async function decidirPlano(
   if (!papel.tecnico && (await tecnicoObrigatorioNaPartida(b, papel.partidaId))) return { ok: false, mensagem: 'Só o Técnico mexe no plano. Sem Técnico, o Time joga no padrão.' };
   let v: unknown = valor;
   if (campo === 'postura' && !(POSTURAS as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Postura desconhecida.' };
-  if (campo === 'formacao' && !ehFormacao(String(valor))) return { ok: false, mensagem: 'Formação desconhecida.' };
+  // Onze em campo (T4, ADR-0148): Formações de 11 e até 5 fixados; até a T3, as de 7 e 3.
+  const onze = onzeEmCampo((await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [papel.partidaId])).rows[0]?.numero ?? 0);
+  if (campo === 'formacao' && !(onze ? ehFormacaoT4(String(valor)) : ehFormacao(String(valor)))) return { ok: false, mensagem: 'Formação desconhecida.' };
   if (campo === 'fixados') {
     const ids = Array.isArray(valor) ? [...new Set(valor.map(String))] : [];
-    if (ids.length > MAXIMO_DE_FIXADOS) return { ok: false, mensagem: `Fixe no máximo ${MAXIMO_DE_FIXADOS} titulares.` };
+    const maximo = onze ? FIXADOS_T4 : MAXIMO_DE_FIXADOS;
+    if (ids.length > maximo) return { ok: false, mensagem: `Fixe no máximo ${maximo} titulares.` };
     if (papel.capitao && ids.includes(pessoaId)) return { ok: false, mensagem: 'O Capitão não fixa a si mesmo.' };
     if (ids.length) {
       const doTime = (await b.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE time_id = $1 AND NOT banido AND id::text = ANY($2)`, [papel.time, ids])).rows;

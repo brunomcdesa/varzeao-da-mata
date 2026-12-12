@@ -2,17 +2,18 @@
  * Stories do dia (ADR-0126): os dados para as artes de Stories que chamam a galera para os jogos
  * (Jogos de hoje e um Próximo jogo por Partida) e o mapa das Vagas por Posição. Só leitura.
  */
-import { NOME_DO_GRUPO, POSICOES, nomeDoClassico, type Posicao, type TimeId } from '@liga/shared';
+import { LIMITE_POR_POSICAO_T4, NOME_DO_GRUPO, POSICOES, POSICOES_T4, nomeDoClassico, type Posicao, type TimeId } from '@liga/shared';
 import type { JogoDoDia, StoryDoDia, VagasDoTime } from '@liga/renderer';
 import type { Banco } from './banco.js';
-import { LIMITE_POR_POSICAO } from './coletar.js';
+import { LIMITE_POR_POSICAO, onzeAgora } from './coletar.js';
 import { gruposDaTemporada, seriesAtivas } from './series.js';
 
 const NOME_DA_ETAPA: Record<string, string> = { OITAVAS: 'Oitavas', QUARTAS: 'Quartas', SEMIFINAL: 'Semifinal', FINAL: 'Final', SUPERCOPA: 'Supercopa' };
 
 /** Vagas livres = Limite por Posição menos quem já está no Elenco (nunca abaixo de zero). */
-export function vagasLivres(elenco: Partial<Record<Posicao, number>>): Record<Posicao, number> {
-  return Object.fromEntries(POSICOES.map((p) => [p, Math.max(0, LIMITE_POR_POSICAO[p] - (elenco[p] ?? 0))])) as Record<Posicao, number>;
+export function vagasLivres(elenco: Partial<Record<Posicao, number>>, onze = false): Record<Posicao, number> {
+  const limites: Readonly<Record<Posicao, number>> = onze ? LIMITE_POR_POSICAO_T4 : LIMITE_POR_POSICAO;
+  return Object.fromEntries(((onze ? POSICOES_T4 : POSICOES) as readonly Posicao[]).map((p) => [p, Math.max(0, limites[p] - (elenco[p] ?? 0))])) as Record<Posicao, number>;
 }
 
 /** Fase mostrada no Story: "Rodada 7", "Mata-mata" ou a etapa da Copa. */
@@ -55,7 +56,8 @@ export async function vagasDaLiga(b: Banco): Promise<{ rotulo: string; times: Va
   );
   const elenco = new Map<TimeId, Partial<Record<Posicao, number>>>();
   for (const l of r.rows) elenco.set(l.time_id, { ...elenco.get(l.time_id), [l.posicao]: Number(l.n) });
-  const linha = (t: TimeId): VagasDoTime => ({ time: t, livres: vagasLivres(elenco.get(t) ?? {}) });
+  const onze = await onzeAgora(b);
+  const linha = (t: TimeId): VagasDoTime => ({ time: t, livres: vagasLivres(elenco.get(t) ?? {}, onze) });
   const t = (await b.query<{ id: number }>(`SELECT id FROM temporada ORDER BY (status = 'EM_ANDAMENTO') DESC, (status = 'PRE_TEMPORADA') DESC, numero DESC LIMIT 1`)).rows[0];
   const grupos = t ? await gruposDaTemporada(b, t.id) : null;
   if (grupos) return (Object.keys(grupos) as (keyof typeof grupos)[]).map((g) => ({ rotulo: NOME_DO_GRUPO[g], times: grupos[g].map(linha) }));

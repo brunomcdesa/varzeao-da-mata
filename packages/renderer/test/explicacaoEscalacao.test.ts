@@ -31,7 +31,7 @@ const dados: DadosDaExplicacao = { temporada: 1, rodadas: 7, situacaoEm: '2026-1
 
 describe('Reels que explica a Escalação', () => {
   it('conta os inscritos de cada Time por Posição', () => {
-    expect(elencos.CAP).toEqual({ GOL: 2, ZAG: 0, MEI: 3, ATA: 7 });
+    expect(elencos.CAP).toEqual({ GOL: 2, ZAG: 0, LAT: 0, VOL: 0, MEI: 3, PON: 0, ATA: 7 });
     expect(Object.values(elencos).reduce((s, e) => s + e.GOL + e.ZAG + e.MEI + e.ATA, 0)).toBe(85);
   });
 

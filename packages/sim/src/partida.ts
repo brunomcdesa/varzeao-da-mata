@@ -14,11 +14,12 @@ import {
   type Habilidades,
   type JogadorEscalado,
   type Posicao,
+  familiaDaPosicao,
 } from '@liga/shared';
 import { duelo, probabilidadeDuelo } from './duelo.js';
 import { ACOES, PROTECAO, evoluir, protegerPerdas, valorDaAcao, zeradas, type Acao } from './evolucao.js';
 import { notaDaPartida } from './nota.js';
-import { ESPECIALIZACAO, PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM, VERSAO_SIM_T1, VERSAO_SIM_T3 } from './parametros.js';
+import { ESPECIALIZACAO, PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, PARAMETROS_T4, VERSAO_SIM, VERSAO_SIM_T1, VERSAO_SIM_T3, VERSAO_SIM_T4 } from './parametros.js';
 import { criarRng, type Rng } from './rng.js';
 import type { Cobranca, Desempenho, EntradaPartida, Lado, Lance, LocalDaFalta, ResultadoPartida, SlotRef, Substituicao } from './tipos.js';
 
@@ -114,7 +115,14 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
   const t3 = t2 ? entrada.t3 : undefined;
   const rngT3 = criarRng(((entrada.seed >>> 0) ^ 0x7feb352d) >>> 0);
   const juiz = t3?.juiz ?? 'NORMAL';
-  const fatorFalta = t3 ? PARAMETROS_T3.juizFalta[juiz] : 1;
+  // Regras da Temporada 4 (ADR-0161): só junto com as da T3. Partida longa: mais lances, com
+  // menos falta por lance (as mesmas faltas por jogo).
+  const t4 = t3 ? entrada.t4 : undefined;
+  const fatorFalta = (t3 ? PARAMETROS_T3.juizFalta[juiz] : 1) * (t4 ? PARAMETROS_T4.fatorFalta : 1);
+  // Nota (ADR-0016): a expectativa acompanha os lances jogados; na Partida longa a referência
+  // cresce junto, para a Nota média ficar igual.
+  const referenciaDeLances = PARAMETROS.lances * (t4 ? PARAMETROS_T4.fatorLances : 1);
+  const paraNota = <C extends { desarmes: number }>(c: C): C => (t4 ? { ...c, desarmes: c.desarmes * PARAMETROS_T4.pesoDoDesarmeNaNota } : c);
   const fatorCartao = t3 ? PARAMETROS_T3.juizCartao[juiz] : 1;
   /** Pressão final (T3): os Times que estão se lançando no lance da vez. */
   let pressionando: ReadonlySet<Lado> = new Set<Lado>();
@@ -202,7 +210,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
   };
   const acao = (s: SlotRef, a: Acao): void => {
     pontos[s.lado][quem(s)]![ACOES[a].hab] += valorDaAcao(a, t2 !== undefined);
-    if (t2) protecao[s.lado][quem(s)]! += PROTECAO[escalacoes[s.lado].jogadores[s.indice]!.posicao][a] ?? 0;
+    if (t2) protecao[s.lado][quem(s)]! += PROTECAO[familiaDaPosicao(escalacoes[s.lado].jogadores[s.indice]!.posicao)][a] ?? 0;
   };
 
   const gols: Record<Lado, number> = { mandante: 0, visitante: 0 };
@@ -589,8 +597,8 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
         .flatMap((vaga, lugar) => {
           if (expulsos.has(`${lado}:${lugar}`)) return [];
           const idx = ocupante[lado][lugar]!;
-          const ovr = ovrDasHabilidades(vaga.posicao, elenco[lado][idx]!.habilidades);
-          const nota = notaDaPartida({ posicao: vaga.posicao, ...contadores[lado][idx]!, resultado }, ovr, lancesJogados / PARAMETROS.lances);
+          const ovr = ovrDasHabilidades(familiaDaPosicao(vaga.posicao), elenco[lado][idx]!.habilidades);
+          const nota = notaDaPartida({ posicao: familiaDaPosicao(vaga.posicao), ...paraNota(contadores[lado][idx]!), resultado }, ovr, lancesJogados / referenciaDeLances);
           return nota < PARAMETROS_T2.notaParaSair ? [{ lugar, nota }] : [];
         })
         .sort((a, b) => a.nota - b.nota || a.lugar - b.lugar);
@@ -626,12 +634,14 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
   let intervaloFeito = !(elenco.mandante.length > titulares('mandante') || elenco.visitante.length > titulares('visitante'));
 
   // Ritmo (VERSAO_SIM 5): quantos lances de ataque a Partida tem, com sorteio próprio.
-  const totalDeLances = t2
+  const ritmoBase = t2
     ? Math.min(
         PARAMETROS.ritmoMaximo,
         Math.max(PARAMETROS.ritmoMinimo, ritmoDaPartida(entrada.seed) + PARAMETROS_T2.posturaRitmo[posturaDe('mandante')] + PARAMETROS_T2.posturaRitmo[posturaDe('visitante')]),
       )
     : ritmoDaPartida(entrada.seed);
+  // Partida longa (T4, ADR-0161): o mesmo Ritmo, com 60% mais lances.
+  const totalDeLances = t4 ? Math.round(ritmoBase * PARAMETROS_T4.fatorLances) : ritmoBase;
   // Acréscimos (T3, ADR-0094): de 1 a 4 minutos (sorteio próprio). Um dos lances do Ritmo a
   // cada 2 minutos passa para os Acréscimos: a Partida tem o mesmo número de lances de sempre.
   const acrescimos = t3 ? 1 + rngT3.int(PARAMETROS_T3.acrescimosMaximo) : 0;
@@ -708,7 +718,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
 
       // 2. Criação: meia (Passe) contra o 1º zagueiro (Defesa). No contra-ataque sem
       //    recomposição o zagueiro ficou para trás (o sorteio acontece igual, para não mexer no resto).
-      const criou = duelo(rng, hab(criador, 'PAS'), hab(zagueiro1, 'DEF'), baseCriacao + bonusCriacao + ajustePostura(ataque) + ajusteVantagem(ataque) + mod(criador, 'criacao') + mod(zagueiro1, 'contraCriacao') - pesoMarcacao(zagueiro1, criador));
+      const criou = duelo(rng, hab(criador, 'PAS'), hab(zagueiro1, 'DEF'), baseCriacao + bonusCriacao + (t4 ? PARAMETROS_T4.ajusteCriacao : 0) + ajustePostura(ataque) + ajusteVantagem(ataque) + mod(criador, 'criacao') + mod(zagueiro1, 'contraCriacao') - pesoMarcacao(zagueiro1, criador));
       if (!criou && !semZagueiro1) {
         // T2: às vezes o desarme é falta (ADR-0024). Lançamento interceptado não é falta.
         if (t2 && !ligacao && rngT2.chance(PARAMETROS_T2.chanceFaltaNaCriacao * fatorFalta * (pesoMarcacao(zagueiro1, criador) ? PARAMETROS_T3.marcacaoFalta : 1))) {
@@ -963,11 +973,12 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
       const treino = t2 && jogador.treino ? { hab: jogador.treino, multiplicador: PARAMETROS_T2.multiplicadorTreino } : undefined;
       // Ganho maior da T2 (ADR-0056), Resenha (ADR-0034) e Bônus da Temporada 1 (ADR-0047) somam.
       const ganhos = (t2 ? PARAMETROS_T2.multiplicadorGanho : 1) + (jogador.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0) + (t2 && jogador.bonusT1 ? PARAMETROS_T2.multiplicadorBonusT1 - 1 : 0);
-      const { depois, delta } = daBase ? { depois: antes, delta: zeradas() } : evoluir(antes, t2 ? protegerPerdas(pontos[lado][indice]!, protecao[lado][indice]!, escalacoes[lado].jogadores[lugar]!.posicao) : pontos[lado][indice]!, classico && !t3?.amistoso, treino, ganhos, t2 ? PARAMETROS_T2.referenciaGanho : undefined, { semQueda: t3 !== undefined, ...(t3?.amistoso ? { escalaDoGanho: PARAMETROS_T3.escalaDoGanhoNoAmistoso } : {}) });
+      const { depois, delta } = daBase ? { depois: antes, delta: zeradas() } : evoluir(antes, t2 ? protegerPerdas(pontos[lado][indice]!, protecao[lado][indice]!, familiaDaPosicao(escalacoes[lado].jogadores[lugar]!.posicao)) : pontos[lado][indice]!, classico && !t3?.amistoso, treino, ganhos, t2 ? PARAMETROS_T2.referenciaGanho : undefined, { semQueda: t3 !== undefined, ...(t3?.amistoso || t4 ? { escalaDoGanho: (t3?.amistoso ? PARAMETROS_T3.escalaDoGanhoNoAmistoso : 1) * (t4 ? PARAMETROS_T4.escalaDoGanho[escalacoes[lado].jogadores[lugar]!.posicao] : 1) } : {}) });
       // A vaga do lugar: o reserva fora de posição joga com o OVR da vaga (como na Formação).
       const posicao = escalacoes[lado].jogadores[lugar]!.posicao;
-      const ovrAntes = ovrDasHabilidades(posicao, antes);
-      const ovrDepois = ovrDasHabilidades(posicao, depois);
+      // Até a simulação da T4 (ADR-0160), as regras de OVR e Nota usam a família da Posição.
+      const ovrAntes = ovrDasHabilidades(familiaDaPosicao(posicao), antes);
+      const ovrDepois = ovrDasHabilidades(familiaDaPosicao(posicao), depois);
       // Quem trocou no intervalo tem a Nota pela parte do jogo em que esteve em campo.
       const naTroca = lancesEmCampo.get(`${lado}:${indice}`);
       const jogados = naTroca === undefined ? totalDeLances : naTroca >= 0 ? naTroca : totalDeLances + naTroca;
@@ -980,7 +991,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
           ...(posicao !== jogador.posicao && indice >= titulares(lado) ? { posicaoDeOrigem: jogador.posicao } : {}),
           ...(substituicao ? { substituicao } : {}),
           ...c,
-          nota: notaDaPartida({ posicao, ...c, resultado: resultadoDe(lado) }, ovrAntes, jogados / PARAMETROS.lances),
+          nota: notaDaPartida({ posicao: familiaDaPosicao(posicao), ...paraNota(c), resultado: resultadoDe(lado) }, ovrAntes, jogados / referenciaDeLances),
           ovrAntes,
           deltaOvr: ovrDepois - ovrAntes,
           ovrDepois,
@@ -1008,7 +1019,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
   };
 
   return {
-    versaoSim: t3 ? VERSAO_SIM_T3 : t2 ? VERSAO_SIM : VERSAO_SIM_T1,
+    versaoSim: t4 ? VERSAO_SIM_T4 : t3 ? VERSAO_SIM_T3 : t2 ? VERSAO_SIM : VERSAO_SIM_T1,
     seed: entrada.seed,
     times: { mandante: entrada.mandante.time, visitante: entrada.visitante.time },
     classico,
@@ -1024,6 +1035,7 @@ export function simularPartida(entrada: EntradaPartida): ResultadoPartida {
     ...(t2?.formacao ? { formacao: { mandante: formacaoDe('mandante'), visitante: formacaoDe('visitante') } } : {}),
     ...(substituicoes.length ? { substituicoes } : {}),
     ...(t3 ? { juiz, acrescimos } : {}),
+    ...(t4 ? { longa: true as const } : {}),
   };
 }
 

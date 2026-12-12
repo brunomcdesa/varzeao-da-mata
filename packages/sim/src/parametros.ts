@@ -1,3 +1,4 @@
+import type { Posicao } from '@liga/shared';
 /**
  * Botões de calibração do motor. Mudar qualquer valor muda resultados de seeds
  * antigas, então exige subir VERSAO_SIM (ADR-0002).
@@ -104,6 +105,30 @@ export const VERSAO_SIM_T1 = 12;
  */
 export const VERSAO_SIM_T3 = 24;
 
+/** Temporada 4 (ADR-0161): Partida longa. Só com `entrada.t4` (junto com `t3`). */
+export const VERSAO_SIM_T4 = 24;
+
+/**
+ * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
+ * na mesma proporção. Para a média de gols ficar perto de 4, a criação fica mais difícil (os
+ * lances a mais viram desarme, bloqueio, defesa ou chute pra fora, decididos pelas Habilidades).
+ * A chance de falta por lance cai, para as faltas e os cartões por jogo ficarem iguais (os
+ * escanteios por jogo já ficam iguais sem ajuste). A Nota e a evolução por jogo são normalizadas.
+ * Calibrado por `scripts/calibrar-t4.ts`.
+ */
+export const PARAMETROS_T4 = {
+  /** Lances de ataque: o Ritmo da T3 vezes 8/5. */
+  fatorLances: 1.6,
+  /** Somado à base da criação (meia × zagueiro) em todo lance. */
+  ajusteCriacao: -0.21,
+  /** Multiplica a chance de falta por lance. */
+  fatorFalta: 0.5,
+  /** Na Nota, cada desarme vale esta fração (a criação mais difícil dá mais desarmes ao zagueiro). */
+  pesoDoDesarmeNaNota: 0.5,
+  /** Multiplica o ganho de Habilidade da Partida, pela Posição em campo (ganho por jogo igual ao da T3). */
+  escalaDoGanho: { GOL: 1, ZAG: 0.28, MEI: 1.33, ATA: 0.98 } as Readonly<Record<Posicao, number>>,
+} as const;
+
 export const PARAMETROS_T2 = {
   /**
    * Substituição (ADR-0061, VERSAO_SIM 17): no intervalo, sai quem tem Nota parcial abaixo deste
@@ -208,6 +233,16 @@ export const ESPECIALIZACAO = {
   PAREDAO: { contraChuteApertado: -0.05, contraChuteLivre: 0.04 },
   GATO: { contraChuteApertado: 0.04, contraChuteLivre: -0.05 },
   PEGADOR_DE_PENALTI: { contraPenalti: -0.08, contraChuteApertado: 0.02, contraChuteLivre: 0.02 },
+  // T4 (ADR-0160): os efeitos entram com os lances do Lado, do Lançamento e da Posse.
+  ALA: {},
+  LATERAL_FIXO: {},
+  CONSTRUTOR: {},
+  CABECA_DE_AREA: {},
+  VOLANTE_PASSADOR: {},
+  CARREGADOR: {},
+  PONTA_DRIBLADOR: {},
+  CRUZADOR: {},
+  PONTA_ARTILHEIRO: {},
 } as const;
 
 /** Pesos que convertem ações em pontos de Nota da Partida. */

@@ -10,12 +10,12 @@
  */
 import { CORTE_MINUTOS, FALA_DO_TIME, temRegrasT3, temTecnicoObrigatorio, type Posicao, type TimeId } from '@liga/shared';
 
-const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+const NOME_DA_POSICAO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 const doTimeCurto = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t].curto}`;
 import { avisarPessoas, avisoDaTransferencia } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { tecnicoObrigatorioNaPartida } from './planoDoTime.js';
-import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
+import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
@@ -478,7 +478,7 @@ export async function desfazerTecnico(b: Banco, o: { time: TimeId; agora: Date; 
     await b.query(`INSERT INTO capitao_a_mao (time_id, jogador_id, escolhido_em) VALUES ($1, $2, $3)`, [o.time, cargo.jogadorId, iso(o.agora)]);
   }
   const n = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM jogador WHERE time_id = $1 AND posicao = $2 AND NOT banido`, [o.time, p.posicao])).rows[0]!.n);
-  return { jogadorId: cargo.jogadorId, username: p.username, posicao: p.posicao, numero, capitao: o.capitao, acimaDoLimite: n > LIMITE_POR_POSICAO[p.posicao] };
+  return { jogadorId: cargo.jogadorId, username: p.username, posicao: p.posicao, numero, capitao: o.capitao, acimaDoLimite: n > (await limitesAgora(b))[p.posicao] };
 }
 
 // ------------------------------------------------------------------ Pedido de Transferência
@@ -659,7 +659,7 @@ export async function posicaoCheia(b: Banco, time: TimeId, posicao: Posicao, men
   const n = Number(
     (await b.query<{ n: string }>(`SELECT count(*) AS n FROM jogador WHERE time_id = $1 AND posicao = $2 AND NOT banido AND id::text <> $3`, [time, posicao, menos ?? '-1'])).rows[0]!.n,
   );
-  return n >= LIMITE_POR_POSICAO[posicao];
+  return n >= (await limitesAgora(b))[posicao];
 }
 
 export async function convidar(

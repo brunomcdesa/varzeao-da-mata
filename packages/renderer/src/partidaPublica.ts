@@ -2,7 +2,7 @@
  * A Timeline de uma Partida como ela sai no JSON público (Ao Vivo, Replay e os Avisos do App).
  * Fica aqui para o site e a borda montarem exatamente os mesmos instantes de lance.
  */
-import { duracaoAoVivoMs, habilidadesDoPerfil, type Escalacao, type EscalacaoPublica, type MomentosDoAoVivo, type PartidaPublica } from '@liga/shared';
+import { duracaoAoVivoDaPartidaMs, habilidadesDoPerfil, type Escalacao, type EscalacaoPublica, type MomentosDoAoVivo, type PartidaPublica } from '@liga/shared';
 import type { ResultadoPartida } from '@liga/sim';
 import { Timeline, VELOCIDADE_AO_VIVO } from './timeline.js';
 
@@ -29,7 +29,7 @@ export function timelineDaPartida(p: Pick<PartidaPublica, 'resultado' | 'escalac
  * Em que instante do Ao Vivo cada gol aparece na tela, o fim do Ao Vivo e o placar final.
  * É o que a borda usa para os Avisos do App (ADR-0042).
  */
-export function momentosDoAoVivo(p: Pick<PartidaPublica, 'resultado' | 'escalacoes' | 'torcida' | 'fase'>): MomentosDoAoVivo | null {
+export function momentosDoAoVivo(p: Pick<PartidaPublica, 'resultado' | 'escalacoes' | 'torcida' | 'fase'> & { longa?: boolean }): MomentosDoAoVivo | null {
   const tl = timelineDaPartida(p);
   if (!tl) return null;
   const placar = { mandante: 0, visitante: 0 };
@@ -42,7 +42,8 @@ export function momentosDoAoVivo(p: Pick<PartidaPublica, 'resultado' | 'escalaco
   const r = p.resultado as ResultadoPartida;
   return {
     gols,
-    fimMs: duracaoAoVivoMs(p.fase),
+    // Partida longa (ADR-0161): o resultado da T4 já diz; o campo da Partida vale também.
+    fimMs: duracaoAoVivoDaPartidaMs({ fase: p.fase, longa: p.longa || (p.resultado as ResultadoPartida).longa === true }),
     placar: { mandante: r.gols.mandante, visitante: r.gols.visitante },
     ...(r.penaltis ? { penaltis: { mandante: r.penaltis.placar.mandante, visitante: r.penaltis.placar.visitante } } : {}),
   };

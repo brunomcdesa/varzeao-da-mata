@@ -24,12 +24,12 @@ const LIMITES: Record<string, [Partial<CarreiraAteAqui>, Partial<CarreiraAteAqui
 
 describe('Conquistas (ADR-0090): uma a uma', () => {
   it('toda Conquista tem caso de teste, código único e valor pelo nível', () => {
-    expect(CONQUISTAS.map((c) => c.codigo).sort()).toEqual(Object.keys(LIMITES).sort());
+    expect(CONQUISTAS.filter((c) => !c.origem).map((c) => c.codigo).sort()).toEqual(Object.keys(LIMITES).sort());
     expect(new Set(CONQUISTAS.map((c) => c.codigo)).size).toBe(CONQUISTAS.length);
     for (const c of CONQUISTAS) expect(MOEDAS_DO_NIVEL[c.nivel]).toBeGreaterThan(0);
   });
 
-  for (const c of CONQUISTAS) {
+  for (const c of CONQUISTAS.filter((x) => !x.origem)) {
     it(`${c.codigo} (${c.nome}): só a partir do limite`, () => {
       const [abaixo, no] = LIMITES[c.codigo]!;
       expect(c.feita({ ...zero, ...abaixo })).toBe(false);

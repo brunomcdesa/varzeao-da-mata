@@ -9,7 +9,7 @@
  * Tempo: `f` vai de 0 a 1 dentro da janela do lance. Espaço: coordenadas do campo (0–1),
  * mas os planos são escritos em "profundidade", a distância até o gol atacado.
  */
-import { criarRng, type Lado, type Lance, type SlotRef } from '@liga/sim';
+import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import type { Escalacao } from '@liga/shared';
 
 export interface Ponto {
@@ -17,7 +17,7 @@ export interface Ponto {
   y: number;
 }
 
-export type EstiloJogada = 'TABELA' | 'CHUTE_DE_LONGE' | 'LANCAMENTO' | 'CRUZAMENTO' | 'INDIVIDUAL' | 'DESARME' | 'ESCANTEIO' | 'FALTA' | 'PENALTI' | 'FALTA_DIRETA' | 'FALTA_CURTA' | 'REBOTE';
+export type EstiloJogada = 'TABELA' | 'CHUTE_DE_LONGE' | 'LANCAMENTO' | 'CRUZAMENTO' | 'INDIVIDUAL' | 'CORTE' | 'DESARME' | 'ESCANTEIO' | 'FALTA' | 'PENALTI' | 'FALTA_DIRETA' | 'FALTA_CURTA' | 'REBOTE';
 
 export type AcaoJogador = 'PARADO' | 'CORRENDO' | 'PASSE' | 'CHUTE' | 'CABECEIO' | 'MERGULHO' | 'CARRINHO' | 'COMEMORANDO' | 'ARREMESSO';
 
@@ -249,6 +249,9 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
 
   // T3: no Rebote desarmado, o zagueiro chega primeiro na sobra e afasta.
   if (lance.rebote && lance.tipo === 'DESARME') return planoReboteAfastado(lance, entrada, saida);
+  // T4 (ADR-0160): cruzamento cortado pelo zagueiro, como o lançamento interceptado.
+  const t4 = lance as LanceT4;
+  if (t4.cruzamento && ((lance.tipo === 'BLOQUEIO' && !lance.finalizador) || lance.tipo === 'DESARME')) return planoCruzamentoCortado(lance, P, cx, rng.next());
   if (lance.tipo === 'DESARME' && lance.bolaParada !== 'ESCANTEIO' && lance.bolaParada !== 'FALTA_CRUZADA') {
     // Ligação direta interceptada (ADR-0044): o zagueiro rival corta o lançamento no ar.
     if (lance.jogadaDaFormacao === 'LIGACAO_DIRETA' && !lance.finalizador) return planoInterceptacao(lance, P, cx, rng.next());
@@ -280,6 +283,11 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
   // Drible certo é sempre jogada individual; chute marcado nunca é (não passou pelo zagueiro).
   if (lance.drible === true) estilo = 'INDIVIDUAL';
   else if (lance.drible === false && estilo === 'INDIVIDUAL') estilo = 'TABELA';
+  // T4 (ADR-0160): a rota decide o desenho. Lado: cruzamento ou corte para dentro; Lançamento:
+  // bola longa para o atacante; Meio: tabela ou jogada individual (o drible manda, como antes).
+  if (t4.rota === 'LADO') estilo = t4.cruzamento ? 'CRUZAMENTO' : 'CORTE';
+  else if (t4.rota === 'LANCAMENTO') estilo = 'LANCAMENTO';
+  else if (t4.rota === 'MEIO' && (estilo === 'CRUZAMENTO' || estilo === 'LANCAMENTO')) estilo = lance.drible === true ? 'INDIVIDUAL' : 'TABELA';
   // T3: o Chute de longe e o Rebote têm o desenho deles.
   if (lance.chuteDeLonge) estilo = 'CHUTE_DE_LONGE';
   if (lance.rebote) estilo = 'REBOTE';
@@ -425,6 +433,22 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       alturaChute = porCima ? 0.6 : 0.06;
       break;
     }
+    case 'CORTE': {
+      // T4: o ponta (ou o lateral) conduz pela beirada, corta para dentro e bate.
+      const ponta = lateral < 0 ? 0.1 : 0.9;
+      const dentro = P(lerp(ponta, 0.5, 0.55), 0.16);
+      finalizacao = dentro;
+      ator(C, [[0, null], [0.08, P(cx, 0.48)], [0.34, P(lerp(cx, ponta, 0.7), 0.3)], [0.52, P(ponta, 0.2)], [0.68, dentro], [0.78, dentro], [0.95, P(dentro.x, 0.15)], [1, null]]);
+      posse(0.08, 0.68, C);
+      inicioChute = 0.68;
+      alturaChute = porCima ? 0.6 : 0.08;
+      if (lance.marcador && !mesmoSlot(lance.marcador, C)) {
+        const M = lance.marcador;
+        ator(M, [[0, null], [0.28, null], [0.5, P(ponta - lateral * 0.04, 0.22)], [0.62, P(lerp(ponta, 0.5, 0.38), 0.19)], [0.85, null]]);
+        acao(M, 0.56, 0.66, 'CARRINHO');
+      }
+      break;
+    }
     case 'CRUZAMENTO': {
       const ponta = lateral < 0 ? 0.08 : 0.92;
       const cabeca = 0.5 - lateral * 0.04;
@@ -501,6 +525,15 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       return fechar();
     }
     acao(M, inicioChute - 0.03, inicioChute + 0.05, 'CARRINHO');
+  }
+
+  // T4: na corrida vencida (Lado e Lançamento), o marcador vem atrás de quem disparou.
+  if (t4.corrida?.venceu && !atores.has(`${t4.corrida.marcador.lado}:${t4.corrida.marcador.indice}`)) {
+    const q = atores.get(`${t4.corrida.corredor.lado}:${t4.corrida.corredor.indice}`);
+    if (q) {
+      const atras = q.filter(([f]) => f <= 0.62).map(([f, p]): QuadroAtor => [f, p ? { x: p.x + lateral * 0.025, y: p.y - dir * 0.05 } : null]);
+      ator(t4.corrida.marcador, [...atras, [0.82, null]]);
+    }
   }
 
   // O chute.
@@ -617,6 +650,34 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
    * Ligação direta interceptada (ADR-0044): o zagueiro que lança fica atrás; a bola longa sai
    * para o ataque e o 1º zagueiro rival corta no ar, no meio do caminho.
    */
+  /** T4: o ponta vai até a linha de fundo e cruza; o zagueiro sobe e corta de cabeça. */
+  function planoCruzamentoCortado(l: Lance, Pt: typeof P, x: number, sorte: number): Plano {
+    const D = l.defensor;
+    const ponta = x < 0.5 ? 0.08 : 0.92;
+    const linhaDeFundo = Pt(ponta, 0.14);
+    const corte = Pt(0.5 + (x < 0.5 ? -1 : 1) * (0.02 + sorte * 0.06), 0.1);
+    const R = F_RESOLUCAO_CHUTE;
+    return {
+      estilo: 'DESARME',
+      atores: [
+        { slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.48)], [0.32, Pt(lerp(x, ponta, 0.6), 0.32)], [0.56, linhaDeFundo], [0.62, linhaDeFundo], [0.85, null]] },
+        { slot: D, quadros: [[0, null], [0.4, null], [0.62, Pt(corte.x, corte.y + 0.02)], [R, corte], [0.9, Pt(corte.x, 0.16)], [1, null]] },
+      ],
+      bola: [
+        { de: 0, ate: 0.08, tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: l.criador }, altura: 0 },
+        { de: 0.08, ate: 0.6, tipo: 'POSSE', ator: l.criador },
+        { de: 0.6, ate: R, tipo: 'VOO', origem: { ator: l.criador }, destino: { ator: D }, altura: 0.5 },
+        // Desviou para a linha de fundo: o escanteio do próximo lance.
+        { de: R, ate: 0.95, tipo: 'VOO', origem: { ator: D }, destino: { ponto: cont.escanteio ?? saida }, altura: 0.5 },
+        { de: 0.95, ate: 1, tipo: 'PARADA', ponto: cont.escanteio ?? saida },
+      ],
+      acoes: [
+        { slot: l.criador, de: 0.59, ate: 0.62, acao: 'PASSE' },
+        { slot: D, de: R - 0.03, ate: R + 0.03, acao: 'CABECEIO' },
+      ],
+    };
+  }
+
   function planoInterceptacao(l: Lance, Pt: typeof P, x: number, sorte: number): Plano {
     const D = l.defensor;
     const lancador = Pt(x, 0.68);

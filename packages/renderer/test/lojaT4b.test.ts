@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITENS_DA_T4_2, PRECO_DO_ITEM, TIMES_FUNDADORES, TIMES_NOVOS } from '@liga/shared';
+import { ITENS_DA_T4_2, PRECO_DO_ITEM, TIMES } from '@liga/shared';
 import { QUADROS_DO_BICHO } from '../src/comemoracoesT4.js';
 import { gradeDaT4, quadroDaComemoracao, vestir } from '../src/sprites.js';
 
@@ -11,14 +11,13 @@ describe('Segunda fase da Loja da T4 (ADR-0155)', () => {
       for (const p of poses) expect(gradeDaT4(p)).toHaveLength(16);
     }
   });
-  it('Imitar o bicho: todo Time da Liga tem gesto e efeito; Time sem gesto comemora de braços para cima', () => {
-    for (const t of [...TIMES_FUNDADORES, ...TIMES_NOVOS]) {
+  it('Imitar o bicho: todo Time (os 28) tem gesto e efeito; sem Time, comemora de braços para cima', () => {
+    for (const t of TIMES) {
       const q = quadroDaComemoracao('BICHO', 0.9, t);
       expect(q.pose, t).toBe(`T4_BICHO_${t}_2`);
       expect(q.efeito, t).toBe(QUADROS_DO_BICHO[t]![2]);
       expect(gradeDaT4(q.pose)!.every((l) => l.length === 12)).toBe(true);
     }
-    expect(quadroDaComemoracao('BICHO', 0.9, 'QUA').pose).toBe('FRENTE_COMEMORA');
     expect(quadroDaComemoracao('BICHO', 0.9).pose).toBe('FRENTE_COMEMORA');
   });
   it('Rastro de fogo e os Itens de Conquista são épicos (200 Moedas)', () => {

@@ -58,6 +58,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t4-uniforme': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja2': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-treino': { temporada: 4, estreia: '2026-12-13' },
 };
 
 /** Legenda de cada Programado. */
@@ -189,7 +190,7 @@ export function legendaDaAberturaT3(serieA: readonly TimeId[], serieB: readonly 
 }
 
 /** Legendas dos Reels de Novidades da T3 (ADR-0092). */
-/** Legendas dos Reels de Uniforme e Loja da T4 (ADR-0157). */
+/** Legendas dos Reels de Uniforme, Loja e Treino da T4 (ADR-0157). */
 export function legendaDasNovidadesT4(id: string): string {
   const fim = ['', 'Link na bio.', '', '#futebol #varzea #jogo #liga'];
   const corpo: Record<string, string[]> = {
@@ -237,6 +238,20 @@ export function legendaDasNovidadesT4(id: string): string {
       `🏅 Itens de Conquista (épicos, ${PRECO_DO_ITEM.EPICO}): Chuteira do Artilheiro (20 gols), Faixa do Campeão (1 Título) e Luva da Muralha (jogo sem sofrer gol).`,
       '',
       'Vai juntando as Moedas: abre tudo na Rodada 4, na sacola no topo do site e do App, com Vínculo.',
+      '',
+      'Às 17h: o Treino jogável.',
+    ],
+    'novidades-t4-treino': [
+      '🏋️ Novidades da Temporada 4 (4/4): o Treino agora é jogável!',
+      '',
+      'Escolha uma Habilidade (qualquer uma, para qualquer Posição) e faça 6 toques na zona verde: Finalização, Passe, Drible, Velocidade, Cruzamento, Defesa, Marcação e Goleiro.',
+      'A Habilidade sobe na hora, sem precisar jogar. Nota Ouro (todos Perfeitos) leva o ganho inteiro; Prata, Bronze e Completou levam menos.',
+      'Só 1 Treino vale por dia (o dia vira à meia-noite); os outros são prática. Quanto maior a Habilidade, menor a zona verde.',
+      '🏅 7 dias seguidos com Ouro dão a Conquista Treino de Ouro.',
+      '',
+      'Treino é no site e no App, com Vínculo.',
+      '',
+      '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa.',
     ],
   };
   const linhas = corpo[id];

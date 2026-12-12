@@ -33,13 +33,20 @@ Posições e Formações novas.
 
   | Formação | ZAG | LAT | VOL | MEI | PON | ATA | Jogada |
   |---|---|---|---|---|---|---|---|
-  | 4-4-2 | 2 | 2 | 2 | 2 | 0 | 2 | — |
+  | 4-4-2 | 2 | 2 | 0 | 2 | 2 | 2 | — |
   | 4-3-3 | 2 | 2 | 1 | 2 | 2 | 1 | — |
   | 3-5-2 | 3 | 2 | 1 | 2 | 0 | 2 | Ligação direta |
   | 4-2-3-1 | 2 | 2 | 2 | 1 | 2 | 1 | — |
   | 5-3-2 | 3 | 2 | 2 | 1 | 0 | 2 | Cobertura |
   | 4-1-2-1-2 | 2 | 2 | 1 | 3 | 0 | 2 | Tabela |
 
+  **Conferência com o futebol real (09/12/2026):** o 4-4-2 em linha tem 2 zagueiros, 2 laterais,
+  2 meias centrais, 2 meias abertos pelas pontas (aqui, Pontas) e 2 atacantes; por isso a padrão
+  deixou de ter volantes. A versão "à brasileira" (2 volantes e 2 meias) é outro desenho, o
+  4-2-2-2, e não é Formação da T4. 4-3-3 (1 volante, 2 meias, 2 pontas, 1 atacante), 3-5-2 (3
+  zagueiros, 2 alas, 1 volante, 2 meias, 2 atacantes), 4-2-3-1 (2 volantes, 1 meia, 2 pontas) e
+  4-1-2-1-2 (losango: 1 volante e 3 meias) já batiam. A 5-3-2 fica com 2 volantes e 1 meia, a
+  versão mais defensiva, para não ser igual à 3-5-2 nas vagas.
   As três Jogadas da Formação de hoje (ADR-0044) são reaproveitadas. As outras Formações ficam
   sem jogada por enquanto.
 - **Limite por Posição**: continua sendo o dobro da maior vaga entre as Formações. Ficam 2 GOL,
@@ -52,6 +59,9 @@ Posições e Formações novas.
 - **Especializações**: 3 para cada Posição nova. LAT: Ala, Lateral Fixo e Construtor. VOL: Cabeça
   de Área, Volante Passador e Carregador. PON: Driblador, Cruzador e Ponta Artilheiro. Os efeitos
   saem na calibração.
+- **Marcador** (decidido em 07/12/2026): na T4 a Especialização Volante do meia passa a se chamar
+  Marcador, para não confundir com a Posição Volante. O efeito é o mesmo e o código guardado
+  continua VOLANTE.
 - **Seleção da Rodada**: os apelidos novos são **Motorzinho** (LAT), **Cão de Guarda** (VOL) e
   **Liso** (PON).
 - **Expansão por lotação** (ADR-0093) continua, e a régua dos 90% passa a contar as 30 vagas por Time.
@@ -61,6 +71,15 @@ Posições e Formações novas.
   câmera **segue a bola**, com zoom de cerca de 1,7× e os bonecos do tamanho de hoje
   (ESCALA_BONECO 1,5). A regra "campo inteiro sem zoom" vale só até a T3. A opção de campo
   inteiro com bonecos menores foi descartada.
+  **Ajuste de 09/12/2026, depois da prévia com 22 em campo:** com zoom de 1,7× e o boneco
+  ampliado junto, a tela ficou poluída. Passa a valer o **campo 1,2× maior**: a câmera segue a bola
+  com zoom 1,2× e o boneco é desenhado menor no campo (escala 1), então na tela ele fica do tamanho
+  que tem hoje no Ao Vivo da T3, com mais espaço entre os Jogadores. Testados também 1,35×, 1,5×, 1,7× e 2× (o dono escolheu 1,2× para aparecer mais técnicos e arquibancada).
+- **Inscrição (09/12/2026):** a partir da T4 o leitor de frases usa o vocabulário do onze
+  ("lateral", "volante" e "ponta" são Posições próprias; antes viravam zagueiro, meia e atacante).
+  O Limite por Posição da Inscrição e da Transferência é o da T4 (`LIMITE_POR_POSICAO_T4`); só o
+  Time cai na Posição mais vazia entre as 7; quem entra ou troca de Posição ganha as 8 Habilidades
+  no perfil da Posição, mantendo o OVR.
 - **Divulgação**: uma série curta de Reels no fim da T3 (11 contra 11, Posições novas com chamada
   para Inscrição, Formações), postados sozinhos depois da prévia aprovada.
 

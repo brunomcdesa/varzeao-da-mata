@@ -80,6 +80,8 @@ export interface PartidaNoCalendario {
   copa?: import('./copa.js').EtapaDaCopa;
   /** Amistoso (ADR-0129): fora da competição; bloco próprio na Rodada e opção em Jogos. */
   amistoso?: true;
+  /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
+  longa?: true;
 }
 
 export interface RodadaPublica {
@@ -321,6 +323,8 @@ export interface JogadorPublico {
   /** Temporada 2 (ADR-0023): Especialização e Treino escolhidos. Ausentes na T1. */
   especializacao?: Especializacao | null;
   treino?: HabilidadeId | null;
+  /** Treino jogável (ADR-0159), da T4 em diante: sequência de dias e os últimos que valeram. */
+  treinos?: { sequencia: number; ultimos: { dia: string; habilidade: string; nota: 'COMPLETOU' | 'BRONZE' | 'PRATA' | 'OURO'; ganho: number }[] };
 }
 
 /**
@@ -387,6 +391,8 @@ export interface PartidaPublica {
   momentos?: MomentosDoAoVivo;
   /** Amistoso (ADR-0129): fora da competição; o Mata-mata e a Briga não se aplicam. */
   amistoso?: true;
+  /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). */
+  longa?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;
   /** T3 (ADR-0089): a Partida aceita Palpite (até o Corte, pelo Vínculo). */

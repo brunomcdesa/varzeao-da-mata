@@ -108,6 +108,8 @@ export interface Conquista {
   nome: string;
   descricao: string;
   nivel: NivelDaConquista;
+  /** Gravada fora das Partidas (o Treino, ADR-0159): não sai da Carreira e não paga Moedas. */
+  origem?: 'TREINO';
   /** Já foi conquistada com a Carreira até aqui? (uma vez só; quem conferir guarda a primeira). */
   feita: (c: CarreiraAteAqui) => boolean;
 }
@@ -128,6 +130,8 @@ export const CONQUISTAS: readonly Conquista[] = [
   { codigo: 'VINTE_GOLS', nome: 'Artilheiro de raiz', descricao: 'Vinte gols na Carreira.', nivel: 'DIFICIL', feita: (c) => c.gols >= 20 },
   { codigo: 'CINQUENTA_JOGOS', nome: 'Veterano', descricao: 'Cinquenta Partidas na Carreira.', nivel: 'DIFICIL', feita: (c) => c.jogos >= 50 },
   { codigo: 'TRES_TITULOS', nome: 'Colecionador de taças', descricao: 'Três Títulos (Série ou Copa).', nivel: 'DIFICIL', feita: (c) => c.titulos >= 3 },
+  /** Treino jogável (ADR-0159): só selo, nunca paga Moedas; gravada pelo próprio Treino. */
+  { codigo: 'TREINO_DE_OURO', nome: 'Treino de ouro', descricao: 'Sete dias seguidos de Treino com Ouro.', nivel: 'DIFICIL', origem: 'TREINO', feita: () => false },
 ];
 export const CONQUISTA_POR_CODIGO: ReadonlyMap<string, Conquista> = new Map(CONQUISTAS.map((c) => [c.codigo, c]));
 

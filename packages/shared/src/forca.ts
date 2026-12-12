@@ -6,6 +6,7 @@ import { OVR_JOGADOR_DA_BASE, posicoesDaFormacao } from './index.js';
 import type { Formacao, Posicao } from './index.js';
 import { ovrDasHabilidades, type Habilidades } from './habilidades.js';
 import { etapaDa } from './rodada.js';
+import { COBERTURA_DA_VAGA_T4, FORMACAO_PADRAO_T4, ovrExatoT4, posicoesDaFormacaoT4, type FormacaoT4, type HabilidadesT4, type PosicaoT4 } from './onze.js';
 
 export interface ForcaDoTime {
   ovr: number;
@@ -14,15 +15,19 @@ export interface ForcaDoTime {
   defesa: number;
 }
 
-const VAGAS: Record<Posicao, number> = { GOL: 1, ZAG: 2, MEI: 2, ATA: 2 };
+const VAGAS: Record<Posicao, number> = { GOL: 1, ZAG: 2, LAT: 0, VOL: 0, MEI: 2, PON: 0, ATA: 2 };
 
-/** Força de uma escalação já montada (7 lugares; null = Jogador da Base). */
+/**
+ * Força de uma escalação já montada (7 lugares até a T3, 11 na T4; null = Jogador da Base).
+ * Com 11 em campo: Ataque = atacantes e pontas, Meio = meias e volantes, Defesa = goleiro,
+ * zagueiros e laterais.
+ */
 export function forcaDaEscalacao(lugares: { posicao: Posicao; ovr: number | null }[]): ForcaDoTime {
   const media = (ps: Posicao[]) => {
     const xs = lugares.filter((l) => ps.includes(l.posicao)).map((l) => l.ovr ?? OVR_JOGADOR_DA_BASE);
     return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : OVR_JOGADOR_DA_BASE;
   };
-  return { ovr: media(['GOL', 'ZAG', 'MEI', 'ATA']), ataque: media(['ATA']), meio: media(['MEI']), defesa: media(['GOL', 'ZAG']) };
+  return { ovr: media(['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA']), ataque: media(['ATA', 'PON']), meio: media(['MEI', 'VOL']), defesa: media(['GOL', 'ZAG', 'LAT']) };
 }
 
 /**
@@ -80,6 +85,49 @@ export function escalacaoProvavel<J extends { id?: string; posicao: Posicao; ovr
   return lugares;
 }
 
+/** Força da escalação provável da T4 (11 em campo). */
+export function forcaProvavelT4(elenco: Parameters<typeof escalacaoProvavelT4>[0], inscritosAte: string | null = null, formacao: FormacaoT4 | null = null, fixados: readonly string[] = []): ForcaDoTime {
+  return forcaDaEscalacao(escalacaoProvavelT4(elenco, inscritosAte, formacao, fixados).map((l) => ({ posicao: l.posicao, ovr: l.ovr })));
+}
+
+/**
+ * Escalação provável da T4 (ADR-0148): os 11 lugares da Formação (4-4-2 sem escolha), com o rodízio
+ * de sempre (fixados na frente, depois quem jogou menos). Vaga sem inscrito da Posição vai para
+ * quem sobrou de outra, pela cobertura da vaga (fora de posição, com o OVR pelos pesos da vaga);
+ * sem ninguém, é da Base (null).
+ */
+export function escalacaoProvavelT4<J extends { id?: string; posicao: Posicao; ovr: number; jogos: number; inscritoEm: string; habilidades?: Habilidades; cartoes?: { suspenso?: unknown } }>(
+  elenco: J[],
+  inscritosAte: string | null = null,
+  formacao: FormacaoT4 | null = null,
+  fixados: readonly string[] = [],
+): { posicao: Posicao; jogador: J | null; ovr: number | null; posicaoDeOrigem?: Posicao }[] {
+  const fixado = (j: J) => Number(!!j.id && fixados.includes(j.id));
+  const filas = new Map<PosicaoT4, J[]>();
+  for (const j of elenco) {
+    if (foraDoMataMata(j, inscritosAte) || j.cartoes?.suspenso) continue;
+    filas.set(j.posicao as PosicaoT4, [...(filas.get(j.posicao as PosicaoT4) ?? []), j]);
+  }
+  for (const fila of filas.values()) fila.sort((a, b) => fixado(b) - fixado(a) || a.jogos - b.jogos || a.inscritoEm.localeCompare(b.inscritoEm));
+  const lugares: { posicao: Posicao; jogador: J | null; ovr: number | null; posicaoDeOrigem?: Posicao }[] = posicoesDaFormacaoT4(formacao ?? FORMACAO_PADRAO_T4).map((posicao) => {
+    const j = filas.get(posicao)?.shift() ?? null;
+    return { posicao, jogador: j, ovr: j?.ovr ?? null };
+  });
+  for (const l of lugares) {
+    if (l.jogador) continue;
+    for (const origem of COBERTURA_DA_VAGA_T4[l.posicao as PosicaoT4]) {
+      const j = filas.get(origem)?.shift();
+      if (!j) continue;
+      l.jogador = j;
+      l.posicaoDeOrigem = origem;
+      const h = j.habilidades as unknown as HabilidadesT4 | undefined;
+      l.ovr = h && typeof h.CRU === 'number' ? Math.round(ovrExatoT4(l.posicao as PosicaoT4, h)) : j.ovr;
+      break;
+    }
+  }
+  return lugares;
+}
+
 /**
  * Formação (ADR-0044): de onde vem quem cobre uma vaga sem inscrito da Posição. Primeiro a
  * Posição vizinha, depois a outra. Goleiro só joga no gol, e ninguém de linha vai para o gol.
@@ -89,6 +137,10 @@ export const QUEM_COBRE: Readonly<Record<Posicao, readonly Posicao[]>> = {
   ZAG: ['MEI', 'ATA'],
   MEI: ['ZAG', 'ATA'],
   ATA: ['MEI', 'ZAG'],
+  // Só existem na T4, que usa COBERTURA_DA_VAGA_T4 (ADR-0148).
+  LAT: ['ZAG', 'MEI', 'ATA'],
+  VOL: ['MEI', 'ZAG', 'ATA'],
+  PON: ['ATA', 'MEI', 'ZAG'],
 };
 
 /** Minutos antes do Apito Inicial em que a Escalação sai (o Corte). */

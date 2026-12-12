@@ -54,10 +54,10 @@ describe.each([[4, true], [3, false]])('Temporada %i: Técnico obrigatório = %s
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
     const vinc = async () => new Set([cap, tec.jogadorId]);
     expect((await aplicarEscolha(banco, cap, { tipo: 'POSTURA', valor: 'OFENSIVA' }, PRE, vinc)).ok).toBe(!obrigatorio); // vira Sugestão (T3) ou é negada (T4)
-    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '2-3-1' }, PRE, vinc)).ok).toBe(true);
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: (obrigatorio ? '4-2-3-1' : '2-3-1') as never }, PRE, vinc)).ok).toBe(true);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FIXADOS', valor: [z1] }, PRE, vinc)).ok).toBe(true);
     const plano = (await planosDaPartida(banco, await primeiroJogo())).get('ONC');
-    expect(plano).toMatchObject({ formacao: '2-3-1', fixados: [z1], postura: obrigatorio ? 'EQUILIBRADA' : 'OFENSIVA' });
+    expect(plano).toMatchObject({ formacao: obrigatorio ? '4-2-3-1' : '2-3-1', fixados: [z1], postura: obrigatorio ? 'EQUILIBRADA' : 'OFENSIVA' });
   });
 
   it('o bônus tático só aparece da T4 em diante, para o Técnico que decidiu a Postura', async () => {
