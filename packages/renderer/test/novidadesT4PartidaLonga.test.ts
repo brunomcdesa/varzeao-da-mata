@@ -5,9 +5,9 @@ import { HORA_DAS_NOVIDADES, ID_DAS_NOVIDADES, NARRADOR_DAS_NOVIDADES, REELS_DE_
 const dados = { reels: 'T4_PARTIDA_LONGA' as const, estreia: '2026-12-13', publicadoEm: '2026-12-12T15:00:00Z', partidas: [], clipes: {} };
 
 describe('Reels da Partida longa (ADR-0161)', () => {
-  it('existe, mas ainda fica fora da série até o dono aprovar a hora e o lugar', () => {
+  it('existe e fica fora da série', () => {
     expect(REELS_DE_NOVIDADES).toContain('T4_PARTIDA_LONGA');
-    expect(SERIE_DE_NOVIDADES[4]).toEqual(['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO']);
+    expect(SERIE_DE_NOVIDADES[4]).not.toContain('T4_PARTIDA_LONGA');
     expect(ID_DAS_NOVIDADES.T4_PARTIDA_LONGA).toBe('novidades-t4-partida-longa');
     expect(NARRADOR_DAS_NOVIDADES.T4_PARTIDA_LONGA).toBe('BETO');
     expect(HORA_DAS_NOVIDADES.T4_PARTIDA_LONGA).toBeGreaterThanOrEqual(10);

@@ -54,6 +54,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t3-tecnico': { temporada: 3, estreia: '2026-11-30' },
   'amistosos': { temporada: 3, estreia: '2026-11-30' },
   // T4 (ADR-0157): a T4 abre com a Supercopa, domingo 13/12.
+  'novidades-t4-tecnico': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-uniforme': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-loja2': { temporada: 4, estreia: '2026-12-13' },
@@ -195,8 +196,19 @@ export function legendaDaAberturaT3(serieA: readonly TimeId[], serieB: readonly 
 export function legendaDasNovidadesT4(id: string): string {
   const fim = ['', 'Link na bio.', '', '#futebol #varzea #jogo #liga'];
   const corpo: Record<string, string[]> = {
+    'novidades-t4-tecnico': [
+      '🧢 Novidades da Temporada 4 (1/4): agora todo Time precisa de um Técnico!',
+      '',
+      'Só o Técnico decide Postura, Formação, titulares fixados, Pedidos, Convites e Uniforme. Sem Técnico, o Time joga no padrão: Postura Equilibrada, Formação de sempre e nada fixado.',
+      'O Capitão continua em campo: Braçadeira, Batedores, escanteio, Marcação e Grito. Ele não sugere mais o plano.',
+      '',
+      '⚔️ Bônus tático: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva. Postura que vence a do rival: +2 em todo duelo (uns 3 a 4 pontos de vitória). Só vale se o Técnico decidir a Postura até o Corte. Sem Técnico, sem bônus e sem castigo.',
+      'Para ser Técnico, peça o Vínculo de Técnico. O painel fica na aba Escalação do Time, no site e no App.',
+      '',
+      'Às 12h: o Uniforme.',
+    ],
     'novidades-t4-uniforme': [
-      '👕 Novidades da Temporada 4 (1/3): agora o uniforme é do Time!',
+      '👕 Novidades da Temporada 4 (2/4): agora o uniforme é do Time!',
       '',
       'Quem monta é o Técnico (sem Técnico, o Capitão do próximo jogo), na aba Uniforme da página do Time, no site e no App.',
       '7 modelos: Clássica, Lisa, Listras em pé, Listras deitadas, Faixa diagonal, Meio a meio e Mangas e gola.',
@@ -208,7 +220,7 @@ export function legendaDasNovidadesT4(id: string): string {
       'Às 14h: a Loja nova.',
     ],
     'novidades-t4-loja': [
-      '🛍️ Novidades da Temporada 4 (2/3): Loja nova!',
+      '🛍️ Novidades da Temporada 4 (3/4): Loja nova!',
       '',
       `Cabelo pintado (platinado, vermelho, azul, verde e rosa), cortes moicano, black power, coque, mullet e dreads, barbas costeleta e por fazer: ${PRECO_DO_ITEM.BASICO} Moedas cada.`,
       `Meião arriado, segunda pele em 7 cores e a Faixa da T4 (só nesta Temporada). Raros (${PRECO_DO_ITEM.RARO}): cordão de ouro e chuteira bicolor.`,
@@ -221,7 +233,7 @@ export function legendaDasNovidadesT4(id: string): string {
       'Às 16h: o que chega na Rodada 4.',
     ],
     'novidades-t4-loja2': [
-      '🎉 Novidades da Temporada 4 (3/3): na Rodada 4 (segunda, 21/12), chega a segunda fase da Loja!',
+      '🎉 Novidades da Temporada 4 (4/4): na Rodada 4 (segunda, 21/12), chega a segunda fase da Loja!',
       '',
       `Comemorações novas: coraçãozinho, pedir silêncio, continência e arqueiro. E o Imitar o bicho: cada Time com o seu gesto. Raras, ${PRECO_DO_ITEM.RARO} Moedas.`,
       `🔥 Rastro de fogo: no chute que vira gol, a bola deixa fogo pelo caminho. Épico, ${PRECO_DO_ITEM.EPICO} Moedas.`,
@@ -252,7 +264,7 @@ export function legendaDasNovidadesT4(id: string): string {
       '',
       'Pra entrar, comente ENTRO + Time + Posição. Quem já joga troca para uma Posição nova na Janela, sem gastar a Transferência. Agora são 30 vagas por Time.',
       '',
-      '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa, já com onze contra onze. Às 11h: a Partida longa.',
+      '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa, já com onze contra onze. À 1 da tarde: a Partida longa.',
     ],
     'novidades-t4-partida-longa': [
       '⏱️ Novidades da Temporada 4: a Partida ficou mais longa!',

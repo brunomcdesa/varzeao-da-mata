@@ -5,13 +5,15 @@ import { HORA_DAS_NOVIDADES, ID_DAS_NOVIDADES, NARRADOR_DAS_NOVIDADES, REELS_DE_
 const dados = { reels: 'T4_ONZE' as const, estreia: '2026-12-13', publicadoEm: '2026-12-13T13:00:00Z', partidas: [], clipes: {} };
 
 describe('Reels do Onze em campo (ADR-0148)', () => {
-  it('existe, fora da série, antes de todos os outros Reels do domingo', () => {
+  it('existe, fora da série, às 11h, entre o Técnico e o Uniforme', () => {
     expect(REELS_DE_NOVIDADES).toContain('T4_ONZE');
-    expect(SERIE_DE_NOVIDADES[4]).toEqual(['T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO']);
+    expect(SERIE_DE_NOVIDADES[4]).not.toContain('T4_ONZE');
     expect(ID_DAS_NOVIDADES.T4_ONZE).toBe('novidades-t4-onze');
     expect(NARRADOR_DAS_NOVIDADES.T4_ONZE).toBe('RITA');
-    expect(HORA_DAS_NOVIDADES.T4_ONZE).toBeLessThan(HORA_DAS_NOVIDADES.T4_PARTIDA_LONGA);
-    expect(HORA_DAS_NOVIDADES.T4_PARTIDA_LONGA).toBeLessThan(HORA_DAS_NOVIDADES.T4_UNIFORME);
+    expect(HORA_DAS_NOVIDADES.T4_TECNICO).toBeLessThan(HORA_DAS_NOVIDADES.T4_ONZE);
+    expect(HORA_DAS_NOVIDADES.T4_ONZE).toBeLessThan(HORA_DAS_NOVIDADES.T4_UNIFORME);
+    expect(HORA_DAS_NOVIDADES.T4_PARTIDA_LONGA).toBeGreaterThan(HORA_DAS_NOVIDADES.T4_UNIFORME);
+    expect(HORA_DAS_NOVIDADES.T4_PARTIDA_LONGA).toBeLessThan(HORA_DAS_NOVIDADES.T4_LOJA);
   });
   it('abre na Temporada 4 e chama a Partida longa na hora dela', () => {
     const cenas = cenasDasNovidades(dados);
@@ -19,7 +21,7 @@ describe('Reels do Onze em campo (ADR-0148)', () => {
     expect(cenas[0]!.fala).toContain('onze em campo');
     const fim = cenas.at(-1)!;
     expect(fim.visual).toEqual({ cartela: 'CHAMADA' });
-    expect(fim.fala).toContain('às onze, tem mais: a partida mais longa');
+    expect(fim.fala).toContain('à uma da tarde, tem mais: a partida mais longa');
     expect(fim.fala).toContain('supercopa');
   });
   it('as Posições e as 6 Formações faladas batem com o shared', () => {

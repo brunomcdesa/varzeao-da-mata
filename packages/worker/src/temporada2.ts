@@ -18,7 +18,7 @@ import {
   ehFormacaoT4,
   onzeEmCampo,
   temRegrasT2,
-  temRegrasT3,
+  temRegrasT3, temTecnicoObrigatorio,
   temMoedas,
   QUANTIDADE_DE_BATEDORES,
   type Canto,
@@ -348,7 +348,7 @@ export async function aplicarEscolha(b: Banco, jogadorId: string, e: Escolha, ag
 async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha, agora: Date, comVinculo: () => Promise<ReadonlySet<string>>): Promise<ResultadoDaEscolha> {
   const t = await temporadaAtual(b);
   if (!t || !temRegrasT2(t.numero)) return { ok: false, mensagem: 'Isso chega na Temporada 2.' };
-  // Uniforme montado (ADR-0153): Técnico, ou o Capitão de Time sem Técnico.
+  // Uniforme montado (ADR-0153): só o Técnico (ADR-0158).
   if (e.tipo === 'UNIFORME') return montarUniforme(b, jogadorId, e.valor, agora, await comVinculo());
   // Técnico e Interesse (ADR-0111) e Capitão em campo (ADR-0112).
   const doTecnico = await escolhaDoTecnico(b, jogadorId, e, agora, comVinculo, t.numero);
@@ -390,8 +390,8 @@ async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha
     }
     case 'POSTURA': {
       if (!(POSTURAS as readonly string[]).includes(e.valor)) return { ok: false, mensagem: 'Postura desconhecida.' };
-      // Com Técnico (ADR-0111), o Capitão sugere; o Técnico decide.
-      if (await tecnicoDoTime(b, j.time_id)) return decidirPlano(b, jogadorId, 'postura', e.valor, agora, await comVinculo());
+      // Da T4 em diante (ADR-0158), só o Técnico decide; sem Técnico, vale o padrão.
+      if (temTecnicoObrigatorio(t.numero) || (await tecnicoDoTime(b, j.time_id))) return decidirPlano(b, jogadorId, 'postura', e.valor, agora, await comVinculo());
       const p = await proximaPartidaDoTime(b, j.time_id, agora);
       if (!p) return { ok: false, mensagem: 'Não há jogo do seu Time aberto para escolher a Postura agora.' };
       const capitao = await capitaoDaPartida(b, p.id, j.time_id, await comVinculo());
@@ -409,8 +409,8 @@ async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha
       const proxima = await proximaPartidaDoTime(b, j.time_id, agora);
       const numero = proxima ? ((await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [proxima.id])).rows[0]?.numero ?? 0) : 0;
       if (!(onzeEmCampo(numero) ? ehFormacaoT4(e.valor) : ehFormacao(e.valor))) return { ok: false, mensagem: 'Formação desconhecida.' };
-      // Com Técnico (ADR-0111), o Capitão sugere; o Técnico decide.
-      if (await tecnicoDoTime(b, j.time_id)) return decidirPlano(b, jogadorId, 'formacao', e.valor, agora, await comVinculo());
+      // Da T4 em diante (ADR-0158), só o Técnico decide; sem Técnico, vale o padrão.
+      if (temTecnicoObrigatorio(t.numero) || (await tecnicoDoTime(b, j.time_id))) return decidirPlano(b, jogadorId, 'formacao', e.valor, agora, await comVinculo());
       const p = await proximaPartidaDoTime(b, j.time_id, agora);
       if (!p) return { ok: false, mensagem: 'Não há jogo do seu Time aberto para escolher a Formação agora.' };
       const capitao = await capitaoDaPartida(b, p.id, j.time_id, await comVinculo());
