@@ -151,6 +151,19 @@ describe('Resumo do dia da Copa com duas etapas (ADR-0137)', () => {
   });
 });
 
+describe('Resumo da Supercopa', () => {
+  it('nomeia a cartela e narra os placares sem etapa indefinida', () => {
+    const dados: DadosDoResumo = {
+      temporada: 4, rodada: 100, fase: 'MATA_MATA', tabela: [], novosContratados: [], totalNovos: 0, candidatos: [],
+      placares: [{ mandante: 'BOT', visitante: 'JAC', golsMandante: 1, golsVisitante: 1, penaltis: { mandante: 3, visitante: 4 }, hora: 18, etapa: 'SUPERCOPA' }],
+      campeaoSupercopa: 'JAC',
+    };
+    const r = new RoteiroResumo(dados);
+    expect(r.segmentos.find((s) => s.cartela === 'PLACARES')?.etapa).toBe('SUPERCOPA');
+    expect(narracaoDoResumo(r).map((f) => f.texto)).toContain('Na Supercopa: Boto e Jacaré empataram, e a decisão foi nos pênaltis.');
+  });
+});
+
 describe('Amistosos antes dos placares da disputa (ADR-0139)', () => {
   it('a cartela dos Amistosos vem antes da dos placares, e o jogo que vale fecha o dia', () => {
     const d: DadosDoResumo = {

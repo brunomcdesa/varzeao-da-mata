@@ -129,7 +129,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   if (!r) throw new Error(`Rodada ${rodadaId} não existe`);
 
   const todosOsPlacares = (
-    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; gols_mandante: number; gols_visitante: number; penaltis: { placar: { mandante: number; visitante: number } } | null; apito_inicial: string | Date; serie: Serie; amistoso: boolean; copa_etapa: EtapaDaCopa | null }>(
+    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; gols_mandante: number; gols_visitante: number; penaltis: { placar: { mandante: number; visitante: number } } | null; apito_inicial: string | Date; serie: Serie; amistoso: boolean; copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null }>(
       `SELECT mandante_id, visitante_id, gols_mandante, gols_visitante, penaltis, apito_inicial, serie, amistoso, copa_etapa
        FROM partida WHERE rodada_id = $1 AND gols_mandante IS NOT NULL ORDER BY (copa_etapa IS NULL AND serie = 'B'), apito_inicial`,
       [rodadaId],
@@ -147,7 +147,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     penaltis: p.penaltis ? p.penaltis.placar : null,
     hora: horaBrasilia(new Date(p.apito_inicial)),
     serie: p.serie,
-    // Copa (ADR-0137): a etapa de cada jogo, para o Resumo separar Quartas e Semifinais.
+    // Copa (ADR-0137) e Supercopa: identificam a etapa para o Resumo separar e nomear os placares.
     ...(p.copa_etapa ? { etapa: p.copa_etapa } : {}),
   }));
   // Na Copa (ADR-0088) e na Supercopa (ADR-0118), as duas Séries jogam juntas: o Resumo do dia não se divide por Série.
