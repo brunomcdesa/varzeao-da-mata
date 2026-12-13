@@ -360,6 +360,25 @@ describe('Transferência (ADR-0012)', () => {
     expect((await time('u1')).time_id).toBe('ONC');
   });
 
+  it('na T4, permite transferência dentro da folga proporcional aos elencos de 30 vagas', async () => {
+    for (const [posicao, quantidade] of [['ATA', 4], ['MEI', 4], ['ZAG', 2]] as const) {
+      for (let i = 0; i < quantidade; i++) {
+        await processarComentario(banco, comentario(`p${posicao}${i}`, `ENTRO PREGUICA ${posicao}`), { ...ctx, realocar: false });
+      }
+    }
+    await processarComentario(banco, comentario('u1', 'ENTRO ONCA MEIA'), ctx);
+    await banco.query(`UPDATE temporada SET numero = 4 WHERE id = $1`, [temporada]);
+    expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR preguiça'), ctx)).toBe('TRANSFERIDO');
+    expect(await time('u1')).toMatchObject({ time_id: 'PRE', posicao: 'MEI' });
+  });
+
+  it('na T4, aceita transferência para uma Posição nova', async () => {
+    await processarComentario(banco, comentario('u1', 'ENTRO ONCA ATA'), ctx);
+    await banco.query(`UPDATE temporada SET numero = 4 WHERE id = $1`, [temporada]);
+    expect(await processarComentario(banco, comentario('u1', 'quero virar lateral'), ctx)).toBe('TRANSFERIDO');
+    expect(await time('u1')).toMatchObject({ time_id: 'ONC', posicao: 'LAT' });
+  });
+
   it('fecha no fim da Fase de Liga', async () => {
     await processarComentario(banco, comentario('u1', 'ENTRO ONCA MEIA'), ctx);
     expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR preguiça', { comentadoEm: new Date('2026-11-10T14:45:00Z') }), ctx)).toBe('TRANSFERENCIA_FECHADA');

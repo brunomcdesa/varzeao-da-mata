@@ -106,6 +106,11 @@ describe('Vínculo pela DM (ADR-0013)', () => {
     expect(m.chamadas.some((c) => c.includes('api.github.com') && c.includes('coletar.yml'))).toBe(true);
     // Um pedido por vez.
     expect((await m.post('/transferencia', { sessao: r.sessao, posicao: 'ZAG' })).status).toBe(409);
+    for (const posicao of ['LAT', 'VOL', 'PON']) {
+      m.AGENDA.m.delete('pedido-site/7');
+      expect((await m.post('/transferencia', { sessao: r.sessao, posicao })).status).toBe(200);
+      expect(JSON.parse(m.AGENDA.m.get('pedido-site/7')!)).toMatchObject({ posicao });
+    }
   });
 
   it('código mandado por outra conta não vincula', async () => {

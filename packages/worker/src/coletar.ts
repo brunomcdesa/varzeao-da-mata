@@ -4,7 +4,7 @@
  * não muda nada (idempotência pelo ig_comment_id).
  */
 import type { Habilidades, HabilidadesT4, Posicao, PosicaoT4, TimeId } from '@liga/shared';
-import { LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
+import { FOLGA_DE_ELENCO_T4, LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
 import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
@@ -290,10 +290,11 @@ function destinoDoNovato(
   limite: number,
   /** T3 em diante (A e B de 8): quantos cada Time ativo tem na Posição pedida (ADR-0080). */
   naPosicaoDeTodos: ReadonlyMap<string, number> | null = null,
+  folga = FOLGA_DE_ELENCO,
 ): { time: TimeId; motivo: Motivo } {
   const maisVazio = (times: readonly TimeId[], ideal?: TimeId): TimeId => {
     const menor = Math.min(...times.map((t) => contagem.get(t) ?? 0));
-    if (ideal && (contagem.get(ideal) ?? 0) < menor + FOLGA_DE_ELENCO) return ideal;
+    if (ideal && (contagem.get(ideal) ?? 0) < menor + folga) return ideal;
     const vazios = times.filter((t) => (contagem.get(t) ?? 0) === menor);
     return vazios[desempate % vazios.length]!;
   };
@@ -383,7 +384,7 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
     // A e B de 8 (T3 em diante): o Limite por Posição vale em todos os Times (ADR-0080).
     const comDuasDeOito = series.B.length > 0;
     const naPosicaoDeTodos = comDuasDeOito ? await naPosicaoPorTime(b, ativos, noPedido) : null;
-    const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, limites[noPedido], naPosicaoDeTodos);
+    const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, limites[noPedido], naPosicaoDeTodos, onze ? FOLGA_DE_ELENCO_T4 : FOLGA_DE_ELENCO);
     if (d.motivo === 'EQUILIBRIO' && !(ctx.realocar ?? REALOCAR_QUANDO_CHEIO)) return 'TIME_CHEIO';
     ({ time, motivo } = d);
   }
@@ -533,6 +534,7 @@ export async function transferirJogador(
   if (await antesDoFimDaSupercopa(b, temporada, o.efetivaEm ?? o.quando)) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_ATE_A_SUPERCOPA };
   }
+  const onze = await onzeDaTemporada(b, temporada);
   // Janela de Transferências (T2, ADR-0022): na Pré-temporada, a troca não gasta a da Temporada.
   const janela = await emJanela(b, temporada, o.quando);
   // Para um Time da Expansão antes do primeiro jogo dele (ADR-0093): de graça e vira Fundador.
@@ -556,7 +558,8 @@ export async function transferirJogador(
     const ativos = series.B.includes(destino) ? series.B : series.B.length ? series.A : todos;
     const contagem = await elencos(b, ativos, jogadorId);
     const menor = Math.min(...contagem.values());
-    if (!o.ignorarLimite && contagem.get(destino)! >= menor + FOLGA_DE_ELENCO) {
+    const folga = onze ? FOLGA_DE_ELENCO_T4 : FOLGA_DE_ELENCO;
+    if (!o.ignorarLimite && contagem.get(destino)! >= menor + folga) {
       const vazios = ativos.filter((t) => contagem.get(t) === menor && t !== j.time_id).map((t) => doTime(t).replace(/^d[oa] /, ''));
       return { resultado: 'DESTINO_CHEIO', mensagem: `o time ${doTime(destino)} está cheio agora, então a transferência não deu. Times com vaga: ${vazios.join(', ')}. ⚽` };
     }
@@ -570,7 +573,7 @@ export async function transferirJogador(
     const todos = [...series.A, ...series.B];
     const mesmaSerie = series.B.includes(destino) ? series.B : series.A.includes(destino) ? series.A : todos;
     const na = await naPosicaoPorTime(b, mesmaSerie, posicao, jogadorId);
-    const limite = (await onzeDaTemporada(b, temporada)) ? LIMITE_POR_POSICAO_T4[posicao] : LIMITE_POR_POSICAO[posicao];
+    const limite = onze ? LIMITE_POR_POSICAO_T4[posicao] : LIMITE_POR_POSICAO[posicao];
     if ((na.get(destino) ?? 0) >= limite) {
       const comVaga = mesmaSerie
         .filter((t) => t !== destino && t !== j.time_id && (na.get(t) ?? 0) < limite)

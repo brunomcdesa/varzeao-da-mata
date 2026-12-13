@@ -18,7 +18,7 @@
  * A sessão é um segredo aleatório que só o navegador guarda; no KV fica só o hash dela.
  * Só a própria conta consegue mandar DM com o próprio @, então o código prova o dono.
  */
-import { FORMATO_DO_CODIGO_DO_UNIFORME, TIMES } from '@liga/shared';
+import { FORMATO_DO_CODIGO_DO_UNIFORME, POSICOES_T4, TIMES } from '@liga/shared';
 import { marcarPendencia } from './pendencias.js';
 
 export interface EnvVinculo {
@@ -109,7 +109,7 @@ export function pedidoDeTreino(c: unknown): PedidoDeTreino | null {
 type Graph = <T>(metodo: 'GET' | 'POST', caminho: string, params: Record<string, string>) => Promise<T>;
 type Disparar = (job: string) => Promise<boolean>;
 
-const POSICOES = ['GOL', 'ZAG', 'MEI', 'ATA'] as const;
+const POSICOES = POSICOES_T4;
 /** O código vale 15 minutos. */
 export const VALIDADE_CODIGO_S = 15 * 60;
 /** No máximo 8 códigos por rede (IP) por hora. */

@@ -5,7 +5,7 @@
  *
  * A sessão é um segredo que só este navegador guarda (localStorage); a borda guarda o hash.
  */
-import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, FORMACAO_PADRAO, HABILIDADES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, POSTURAS, ehFormacao, type Canto, type Especializacao, type Formacao, type HabilidadeId, type Postura } from '@liga/shared';
+import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, FOLGA_DE_ELENCO_T4, FORMACAO_PADRAO, HABILIDADES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, POSTURAS, ehFormacao, type Canto, type Especializacao, type Formacao, type HabilidadeId, type Postura } from '@liga/shared';
 import type { Carteira } from '@liga/shared';
 import { blocoDaCarteira, ligarCarteira } from './carteira.js';
 import { blocoDoTreino, ligarTreino } from './treino.js';
@@ -311,7 +311,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     const contagem = new Map<TimeId, number>(ativos.map((t) => [t, 0]));
     for (const x of todos) if (x.id !== j.id && contagem.has(x.time)) contagem.set(x.time, (contagem.get(x.time) ?? 0) + 1);
     const menor = Math.min(...contagem.values());
-    const temVaga = (t: TimeId) => t === j.time || contagem.get(t)! < menor + FOLGA;
+    const folga = treinoJogavel ? FOLGA_DE_ELENCO_T4 : FOLGA;
+    const temVaga = (t: TimeId) => t === j.time || contagem.get(t)! < menor + folga;
     const resultado = estado.processadoEm && estado.mensagem ? html`<p class="${estado.resultado === 'TRANSFERIDO' ? 'sucesso' : 'erro'}">${estado.mensagem}</p>` : '';
 
     // As duas partes ficam recolhidas (no celular ocupam muito); abrem sozinhas quando há
