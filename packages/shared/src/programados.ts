@@ -65,6 +65,8 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   // (14h). Valem para a Supercopa das 18h, a primeira Partida de 11 contra 11 e de 10 min.
   { id: 'novidades-t4-onze', ref: 2025, publicarEm: '2026-12-13T14:00:00Z' },
   { id: 'novidades-t4-partida-longa', ref: 2024, publicarEm: '2026-12-13T16:00:00Z' },
+  // Expansão da Liga: segunda 14/12, às 13h de Brasília, depois da abertura da T4.
+  { id: 'novidades-t4-expansao', ref: 2026, publicarEm: '2026-12-14T16:00:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */
