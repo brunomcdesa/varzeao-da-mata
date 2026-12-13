@@ -232,7 +232,7 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
 describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
   it('os cinco no domingo da Supercopa (10h, 12h, 14h, 16h e 17h), com legenda própria', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
-    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && p.id !== 'novidades-t4-partida-longa' && p.id !== 'novidades-t4-onze');
+    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && !['novidades-t4-partida-longa', 'novidades-t4-onze', 'novidades-t4-expansao'].includes(p.id));
     expect(t4.map((p) => [p.id, p.publicarEm])).toEqual([
       ['novidades-t4-tecnico', '2026-12-13T13:00:00Z'],
       ['novidades-t4-uniforme', '2026-12-13T15:00:00Z'],
@@ -282,5 +282,18 @@ describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
     expect(l).toContain('Link na bio.');
     expect(l.length).toBeLessThan(2200);
     expect(l).not.toMatch(/undefined|NaN|@/);
+  });
+
+  it('a Expansão sai domingo 13/12 às 11h30, com os novos, promovidos e o motivo da permanência', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-expansao')!;
+    expect(p.publicarEm).toBe('2026-12-13T14:30:00Z');
+    expect(REELS_PROGRAMADOS.filter((x) => x.ref === p.ref)).toHaveLength(1);
+    const legenda = legendaDasNovidadesT4(p.id);
+    for (const termo of ['Gato Preto', 'Rato', 'Escorpião', 'Aranha', 'ninguém caiu', 'Capivara', 'Tucano', 'dez times', 'duas vagas de acesso e duas de rebaixamento', 'Link na bio.']) {
+      expect(legenda).toContain(termo);
+    }
+    expect(legenda.length).toBeLessThan(2200);
+    expect(legenda).not.toMatch(/undefined|NaN|@/);
   });
 });

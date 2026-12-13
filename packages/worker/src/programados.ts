@@ -61,6 +61,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t4-treino': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-onze': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-partida-longa': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-expansao': { temporada: 4, estreia: '2026-12-13' },
 };
 
 /** Legenda de cada Programado. */
@@ -295,6 +296,15 @@ export function legendaDasNovidadesT4(id: string): string {
       'Pro seu Jogador: a evolução das Habilidades e a Nota continuam iguais, e o Narrador tem mais para contar.',
       '',
       '⚽ A Supercopa abre a Temporada 4 hoje, às 18h, já com a Partida longa. Chama a galera e vem assistir ao vivo!',
+    ],
+    'novidades-t4-expansao': [
+      '🐾 A Liga cresceu! Na Temporada 4 chegam quatro times novos à Série B: Gato Preto, Rato, Escorpião e Aranha.',
+      '',
+      'Desta vez ninguém caiu da Série A. A Liga atingiu o limite de ocupação e, no modelo especial de expansão, os dois finalistas da Série B conquistaram o acesso. Com quatro novos times na B e dois promovidos, as duas Séries ficam com dez times.',
+      '',
+      'Parabéns à Capivara e ao Tucano pelo acesso à Série A! Boas-vindas aos quatro novos times.',
+      '',
+      'Depois desta expansão, voltam a valer duas vagas de acesso e duas de rebaixamento.',
     ],
   };
   const linhas = corpo[id];

@@ -21,7 +21,7 @@ import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA' | 'T4_EXPANSAO';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
 export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
@@ -32,7 +32,7 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA'];
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA', 'T4_EXPANSAO'];
 export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
@@ -41,13 +41,13 @@ export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   T3_CAMPO: 'novidades-t3-campo', T3_LOJA: 'novidades-t3-loja', T3_PALPITE: 'novidades-t3-palpite', T3_CAPITAO: 'novidades-t3-capitao',
   T3_LOJA2: 'novidades-t3-loja2', T3_TECNICO: 'novidades-t3-tecnico',
   T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
-  T4_ONZE: 'novidades-t4-onze', T4_PARTIDA_LONGA: 'novidades-t4-partida-longa',
+  T4_ONZE: 'novidades-t4-onze', T4_PARTIDA_LONGA: 'novidades-t4-partida-longa', T4_EXPANSAO: 'novidades-t4-expansao',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'RITA', CAPITAO: 'TURBO', JOGADOR: 'BETO', SITE: 'ZE',
   T3_CAMPO: 'TURBO', T3_LOJA: 'ZE', T3_PALPITE: 'BETO', T3_CAPITAO: 'RITA', T3_LOJA2: 'ZE', T3_TECNICO: 'BETO',
-  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO', T4_ONZE: 'RITA', T4_PARTIDA_LONGA: 'BETO',
+  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO', T4_ONZE: 'RITA', T4_PARTIDA_LONGA: 'BETO', T4_EXPANSAO: 'BETO',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
@@ -55,7 +55,7 @@ export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
   T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
   // Fora da série: o Onze às 11h e a Partida longa à 1 da tarde, entre os Reels da série.
-  T4_ONZE: 11, T4_PARTIDA_LONGA: 13,
+  T4_ONZE: 11, T4_PARTIDA_LONGA: 13, T4_EXPANSAO: 13,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -95,7 +95,8 @@ type CartelaId =
   /** Segunda fase da Loja (ADR-0101). */
   | 'CORTES' | 'COMEMORACOES'
   /** T4 (ADR-0157): Uniforme e Loja. */
-  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS';
+  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS'
+  | 'EXPANSAO_T4' | 'PROMOVIDOS_T4';
 
 export interface CenaNovidade {
   id: string;
@@ -115,13 +116,13 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
-  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa',
+  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa', T4_EXPANSAO: 'Expansão da Liga',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa',
+  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa', T4_EXPANSAO: '',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -478,6 +479,20 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
           ['Mais narração', 'O Narrador tem mais\npra contar em campo.'],
         ], 'Pra quem joga, nada muda: a habilidade sobe no mesmo ritmo da temporada três, e a nota é ajustada pelo tamanho do jogo. E o narrador tem mais pra contar.', undefined, 8),
         c('chamada', 5, `Chama a galera e vem assistir ao vivo!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_EXPANSAO':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: a Liga cresceu! Quatro times novos chegam à Série B.', { cartela: 'ABERTURA' }, 'animado'),
+        lista('novos', 'Os quatro novos', [
+          ['Gato Preto', 'Sete vidas e nenhuma derrota.'],
+          ['Rato', 'Entra por qualquer buraco.'],
+          ['Escorpião', 'O ferrão vem no fim.'],
+          ['Aranha', 'Quem cai na teia não sai.'],
+        ], 'Na Série B chegam Gato Preto, Rato, Escorpião e Aranha. São quatro times novos, com elenco próprio e os seus clássicos.', 'Novos Fundadores podem trocar de graça', 9),
+        c('sem-rebaixamento', 8, 'Desta vez ninguém caiu da Série A. Como a Liga atingiu o limite de ocupação, os dois finalistas da Série B conquistaram o acesso, e as duas Séries passaram a ter dez times.', { cartela: 'EXPANSAO_T4' }),
+        c('promovidos', 8, 'As boas-vindas vão para os times promovidos da Série B: Capivara e Tucano chegam à Série A!', { cartela: 'PROMOVIDOS_T4' }),
+        c('chamada', 5, 'Esta foi uma expansão especial. Depois dela, voltam a valer duas vagas de acesso e duas de rebaixamento!', { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
     case 'T4_TREINO':
@@ -1561,6 +1576,47 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         });
       });
       surge(entre(t, 7.0, 7.4), () => linha('Épicos: 200 Moedas', 404, 15, '#E9D5FF', 226));
+      break;
+    }
+    case 'EXPANSAO_T4': {
+      titulo('Expansão da Liga');
+      const series: [string, string, string, TimeId[]][] = [
+        ['Antes', 'Série A', '8 times', ['CAP', 'ONC']],
+        ['Antes', 'Série B', '8 times', ['QUA', 'GAM']],
+        ['Depois', 'Série A', '10 times', ['CAP', 'TUC']],
+        ['Depois', 'Série B', '10 times', ['GAT', 'RAT']],
+      ];
+      surge(entre(t, 0.2, 0.6), () => {
+        series.forEach(([momento, serie, vagas, times], k) => {
+          const x = k % 2 === 0 ? 18 : 154;
+          const y = k < 2 ? 82 : 244;
+          pin.placa(x, y, 118, 138, { fundo: k < 2 ? '#5C4613' : '#355C42', luz: k < 2 ? '#F2C14E' : '#A5CF8E', sombra: COR.contorno });
+          pin.texto(momento, x + 59, y + 18, 10, display, k < 2 ? COR.placa : VERDE, { contorno: COR.contorno });
+          pin.texto(serie, x + 59, y + 42, 16, display, k < 2 ? COR.amarelo : '#FFFFFF', { contorno: COR.contorno });
+          pin.texto(vagas, x + 59, y + 64, 12, texto, COR.placa, { peso: 700 });
+          times.forEach((time, i) => desenharEscudo(pin, time, x + 31 + i * 42, y + 82, 0.9));
+        });
+      });
+      surge(entre(t, 3.0, 3.5), () => {
+        pin.tabua(18, 394, 254, 34);
+        pin.texto('Ninguém caiu da Série A', COLUNAS / 2, 411, pin.caber('Ninguém caiu da Série A', 238, 16, display), display, COR.amarelo, { contorno: COR.contorno });
+      });
+      surge(entre(t, 4.2, 4.7), () => linha('Depois: 2 sobem · 2 descem', 436, 13, VERDE, 226));
+      break;
+    }
+    case 'PROMOVIDOS_T4': {
+      titulo('Quem sobe');
+      surge(entre(t, 0.3, 0.8), () => {
+        (['CAP', 'TUC'] as TimeId[]).forEach((time, k) => {
+          const x = k === 0 ? 36 : 178;
+          const y = 118;
+          pin.placa(x - 18, y - 12, 104, 186, { fundo: '#355C42', luz: '#A5CF8E', sombra: COR.contorno });
+          desenharEscudo(pin, time, x + 34, y + 16, 2.7);
+          pin.texto(k === 0 ? 'Capivara' : 'Tucano', x + 34, y + 126, 16, display, COR.amarelo, { contorno: COR.contorno });
+          pin.texto('Série B → Série A', x + 34, y + 150, 9, texto, COR.placa, { peso: 700 });
+        });
+      });
+      surge(entre(t, 4.0, 4.5), () => linha('Boas-vindas à Série A!', 410, 16, VERDE, 220));
       break;
     }
     case 'ESTRELA': {
