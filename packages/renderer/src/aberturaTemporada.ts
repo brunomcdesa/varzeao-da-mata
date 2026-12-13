@@ -4,7 +4,7 @@
  * (ADR-0062) só há a Série A de 16: o Reels conta que os 8 piores caem e formam a Série B da T3.
  * Mesmo estilo e mesmos ajudantes do Reels de apresentação da Liga (apresentacao.ts).
  */
-import { FALA_DO_TIME, GRUPOS_DA_A_DE_16, IDENTIDADE, MOEDAS, NOME_DO_GRUPO, OITAVAS_DE_CLASSICO, TIMES_FUNDADORES, TIMES_NOVOS, type Estrelas, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, GRUPOS_DA_A_DE_16, HORA_DA_SUPERCOPA, IDENTIDADE, MOEDAS, NOME_DO_GRUPO, OITAVAS_DE_CLASSICO, TIMES_FUNDADORES, TIMES_NOVOS, type Estrelas, type Posicao, type TimeId } from '@liga/shared';
 import { boneco, dataDa, entre, horaFalada, lista, NUMERO_FALADO, POSICAO_ESCRITA, POSICAO_FALADA, uniforme } from './apresentacao.js';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
@@ -51,6 +51,8 @@ export interface DadosDaAberturaDaTemporada {
    * anterior. `estreia` passa a ser o 1º dia da Copa; a Rodada 1 da Fase de Liga é `estreiaDaLiga`.
    */
   copa?: { oitavas: readonly (readonly [TimeId, TimeId])[]; estreiaDaLiga: string; moedas: number };
+  /** T4 (ADR-0118): a Supercopa abre a temporada; a Janela só abre quando ela termina. */
+  supercopa?: { mandante: TimeId; visitante: TimeId; dia: string; estreiaDaCopa: string; estreiaDaLiga: string };
   /** Quando saem os Reels de cada novidade ("Amanhã", "Hoje"). Padrão: amanhã. */
   quandoSaemAsNovidades?: 'Hoje' | 'Amanhã';
 }
@@ -100,13 +102,42 @@ export function dadosDaAberturaT3(o: { serieA: readonly TimeId[]; serieB: readon
   };
 }
 
-export type CartelaAbertura = 'ABERTURA' | 'SERIES' | 'ACESSO' | 'COPA' | 'NOVIDADES' | 'ENTRAR' | 'AGENDA' | 'CHAMADA';
+/** Dados da Abertura da T4, cujo primeiro jogo é a Supercopa (ADR-0118). */
+export function dadosDaAberturaT4(o: {
+  serieA: readonly TimeId[];
+  serieB: readonly TimeId[];
+  supercopa: NonNullable<DadosDaAberturaDaTemporada['supercopa']>;
+  estrelas?: Partial<Record<TimeId, Estrelas>>;
+}): DadosDaAberturaDaTemporada {
+  return {
+    temporada: 4,
+    estreia: o.supercopa.estreiaDaCopa,
+    ...(o.estrelas ? { estrelas: o.estrelas } : {}),
+    horarios: { B: [11, 12, 13, 14], A: [15, 16, 17, 18] },
+    jogosPorHorarioDaA: 1,
+    rodadas: { A: 7, B: 7 },
+    horaDoResumo: 19,
+    serieA: o.serieA,
+    chegamNaA: [],
+    serieB: o.serieB,
+    caem: 0,
+    grupos: [],
+    limiteNaA: { goleiros: 2, porPosicao: 4 },
+    horaDoRebalanceamento: null,
+    exemplo: { time: 'CAP', posicao: 'ATA', username: 'voce' },
+    supercopa: o.supercopa,
+  };
+}
+
+export type CartelaAbertura = 'ABERTURA' | 'SERIES' | 'ACESSO' | 'COPA' | 'SUPERCOPA' | 'JANELA' | 'ONZE' | 'NOVIDADES' | 'ENTRAR' | 'AGENDA' | 'CHAMADA';
 export type SegmentoAbertura = Segmento & { cartela: CartelaAbertura };
 
 const ORDEM: CartelaAbertura[] = ['ABERTURA', 'SERIES', 'ACESSO', 'NOVIDADES', 'ENTRAR', 'AGENDA', 'CHAMADA'];
 /** Da T3 em diante, a Copa entra logo depois do Sobe e desce (ADR-0088). */
 const ORDEM_COM_COPA: CartelaAbertura[] = ['ABERTURA', 'SERIES', 'ACESSO', 'COPA', 'NOVIDADES', 'ENTRAR', 'AGENDA', 'CHAMADA'];
-const DURACAO_BASE: Record<CartelaAbertura, number> = { ABERTURA: 4.5, SERIES: 9, ACESSO: 6.5, COPA: 9, NOVIDADES: 8, ENTRAR: 8.5, AGENDA: 7, CHAMADA: 6 };
+/** A T4 abre pela Supercopa; a Janela de Transferências segue fechada até o fim do jogo. */
+const ORDEM_T4: CartelaAbertura[] = ['ABERTURA', 'SUPERCOPA', 'JANELA', 'ONZE', 'AGENDA', 'CHAMADA'];
+const DURACAO_BASE: Record<CartelaAbertura, number> = { ABERTURA: 4.5, SERIES: 9, ACESSO: 6.5, COPA: 9, SUPERCOPA: 7, JANELA: 6, ONZE: 6, NOVIDADES: 8, ENTRAR: 8.5, AGENDA: 7, CHAMADA: 6 };
 const CORTE = 0.3;
 
 export class RoteiroAberturaDaTemporada {
@@ -118,7 +149,8 @@ export class RoteiroAberturaDaTemporada {
     minimos: Record<number, { antes?: number }> = {},
   ) {
     let cursor = 0;
-    this.segmentos = (dados.copa ? ORDEM_COM_COPA : ORDEM).map((cartela, i) => {
+    const ordem = dados.supercopa ? ORDEM_T4 : dados.copa ? ORDEM_COM_COPA : ORDEM;
+    this.segmentos = ordem.map((cartela, i) => {
       const inicio = cursor;
       cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
       return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
@@ -163,7 +195,7 @@ export function narracaoDaAbertura(roteiro: RoteiroAberturaDaTemporada): Fala[] 
   const soA = d.serieB.length === 0;
   const limite = `${NUMERO_FALADO[d.limiteNaA.goleiros] ?? d.limiteNaA.goleiros} goleiros e ${NUMERO_FALADO[d.limiteNaA.porPosicao] ?? d.limiteNaA.porPosicao} jogadores em cada posição`;
   const quando = d.quandoSaemAsNovidades ?? 'Amanhã';
-  const textoT3 = (): Record<CartelaAbertura, string> => {
+  const textoT3 = (): Partial<Record<CartelaAbertura, string>> => {
     const c = d.copa!;
     const liga = dataDa({ estreia: c.estreiaDaLiga });
     const [p1, p2] = c.oitavas;
@@ -178,8 +210,23 @@ export function narracaoDaAbertura(roteiro: RoteiroAberturaDaTemporada): Fala[] 
       CHAMADA: `As inscrições estão abertas. Comenta aí e garante a sua vaga na Temporada ${n}!`,
     };
   };
+  const textoT4 = (): Partial<Record<CartelaAbertura, string>> => {
+    const s = d.supercopa!;
+    const supercopa = dataDa({ estreia: s.dia });
+    const copa = dataDa({ estreia: s.estreiaDaCopa });
+    const liga = dataDa({ estreia: s.estreiaDaLiga });
+    return {
+      ABERTURA: `Acabou a Temporada 3. E já vem aí a Temporada 4 do Varzeão da Mata!`,
+      SUPERCOPA: `A Supercopa é ${supercopa.semana}, dia ${NUMERO_FALADO[supercopa.dia] ?? supercopa.dia}, às ${horaComPeriodo(HORA_DA_SUPERCOPA)}. O campeão da Série A, ${curto(s.mandante)}, contra o campeão da Copa, ${curto(s.visitante)}.`,
+      JANELA: 'Atenção: a Janela de Transferências fica fechada até o fim da Supercopa. Trocas, Convites e pedidos de transferência só depois do apito final.',
+      ONZE: 'A T4 já começa com onze contra onze. E a Supercopa tem jogo único, com pênaltis no empate.',
+      AGENDA: `A Copa começa ${copa.semana === 'sábado' || copa.semana === 'domingo' ? 'no' : 'na'} ${copa.semana}, dia ${NUMERO_FALADO[copa.dia] ?? copa.dia}. A Fase de Liga, ${liga.semana === 'sábado' || liga.semana === 'domingo' ? 'no' : 'na'} ${liga.semana}, dia ${NUMERO_FALADO[liga.dia] ?? liga.dia}.`,
+      CHAMADA: `A Supercopa abre a Temporada 4 ${supercopa.semana}, às ${horaComPeriodo(HORA_DA_SUPERCOPA)}. Vem torcer e acompanhar o Varzeão!`,
+      COPA: '',
+    };
+  };
   return roteiro.segmentos.map((s, i): Fala => {
-    const texto: Record<CartelaAbertura, string> = d.copa ? textoT3() : soA
+    const texto: Partial<Record<CartelaAbertura, string>> = d.supercopa ? textoT4() : d.copa ? textoT3() : soA
       ? {
           ABERTURA: `Acabou a Temporada ${n - 1}. E já vem aí a Temporada ${n} do Varzeão da Mata!`,
           SERIES: d.grupos.length
@@ -206,8 +253,10 @@ export function narracaoDaAbertura(roteiro: RoteiroAberturaDaTemporada): Fala[] 
       CHAMADA: `As inscrições estão abertas. Comenta aí e garante a sua vaga na Temporada ${n}!`,
       COPA: '',
         };
-    const animado = s.cartela === 'ABERTURA' || s.cartela === 'CHAMADA' || s.cartela === 'ENTRAR' || s.cartela === 'COPA';
-    return { id: `abertura-${i}`, texto: texto[s.cartela], inicio: s.inicio + 0.35, limite: s.fim, tom: animado ? 'animado' : 'normal', segmento: i, parte: 'antes' };
+    const fala = texto[s.cartela];
+    if (fala === undefined) throw new Error(`Abertura sem narração para a cartela ${s.cartela}`);
+    const animado = s.cartela === 'ABERTURA' || s.cartela === 'CHAMADA' || s.cartela === 'ENTRAR' || s.cartela === 'COPA' || s.cartela === 'SUPERCOPA';
+    return { id: `abertura-${i}`, texto: fala, inicio: s.inicio + 0.35, limite: s.fim, tom: animado ? 'animado' : 'normal', segmento: i, parte: 'antes' };
   });
 }
 
@@ -498,6 +547,68 @@ export function desenharQuadroAbertura(ctx: CanvasRenderingContext2D, roteiro: R
       });
       break;
     }
+    case 'SUPERCOPA': {
+      const s = d.supercopa!;
+      const data = dataDa({ estreia: s.dia });
+      titulo('Supercopa');
+      surge(entre(t, 0.2, 0.6), () => {
+        pin.tabua(12, 88, 246, 190);
+        pin.texto('Campeão da Série A', COLUNAS / 2, 108, 12, texto, COR.placa, { peso: 700 });
+        desenharEscudo(pin, s.mandante, 72, 132, 2.4);
+        pin.texto(curto(s.mandante), 72, 180, pin.caber(curto(s.mandante), 82, 12, display), display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto('×', COLUNAS / 2, 155, 28, display, COR.placa);
+        desenharEscudo(pin, s.visitante, 198, 132, 2.4);
+        pin.texto(curto(s.visitante), 198, 180, pin.caber(curto(s.visitante), 82, 12, display), display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto('Campeão da Copa', COLUNAS / 2, 216, 12, texto, COR.placa, { peso: 700 });
+        pin.texto('jogo único · pênaltis no empate', COLUNAS / 2, 256, pin.caber('jogo único · pênaltis no empate', 226, 10, texto, 700), texto, COR.placaSombra, { peso: 700 });
+      });
+      surge(entre(t, 1.2, 1.6), () => {
+        const txt = `${data.semana}, ${data.dia} de ${data.mes} · ${HORA_DA_SUPERCOPA}h`;
+        pin.tabua(22, 300, 226, 58);
+        pin.texto(txt, COLUNAS / 2, 329, pin.caber(txt, 210, 18, display), display, COR.amarelo, { contorno: COR.contorno });
+      });
+      break;
+    }
+    case 'JANELA': {
+      titulo('Janela de Transferências');
+      surge(entre(t, 0.2, 0.6), () => {
+        pin.tabua(22, 88, 226, 164);
+        pin.r(113, 120, 44, 38, COR.contorno);
+        pin.r(117, 124, 36, 30, '#F2C230');
+        pin.r(124, 110, 22, 22, COR.contorno);
+        pin.r(128, 114, 14, 18, '#F2C230');
+        pin.r(130, 130, 6, 8, COR.contorno);
+        pin.texto('FECHADA', COLUNAS / 2, 182, 24, display, '#FF6B5B', { contorno: COR.contorno, espessura: 1.5 });
+        pin.texto('até o fim da Supercopa', COLUNAS / 2, 218, pin.caber('até o fim da Supercopa', 210, 12, texto, 700), texto, COR.placa, { peso: 700 });
+      });
+      surge(entre(t, 1.0, 1.4), () => {
+        pin.texto('Trocas · Convites · Transferências', COLUNAS / 2, 300, pin.caber('Trocas · Convites · Transferências', 238, 12, display), display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto('só depois do apito final', COLUNAS / 2, 330, 14, texto, COR.placa, { peso: 700 });
+      });
+      break;
+    }
+    case 'ONZE': {
+      titulo('Onze contra onze');
+      surge(entre(t, 0.2, 0.6), () => {
+        pin.tabua(12, 82, 246, 250);
+        pin.texto('11 jogadores em campo', COLUNAS / 2, 104, 18, display, COR.amarelo, { contorno: COR.contorno });
+        pin.r(24, 126, 222, 150, '#2B8A4B');
+        pin.r(24, 126, 222, 2, '#FFFFFF');
+        pin.r(24, 198, 222, 2, '#FFFFFF');
+        pin.r(134, 126, 2, 150, '#FFFFFF');
+        pin.r(103, 176, 64, 44, '#FFFFFF');
+        pin.r(106, 179, 58, 38, '#2B8A4B');
+        const posicoes: [number, number][] = [[50, 180], [74, 145], [74, 180], [74, 215], [102, 150], [102, 180], [102, 210], [138, 150], [138, 180], [138, 210], [164, 180]];
+        posicoes.forEach(([x, y], i) => {
+          pin.r(x - 4, y - 4, 8, 8, COR.contorno);
+          pin.r(x - 3, y - 3, 6, 6, i % 2 ? '#F5F5F5' : COR.amarelo);
+          pin.r(COLUNAS - x - 4, y - 4, 8, 8, COR.contorno);
+          pin.r(COLUNAS - x - 3, y - 3, 6, 6, i % 2 ? COR.amarelo : '#F5F5F5');
+        });
+        pin.texto('Supercopa: 10 minutos ao vivo', COLUNAS / 2, 306, pin.caber('Supercopa: 10 minutos ao vivo', 226, 12, texto, 700), texto, COR.placa, { peso: 700 });
+      });
+      break;
+    }
     case 'COPA': {
       // A Copa (ADR-0088): as 8 Oitavas de Clássico, o calendário em 3 dias e o prêmio.
       titulo('Copa do Varzeão');
@@ -657,6 +768,21 @@ export function desenharQuadroAbertura(ctx: CanvasRenderingContext2D, roteiro: R
     case 'AGENDA': {
       titulo(`Temporada ${d.temporada}`);
       const { dia, mes, semana } = dataDa(d);
+      if (d.supercopa) {
+        const datas = [
+          ['Supercopa · 18h', dataDa({ estreia: d.supercopa.dia })],
+          ['Começa a Copa', dataDa({ estreia: d.supercopa.estreiaDaCopa })],
+          ['Começa a Fase de Liga', dataDa({ estreia: d.supercopa.estreiaDaLiga })],
+        ] as const;
+        datas.forEach(([rotulo, data], i) => surge(entre(t, 0.3 + i * 1.2, 0.7 + i * 1.2), () => {
+          const y = 90 + i * 92;
+          pin.tabua(22, y, 226, 72);
+          pin.texto(rotulo, COLUNAS / 2, y + 18, pin.caber(rotulo, 208, 12, texto, 700), texto, COR.placa, { peso: 700 });
+          const txt = `${data.semana}, ${data.dia} de ${data.mes}`;
+          pin.texto(txt, COLUNAS / 2, y + 48, pin.caber(txt, 208, 22, display), display, COR.amarelo, { contorno: COR.contorno });
+        }));
+        break;
+      }
       if (d.copa) {
         const liga = dataDa({ estreia: d.copa.estreiaDaLiga });
         const data = (rotulo: string, x: { dia: number; mes: string; semana: string }, y: number, de: number) =>
@@ -718,6 +844,21 @@ export function desenharQuadroAbertura(ctx: CanvasRenderingContext2D, roteiro: R
       break;
     }
     case 'CHAMADA': {
+      if (d.supercopa) {
+        const s = dataDa({ estreia: d.supercopa.dia });
+        const a = entre(t, 0, 0.5);
+        pin.ctx.globalAlpha = a;
+        pin.texto('Vem torcer!', COLUNAS / 2, 92, 38, display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
+        pin.ctx.globalAlpha = 1;
+        surge(entre(t, 0.5, 0.9), () => {
+          pin.tabua(14, 144, 242, 116);
+          pin.texto('Supercopa', COLUNAS / 2, 168, 24, display, COR.placa, { contorno: COR.contorno });
+          pin.texto(`${s.semana} às ${HORA_DA_SUPERCOPA}h`, COLUNAS / 2, 198, 18, display, COR.amarelo, { contorno: COR.contorno });
+          pin.texto('ao vivo no link da bio', COLUNAS / 2, 232, 12, texto, COR.placaSombra, { peso: 700 });
+        });
+        if (o.escudo) surge(entre(t, 1.6, 2.2), () => desenharEscudoDaLiga(pin, o.escudo!, COLUNAS / 2, 380, 96));
+        break;
+      }
       const a = entre(t, 0, 0.5);
       pin.ctx.globalAlpha = a;
       pin.texto('Inscrições', COLUNAS / 2, 66, 36, display, COR.placa, { contorno: COR.contorno, espessura: 1.5 });

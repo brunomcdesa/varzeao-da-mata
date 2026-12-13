@@ -4,7 +4,7 @@ import { dispararProgramadosAgora, programadosDaVez, type ReelsProgramado } from
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { AgendaNaMemoria, PastaLocal, type ItemDaAgenda } from '../src/nuvem.js';
-import { jobProgramados, legendaDaAbertura, legendaDaAberturaT3, legendaDasNovidades, legendaDasNovidadesT3 } from '../src/programados.js';
+import { jobProgramados, legendaDaAbertura, legendaDaAberturaT3, legendaDaAberturaT4, legendaDasNovidades, legendaDasNovidadesT3 } from '../src/programados.js';
 import { REELS_PROGRAMADOS } from '@liga/shared';
 import { dadosDoPerfilDoTime, legendaDaMudancaDeEndereco, legendaDosAmistosos, legendaDoPerfilDoTime, legendaDoRebalanceamentoT2 } from '../src/programados.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
@@ -107,6 +107,22 @@ describe('Reels Programados (ADR-0051)', () => {
     expect(l).not.toMatch(/Quati|15h às 18h/);
     expect(l).toContain('ENTRO + TIME + POSIÇÃO');
     expect(l).toContain('Estreia quinta, 19/11');
+  });
+
+  it('legenda da Abertura T4: Supercopa, Janela fechada e calendário correto (ADR-0118)', () => {
+    const l = legendaDaAberturaT4({
+      mandante: 'ONC',
+      visitante: 'TAT',
+      dia: '2026-12-13',
+      estreiaDaCopa: '2026-12-15',
+      estreiaDaLiga: '2026-12-18',
+    });
+    expect(l).toContain('Onça (campeão da Série A) × Tatu (campeão da Copa)');
+    expect(l).toContain('domingo, 13/12, às 18h');
+    expect(l).toContain('Janela de Transferências fica fechada até o fim da Supercopa');
+    expect(l).toContain('terça, 15/12');
+    expect(l).toContain('sexta, 18/12');
+    expect(l).not.toMatch(/undefined|@/);
   });
 
   it('Rebalanceamento da T2 (ADR-0067): quarta 18/11 às 10h, antes das Novidades; legenda sem @', async () => {

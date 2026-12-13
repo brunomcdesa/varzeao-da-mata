@@ -15,6 +15,7 @@
     "postar-explicacao-ovr": "pnpm --filter @liga/worker postar-explicacao-ovr",
     "postar-agradecimento-t1": "pnpm --filter @liga/worker postar-agradecimento-t1",
     "postar-agradecimento-t3": "pnpm --filter @liga/worker postar-agradecimento-t3",
+    "postar-abertura-t4": "pnpm --filter @liga/worker postar-abertura-t4",
     "vozes": "pnpm --filter @liga/renderer vozes",
     "testar-grito": "pnpm --filter @liga/renderer testar-grito",
     "liga": "pnpm --filter @liga/worker liga",
