@@ -30,9 +30,6 @@ on:
     # (ADRs 0157, 0158 e 0161): domingo 13/12.
     - cron: '30 11,12,13,14,15,17,18 13 12 *'
     - cron: '0 12,13,14,15,16,18,19 13 12 *'
-    # Expansão da Liga: segunda 14/12, às 13h de Brasília; reservas em 90 e 60 min (UTC).
-    - cron: '30 14 14 12 *'
-    - cron: '0 15 14 12 *'
   # A borda (Cloudflare) dispara este workflow na hora certa com origem=borda; o cron acima
   # é a reserva, porque o do GitHub atrasa e às vezes pula.
   workflow_dispatch:

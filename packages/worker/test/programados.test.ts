@@ -284,10 +284,10 @@ describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
     expect(l).not.toMatch(/undefined|NaN|@/);
   });
 
-  it('a Expansão sai segunda 14/12 às 13h, com os novos, promovidos e o motivo da permanência', async () => {
+  it('a Expansão sai domingo 13/12 às 11h30, com os novos, promovidos e o motivo da permanência', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
     const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-expansao')!;
-    expect(p.publicarEm).toBe('2026-12-14T16:00:00Z');
+    expect(p.publicarEm).toBe('2026-12-13T14:30:00Z');
     expect(REELS_PROGRAMADOS.filter((x) => x.ref === p.ref)).toHaveLength(1);
     const legenda = legendaDasNovidadesT4(p.id);
     for (const termo of ['Gato Preto', 'Rato', 'Escorpião', 'Aranha', 'ninguém caiu', 'Capivara', 'Tucano', 'dez times', 'duas vagas de acesso e duas de rebaixamento', 'Link na bio.']) {
