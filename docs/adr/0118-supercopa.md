@@ -44,5 +44,5 @@ funciona em 27/11/2026, depois de uma rodada de perguntas sobre lacunas.
 - `criarTemporada` cria a Supercopa 2 dias antes do primeiro dia da Copa; o job do Craque da
   Temporada passa o início da próxima como Final + 4 dias quando vai haver Supercopa.
 - `fecharSupercopaPendente` (nos jobs `escalar` e `resumo`) grava o campeão e paga o Título.
-- Ainda não existe o Reels Programado de Abertura da T4: quando ele for feito, deve anunciar a
-  Supercopa e o fechamento da Janela até ela.
+- A Abertura da T4 vem depois do Agradecimento da T3 e anuncia a Supercopa, com a Janela fechada
+  até o fim dela.

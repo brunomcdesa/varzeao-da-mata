@@ -7,11 +7,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DIAS_DA_COPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
+import { DIAS_DA_COPA, HORA_DA_SUPERCOPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
 import type { Instagram } from './instagram.js';
-import type { DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoAgradecimentoT3, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
+import type { DadosDaAberturaDaTemporada, DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoAgradecimentoT3, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
 import { TIME_PRIMO } from './rebalanceamento.js';
 import { seriesDaTemporada } from './series.js';
 import { PARAMETROS_T2 } from '@liga/sim';
@@ -186,6 +186,27 @@ export function legendaDaAberturaT3(serieA: readonly TimeId[], serieB: readonly 
     '',
     `🏁 A Copa começa ${copa.texto}. A Fase de Liga começa ${liga.texto}: Série B das 11h às 14h e Série A das 15h às 18h.`,
     'Amanhã sai um Reels pra cada novidade. Tabela e jogadores no link da bio.',
+    '',
+    '#futebol #varzea #jogo #liga',
+  ].join('\n');
+}
+
+/** Legenda da Abertura da T4 (ADR-0118): Supercopa primeiro e Janela fechada até o fim dela. */
+export function legendaDaAberturaT4(s: NonNullable<DadosDaAberturaDaTemporada['supercopa']>): string {
+  const supercopa = diaEscrito(s.dia);
+  const copa = diaEscrito(s.estreiaDaCopa);
+  const liga = diaEscrito(s.estreiaDaLiga);
+  return [
+    '⚽ A Temporada 4 do Varzeão da Mata começa com a Supercopa!',
+    '',
+    `🏆 ${FALA_DO_TIME[s.mandante].curto} (campeão da Série A) × ${FALA_DO_TIME[s.visitante].curto} (campeão da Copa).`,
+    `📅 ${supercopa.texto}, às ${HORA_DA_SUPERCOPA}h. Jogo único, com pênaltis no empate.`,
+    '',
+    '🔒 A Janela de Transferências fica fechada até o fim da Supercopa. Trocas, Convites e pedidos de transferência só depois do apito final.',
+    '⚽ A T4 já começa com onze contra onze.',
+    '',
+    `🏁 A Copa começa ${copa.texto}. A Fase de Liga, ${liga.texto}.`,
+    'Assista ao vivo e acompanhe tabela, jogadores e novidades no link da bio.',
     '',
     '#futebol #varzea #jogo #liga',
   ].join('\n');

@@ -66,3 +66,22 @@ describe('Abertura da T3 (ADR-0088)', async () => {
     expect(falas).not.toContain('@');
   });
 });
+
+describe('Abertura da T4 (ADR-0118)', async () => {
+  const { dadosDaAberturaT4 } = await import('../src/aberturaTemporada.js');
+  const t4 = new RoteiroAberturaDaTemporada(dadosDaAberturaT4({
+    serieA: ['ONC', 'CAP'],
+    serieB: ['TAT', 'JAC'],
+    supercopa: { mandante: 'ONC', visitante: 'TAT', dia: '2026-12-13', estreiaDaCopa: '2026-12-15', estreiaDaLiga: '2026-12-18' },
+  }));
+  it('abre com Supercopa e informa que a Janela só abre depois dela', () => {
+    expect(t4.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'SUPERCOPA', 'JANELA', 'ONZE', 'AGENDA', 'CHAMADA']);
+    const falas = narracaoDaAbertura(t4).map((f) => f.texto).join(' ');
+    expect(falas).toContain('domingo, dia treze, às seis da tarde');
+    expect(falas).toContain('Onça, contra o campeão da Copa, Tatu');
+    expect(falas).toContain('Janela de Transferências fica fechada até o fim da Supercopa');
+    expect(falas).toContain('onze contra onze');
+    expect(falas).toContain('terça, dia quinze');
+    expect(falas).toContain('sexta, dia dezoito');
+  });
+});
