@@ -104,7 +104,7 @@ try {
         else if (id.startsWith('novidades-')) {
           // Novidades da T2 (ADR-0063) e da T3 (ADR-0092): Partidas de exemplo, sempre as mesmas.
           // "novidades-t3-loja" vira o Reels T3_LOJA.
-          const reels = id.slice('novidades-'.length).toUpperCase().replace('-', '_') as Parameters<NonNullable<typeof gravacao>['dadosDasNovidades']>[0];
+          const reels = id.slice('novidades-'.length).toUpperCase().replaceAll('-', '_') as Parameters<NonNullable<typeof gravacao>['dadosDasNovidades']>[0];
           const publicadoEm = REELS_PROGRAMADOS.find((p) => p.id === id)!.publicarEm;
           await gravacao!.gravarNovidades(gravacao!.dadosDasNovidades(reels, { estreia: o.estreia, publicadoEm }), { saida, crf: 18 });
         }
