@@ -617,7 +617,7 @@ const LADO_DA_ESTRELA = 7;
 const PASSO_DA_ESTRELA = 6;
 /** Altura da faixa de estrelas acima do escudo, em pixels do escudo (estrela + 1 de folga). */
 export const ALTURA_DAS_ESTRELAS = 8;
-const MIOLO = { ouro: '#F2C230', prata: '#C8CDD6', bronze: '#2FC27A' } as const;
+const MIOLO = { ouro: '#F2C230', prata: '#C8CDD6', bronze: '#2FC27A', supercopa: '#4AA8FF' } as const;
 
 const estrelasDe = new Map<TimeId, Estrelas>();
 const cacheDasEstrelas = new Map<string, HTMLCanvasElement | OffscreenCanvas>();
@@ -625,15 +625,15 @@ const cacheDasEstrelas = new Map<string, HTMLCanvasElement | OffscreenCanvas>();
 /** Estrelas de cada Time (estrelasDosTimes). Time fora da lista fica sem estrela. */
 export function definirEstrelas(lista: Partial<Record<TimeId, Estrelas>>): void {
   estrelasDe.clear();
-  for (const [t, e] of Object.entries(lista)) if (e && e.ouro + e.prata + (e.bronze ?? 0) > 0) estrelasDe.set(t as TimeId, e);
+  for (const [t, e] of Object.entries(lista)) if (e && e.ouro + e.prata + (e.bronze ?? 0) + (e.supercopa ?? 0) > 0) estrelasDe.set(t as TimeId, e);
 }
 
 /** A fila de estrelas do Time, da esquerda para a direita (no máximo MAXIMO_DE_ESTRELAS). */
-export function filaDeEstrelas(time: TimeId): ('ouro' | 'prata' | 'bronze')[] {
+export function filaDeEstrelas(time: TimeId): (keyof typeof MIOLO)[] {
   const e = estrelasDe.get(time);
   if (!e) return [];
   // Ouro (Série A), prata (Série B) e a da Copa (ADR-0088; verde-esmeralda, ADR-0146), nessa ordem.
-  return [...Array<'ouro'>(e.ouro).fill('ouro'), ...Array<'prata'>(e.prata).fill('prata'), ...Array<'bronze'>(e.bronze ?? 0).fill('bronze')].slice(0, MAXIMO_DE_ESTRELAS);
+  return [...Array<'ouro'>(e.ouro).fill('ouro'), ...Array<'prata'>(e.prata).fill('prata'), ...Array<'bronze'>(e.bronze ?? 0).fill('bronze'), ...Array<'supercopa'>(e.supercopa ?? 0).fill('supercopa')].slice(0, MAXIMO_DE_ESTRELAS);
 }
 
 /** Largura da fila em pixels do escudo (0 sem estrela). Pode passar da largura do escudo. */
@@ -667,7 +667,7 @@ export function estrelasDoEscudo(time: TimeId): HTMLCanvasElement | OffscreenCan
 }
 
 /** Uma estrela solta (cartelas de exemplo, ADR-0063), do mesmo desenho das do escudo. */
-export function desenharEstrelaSolta(ctx: CanvasRenderingContext2D, tipo: 'ouro' | 'prata' | 'bronze', x: number, y: number, tamanhoDoPixel: number): void {
+export function desenharEstrelaSolta(ctx: CanvasRenderingContext2D, tipo: keyof typeof MIOLO, x: number, y: number, tamanhoDoPixel: number): void {
   ESTRELA.forEach((linha, yy) => {
     for (let xx = 0; xx < linha.length; xx++) {
       const ch = linha[xx];

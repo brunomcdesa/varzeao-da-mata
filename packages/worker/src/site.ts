@@ -814,7 +814,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     craqueDaTemporada: atual?.craque ?? null,
     ...(atual?.serieB ? { campeaoB: atual.serieB.campeao, craqueDaTemporadaB: atual.serieB.craque } : {}),
     temporadas: [...historia].reverse(),
-    estrelas: estrelasDosTimes(historia.map((h) => ({ numero: h.numero, campeao: h.campeao, campeaoB: h.serieB?.campeao ?? null, campeaoCopa: h.copa?.campeao ?? null }))),
+    estrelas: estrelasDosTimes(historia.map((h) => ({ numero: h.numero, campeao: h.campeao, campeaoB: h.serieB?.campeao ?? null, campeaoCopa: h.copa?.campeao ?? null, campeaoSupercopa: h.supercopa?.campeao ?? null }))),
     proximaTemporada: seguinte ? { numero: seguinte.numero, inicio: inicioDe(seguinte) } : null,
     ativa,
   };
