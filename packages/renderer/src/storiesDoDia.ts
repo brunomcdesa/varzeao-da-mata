@@ -4,7 +4,7 @@
  * livre para o dono colar as menções aos perfis dos Times.
  */
 import { NOME_DO_GRUPO, POSICOES, POSICOES_T4, type Grupo, type Posicao, type TimeId } from '@liga/shared';
-import { DOURADO, SITE, VERDE, fundo, nomeCurto, paragrafo, topo, type OpcoesDestaque } from './destaquesDoPerfil.js';
+import { DOURADO, SITE, VERDE, comMargem, nomeCurto, paragrafo, topo, type OpcoesDestaque } from './destaquesDoPerfil.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo } from './desenho.js';
 import { COLUNAS, COR, Pincel } from './pixel.js';
 
@@ -50,8 +50,7 @@ function rodape(pin: Pincel, txt: string, y = 392): void {
 
 /** Lista dos jogos do dia, um por linha (até 8). */
 export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readonly JogoDoDia[], dia: string, o: OpcoesDestaque = {}, titulo = 'Jogos de hoje'): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, titulo, dia, o) + 2;
   const passo = Math.min(40, Math.floor(236 / Math.max(1, jogos.length)));
   for (const j of jogos.slice(0, 8)) {
@@ -76,12 +75,12 @@ export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readon
     y += passo;
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
 /** Um jogo só, grande: para marcar os perfis dos dois Times no Story. */
 export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia, quando: string, o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   const y = topo(pin, 'Próximo jogo', j.grupo ? NOME_DO_GRUPO[j.grupo] : 'Varzeão da Mata', o);
   pin.placa(CX - 70, y + 6, 140, 34, { fundo: DOURADO, sombra: '#C99500' });
   pin.texto(quando, CX, y + 23, pin.caber(quando, 128, 22, FONTE_DISPLAY), FONTE_DISPLAY, COR.tinta);
@@ -110,6 +109,7 @@ export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia,
   // Faixa vazia de propósito: é onde entram as menções aos perfis dos Times.
   paragrafo(pin, 'Chama a torcida!', CX, Math.max(yy + 8, 336), 230, 12, COR.placa, { peso: 700 });
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
 /** Colunas e altura das linhas das Vagas: 7 Posições na T4 e linhas menores com mais de 8 Times. */
@@ -120,8 +120,7 @@ export function layoutDasVagas(times: readonly VagasDoTime[]): { posicoes: reado
 
 /** Vagas livres por Posição em cada Time de um Grupo (ou Série), até 10 Times (Expansão). */
 export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, times: readonly VagasDoTime[], o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, 'Vagas abertas', rotulo, o);
   const { posicoes, alto, passo } = layoutDasVagas(times);
   const onze = posicoes.length > POSICOES.length;
@@ -152,6 +151,7 @@ export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, tim
   }
   paragrafo(pin, 'Número = vagas livres. Comente em qualquer Reels:', CX, y + 5, 236, 9.5, COR.placa);
   rodape(pin, 'ENTRO + TIME + POSIÇÃO');
+  });
 }
 
 /** Um confronto ainda sem Times: os dois lados são "vencedor de A × B". */
@@ -162,8 +162,7 @@ export interface ConfrontoADefinir {
 
 /** Chave do dia (Semis da Copa ou do Mata-mata antes de as fases anteriores acabarem). */
 export function desenharChave(ctx: CanvasRenderingContext2D, titulo: string, subtitulo: string, confrontos: readonly ConfrontoADefinir[], o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, titulo, subtitulo, o) + 4;
   for (const c of confrontos.slice(0, 2)) {
     pin.placa(10, y, COLUNAS - 20, 102, { fundo: COR.mataMedia, sombra: COR.mata, contorno: DOURADO });
@@ -185,12 +184,12 @@ export function desenharChave(ctx: CanvasRenderingContext2D, titulo: string, sub
     y += 116;
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
 /** Os jogos grandes de um dia (Semis, Final) num Story só, com Times já definidos. */
 export function desenharDecisivos(ctx: CanvasRenderingContext2D, titulo: string, subtitulo: string, jogos: readonly JogoDoDia[], o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, titulo, subtitulo, o) + 4;
   for (const j of jogos.slice(0, 2)) {
     pin.placa(10, y, COLUNAS - 20, 102, { fundo: COR.mataMedia, sombra: COR.mata, contorno: DOURADO });
@@ -210,6 +209,7 @@ export function desenharDecisivos(ctx: CanvasRenderingContext2D, titulo: string,
     y += 116;
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
 export type StoryDoDia =

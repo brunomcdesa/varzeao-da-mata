@@ -264,9 +264,29 @@ function trofeu(pin: Pincel, cx: number, cy: number, e: number): void {
 
 // ---------------------------------------------------------------- stories
 
+/** Quanto o conteúdo do Story encolhe: sobra margem dos lados mesmo quando o celular corta as bordas. */
+export const ESCALA_DO_CONTEUDO = 0.84;
+
+/** Desenha o fundo na tela inteira e o conteúdo (texto e placas) reduzido, no meio. */
+export function comMargem(ctx: CanvasRenderingContext2D, conteudo: (pin: Pincel) => void): void {
+  fundo(new Pincel(ctx));
+  const { width: w, height: h } = ctx.canvas;
+  const tela = new OffscreenCanvas(w, h).getContext('2d')! as unknown as CanvasRenderingContext2D;
+  tela.imageSmoothingEnabled = false;
+  conteudo(new Pincel(tela));
+  const e = ESCALA_DO_CONTEUDO;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(tela.canvas, (w * (1 - e)) / 2, (h * (1 - e)) / 2, w * e, h * e);
+  ctx.restore();
+}
+
 export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => desenharConteudo(pin, story, o));
+}
+
+function desenharConteudo(pin: Pincel, story: Story, o: OpcoesDestaque): void {
   const cx = COLUNAS / 2;
   const destaque = DESTAQUES.find((d) => d.stories.includes(story))!;
   const pagina = `${destaque.nome} · ${destaque.stories.indexOf(story) + 1}/${destaque.stories.length}`;
