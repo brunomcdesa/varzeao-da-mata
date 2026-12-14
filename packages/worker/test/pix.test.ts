@@ -35,7 +35,7 @@ describe('Pix estático da página Apoie (ADR-0167)', () => {
     expect(c).toContain('26770014br.gov.bcb.pix0136' + chave + '0215Apoio @rafa.gol');
     expect(c.slice(-4)).toBe(crc16Pix(c.slice(0, -4)));
     const longo = pixCopiaECola({ chave, nome: 'N', cidade: 'C', descricao: 'Apoio @' + 'x'.repeat(60) });
-    expect(longo.slice(4, 6)).toBe('26');
-    expect(Number(longo.slice(6, 8))).toBe(99);
+    expect(longo.slice(6, 8)).toBe('26');
+    expect(Number(longo.slice(8, 10))).toBe(99);
   });
 });
