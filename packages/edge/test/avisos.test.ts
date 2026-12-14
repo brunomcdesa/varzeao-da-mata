@@ -289,6 +289,26 @@ describe('Avisos pessoais (ADR-0111)', () => {
     expect(enviados[0]!.has('topic')).toBe(false);
   });
 
+  it('no minuto de um gol, o Aviso pessoal sai junto e vale por um dia', async () => {
+    const { c, AGENDA, env } = await base();
+    Object.assign(env, { PUBLICO: r2({ 'dados/liga.json': { temporada: { numero: 3 }, calendario: [partida()] } }), PRIVADO: r2({ 'partidas/7.json': { momentos } }) });
+    AGENDA.m.set('aviso/pessoal', '1');
+    const aparelho = { endpoint: 'https://push.exemplo.com/p', p256dh: c.p256dh, auth: c.auth };
+    const banco = {
+      async query(sql: string) {
+        return { rows: sql.includes('aviso_pessoal') ? [{ id: 9, tipo: 'PEDIDO', titulo: 'Pedido', corpo: 'x', url: '#/time/ONC', ...aparelho }] : sql.startsWith('SELECT') ? [aparelho] : [] };
+      },
+    };
+    const ttls: string[] = [];
+    const f = (async (_url: string, init: RequestInit) => {
+      ttls.push(new Headers(init.headers).get('ttl')!);
+      return new Response(null, { status: 201 });
+    }) as unknown as typeof fetch;
+    await rodarAvisos(env, em(2), (fn) => fn(banco as never), f);
+    expect(ttls).toContain('86400');
+    expect(ttls).toContain('600');
+  });
+
   it('com a sessão do Vínculo, a ativação liga o aparelho à pessoa; /avisos/pessoa liga depois', async () => {
     const { env } = await base();
     const consultas: { sql: string; params: unknown[] }[] = [];

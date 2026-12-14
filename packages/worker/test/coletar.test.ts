@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco.js';
-import { corrigirTrocasDePosicao, faixaDoOvrInicial, jogadorPeloUsername, moverJogador, processarComentario, vincularConta, type Comentario } from '../src/coletar.js';
+import { comentariosALer, corrigirTrocasDePosicao, faixaDoOvrInicial, jogadorPeloUsername, moverJogador, processarComentario, vincularConta, type Comentario } from '../src/coletar.js';
 import { FOLGA_DE_ELENCO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, sortearOvrInicial } from '../src/regras.js';
 import { AgendaNaMemoria } from '../src/nuvem.js';
 import { craqueDaRodada } from '../src/resumo.js';
@@ -26,6 +26,17 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await banco.fechar();
+});
+
+describe('comentariosALer', () => {
+  it('pula de uma vez o que seria REPETIDO e mantém o novo e o que volta a ser lido', async () => {
+    const inscrito = comentario('u1', 'Entro na Onça de goleiro');
+    const torcida = comentario('u2', 'que jogo!');
+    const soTime = comentario('u3', 'Onça');
+    for (const c of [inscrito, torcida, soTime]) await processarComentario(banco, c, semVotacao);
+    const novo = comentario('u4', 'ENTRO Tatu meia');
+    expect(await comentariosALer(banco, [inscrito, torcida, soTime, novo])).toEqual([soTime, novo]);
+  });
 });
 
 describe('Inscrição', () => {

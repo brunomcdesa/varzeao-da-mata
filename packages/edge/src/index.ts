@@ -31,10 +31,12 @@ import { completarMetadadosDasSessoes, jogadoresVinculados, rotasDoVinculo, sess
 import { rotaDoWebhook, type EnvWebhook } from './webhook.js';
 import { rodarAvisos, rotaDosAvisos } from './avisos.js';
 import { CABECALHO_FIM, CABECALHO_PARTIDA } from './salaAoVivo.js';
+import { rotaDoApoie, type EnvApoie } from './apoie.js';
+import { avisosPendentes, decidirApoioAvulso } from '../../worker/src/apoioAvulso.js';
 
 export { SalaAoVivo } from './salaAoVivo.js';
 
-export interface Env extends EnvWebhook, EnvAdmin {
+export interface Env extends EnvWebhook, EnvAdmin, EnvApoie {
   AGENDA: KVNamespace;
   PUBLICO: R2Bucket;
   PRIVADO: R2Bucket;
@@ -177,6 +179,8 @@ export async function responder(req: Request, env: Env, agora = new Date(), f: F
   if (webhook) return webhook;
   const { pathname } = new URL(req.url);
   if (pathname === '/votos' && req.method === 'POST') return votar(req, env, agora, f);
+  const apoie = await rotaDoApoie(req, env, env.AGENDA, env.DATABASE_URL ? (fn) => comBanco(env.DATABASE_URL!, fn) : null, json, agora, f).catch((e: Error) => json({ ok: false, mensagem: `Não deu agora: ${e.message.slice(0, 200)}` }, 502));
+  if (apoie) return apoie;
   const avisos = await rotaDosAvisos(req, env, (fn) => comBanco(env.DATABASE_URL!, fn), CORS, async (s) => (await sessaoDe(env, s))?.jogadorId ?? null).catch((e: Error) => json({ erro: `Não deu agora: ${e.message.slice(0, 200)}` }, 502));
   if (avisos) return avisos;
   const vinculo = await rotasDoVinculo(
@@ -446,7 +450,9 @@ export function acoesDoAdmin(env: Env, agora: Date, f: Fetch = fetch): AcoesDoAd
       const b = bancoDeLeitura(url());
       const [pedidos, janela, { series }] = await Promise.all([pedidosDeTecnico(b), janelaDoTecnico(b, agora), seriesAtivas(b)]);
       const times = [...series.A, ...series.B].map((id) => ({ id, nome: FALA_DO_TIME[id].curto })).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
-      return { janela, times, pedidos };
+      // Expirar escreve: os Apoios avulsos vão pela conexão com transação.
+      const apoios = await comBanco(url(), (t) => avisosPendentes(t, agora));
+      return { janela, times, pedidos, apoios };
     },
     async aprovarTecnico(usuario, time) {
       const a = await comBanco(url(), (b) =>
@@ -460,6 +466,13 @@ export function acoesDoAdmin(env: Env, agora: Date, f: Fetch = fetch): AcoesDoAd
       partes.push(site ? 'O site atualiza em 1 a 2 minutos.' : 'A coleta não foi disparada: o site atualiza na próxima coleta.');
       if (a.novo) partes.push(link ? 'O link de Vínculo vai na DM (precisa de mensagem dele nas últimas 24 h).' : 'O link de Vínculo não saiu: rode o workflow link-de-vinculo.');
       return { mensagem: partes.join(' '), novo: a.novo, pendurou: a.pendurou, site, link };
+    },
+    async decidirApoio(id, aprovar) {
+      const ok = await comBanco(url(), (b) => b.transacao((t) => decidirApoioAvulso(t, id, aprovar ? 'APROVADO' : 'RECUSADO', agora)));
+      await marcarAvisos();
+      // O Selo e os créditos vêm do site: republica já.
+      if (ok && aprovar) await dispararUm(env, 'coletar', f);
+      return ok;
     },
     async recusarTecnico(id) {
       const r = await comBanco(url(), (b) => b.transacao((t) => recusarPedidoDeTecnico(t, id, agora)));

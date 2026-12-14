@@ -8,8 +8,8 @@
  *   o fim do Ao Vivo com o placar.
  *
  * Cifra no padrão aes128gcm (RFC 8291) com a biblioteca web-push-neo, que roda na borda (WebCrypto).
- * O plano grátis do Workers permite 50 pedidos externos por execução; a borda manda no máximo
- * ENVIOS_POR_MINUTO e deixa o resto numa fila no KV para o minuto seguinte.
+ * A borda manda no máximo
+ * ENVIOS_POR_MINUTO (plano Workers Paid) e deixa o resto numa fila no KV para o minuto seguinte.
  */
 import { generateRequestDetails } from 'web-push-neo';
 import {
@@ -33,7 +33,9 @@ const ESCALACAO_DESDE_MIN = 30;
 export const AVISO_ANTES_DO_APITO_MIN = 5;
 /** O Ao Vivo do Mata-mata dura até 10 min (Partida longa, ADR-0161); folga de 2. */
 const DEPOIS_DO_APITO_MIN = 12;
-export const ENVIOS_POR_MINUTO = 40;
+export const ENVIOS_POR_MINUTO = 200;
+/** A borda abre no máximo 6 conexões de saída ao mesmo tempo. */
+const ENVIOS_JUNTOS = 6;
 
 export const CHAVE_FILA = 'aviso/fila';
 const chaveEscalacaoAvisada = (id: number) => `aviso/escalacao/${id}`;
@@ -175,8 +177,9 @@ export async function enviar(f: typeof fetch, vapid: ChavesVapid, e: EnvioPenden
       JSON.stringify(e.aviso),
       {
         vapidDetails: { subject: vapid.contato, publicKey: vapid.publica, privateKey: vapid.privada },
-        // Aviso de jogo vale por pouco tempo: depois de 10 min já não ajuda.
-        TTL: 600,
+        // Aviso de jogo vale por pouco tempo: depois de 10 min já não ajuda. O pessoal (Pedido,
+        // Convite) espera o celular voltar por até um dia.
+        TTL: e.aviso.partidaId ? 600 : 86400,
         urgency: 'high',
         // O topic substitui o pendente com o mesmo nome: só nos de jogo.
         ...(e.aviso.partidaId ? { topic: `partida-${e.aviso.partidaId}` } : {}),
@@ -264,7 +267,7 @@ export async function rodarAvisos(env: AmbienteDosAvisos, agora: Date, comBanco:
       for (const { times, ...aviso } of novos) for (const aparelho of await aparelhosDosTimes(b, times)) lista.push({ aviso, aparelho });
       return lista;
     });
-    fila = [...antes, ...envios];
+    fila = [...fila, ...envios];
   }
   if (!fila.length) return 0;
 
@@ -272,10 +275,14 @@ export async function rodarAvisos(env: AmbienteDosAvisos, agora: Date, comBanco:
   const resto = fila.slice(ENVIOS_POR_MINUTO);
   const sumidos = new Set<string>();
   let feitos = 0;
-  for (const e of agoraVai) {
-    const r = await enviar(f, vapid, e);
-    if (r === 'ok') feitos++;
-    if (r === 'sumiu') sumidos.add(e.aparelho.endpoint);
+  for (let i = 0; i < agoraVai.length; i += ENVIOS_JUNTOS) {
+    await Promise.all(
+      agoraVai.slice(i, i + ENVIOS_JUNTOS).map(async (e) => {
+        const r = await enviar(f, vapid, e);
+        if (r === 'ok') feitos++;
+        if (r === 'sumiu') sumidos.add(e.aparelho.endpoint);
+      }),
+    );
   }
   if (sumidos.size) await comBanco(async (b) => {
     for (const endpoint of sumidos) await esquecerAparelho(b, endpoint);

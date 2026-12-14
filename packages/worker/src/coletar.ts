@@ -88,6 +88,36 @@ export interface Contexto {
   comVinculo?: ReadonlySet<string>;
 }
 
+/** Resultados que fazem um comentário já visto ser lido de novo. */
+const RELIDOS = ['SEM_POSICAO', 'SEM_TIME', 'TIME_CHEIO', 'TIME_ESTREANTE', 'SEM_CANDIDATO'];
+
+/**
+ * Tira, com uma consulta só, os comentários já vistos que o `processarComentario` devolveria como
+ * REPETIDO. Um a um, cerca de 600 comentários passavam do tempo do job de coleta.
+ */
+export async function comentariosALer(b: Banco, comentarios: readonly Comentario[]): Promise<Comentario[]> {
+  if (!comentarios.length) return [];
+  const vistos = new Map(
+    (
+      await b.query<{ ig_comment_id: string; tipo: string | null; resultado: string | null }>(
+        `SELECT ig_comment_id, tipo, resultado FROM comando WHERE ig_comment_id = ANY($1)`,
+        [comentarios.map((c) => c.igCommentId)],
+      )
+    ).rows.map((r) => [r.ig_comment_id, r]),
+  );
+  return comentarios.filter((c) => {
+    const antes = vistos.get(c.igCommentId);
+    if (!antes) return true;
+    if (RELIDOS.includes(antes.resultado ?? '')) return true;
+    if (antes.tipo !== 'IGNORADO') return false;
+    // Ignorado: só vale reler se o leitor hoje entende um pedido ou um voto, ou se pode juntar
+    // com outro comentário (cita só o Time ou só a Posição).
+    const agoraLe = interpretar(c.texto, c.username).tipo;
+    const cita = citacoes(c.texto);
+    return ['VOTO', 'INSCRICAO', 'TRANSFERENCIA'].includes(agoraLe) || (cita.times.length === 1) !== (cita.posicoes.length === 1);
+  });
+}
+
 export async function processarComentario(banco: Banco, c: Comentario, ctx: Contexto): Promise<Resultado> {
   return banco.transacao(async (b) => {
     const novo = await b.query<{ id: string }>(
@@ -101,7 +131,7 @@ export async function processarComentario(banco: Banco, c: Comentario, ctx: Cont
       const antes = (await b.query<{ tipo: string | null; resultado: string | null }>(`SELECT tipo, resultado FROM comando WHERE ig_comment_id = $1`, [c.igCommentId])).rows[0];
       // TIME_CHEIO também: quando outros Times recebem gente, abre vaga e a pessoa entra sozinha.
       // TIME_ESTREANTE também: quando a Temporada do Time novo começa, a pessoa entra nele.
-      const releitura = antes?.tipo === 'IGNORADO' || ['SEM_POSICAO', 'SEM_TIME', 'TIME_CHEIO', 'TIME_ESTREANTE', 'SEM_CANDIDATO'].includes(antes?.resultado ?? '');
+      const releitura = antes?.tipo === 'IGNORADO' || RELIDOS.includes(antes?.resultado ?? '');
       if (!releitura || `@${c.username}`.toUpperCase() === CONTA_DA_LIGA) return 'REPETIDO';
       // Conta antiga de uma Troca de Conta (ADR-0125): comentário de antes da troca não é relido.
       if (await comentarioDeAntesDaTroca(b, c.igUserId, c.comentadoEm)) return 'REPETIDO';
