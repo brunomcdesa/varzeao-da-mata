@@ -13,9 +13,27 @@ import { abas } from '../abas.js';
 import { ligarPainelDoTime } from '../ligarPainel.js';
 import { temporadaDoApp } from '../instalacao.js';
 
-/** Temporadas que o Time ganhou (o título da Liga, que com Séries é o da A). */
-function titulosDo(l: LigaPublica, t: TimeId): number[] {
-  return l.temporadas.filter((x) => x.campeao === t).map((x) => x.numero).sort((a, b) => a - b);
+import { titulosDoTime, type CompeticaoDoTime } from '../temporada.js';
+/** Nome e cor da taça de cada Título do Time. */
+const TACA_DO_TITULO: Record<CompeticaoDoTime, { nome: string; curto: string; classe: string }> = {
+  LIGA: { nome: 'Campeão', curto: 'Liga', classe: 'trofeu' },
+  SERIE_B: { nome: 'Campeão da Série B', curto: 'Série B', classe: 'trofeu trofeu-serie-b' },
+  COPA: { nome: 'Campeão da Copa', curto: 'Copa', classe: 'trofeu trofeu-copa' },
+  SUPERCOPA: { nome: 'Campeão da Supercopa', curto: 'Supercopa', classe: 'trofeu trofeu-supercopa' },
+};
+
+/** As taças do Time, uma por Título (cartaz na página dos Times). */
+function tacasDoTime(l: LigaPublica, t: TimeId, tamanho: number): ReturnType<typeof html>[] {
+  return titulosDoTime(l.temporadas, t).flatMap((x) => x.temporadas.map(() => taca(tamanho, TACA_DO_TITULO[x.competicao].classe)));
+}
+
+/** Topo da página do Time: um selo por competição ganha, todos na mesma faixa. */
+export function titulosNoTopo(l: LigaPublica, t: TimeId): ReturnType<typeof html> {
+  const ganhos = titulosDoTime(l.temporadas, t);
+  if (!ganhos.length) return html``;
+  return html`<ul class="titulos-time">${ganhos.map(
+    (x) => html`<li>${x.temporadas.map(() => taca(18, TACA_DO_TITULO[x.competicao].classe))}<span>${TACA_DO_TITULO[x.competicao].curto} ${x.temporadas.map((n) => `T${n}`).join(', ')}</span></li>`,
+  )}</ul>`;
 }
 
 /** Lista de Partidas de uma Rodada, separada por Série quando há Série B (ADR-0017). */
@@ -28,18 +46,20 @@ function partidasPorSerie(l: LigaPublica, jogos: PartidaNoCalendario[], linha: (
 }
 
 /** Conquistas do Time em todas as Temporadas, no mesmo formato da sala do Jogador. */
-function salaDoTime(l: LigaPublica, t: TimeId): ReturnType<typeof html> {
-  const itens: { tipo: string; nome: string; icone: 'taca' | 'estrela'; quando: ReturnType<typeof html>[] }[] = [];
-  const titulos = l.temporadas.filter((x) => x.campeao === t).sort((a, b) => b.numero - a.numero);
-  const titulosB = l.temporadas.filter((x) => x.serieB?.campeao === t).sort((a, b) => b.numero - a.numero);
+export function salaDoTime(l: LigaPublica, t: TimeId): ReturnType<typeof html> {
+  const itens: { tipo: string; nome: string; icone: 'taca' | 'estrela'; classe?: string; quando: ReturnType<typeof html>[] }[] = [];
   const vices = l.temporadas.filter((x) => x.vice === t).sort((a, b) => b.numero - a.numero);
   const lideres = l.temporadas.filter((x) => x.campeao && x.tabela[0]?.time === t).sort((a, b) => b.numero - a.numero);
   const craques = l.temporadas.filter((x) => x.craque?.time === t).sort((a, b) => b.numero - a.numero);
   const final = (x: (typeof l.temporadas)[number]) => (x.final ? html`<a href="#/partida/${x.final.partidaId}">Temporada ${x.numero}</a>` : html`<span>Temporada ${x.numero}</span>`);
-  if (titulos.length) itens.push({ tipo: 'campeao', nome: 'Campeão', icone: 'taca', quando: titulos.map(final) });
-  if (titulosB.length) {
-    const finalB = (x: (typeof l.temporadas)[number]) => (x.serieB?.final ? html`<a href="#/partida/${x.serieB.final.partidaId}">Temporada ${x.numero}</a>` : html`<span>Temporada ${x.numero}</span>`);
-    itens.push({ tipo: 'campeao', nome: 'Campeão da Série B', icone: 'taca', quando: titulosB.map(finalB) });
+  for (const x of titulosDoTime(l.temporadas, t)) {
+    const { nome, classe } = TACA_DO_TITULO[x.competicao];
+    const quando = [...x.temporadas].reverse().map((n) => {
+      const temporada = l.temporadas.find((y) => y.numero === n)!;
+      const partida = { LIGA: temporada.final, SERIE_B: temporada.serieB?.final, COPA: temporada.copa?.final, SUPERCOPA: temporada.supercopa }[x.competicao];
+      return partida ? html`<a href="#/partida/${partida.partidaId}">Temporada ${n}</a>` : html`<span>Temporada ${n}</span>`;
+    });
+    itens.push({ tipo: 'campeao', nome, icone: 'taca', classe, quando });
   }
   if (vices.length) itens.push({ tipo: 'vice', nome: 'Vice-campeão', icone: 'estrela', quando: vices.map(final) });
   if (lideres.length) itens.push({ tipo: 'lider', nome: 'Melhor da Fase de Liga', icone: 'estrela', quando: lideres.map((x) => html`<span>Temporada ${x.numero}</span>`) });
@@ -52,7 +72,7 @@ function salaDoTime(l: LigaPublica, t: TimeId): ReturnType<typeof html> {
     <h2 id="titulo-sala-time" class="secao">Sala de troféus</h2>
     <ul class="sala-lista">${itens.map(
       (i) => html`<li class="sala-item sala-${i.tipo}">
-        <span class="sala-icone">${i.icone === 'taca' ? taca(30, 'trofeu') : html`<span class="estrela" aria-hidden="true"></span>`}</span>
+        <span class="sala-icone">${i.icone === 'taca' ? taca(30, i.classe) : html`<span class="estrela" aria-hidden="true"></span>`}</span>
         <span class="sala-nome">${i.nome}<b>${contagem(i)}</b></span>
         <span class="sala-quando">${i.quando}</span>
       </li>`,
@@ -170,7 +190,7 @@ export const paginaTimes: Pagina = async (main) => {
         ${escudoImg(t, 3)}
         <span class="nome">${id.nome}</span>
         <span class="bordao">“${FALA_DO_TIME[t].bordao}”</span>
-        ${titulosDo(l, t).length ? html`<span class="tacas">${titulosDo(l, t).map(() => taca(16, 'trofeu'))}</span>` : ''}
+        ${tacasDoTime(l, t, 16).length ? html`<span class="tacas">${tacasDoTime(l, t, 16)}</span>` : ''}
         ${forcaHtml(onze ? forcaProvavelT4(elenco, inscritosAteNoProximoJogo(l.calendario, t)) : forcaProvavel(elenco, inscritosAteNoProximoJogo(l.calendario, t)))}
         <span class="numeros"><span>${pos ? `${pos}º` : 'estreante'}</span><span>${elenco.length} ${elenco.length === 1 ? 'jogador' : 'jogadores'}</span></span>
       </a></li>`;
@@ -272,9 +292,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
         <p class="bordao">“${FALA_DO_TIME[t].bordao}”</p>
         ${tecnicoDoTime ? html`<p class="tecnico-do-time"><span class="cargo">Técnico</span> ${tecnicoDoTime.apelido ?? `@${tecnicoDoTime.username}`}</p>` : quemDecideNoTime(l.times.find((x) => x.id === t)?.decide)}
         ${perfil ? html`<p class="perfil-do-time"><a href="https://www.instagram.com/${perfil}/" target="_blank" rel="noopener">${iconeInstagram()}<span>@${perfil.split(/(?<=[._])/).map((parte, i) => (i ? html`<wbr>${parte}` : parte))}</span></a><small>Perfil oficial do Time</small></p>` : ''}
-        ${titulosDo(l, t).length
-          ? html`<p class="titulos-time">${titulosDo(l, t).map(() => taca(20, 'trofeu'))}<span>${titulosDo(l, t).length === 1 ? 'Campeão' : `${titulosDo(l, t).length} vezes campeão`}: ${titulosDo(l, t).map((n) => `Temporada ${n}`).join(', ')}</span></p>`
-          : ''}
+        ${titulosNoTopo(l, t)}
         ${linha ? html`<p class="campanha">${temSeries(l) ? `Série ${serie} · ` : ''}${pos}º lugar · ${linha.pontos} pontos · ${linha.vitorias}V ${linha.empates}E ${linha.derrotas}D · saldo ${linha.saldo > 0 ? '+' : ''}${linha.saldo}</p>` : ''}
         ${(formaDosTimes(l).get(t) ?? []).length ? html`<p class="forma-time">Últimos jogos ${formaHtml(formaDosTimes(l).get(t)!)}</p>` : ''}
         ${forcaHtml(onze ? forcaProvavelT4(elenco, inscritosAte) : forcaProvavel(elenco, inscritosAte))}

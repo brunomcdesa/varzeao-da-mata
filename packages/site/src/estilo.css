@@ -2455,12 +2455,23 @@ a.jogo:hover {
 .titulos-time {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
   font-weight: 600;
 }
+.titulos-time li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: rgb(0 0 0 / 0.55);
+  color: var(--cal);
+  white-space: nowrap;
+}
 .titulos-time span {
-  margin-left: 6px;
+  margin-left: 2px;
 }
 .cartaz-time .tacas {
   display: flex;
@@ -5485,8 +5496,11 @@ body.com-folha .abas-app {
 .trofeu-copa {
   color: #2fc27a;
 }
-.trofeu-supercopa {
+.trofeu-serie-b {
   color: #c8cdd6;
+}
+.trofeu-supercopa {
+  color: #4aa8ff;
 }
 .fato-taca dt .taca {
   margin-right: 4px;

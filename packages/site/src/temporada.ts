@@ -195,6 +195,22 @@ export function titulosPorTime(temporadas: readonly TemporadaNaHistoria[]): { ti
     );
 }
 
+/** Competições que contam como Título na página do Time: as da galeria e a Série B. */
+export type CompeticaoDoTime = Competicao | 'SERIE_B';
+
+/** Títulos de um Time, na ordem Liga, Série B, Copa e Supercopa; as Temporadas em ordem. */
+export function titulosDoTime(temporadas: readonly TemporadaNaHistoria[], time: TimeId): { competicao: CompeticaoDoTime; temporadas: number[] }[] {
+  const ganhou: [CompeticaoDoTime, (t: TemporadaNaHistoria) => TimeId | null | undefined][] = [
+    ['LIGA', (t) => t.campeao],
+    ['SERIE_B', (t) => t.serieB?.campeao],
+    ['COPA', (t) => t.copa?.campeao],
+    ['SUPERCOPA', (t) => t.supercopa?.campeao],
+  ];
+  return ganhou
+    .map(([competicao, campeao]) => ({ competicao, temporadas: temporadas.filter((t) => campeao(t) === time).map((t) => t.numero).sort((a, b) => a - b) }))
+    .filter((x) => x.temporadas.length);
+}
+
 /** Legenda da galeria: "T1, T2 · Copa T3, T5 · Supercopa T4". */
 export function legendaDosTitulos(titulos: readonly Titulo[]): string {
   const nome: Record<Competicao, string> = { LIGA: '', COPA: 'Copa ', SUPERCOPA: 'Supercopa ' };
