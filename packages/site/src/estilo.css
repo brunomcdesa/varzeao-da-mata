@@ -5899,3 +5899,8 @@ body.com-folha .abas-app {
 .apoie-status.ok {
   color: var(--verde, #1f7a3d);
 }
+
+/* A barra de baixo tem 14 px: sobra esse tanto e a sombra do escudo, para nada passar por cima dela. */
+.pagina-time .faixa-time {
+  padding-bottom: 26px;
+}
