@@ -4,6 +4,7 @@ import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
 import { arrumarOrigens, lerPainelDeAudiencia } from '../src/painelDeAudiencia.js';
+import { avisarApoio, decidirApoioAvulso, registrarApoioManual } from '../src/apoioAvulso.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -158,5 +159,31 @@ describe('painel de audiência (ADR-0120)', () => {
     await banco.query(`INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times, jogador_id) VALUES ('https://push.exemplo.com/a', 'B', 'A', '{}', $1)`, [ana]);
     await banco.query(`INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times) VALUES ('https://push.exemplo.com/b', 'B', 'A', '{}')`);
     expect((await lerPainelDeAudiencia(banco, AGORA)).uso.app).toEqual({ aparelhosComAvisos: 2, aparelhosComJogador: 1 });
+  });
+
+  it('Apoios (ADR-0167): só somados; Temporada atual, total, média, Faixa, avisos e por dia em Brasília', async () => {
+    const vazio = await lerPainelDeAudiencia(banco, AGORA);
+    expect(vazio.apoios).toMatchObject({ temporada: null, total: { arrecadadoCentavos: 0, apoios: 0, apoiadores: 0, ticketMedioCentavos: 0 }, comFaixa: 0, avisos: { esperando: 0, expirados30d: 0, recusados30d: 0 } });
+    expect(vazio.apoios!.porDia).toHaveLength(30);
+
+    await temporada3();
+    await registrarApoioManual(banco, { username: 'ana', valorCentavos: 2000, agora: new Date('2026-12-04T12:00:00Z'), gravar: true });
+    // 02h UTC do dia 05 ainda é dia 04 em Brasília.
+    await registrarApoioManual(banco, { username: 'ana', valorCentavos: 1000, agora: new Date('2026-12-05T02:00:00Z'), gravar: true });
+    await registrarApoioManual(banco, { username: 'bia', valorCentavos: 500, agora: new Date('2026-12-05T15:00:00Z'), gravar: true });
+    await avisarApoio(banco, { username: 'caio', valorCentavos: 100, nomePagador: 'Caio C' }, new Date('2026-12-05T16:00:00Z'));
+    await avisarApoio(banco, { username: 'davi', valorCentavos: 100, nomePagador: 'Davi D' }, new Date('2026-12-05T16:00:00Z'));
+    const id = (await banco.query<{ id: string }>(`SELECT id::text AS id FROM apoio_avulso WHERE username = 'davi'`)).rows[0]!.id;
+    await decidirApoioAvulso(banco, Number(id), 'RECUSADO', new Date('2026-12-05T17:00:00Z'));
+
+    const a = (await lerPainelDeAudiencia(banco, AGORA)).apoios!;
+    expect(a.temporada).toBe(3);
+    expect(a.temporadaAtual).toEqual({ arrecadadoCentavos: 3500, apoios: 3, apoiadores: 2 });
+    expect(a.total).toEqual({ arrecadadoCentavos: 3500, apoios: 3, apoiadores: 2, ticketMedioCentavos: 1167 });
+    expect(a.comFaixa).toBe(1);
+    expect(a.avisos).toEqual({ esperando: 1, expirados30d: 0, recusados30d: 1 });
+    expect(a.porDia.at(-1)).toEqual({ dia: '2026-12-05', apoios: 1, centavos: 500 });
+    expect(a.porDia.at(-2)).toEqual({ dia: '2026-12-04', apoios: 2, centavos: 3000 });
+    expect(JSON.stringify(a)).not.toContain('ana');
   });
 });

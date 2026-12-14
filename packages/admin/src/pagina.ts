@@ -197,6 +197,36 @@ function desenhar(d){
       'Aparelhos são celulares ou navegadores que aceitaram receber Avisos; não são pessoas.')));
   raiz.appendChild(su);
 
+  // ---- Apoios (ADR-0167): só somados, sem @ nem valor de cada pessoa.
+  var ap2=d.apoios;
+  if(ap2){
+    var reais=function(c){return (c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});};
+    var sa=h('section',null,h('h2',null,'Apoios (Pix)'));
+    var nomeT=ap2.temporada?'T'+ap2.temporada:'Temporada';
+    sa.appendChild(h('div',{class:'cartoes'},
+      cartao(reais(ap2.temporadaAtual.arrecadadoCentavos),'arrecadado na '+nomeT),
+      cartao(n(ap2.temporadaAtual.apoiadores),'Apoiadores na '+nomeT+' ('+n(ap2.temporadaAtual.apoios)+' Apoios)'),
+      cartao(reais(ap2.total.arrecadadoCentavos),'arrecadado desde o início'),
+      cartao(ap2.total.apoios?reais(ap2.total.ticketMedioCentavos):'—','valor médio por Apoio')));
+    var gap=caixa('Apoios aprovados por dia (últimos 30 dias, horário de Brasília)',
+      barras(ap2.porDia.map(function(l){return{rotulo:dataBr(l.dia),valor:l.apoios};})));
+    gap.appendChild(como(
+      par('Apoio:','um Pix para a Liga pela página Apoie, contado no dia em que o dono confere no extrato e aprova. Aviso ainda esperando não entra.'),
+      par('Apoiador:','cada @ conta uma vez, mesmo com vários Apoios.')));
+    sa.appendChild(gap);
+    sa.appendChild(h('div',{class:'duas'},
+      caixa('Desde o início',tabela(['Medida','Valor'],[
+        ['Apoios aprovados',n(ap2.total.apoios)],['Apoiadores',n(ap2.total.apoiadores)],['Com a Faixa da Mata (R$ 30 numa Temporada)',n(ap2.comFaixa)]],[1])),
+      caixa('Avisos de Pix',tabela(['Medida','Valor'],[
+        ['Esperando conferência agora',n(ap2.avisos.esperando)],['Expirados em 30 dias',n(ap2.avisos.expirados30d)],['Recusados em 30 dias',n(ap2.avisos.recusados30d)]],[1]),
+        'Expirado = ninguém conferiu em 7 dias. Recusado = o Pix não foi achado no extrato.')));
+    raiz.appendChild(sa);
+  } else {
+    var sa0=h('section',null,h('h2',null,'Apoios (Pix)'));
+    sa0.appendChild(h('div',{class:'breve'},'Não consegui ler os Apoios: o acesso de leitura ao banco ainda não enxerga a tabela de Apoios.'));
+    raiz.appendChild(sa0);
+  }
+
   // ---- Instagram
   var si=h('section',null,h('h2',null,'Instagram'));
   si.appendChild(h('div',{class:'breve'},'Em breve. '+d.instagram.motivo));

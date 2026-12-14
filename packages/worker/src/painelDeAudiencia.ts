@@ -7,6 +7,7 @@
  * Só leitura e só agregados: nada que identifique alguém sai daqui (LGPD).
  */
 import { nomeDaRodada } from '@liga/shared';
+import { VALOR_DO_ITEM_CENTAVOS } from './apoiador.js';
 import type { Banco } from './banco.js';
 
 const DIA_MS = 86_400_000;
@@ -91,7 +92,21 @@ export interface PainelDeAudiencia {
     votos: VotosDaRodada[];
   };
   uso: UsoDoJogo;
+  /** Apoio por Pix (ADR-0167): só números somados, sem @ nem valor de cada pessoa. */
+  apoios: ApoiosDoPainel | null;
   instagram: { disponivel: false; motivo: string };
+}
+
+export interface ApoiosDoPainel {
+  /** Temporada atual (a dos Apoios aprovados agora). */
+  temporada: number | null;
+  temporadaAtual: { arrecadadoCentavos: number; apoios: number; apoiadores: number };
+  total: { arrecadadoCentavos: number; apoios: number; apoiadores: number; ticketMedioCentavos: number };
+  /** Apoiadores que somaram o valor da Faixa da Mata numa Temporada (ADR-0169). */
+  comFaixa: number;
+  avisos: { esperando: number; expirados30d: number; recusados30d: number };
+  /** Apoios aprovados por dia (Brasília), últimos 30 dias, com os dias vazios. */
+  porDia: { dia: string; apoios: number; centavos: number }[];
 }
 
 const dia = (d: Date) => d.toISOString().slice(0, 10);
@@ -243,6 +258,8 @@ export async function lerPainelDeAudiencia(banco: Banco, agora: Date = new Date(
     banco.query<Record<string, number>>(USO, [desdeUso]),
     banco.query<{ item: string; jogadores: number }>(`SELECT codigo AS item, count(*)::int AS jogadores FROM item_do_jogador GROUP BY codigo ORDER BY count(*) DESC, codigo LIMIT 6`),
   ]);
+  // Se o papel só de leitura ainda não enxerga a tabela nova, o resto do painel continua de pé.
+  const apoios = await lerApoiosDoPainel(banco, agora).catch(() => null);
 
   // ---- Site: as janelas contam a partir do último dia que existe (hoje e ontem ainda não foram coletados).
   const serie: DiaDoSite[] = serieBruta.rows.map((l) => ({ dia: l.dia, paginas: n0(l.paginas), visitas: n0(l.visitas), fechado: l.fechado }));
@@ -323,6 +340,59 @@ export async function lerPainelDeAudiencia(banco: Banco, agora: Date = new Date(
       capitao: { jogadoresConfirmaramPresenca: x('presenca_jogadores'), confirmacoesDePresenca: x('presenca_confirmacoes'), posturasEscolhidas: x('posturas'), chamadasDaPresenca: x('chamadas'), gritosEscolhidos: x('gritos') },
       app: { aparelhosComAvisos: x('aparelhos'), aparelhosComJogador: x('aparelhos_com_jogador') },
     },
+    apoios,
     instagram: { disponivel: false, motivo: 'Falta liberar a permissão de insights do Instagram na Meta.' },
+  };
+}
+
+/** Os números do Apoio por Pix para o painel (ADR-0167): só leitura, só somados. */
+export async function lerApoiosDoPainel(banco: Banco, agora: Date): Promise<ApoiosDoPainel> {
+  const desde30 = new Date(agora.getTime() - 30 * DIA_MS).toISOString();
+  const hojeBr = dia(new Date(agora.getTime() - 3 * 3_600_000));
+  const primeiroDia = somaDias(hojeBr, -29);
+  const [temp, totais, porTemporada, faixa, avisos, porDia] = await Promise.all([
+    banco.query<{ n: number | null }>(`SELECT max(numero) AS n FROM temporada`),
+    banco.query<{ centavos: string; apoios: number; apoiadores: number }>(
+      `SELECT coalesce(sum(valor_centavos), 0) AS centavos, count(*)::int AS apoios, count(DISTINCT username)::int AS apoiadores FROM apoio_avulso WHERE situacao = 'APROVADO'`,
+    ),
+    banco.query<{ temporada: number; centavos: string; apoios: number; apoiadores: number }>(
+      `SELECT temporada, coalesce(sum(valor_centavos), 0) AS centavos, count(*)::int AS apoios, count(DISTINCT username)::int AS apoiadores
+         FROM apoio_avulso WHERE situacao = 'APROVADO' GROUP BY temporada`,
+    ),
+    banco.query<{ n: number }>(
+      `SELECT count(DISTINCT username)::int AS n FROM (
+         SELECT username FROM apoio_avulso WHERE situacao = 'APROVADO' GROUP BY username, temporada HAVING sum(valor_centavos) >= $1) x`,
+      [VALOR_DO_ITEM_CENTAVOS],
+    ),
+    banco.query<{ esperando: number; expirados: number; recusados: number }>(
+      `SELECT count(*) FILTER (WHERE situacao = 'PENDENTE')::int AS esperando,
+              count(*) FILTER (WHERE situacao = 'EXPIRADO' AND decidido_em >= $1::timestamptz)::int AS expirados,
+              count(*) FILTER (WHERE situacao = 'RECUSADO' AND decidido_em >= $1::timestamptz)::int AS recusados
+         FROM apoio_avulso`,
+      [desde30],
+    ),
+    banco.query<{ dia: string; apoios: number; centavos: string }>(
+      `SELECT (decidido_em AT TIME ZONE 'America/Sao_Paulo')::date::text AS dia, count(*)::int AS apoios, sum(valor_centavos) AS centavos
+         FROM apoio_avulso WHERE situacao = 'APROVADO' AND (decidido_em AT TIME ZONE 'America/Sao_Paulo')::date >= $1::date GROUP BY 1`,
+      [primeiroDia],
+    ),
+  ]);
+  const temporada = temp.rows[0]?.n ?? null;
+  const t = porTemporada.rows.find((l) => l.temporada === temporada);
+  const tot = totais.rows[0];
+  const total = { arrecadadoCentavos: n0(tot?.centavos), apoios: n0(tot?.apoios), apoiadores: n0(tot?.apoiadores) };
+  const porDiaMapa = new Map(porDia.rows.map((l) => [l.dia, l]));
+  const av = avisos.rows[0];
+  return {
+    temporada,
+    temporadaAtual: { arrecadadoCentavos: n0(t?.centavos), apoios: n0(t?.apoios), apoiadores: n0(t?.apoiadores) },
+    total: { ...total, ticketMedioCentavos: total.apoios ? Math.round(total.arrecadadoCentavos / total.apoios) : 0 },
+    comFaixa: faixa.rows[0]?.n ?? 0,
+    avisos: { esperando: n0(av?.esperando), expirados30d: n0(av?.expirados), recusados30d: n0(av?.recusados) },
+    porDia: Array.from({ length: 30 }, (_, i) => {
+      const d = somaDias(primeiroDia, i);
+      const l = porDiaMapa.get(d);
+      return { dia: d, apoios: n0(l?.apoios), centavos: n0(l?.centavos) };
+    }),
   };
 }

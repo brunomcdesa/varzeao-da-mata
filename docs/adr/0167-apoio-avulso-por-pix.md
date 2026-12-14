@@ -32,3 +32,4 @@ O ADR-0108 previu o apoio dos fãs só pelo Apoia-se, que é mensal. Muita gente
 - Quem confirma o pagamento é o nome junto com o valor e o horário, no extrato.
 - Sem `LIGA_PIX_CHAVE`, a página Apoie mostra "em breve" e nada quebra.
 - Tabela nova `apoio_avulso` (migração 050). O Selo e os créditos leem os apoios mensais e os Apoios avulsos aprovados juntos.
+- O painel de audiência (ADR-0120) ganhou a seção "Apoios (Pix)", só com números somados: arrecadado na Temporada e no total, Apoios, Apoiadores, valor médio, quantos têm a Faixa, avisos esperando, expirados e recusados, e Apoios por dia. Nenhum @ nem valor de cada pessoa aparece. Se o papel só de leitura do banco não enxergar a tabela, só essa seção some.
