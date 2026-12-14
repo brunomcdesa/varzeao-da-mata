@@ -5518,91 +5518,6 @@ body.com-folha .abas-app {
 }
 .uniforme-do-time .trocar-u2 {
   margin: 0;
-
-/* ------------------------------------------------------------ Apoie (ADR-0167) */
-
-.apoie h2 {
-  font-size: 1.5rem;
-  margin: 20px 0 8px;
-}
-.apoie-ganha {
-  margin: 8px 0;
-  padding-left: 1.2em;
-}
-.apoie-nota,
-.apoie-regra {
-  font-size: 0.9rem;
-  opacity: 0.85;
-  max-width: 60ch;
-}
-.apoie-regra {
-  margin-top: 16px;
-}
-.apoie-valores {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-.apoie-valor {
-  font: 600 1rem/1 var(--texto);
-  min-height: 48px;
-  padding: 10px 4px 8px;
-  border: 0;
-  cursor: pointer;
-  color: var(--tinta);
-  background: var(--placa);
-  clip-path: var(--canto);
-  box-shadow: inset 0 -4px 0 var(--placa-sombra), inset 0 0 0 2px var(--contorno);
-}
-.apoie-valor[aria-pressed='true'] {
-  background: var(--amarelo);
-  box-shadow: inset 0 -4px 0 #b88a00;
-}
-.apoie-campo {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-weight: 600;
-  margin: 10px 0;
-}
-.apoie-campo input {
-  font: 600 1rem var(--texto);
-  color: var(--tinta);
-  background: var(--placa);
-  border: 0;
-  padding: 10px 12px 8px;
-  clip-path: var(--canto);
-  box-shadow: inset 0 3px 0 var(--placa-sombra), inset 0 0 0 2px var(--contorno);
-  min-height: 44px;
-  width: 100%;
-}
-.apoie-qr {
-  background: #fff;
-  width: min(240px, 70vw);
-  margin: 4px auto 8px;
-  padding: 6px;
-  clip-path: var(--canto);
-}
-.apoie-qr svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.apoie-total {
-  text-align: center;
-  font: 400 2rem/1 var(--display);
-  margin: 4px 0 10px;
-}
-.apoie .botao {
-  width: 100%;
-  min-height: 48px;
-}
-.apoie-status {
-  min-height: 1.4em;
-  font-weight: 600;
-}
-.apoie-status.ok {
-  color: var(--verde, #1f7a3d);
 }
 
 /* ── Treino jogável (ADR-0158) ─────────────────────────────────────────────────────────── */
@@ -5835,6 +5750,7 @@ body.com-folha .abas-app {
   gap: 8px;
   align-items: center;
   margin: 12px 0;
+}
 
 /* Números do jogo (ADR-0158, a partir da T4): chutes, chutes no gol e defesas. */
 .numeros {
@@ -5882,4 +5798,90 @@ body.com-folha .abas-app {
 .numero-linha .barra > span {
   display: block;
   height: 100%;
+}
+
+/* ------------------------------------------------------------ Apoie (ADR-0167) */
+
+.apoie h2 {
+  font-size: 1.5rem;
+  margin: 20px 0 8px;
+}
+.apoie-ganha {
+  margin: 8px 0;
+  padding-left: 1.2em;
+}
+.apoie-nota,
+.apoie-regra {
+  font-size: 0.9rem;
+  opacity: 0.85;
+  max-width: 60ch;
+}
+.apoie-regra {
+  margin-top: 16px;
+}
+.apoie-valores {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.apoie-valor {
+  font: 600 1rem/1 var(--texto);
+  min-height: 48px;
+  padding: 10px 4px 8px;
+  border: 0;
+  cursor: pointer;
+  color: var(--tinta);
+  background: var(--placa);
+  clip-path: var(--canto);
+  box-shadow: inset 0 -4px 0 var(--placa-sombra), inset 0 0 0 2px var(--contorno);
+}
+.apoie-valor[aria-pressed='true'] {
+  background: var(--amarelo);
+  box-shadow: inset 0 -4px 0 #b88a00;
+}
+.apoie-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  margin: 10px 0;
+}
+.apoie-campo input {
+  font: 600 1rem var(--texto);
+  color: var(--tinta);
+  background: var(--placa);
+  border: 0;
+  padding: 10px 12px 8px;
+  clip-path: var(--canto);
+  box-shadow: inset 0 3px 0 var(--placa-sombra), inset 0 0 0 2px var(--contorno);
+  min-height: 44px;
+  width: 100%;
+}
+.apoie-qr {
+  background: #fff;
+  width: min(240px, 70vw);
+  margin: 4px auto 8px;
+  padding: 6px;
+  clip-path: var(--canto);
+}
+.apoie-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.apoie-total {
+  text-align: center;
+  font: 400 2rem/1 var(--display);
+  margin: 4px 0 10px;
+}
+.apoie .botao {
+  width: 100%;
+  min-height: 48px;
+}
+.apoie-status {
+  min-height: 1.4em;
+  font-weight: 600;
+}
+.apoie-status.ok {
+  color: var(--verde, #1f7a3d);
 }

@@ -224,7 +224,7 @@ input { flex: 1 1 160px; }
   <section>
     <h2>Apoios (Pix) <span class="contagem" id="contagem-apoio">…</span></h2>
     <ul id="apoios"><li class="vazio">Carregando…</li></ul>
-    <p class="nota">Confira no extrato o valor e o nome antes de aprovar. Sem decisão, o aviso expira em 7 dias; o nome do pagador some ao decidir ou expirar (ADR-0154).</p>
+    <p class="nota">Confira no extrato o valor e o nome antes de aprovar. Sem decisão, o aviso expira em 7 dias; o nome do pagador some ao decidir ou expirar (ADR-0167).</p>
   </section>
   <section>
     <h2>Aprovar Técnico pedido na DM</h2>
