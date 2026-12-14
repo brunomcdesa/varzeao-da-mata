@@ -1606,12 +1606,12 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         });
       });
       surge(entre(t, 4.2, 4.7), () => {
-        pin.placa(18, 204, 234, 190, { fundo: '#5C4613', luz: DOURADO, sombra: COR.contorno });
-        boneco(pin, 'FRENTE_COMEMORA', { ...uniforme('ONC', 'ATA', 'apoie-faixa'), ...vestir({ FAIXA: 'FAIXA_DA_MATA' }, false) }, 32, 222, 6);
-        pin.texto('Faixa da Mata', 186, 262, pin.caber('Faixa da Mata', 120, 18, display), display, DOURADO, { contorno: COR.contorno });
-        pin.texto('Item de Apoiador', 186, 288, pin.caber('Item de Apoiador', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
-        pin.texto('R$ 15 somados', 186, 322, pin.caber('R$ 15 somados', 120, 14, display), display, COR.amarelo, { contorno: COR.contorno });
-        pin.texto('na Temporada', 186, 344, pin.caber('na Temporada', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
+        pin.placa(18, 194, 234, 190, { fundo: '#5C4613', luz: DOURADO, sombra: COR.contorno });
+        boneco(pin, 'FRENTE_COMEMORA', { ...uniforme('ONC', 'ATA', 'apoie-faixa'), ...vestir({ FAIXA: 'FAIXA_DA_MATA' }, false) }, 38, 241, 6);
+        pin.texto('Faixa da Mata', 186, 252, pin.caber('Faixa da Mata', 120, 18, display), display, DOURADO, { contorno: COR.contorno });
+        pin.texto('Item de Apoiador', 186, 278, pin.caber('Item de Apoiador', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
+        pin.texto('R$ 15 somados', 186, 312, pin.caber('R$ 15 somados', 120, 14, display), display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto('na Temporada', 186, 334, pin.caber('na Temporada', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
       });
       break;
     }
