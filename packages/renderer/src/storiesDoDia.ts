@@ -3,7 +3,7 @@
  * Vagas por Posição de cada Grupo. Imagens 1080 × 1920 para o Stories do Instagram, com espaço
  * livre para o dono colar as menções aos perfis dos Times.
  */
-import { NOME_DO_GRUPO, POSICOES, type Grupo, type Posicao, type TimeId } from '@liga/shared';
+import { NOME_DO_GRUPO, POSICOES, POSICOES_T4, type Grupo, type Posicao, type TimeId } from '@liga/shared';
 import { DOURADO, SITE, VERDE, fundo, nomeCurto, paragrafo, topo, type OpcoesDestaque } from './destaquesDoPerfil.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo } from './desenho.js';
 import { COLUNAS, COR, Pincel } from './pixel.js';
@@ -112,31 +112,43 @@ export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia,
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
 }
 
-/** Vagas livres por Posição em cada Time de um Grupo (ou Série), até 8 Times. */
+/** Colunas e altura das linhas das Vagas: 7 Posições na T4 e linhas menores com mais de 8 Times. */
+export function layoutDasVagas(times: readonly VagasDoTime[]): { posicoes: readonly Posicao[]; alto: number; passo: number } {
+  const posicoes = times.some((v) => v.livres.LAT + v.livres.VOL + v.livres.PON > 0) ? POSICOES_T4 : POSICOES;
+  return times.length > 8 ? { posicoes, alto: 19, passo: 20.5 } : { posicoes, alto: 24, passo: 27 };
+}
+
+/** Vagas livres por Posição em cada Time de um Grupo (ou Série), até 10 Times (Expansão). */
 export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, times: readonly VagasDoTime[], o: OpcoesDestaque = {}): void {
   const pin = new Pincel(ctx);
   fundo(pin);
   let y = topo(pin, 'Vagas abertas', rotulo, o);
-  const colunas = (p: (typeof POSICOES)[number]) => 104 + POSICOES.indexOf(p) * 40;
-  for (const p of POSICOES) pin.texto(p, colunas(p), y + 6, 11, FONTE_DISPLAY, DOURADO);
+  const { posicoes, alto, passo } = layoutDasVagas(times);
+  const onze = posicoes.length > POSICOES.length;
+  const colunas = (i: number) => (onze ? 83 + i * 27 : 104 + i * 40);
+  const largura = onze ? 24 : 30;
+  posicoes.forEach((p, i) => pin.texto(p, colunas(i), y + 6, 11, FONTE_DISPLAY, DOURADO));
   y += 14;
+  const aperto = times.length > 8;
+  const meio = alto / 2;
   for (const v of times) {
-    pin.placa(10, y, COLUNAS - 20, 24, { fundo: COR.mataMedia, sombra: COR.mata });
-    desenharEscudo(pin, v.time, 15, y + 2, 0.84, { estrelas: false });
+    pin.placa(10, y, COLUNAS - 20, alto, { fundo: COR.mataMedia, sombra: COR.mata });
+    desenharEscudo(pin, v.time, 14, y + (aperto ? 1.5 : 2), aperto ? 0.64 : 0.84, { estrelas: false });
     const n = nomeCurto(v.time).toUpperCase();
-    pin.texto(n, 36, y + 12, pin.caber(n, 50, 11, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
-    for (const p of POSICOES) {
+    const larguraDoNome = onze ? 35 : 50;
+    pin.texto(n, 34, y + meio, pin.caber(n, larguraDoNome, 11, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
+    posicoes.forEach((p, i) => {
       const livre = v.livres[p];
-      const x = colunas(p);
+      const x = colunas(i);
       if (livre > 0) {
-        pin.placa(x - 15, y + 3, 30, 18, { fundo: VERDE, sombra: '#6FB35C', degrau: 1 });
-        pin.texto(String(livre), x, y + 12, 13, FONTE_DISPLAY, COR.tinta);
+        pin.placa(x - largura / 2, y + (aperto ? 2 : 3), largura, alto - (aperto ? 4 : 6), { fundo: VERDE, sombra: '#6FB35C', degrau: 1 });
+        pin.texto(String(livre), x, y + meio, 13, FONTE_DISPLAY, COR.tinta);
       } else {
-        pin.placa(x - 15, y + 3, 30, 18, { fundo: COR.mata, sombra: COR.mata, degrau: 1 });
-        pin.texto('CHEIO', x, y + 12, 7.5, FONTE_TEXTO, VERMELHO, { peso: 700 });
+        pin.placa(x - largura / 2, y + (aperto ? 2 : 3), largura, alto - (aperto ? 4 : 6), { fundo: COR.mata, sombra: COR.mata, degrau: 1 });
+        pin.texto('CHEIO', x, y + meio, onze ? 9 : 10, FONTE_DISPLAY, VERMELHO);
       }
-    }
-    y += 27;
+    });
+    y += passo;
   }
   paragrafo(pin, 'Número = vagas livres. Comente em qualquer Reels:', CX, y + 5, 236, 9.5, COR.placa);
   rodape(pin, 'ENTRO + TIME + POSIÇÃO');
@@ -212,5 +224,5 @@ export function desenharStoryDoDia(ctx: CanvasRenderingContext2D, s: StoryDoDia,
   else if (s.tipo === 'PROXIMO_JOGO') desenharProximoJogo(ctx, s.jogo, s.quando, o);
   else if (s.tipo === 'DECISIVOS') desenharDecisivos(ctx, s.titulo, s.subtitulo, s.jogos, o);
   else if (s.tipo === 'CHAVE') desenharChave(ctx, s.titulo, s.subtitulo, s.confrontos, o);
-  else desenharVagas(ctx, s.rotulo, s.times.slice(0, 8), o);
+  else desenharVagas(ctx, s.rotulo, s.times.slice(0, 10), o);
 }
