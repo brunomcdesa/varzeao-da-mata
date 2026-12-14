@@ -32,6 +32,13 @@ describe('Posições do onze no site (T4, ADR-0148)', () => {
     expect(habilidadesDaPosicao('LAT', habilidadesDoPerfilT4('LAT', 60))).toContain('CRU');
   });
 
+  it('na tela do Jogador mostra todas as Habilidades; no card pequeno, só as da Posição', () => {
+    const h = habilidadesDoPerfilT4('VOL', 60);
+    const cheio = barrasDeHabilidade('VOL', h as never, undefined, true).toString();
+    for (const id of Object.keys(h)) expect(cheio).toContain(`>${id}<`);
+    expect(barrasDeHabilidade('VOL', h as never).toString()).not.toContain('>FIN<');
+  });
+
   it('quem ainda tem as 5 Habilidades de antes (ZAG da T3) segue com os pesos antigos', () => {
     const ids = habilidadesDaPosicao('ZAG', { FIN: 40, PAS: 50, DRI: 40, DEF: 70, GOL: 10 });
     expect(ids[0]).toBe('DEF');

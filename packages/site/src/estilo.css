@@ -1513,6 +1513,14 @@ input[type='checkbox'] {
   gap: 4px;
   text-align: left;
 }
+.hab-outras {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--tinta-fraca);
+  border-top: 2px dashed var(--placa-sombra);
+  margin-top: 4px;
+  padding-top: 4px;
+}
 .hab {
   display: grid;
   grid-template-columns: 6.5em 1fr;

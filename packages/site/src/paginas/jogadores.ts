@@ -1,5 +1,5 @@
 /** Jogadores: busca e ranking, o Card de cada um e a comparação lado a lado. */
-import { temMoedas, DESTAQUE_DA_POSICAO, NOME_DA_HABILIDADE_T4, PESOS_OVR_T4, onzeEmCampo, type HabilidadeT4, type PosicaoT4, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime, temBoneco } from '@liga/shared';
+import { HABILIDADES_T4, temMoedas, DESTAQUE_DA_POSICAO, NOME_DA_HABILIDADE_T4, PESOS_OVR_T4, onzeEmCampo, type HabilidadeT4, type PosicaoT4, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime, temBoneco } from '@liga/shared';
 import { jogadores, liga, semTime, tecnicos, timesAtivos } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
 import type { Pagina } from './tipos.js';
@@ -196,17 +196,21 @@ export function habilidadesDaPosicao(posicao: Posicao, h?: Partial<Record<Habili
 const desarma = (p: Posicao): boolean => p === 'ZAG' || p === 'LAT' || p === 'VOL';
 
 /** Barras de Habilidade em gomos (cada gomo = 10 pontos), como num jogo de futebol antigo. */
-export function barrasDeHabilidade(posicao: Posicao, h: Habilidades, antes?: Habilidades): Html {
+export function barrasDeHabilidade(posicao: Posicao, h: Habilidades, antes?: Habilidades, todas = false): Html {
   const hs = h as unknown as Partial<Record<HabilidadeT4, number>>;
   const as = antes as unknown as Partial<Record<HabilidadeT4, number>> | undefined;
-  return html`<dl class="habilidades">${habilidadesDaPosicao(posicao, hs).map((id) => {
+  const daPosicao = habilidadesDaPosicao(posicao, hs);
+  // Na tela do Jogador aparecem todas as que ele tem; as que não pesam no OVR vêm depois.
+  const outras = todas ? HABILIDADES_T4.filter((id) => typeof hs[id] === 'number' && !daPosicao.includes(id)) : [];
+  const barra = (id: HabilidadeT4): Html => {
     const v = Math.round(hs[id] ?? 0);
     const d = as?.[id] !== undefined ? v - Math.round(as[id]!) : 0;
     return html`<div class="hab" title="${NOME_DA_HABILIDADE_T4[id]}: ${v}${d ? ` (${d > 0 ? '+' : ''}${d} desde a estreia)` : ''}">
       <dt><span class="hab-nome">${NOME_DA_HABILIDADE_T4[id]}</span><abbr class="hab-sigla" title="${NOME_DA_HABILIDADE_T4[id]}">${id}</abbr></dt>
       <dd><span class="hab-barra" style="--v:${v}" aria-hidden="true"></span><b>${v}</b>${d ? html`<small class="${d > 0 ? 'sobe' : 'desce'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</small>` : ''}</dd>
     </div>`;
-  })}</dl>`;
+  };
+  return html`<dl class="habilidades">${daPosicao.map(barra)}${outras.length ? html`<div class="hab-outras">Fora do OVR</div>${outras.map(barra)}` : ''}</dl>`;
 }
 
 export function card(j: JogadorPublico, o: { pequeno?: boolean } = {}): Html {
@@ -223,7 +227,7 @@ export function card(j: JogadorPublico, o: { pequeno?: boolean } = {}): Html {
     <p class="card-nome">${comCamisa(nomeVisivel(j), j.numero)}</p>
     ${j.apelido ? html`<p class="card-arroba">@${j.username}</p>` : ''}
     <p class="card-time">${curto(j.time)} · ${NOME_DA_POSICAO[j.posicao]}${j.capitao ? ' · Capitão' : ''}</p>
-    ${barrasDeHabilidade(j.posicao, j.habilidades, o.pequeno ? undefined : (j.base?.habilidades ?? j.habilidadesIniciais))}
+    ${barrasDeHabilidade(j.posicao, j.habilidades, o.pequeno ? undefined : (j.base?.habilidades ?? j.habilidadesIniciais), !o.pequeno)}
     <dl class="card-numeros">
       <div><dt>Jogos</dt><dd>${j.jogos}</dd></div>
       <div><dt>${j.posicao === 'GOL' ? 'Defesas' : desarma(j.posicao) ? 'Desarmes' : 'Gols'}</dt><dd>${j.posicao === 'GOL' ? j.defesas : desarma(j.posicao) ? j.desarmes : j.gols}</dd></div>
