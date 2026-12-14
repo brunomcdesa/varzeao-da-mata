@@ -1,6 +1,6 @@
 # ADR-0165: Formações da T4 desenhadas pelas linhas do nome
 
-- **Situação:** proposta (14/12/2026), no branch `t4-formacoes-campo`, aguardando a prévia do dono.
+- **Situação:** aceita pelo dono (14/12/2026) na prévia; no branch `t4-formacoes-campo`, aguardando o PR.
   Só muda o desenho: vagas, simulação e Escalação ficam como estão (ADR-0148, ADR-0160).
 
 ## Contexto
@@ -26,7 +26,7 @@ a 3-5-2 aparecia como 5 atrás, 3 no meio e 2 na frente, e a 4-4-2 como 4-2-4.
 - **Espaço na partida:** com a frente em 0,40 do campo, a linha da frente de um Time caía na altura
   da linha do meio do outro (os 2 lados espelhados) e os 22 se amontoavam no centro. A frente
   passa para 0,46 e a defesa para 0,86 (goleiro em 0,94): as linhas dos dois Times ficam
-  intercaladas, sem se encostar. O zoom do campo (1,2×, ADR-0148) fica como está até o dono decidir.
+  intercaladas, sem se encostar. O zoom do campo sobe de 1,2× para **1,35×** (escolha do dono em 14/12/2026, depois de ver 1,2×, 1,35× e 1,5×); o boneco continua do mesmo tamanho na tela. Substitui o 1,2× do ADR-0148 e do ADR-0162.
 
 ## Consequências
 
