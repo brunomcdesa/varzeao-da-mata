@@ -24,9 +24,9 @@ export function sqlRodadaDaFinal(ultima: string): string {
 
 /**
  * As durações de Fase de Liga que existem: 7 (turno único entre 8 Times: a T1, os Grupos da T2 e
- * as Séries da T3 em diante) e 15 (a A de 16 em turno único, ADR-0058; não é mais usada).
+ * as Séries de 8 da T3 em diante), 9 (Séries de 10 depois da Expansão, ADR-0093) e 15 (a A de 16 em turno único, ADR-0058; não é mais usada).
  */
-export const RODADAS_DA_LIGA_POSSIVEIS = [7, 15] as const;
+export const RODADAS_DA_LIGA_POSSIVEIS = [7, 9, 15] as const;
 
 export type Etapa = 'LIGA' | 'SEMIFINAL' | 'FINAL' | 'COPA' | 'SUPERCOPA';
 
