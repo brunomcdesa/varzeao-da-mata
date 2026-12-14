@@ -1,4 +1,4 @@
-# ADR-0170: Sem equilíbrio de Elencos na Inscrição e na Transferência
+# ADR-0171: Sem equilíbrio de Elencos na Inscrição e na Transferência
 
 **Status:** aceito (14/12/2026)
 

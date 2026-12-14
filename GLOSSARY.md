@@ -71,7 +71,7 @@ Comentário feito pela própria pessoa num Reels da Liga que a transforma em Jog
 _Avoid_: cadastro, entrada, marcação
 
 **Transferência**:
-Troca de Time, de Posição ou dos dois que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"). Vale uma por Temporada, só na Fase de Liga, e só para um Time com vaga na Posição (ADR-0170). O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
+Troca de Time, de Posição ou dos dois que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"). Vale uma por Temporada, só na Fase de Liga, e só para um Time com vaga na Posição (ADR-0171). O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
 _Avoid_: troca, mudança de time, empréstimo
 
 **Troca de Conta**:
@@ -460,7 +460,7 @@ O lado escolhido por batedor e goleiro na Disputa de pênaltis; quem não escolh
 _Avoid_: lado, direção
 
 **Janela de Transferências**:
-O período da Pré-temporada, até o Corte do primeiro jogo da Temporada, em que qualquer Jogador pode trocar para qualquer Time, de qualquer Série, desde que o destino tenha vaga na Posição (ADR-0170). Conta a hora do pedido. Não gasta a Transferência da Temporada (ADR-0022, ADR-0096).
+O período da Pré-temporada, até o Corte do primeiro jogo da Temporada, em que qualquer Jogador pode trocar para qualquer Time, de qualquer Série, desde que o destino tenha vaga na Posição (ADR-0171). Conta a hora do pedido. Não gasta a Transferência da Temporada (ADR-0022, ADR-0096).
 _Avoid_: mercado, janela de inverno
 
 **Rebalanceamento**:
