@@ -1,4 +1,4 @@
-# ADR-0169: Avisos pessoais valem por um dia e coleta mais rápida
+# ADR-0170: Avisos pessoais valem por um dia e coleta mais rápida
 
 **Status:** aceito (14/12/2026)
 
