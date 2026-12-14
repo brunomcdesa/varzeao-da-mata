@@ -1,5 +1,6 @@
 // POC: cena 3D (three.js) com o visual da Liga, lendo os mesmos EstadoQuadro do desenho 2D.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import jersey from '@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2';
 import pixelify from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2';
 import type { TimeId } from '@liga/shared';
@@ -14,6 +15,7 @@ type TimeNaCena = { id: TimeId; nomes: string[]; numeros: (number | null)[] };
 export interface Cena3D { titulo: string; ataque: 'mandante' | 'visitante'; bolaParada: string | null; protagonista: string; quadros: EstadoQuadro[] }
 export interface Dados {
   cenas: Cena3D[];
+  redondo?: boolean;
   times: Record<'mandante' | 'visitante', TimeNaCena>;
   fps: number;
 }
@@ -37,8 +39,56 @@ function pixels(pose: Pose, v: Visual): (string | null)[][] {
   return grade.map((l, y) => l.map((c, x) => (y < 15 && c === CONTORNO && [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].some(([a, b]) => !grade[b!]?.[a!]) ? null : c)));
 }
 
+let redondo = false;
+type Grade = (string | null)[][];
+const LUZ = new THREE.Vector3(0.35, 0.8, 0.5).normalize();
+
+/** Peça lisa: a frente e as costas do sprite viram a textura de uma forma arredondada. */
+function parteRedonda(frente: Grade, costas: Grade, linhas: [number, number], colunas: [number, number], fundo: number, pivo: [number, number], numero?: { n: number; cor: string }) {
+  // Caixa só dos pixels pintados.
+  let x0 = 12, x1 = -1, y0 = 16, y1 = -1;
+  for (let y = linhas[0]; y <= linhas[1]; y++) for (let x = colunas[0]; x <= colunas[1]; x++) if (frente[y]![x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return new THREE.Group();
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const tela = document.createElement('canvas'); tela.width = w * 4; tela.height = h * 2; // frente | costas, 2 px por pixel do sprite
+  const g = tela.getContext('2d')!;
+  [frente, costas].forEach((grade, lado) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      let cor = grade[y]![x] ?? frente[y]![x];
+      for (let d = 1; !cor && d < 12; d++) cor = grade[y]![x - d] ?? grade[y]![x + d] ?? grade[y - d]?.[x] ?? grade[y + d]?.[x] ?? null;
+      g.fillStyle = cor ?? '#000000';
+      g.fillRect((lado ? w * 2 : 0) + (x - x0) * 2, (y - y0) * 2, 2, 2);
+    }
+  });
+  if (numero) {
+    g.fillStyle = numero.cor;
+    // As costas são vistas por trás: a coluna é invertida na projeção, então o número entra espelhado.
+    for (const p of pontosDoNumero(numero.n)) g.fillRect(w * 2 + (23 - p.x) - x0 * 2, p.y - y0 * 2, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(tela); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
+  const lw = w * U, lh = h * U * 1.06, ld = fundo * U;
+  const geo = new RoundedBoxGeometry(lw, lh, ld, 5, Math.min(lw, lh, ld) * 0.49).toNonIndexed();
+  const pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), uv = geo.getAttribute('uv'), cores: number[] = [];
+  for (let t = 0; t < pos.count; t += 3) {
+    const atras = nor.getZ(t) + nor.getZ(t + 1) + nor.getZ(t + 2) < 0;
+    for (let i = t; i < t + 3; i++) {
+      const u = Math.min(0.999, Math.max(0.001, pos.getX(i) / lw + 0.5));
+      uv.setXY(i, (atras ? 0.5 : 0) + u / 2, pos.getY(i) / lh + 0.5);
+      // Luz em dois tons, como num desenho.
+      const l = nor.getX(i) * LUZ.x + nor.getY(i) * LUZ.y + nor.getZ(i) * LUZ.z;
+      const tom = 0.62 + 0.42 * THREE.MathUtils.smoothstep(l, -0.35, 0.55);
+      cores.push(tom, tom, tom);
+    }
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }));
+  m.position.set(((x0 + x1 + 1) / 2 - pivo[0]) * U, (pivo[1] - (y0 + y1 + 1) / 2) * U, 0);
+  return m;
+}
+
 /** Um bloco de pixels do sprite vira cubos: a frente usa a pose de frente, o fundo a de costas. */
-function parte(frente: (string | null)[][], costas: (string | null)[][], linhas: [number, number], colunas: [number, number], fundo: number, pivo: [number, number]) {
+function parte(frente: (string | null)[][], costas: (string | null)[][], linhas: [number, number], colunas: [number, number], fundo: number, pivo: [number, number]): THREE.Object3D {
+  if (redondo) return parteRedonda(frente, costas, linhas, colunas, fundo, pivo);
   const pos: number[] = [], cores: number[] = [], idx: number[] = [];
   const base = new THREE.BoxGeometry(U, U, U);
   const luz = [0.82, 0.82, 1.08, 0.6, 1, 0.92]; // +x -x +y -y +z -z
@@ -93,9 +143,9 @@ function criarBoneco(v: Visual, numero: number | null): Boneco {
   // (coluna, linha) do sprite; a junta filha fica relativa à mãe.
   const junta = (mae: THREE.Object3D, col: number, linha: number, mc = 6, ml = 16) => { const g = new THREE.Group(); g.position.set((col - mc) * U, (ml - linha) * U, 0); mae.add(g); return g; };
   const tronco = junta(corpo, 6, 12);
-  tronco.add(parte(f, t, [7, 11], [3, 8], 3, [6, 12]));
-  const cabeca = junta(tronco, 6, 7, 6, 12); cabeca.add(parte(f, t, [0, 6], [0, 11], 5, [6, 7]));
-  if (numero !== null) { const m = numeroNasCostas(numero, corDoNumero(v.camisa, v.detalhe)); m.position.set(0, 4 * U, -1.55 * U); m.rotation.y = Math.PI; tronco.add(m); }
+  tronco.add(redondo ? parteRedonda(f, t, [7, 11], [3, 8], 4, [6, 12], numero === null ? undefined : { n: numero, cor: corDoNumero(v.camisa, v.detalhe) }) : parte(f, t, [7, 11], [3, 8], 3, [6, 12]));
+  const cabeca = junta(tronco, 6, 7, 6, 12); cabeca.add(parte(f, t, [0, 6], [0, 11], redondo ? 7 : 5, [6, 7]));
+  if (numero !== null && !redondo) { const m = numeroNasCostas(numero, corDoNumero(v.camisa, v.detalhe)); m.position.set(0, 4 * U, -1.55 * U); m.rotation.y = Math.PI; tronco.add(m); }
   const q: THREE.Group[] = [], j: THREE.Group[] = [], o: THREE.Group[] = [], c: THREE.Group[] = [];
   for (const [a, b, px] of [[3, 5, 4.5], [6, 8, 7.5]] as const) {
     const quadril = junta(corpo, px, 12); quadril.add(parte(f, t, [12, 13], [a, b], 3, [px, 12]));
@@ -303,14 +353,15 @@ function campo(cena: THREE.Scene, times: Dados['times']) {
 }
 
 export function montar(d: Dados) {
+  redondo = !!d.redondo;
   const tela = document.createElement('canvas'); tela.width = 1080; tela.height = 1920; document.body.appendChild(tela);
   const g = tela.getContext('2d')!;
   // Metade da resolução, ampliada sem suavizar: mantém o ar de pixel art.
-  const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
-  r.setSize(540, 960, false);
+  const r = new THREE.WebGLRenderer({ antialias: redondo, preserveDrawingBuffer: true });
+  r.setSize(redondo ? 1080 : 540, redondo ? 1920 : 960, false);
   const cena = new THREE.Scene(); cena.background = new THREE.Color(COR.mata);
   campo(cena, d.times);
-  const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' })); cena.add(bola);
+  const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, redondo ? 2 : 0), new THREE.MeshBasicMaterial({ color: '#ffffff' })); cena.add(bola);
   bola.add(new THREE.LineSegments(new THREE.EdgesGeometry(bola.geometry), new THREE.LineBasicMaterial({ color: COR.contorno })));
   const cubo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   const rastro = Array.from({ length: 7 }, (_, n) => { const m = new THREE.Mesh(cubo, new THREE.MeshBasicMaterial({ color: COR.cal, transparent: true, opacity: 0.55 - n * 0.07 })); cena.add(m); return m; });

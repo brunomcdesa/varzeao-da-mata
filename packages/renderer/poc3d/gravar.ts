@@ -37,7 +37,7 @@ const cenas = ESCOLHAS.map(([titulo, seed, [indice]]) => {
   return { protagonista: `${autor.lado}${autor.indice}`, titulo: titulos[titulo] ?? titulo, ataque: lance.ataque, bolaParada: lance.tipo === 'FALTA' ? 'FALTA' : (lance.bolaParada ?? null), quadros };
 });
 const lado = (l: 'mandante' | 'visitante') => ({ id: base.escalacoes[l].time, nomes: base.nomes![l], numeros: base.numeros![l] });
-const dados = { cenas, fps, times: { mandante: lado('mandante'), visitante: lado('visitante') } };
+const dados = { cenas, fps, redondo: process.argv.includes('--redondo'), times: { mandante: lado('mandante'), visitante: lado('visitante') } };
 
 const dir = await mkdtemp(join(tmpdir(), 'poc3d-'));
 await build({ entryPoints: [new URL('./cena.ts', import.meta.url).pathname], outfile: join(dir, 'cena.js'), bundle: true, format: 'iife', loader: { '.woff2': 'dataurl', '.png': 'dataurl' }, logLevel: 'warning' });
