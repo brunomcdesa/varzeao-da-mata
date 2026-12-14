@@ -55,7 +55,7 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
     for (const p of POSICOES_T4) for (const ovr of [55, 62, 65, 80]) expect(ovrT4(p, habilidadesDoPerfilT4(p, ovr))).toBe(ovr);
   });
 
-  it('na virada, o OVR exato de quem já joga não muda e as Habilidades de antes ficam iguais', () => {
+  it('na virada, o OVR exato de quem já joga não muda e nenhuma Habilidade de antes cai', () => {
     for (const p of POSICOES) {
       for (const ovr of [40, 55, 63, 70, 88, 97]) {
         const h = habilidadesDoPerfil(p, ovr, { FIN: 0.7, PAS: -0.4, DRI: 1, DEF: -1, GOL: 0.2 });
@@ -63,13 +63,19 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
         const depois = habilidadesNaViradaT4(p, h, antes);
         expect(ovrExatoT4(p, depois)).toBeCloseTo(antes, 1);
         expect(ovrT4(p, depois)).toBe(ovrDasHabilidades(p, h));
-        for (const hab of ['FIN', 'PAS', 'DRI', 'DEF', 'GOL'] as const) if (p !== 'GOL' || hab !== 'GOL') expect(depois[hab]).toBe(h[hab]);
+        for (const hab of ['FIN', 'PAS', 'DRI', 'DEF', 'GOL'] as const) expect(depois[hab]).toBeGreaterThanOrEqual(h[hab]);
         for (const hab of HABILIDADES_T4) {
           expect(depois[hab]).toBeGreaterThanOrEqual(1);
           expect(depois[hab]).toBeLessThanOrEqual(99);
         }
       }
     }
+  });
+});
+
+describe('OVR com as 8 Habilidades (ADR-0170)', () => {
+  it('toda Habilidade pesa no OVR de toda Posição', () => {
+    for (const p of POSICOES_T4) for (const h of HABILIDADES_T4) expect(PESOS_OVR_T4[p][h]).toBeGreaterThan(0);
   });
 });
 

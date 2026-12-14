@@ -199,7 +199,8 @@ const desarma = (p: Posicao): boolean => p === 'ZAG' || p === 'LAT' || p === 'VO
 export function barrasDeHabilidade(posicao: Posicao, h: Habilidades, antes?: Habilidades, todas = false): Html {
   const hs = h as unknown as Partial<Record<HabilidadeT4, number>>;
   const as = antes as unknown as Partial<Record<HabilidadeT4, number>> | undefined;
-  const daPosicao = habilidadesDaPosicao(posicao, hs);
+  // No card pequeno, só as 4 que mais pesam.
+  const daPosicao = habilidadesDaPosicao(posicao, hs).slice(0, todas ? undefined : 4);
   // Na tela do Jogador aparecem todas as que ele tem; as de menor peso vêm depois.
   const outras = todas ? HABILIDADES_T4.filter((id) => typeof hs[id] === 'number' && !daPosicao.includes(id)) : [];
   const barra = (id: HabilidadeT4): Html => {
@@ -475,9 +476,9 @@ const LINHAS: { rotulo: string; v: (j: JogadorPublico) => number | null; fmt?: (
   { rotulo: 'Rei do Clássico', v: (j) => j.reiDoClassico },
 ];
 
-/** Habilidades que pesam para pelo menos um dos dois, na ordem de importância. */
+/** Habilidades que mais pesam para pelo menos um dos dois, na ordem de importância. */
 function linhasDeHabilidade(a: JogadorPublico, b: JogadorPublico): typeof LINHAS {
-  const de = (j: JogadorPublico) => habilidadesDaPosicao(j.posicao, j.habilidades as unknown as Partial<Record<HabilidadeT4, number>>);
+  const de = (j: JogadorPublico) => habilidadesDaPosicao(j.posicao, j.habilidades as unknown as Partial<Record<HabilidadeT4, number>>).slice(0, 4);
   const ids = [...new Set([...de(a), ...de(b)])];
   return ids.map((id) => ({ rotulo: NOME_DA_HABILIDADE_T4[id], v: (j: JogadorPublico) => Math.round((j.habilidades as unknown as Partial<Record<HabilidadeT4, number>>)[id] ?? 0) }));
 }

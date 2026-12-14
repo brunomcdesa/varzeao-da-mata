@@ -26,7 +26,7 @@ describe('Posições do onze no site (T4, ADR-0148)', () => {
       const h = habilidadesDoPerfilT4(p, 60);
       const ids = habilidadesDaPosicao(p, h);
       expect(ids.length).toBeGreaterThan(2);
-      const html = barrasDeHabilidade(p, h as never).toString();
+      const html = barrasDeHabilidade(p, h as never, undefined, true).toString();
       for (const id of ids) expect(html).toContain(`>${id}<`);
     }
     expect(habilidadesDaPosicao('LAT', habilidadesDoPerfilT4('LAT', 60))).toContain('CRU');

@@ -37,15 +37,18 @@ export const NOME_DA_HABILIDADE_T4: Readonly<Record<HabilidadeT4, string>> = {
   FIN: 'Finalização', PAS: 'Passe', DRI: 'Drible', DEF: 'Defesa', GOL: 'Goleiro', CRU: 'Cruzamento', VEL: 'Velocidade', MAR: 'Marcação',
 };
 
-/** Pesos do OVR na T4 (somam 1). Ponto de partida do ADR-0148; a calibração pode ajustar. */
-export const PESOS_OVR_T4: Readonly<Record<PosicaoT4, Readonly<Partial<Record<HabilidadeT4, number>>>>> = {
-  GOL: { GOL: 0.9, PAS: 0.1 },
-  ZAG: { DEF: 0.5, MAR: 0.25, PAS: 0.1, VEL: 0.1, FIN: 0.05 },
-  LAT: { VEL: 0.3, CRU: 0.3, DEF: 0.25, PAS: 0.15 },
-  VOL: { MAR: 0.4, PAS: 0.3, DEF: 0.2, DRI: 0.1 },
-  MEI: { PAS: 0.45, DRI: 0.2, FIN: 0.15, MAR: 0.1, VEL: 0.1 },
-  PON: { VEL: 0.3, DRI: 0.3, CRU: 0.2, FIN: 0.2 },
-  ATA: { FIN: 0.55, DRI: 0.2, VEL: 0.15, PAS: 0.1 },
+/**
+ * Pesos do OVR na T4 (somam 1). As 8 Habilidades contam em todas as Posições (ADR-0170; antes,
+ * ADR-0148, só as da Posição).
+ */
+export const PESOS_OVR_T4: Readonly<Record<PosicaoT4, Readonly<HabilidadesT4>>> = {
+  GOL: { GOL: 0.83, PAS: 0.07, DEF: 0.04, VEL: 0.02, DRI: 0.01, FIN: 0.01, CRU: 0.01, MAR: 0.01 },
+  ZAG: { DEF: 0.45, MAR: 0.23, PAS: 0.1, VEL: 0.1, FIN: 0.05, DRI: 0.04, CRU: 0.02, GOL: 0.01 },
+  LAT: { VEL: 0.27, CRU: 0.27, DEF: 0.22, PAS: 0.13, MAR: 0.06, DRI: 0.03, FIN: 0.01, GOL: 0.01 },
+  VOL: { MAR: 0.35, PAS: 0.27, DEF: 0.18, DRI: 0.1, VEL: 0.05, FIN: 0.03, CRU: 0.01, GOL: 0.01 },
+  MEI: { PAS: 0.4, DRI: 0.19, FIN: 0.14, MAR: 0.1, VEL: 0.1, CRU: 0.04, DEF: 0.02, GOL: 0.01 },
+  PON: { VEL: 0.27, DRI: 0.27, CRU: 0.18, FIN: 0.18, PAS: 0.06, MAR: 0.02, DEF: 0.01, GOL: 0.01 },
+  ATA: { FIN: 0.5, DRI: 0.19, VEL: 0.14, PAS: 0.1, CRU: 0.03, DEF: 0.02, MAR: 0.01, GOL: 0.01 },
 };
 
 /** A Habilidade principal (no empate de peso, a que dá cara à Posição). */
@@ -91,25 +94,20 @@ export function habilidadesDoPerfilT4(posicao: PosicaoT4, ovr: number, ruido?: P
 }
 
 /**
- * A virada para a T4 de quem já joga (ADR-0148): as Habilidades de hoje ficam como estão e as
- * três novas nascem pelo perfil da Posição. Depois, as novas que pesam no OVR da T4 são
- * ajustadas por igual para o OVR exato continuar `ovrAntes` (o OVR da T3). Se não couber entre
- * 1 e 99, a principal completa.
+ * A virada para a T4 de quem já joga (ADR-0148 e ADR-0170): as três Habilidades novas nascem
+ * pelo perfil da Posição e a diferença para o OVR exato continuar `ovrAntes` (o da T3) entra por
+ * igual: em todas quando falta, só nas novas quando sobra.
  */
 export function habilidadesNaViradaT4(posicao: Posicao, h: Habilidades, ovrAntes: number): HabilidadesT4 {
   const depois = { ...h } as HabilidadesT4;
   for (const hab of HABILIDADES_NOVAS_T4) depois[hab] = limitar(umaCasa(ovrAntes + PERFIL_T4[posicao][hab]));
-  const pesos = PESOS_OVR_T4[posicao];
   for (let i = 0; i < 30; i++) {
     const falta = ovrAntes - ovrExatoT4(posicao, depois);
     if (Math.abs(falta) < 0.05) break;
-    const livres = HABILIDADES_NOVAS_T4.filter((hab) => (pesos[hab] ?? 0) > 0 && (falta > 0 ? depois[hab] < HABILIDADE_MAX : depois[hab] > HABILIDADE_MIN));
-    const pesoLivre = livres.reduce((s, hab) => s + pesos[hab]!, 0);
-    if (!pesoLivre) {
-      const p = PRINCIPAL_T4[posicao];
-      depois[p] = limitar(umaCasa(depois[p] + falta / pesos[p]!));
-      continue;
-    }
+    // Para subir, soma em todas (ADR-0170); para descer, só nas novas: ninguém perde o que tinha.
+    const livres = (falta > 0 ? HABILIDADES_T4 : HABILIDADES_NOVAS_T4).filter((hab) => (falta > 0 ? depois[hab] < HABILIDADE_MAX : depois[hab] > HABILIDADE_MIN));
+    const pesoLivre = livres.reduce((soma, hab) => soma + PESOS_OVR_T4[posicao][hab], 0);
+    if (!pesoLivre) break;
     for (const hab of livres) depois[hab] = limitar(umaCasa(depois[hab] + falta / pesoLivre));
   }
   return depois;
