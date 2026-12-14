@@ -10,6 +10,7 @@
  *   pnpm liga rebalancear [--gravar]                Rebalanceamento da T2 (ADR-0036); sem --gravar só mostra o plano
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
  *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0168): registra aprovado um Pix achado no extrato sem aviso
+ *   pnpm liga recuperar-fila [--gravar]             inscreve quem saiu da Fila de espera na virada (ADR-0172); sem --gravar só mostra
  *   pnpm liga recompensa-t1 [--gravar]              Selo e Piso da Temporada 1 (ADR-0047); sem --gravar só mostra quem sobe
  *   USUARIO=fulano pnpm liga capitao [--gravar]     Capitão à mão do Time do Jogador (ADR-0079)
  *   TIME=onca pnpm liga capitao [--gravar]          tira o Capitão à mão: a faixa volta à regra de mais Partidas
@@ -49,6 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FALA_DO_TIME, IDENTIDADE, lerValorEmReais, TIMES, type Posicao, type TimeId } from '@liga/shared';
 import { trocasFechadasAgora } from '../src/coletar.js';
+import { recuperarFila } from '../src/recuperarFila.js';
 import { criarRng } from '@liga/sim';
 import {
   conectar,
@@ -285,6 +287,17 @@ async function main(): Promise<void> {
         const pasta = join(raizRepo, 'packages/site/public/dados');
         const escritos = await escreverSite(await exportarSite(banco, agora), pasta);
         console.log(`${escritos.length} arquivos em ${pasta} (situação em ${agora.toISOString()})`);
+        break;
+      }
+
+      case 'recuperar-fila': {
+        // Quem saiu da Fila de espera na virada da Temporada (ADR-0172). Sem --gravar só mostra.
+        const plano = await recuperarFila(banco, { agora: new Date(), gravar: args.gravar });
+        for (const r of plano) {
+          const para = r.destino ? `${r.destino.posicao} do ${r.destino.time}` : 'sem vaga: volta para a Fila';
+          console.log(`@${r.username}: pediu ${r.pedido.posicao} do ${r.pedido.time} → ${para}${r.destino && args.gravar ? (r.inscrito ? ' (inscrito)' : ' (NÃO inscrito)') : ''}`);
+        }
+        console.log(`${plano.length} na lista.${args.gravar ? '' : ' Simulação: nada foi gravado.'}`);
         break;
       }
 

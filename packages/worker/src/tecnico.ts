@@ -997,8 +997,8 @@ export async function vezNaFila(b: Banco, igUserId: string): Promise<number> {
 export type ChamadaDaFila = { novato: { igUserId: string; username: string; ref: string; time: TimeId; posicao: Posicao } } | AvisoDoPedido;
 /** Chama o primeiro da Fila de cada Time e Posição que tem vaga. */
 async function chamarFila(b: Banco, agora: Date): Promise<AvisoDoPedido[]> {
-  // A Fila expira com a Temporada: quem esperou noutra Temporada sai.
-  await b.query(`UPDATE fila_espera f SET status = 'SAIU' FROM temporada t WHERE t.id = f.temporada_id AND f.status = 'ESPERANDO' AND t.status = 'ENCERRADA'`);
+  // A Fila passa de uma Temporada para a outra (ADR-0172). Entre duas Temporadas ninguém é chamado.
+  if (!(await b.query(`SELECT 1 FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') LIMIT 1`)).rows.length) return [];
   const grupos = (await b.query<{ time_id: TimeId; posicao: Posicao }>(`SELECT DISTINCT time_id, posicao FROM fila_espera WHERE status = 'ESPERANDO'`)).rows;
   const avisos: AvisoDoPedido[] = [];
   // Durante a Copa (ADR-0088) e antes da Supercopa (ADR-0118) ninguém troca de Time: o veterano da vez espera, com o lugar guardado.

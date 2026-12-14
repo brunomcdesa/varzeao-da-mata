@@ -361,7 +361,7 @@ Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem pr
 _Avoid_: permuta, troca simples
 
 **Fila de espera**:
-A ordem de chegada de quem quer uma Posição cheia num Time, novato ou veterano. Quando abre a vaga, o primeiro entra ou vira Pedido (ADR-0111).
+A ordem de chegada de quem quer uma Posição cheia num Time, novato ou veterano. Quando abre a vaga, o primeiro entra ou vira Pedido (ADR-0111). Passa de uma Temporada para a outra (ADR-0172).
 _Avoid_: lista de espera, reserva
 
 **Marcação individual**:

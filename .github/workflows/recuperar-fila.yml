@@ -1,0 +1,39 @@
+# Quem saiu da Fila de espera na virada da Temporada (ADR-0172). Só à mão: Actions → recuperar-fila → Run workflow.
+# Primeiro rode sem "gravar" (só lista, no log, quem entraria e onde).
+# Com "gravar", inscreve e republica o site. Ninguém é avisado no Instagram.
+name: recuperar-fila
+on:
+  workflow_dispatch:
+    inputs:
+      gravar:
+        description: 'Inscrever de verdade (desmarcado = só simulação)'
+        type: boolean
+        default: false
+jobs:
+  recuperar:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_APP_ID: ${{ vars.IG_APP_ID }}
+      IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_PUBLICO: ${{ vars.R2_BUCKET_PUBLICO }}
+      R2_BUCKET_PRIVADO: ${{ vars.R2_BUCKET_PRIVADO }}
+      R2_URL_PUBLICA: ${{ vars.R2_URL_PUBLICA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - if: ${{ !inputs.gravar }}
+        run: pnpm liga recuperar-fila
+      - if: ${{ inputs.gravar }}
+        run: pnpm liga recuperar-fila --gravar
+      - if: ${{ inputs.gravar }}
+        run: pnpm job coletar
