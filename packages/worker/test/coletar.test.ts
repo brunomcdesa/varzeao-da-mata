@@ -88,7 +88,7 @@ describe('Inscrição', () => {
     expect(linhas).toEqual([{ username: 'novo' }]);
   });
 
-  it('entra no Time pedido mesmo com o Elenco bem maior que os outros (ADR-0170)', async () => {
+  it('entra no Time pedido mesmo com o Elenco bem maior que os outros (ADR-0171)', async () => {
     for (let i = 0; i < 20; i++) await processarComentario(banco, comentario(`cap${i}`, 'ENTRO CAPIVARA ATA'), semVotacao);
     const respostas: string[] = [];
     const ctx = { ...semVotacao, responder: async (_id: string, texto: string) => void respostas.push(texto) };
@@ -344,7 +344,7 @@ describe('Transferência (ADR-0012)', () => {
     expect(await corrigirTrocasDePosicao(banco)).toEqual([]);
   });
 
-  it('vai para o Time pedido mesmo com o Elenco bem maior que os outros (ADR-0170)', async () => {
+  it('vai para o Time pedido mesmo com o Elenco bem maior que os outros (ADR-0171)', async () => {
     for (let i = 0; i < 20; i++) await processarComentario(banco, comentario(`a${i}`, 'ENTRO ARARA ATA'), ctx);
     await processarComentario(banco, comentario('u1', 'ENTRO ONCA MEIA'), ctx);
     expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR arara'), ctx)).toBe('TRANSFERIDO');

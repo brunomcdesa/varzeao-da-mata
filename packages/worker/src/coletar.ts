@@ -304,7 +304,7 @@ export function limitePorPosicaoDaTemporada(temporada: number): Readonly<Record<
 
 
 /**
- * O Time onde o novato entra: o pedido, enquanto houver vaga na Posição (ADR-0170: não há mais
+ * O Time onde o novato entra: o pedido, enquanto houver vaga na Posição (ADR-0171: não há mais
  * equilíbrio de Elencos). Posição cheia, vai para outro Time com vaga nela: com a A de 16 Times
  * (ADR-0058), na A e depois no Time Primo na B; com A e B (ADR-0080), primeiro na mesma Série.
  */
