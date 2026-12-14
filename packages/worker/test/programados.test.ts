@@ -232,7 +232,7 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
 describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
   it('os cinco no domingo da Supercopa (10h, 12h, 14h, 16h e 17h), com legenda própria', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
-    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && !['novidades-t4-partida-longa', 'novidades-t4-onze', 'novidades-t4-expansao'].includes(p.id));
+    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && !['novidades-t4-partida-longa', 'novidades-t4-onze', 'novidades-t4-expansao', 'novidades-t4-apoie'].includes(p.id));
     expect(t4.map((p) => [p.id, p.publicarEm])).toEqual([
       ['novidades-t4-tecnico', '2026-12-13T13:00:00Z'],
       ['novidades-t4-uniforme', '2026-12-13T15:00:00Z'],
@@ -295,5 +295,12 @@ describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
     }
     expect(legenda.length).toBeLessThan(2200);
     expect(legenda).not.toMatch(/undefined|NaN|@/);
+  });
+
+  it('Apoie a Liga (ADR-0167): legenda com o porquê, o que ganha, como e a regra de ouro', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const l = legendaDasNovidadesT4('novidades-t4-apoie');
+    for (const t of ['Pix', 'Selo de Apoiador', 'Faixa da Mata', 'R$ 30', 'página Apoie', 'não compra OVR', 'Link na bio.']) expect(l).toContain(t);
+    expect(l.length).toBeLessThan(2200);
   });
 });

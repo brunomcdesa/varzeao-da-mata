@@ -3,7 +3,7 @@
  * do Dono até o dono conferir no extrato e aprovar ou recusar. Sem decisão, expira em 7 dias.
  *
  * Aprovado, dá o Selo de Apoiador ("Apoiou na T3") e o nome nos créditos do Resumo da
- * Temporada; quem soma R$ 15 numa Temporada ganha o Item de Apoiador. Nunca mexe em OVR,
+ * Temporada; quem soma R$ 30 numa Temporada ganha o Item de Apoiador. Nunca mexe em OVR,
  * Habilidade, Escalação, Transferência nem Moedas (ADR-0108). O Pix que chega sem aviso o dono
  * registra pelo workflow apoiador (`registrarApoioManual`).
  *
