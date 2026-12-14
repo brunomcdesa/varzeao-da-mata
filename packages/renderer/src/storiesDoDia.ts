@@ -3,8 +3,8 @@
  * Vagas por Posição de cada Grupo. Imagens 1080 × 1920 para o Stories do Instagram, com espaço
  * livre para o dono colar as menções aos perfis dos Times.
  */
-import { NOME_DO_GRUPO, POSICOES, type Grupo, type Posicao, type TimeId } from '@liga/shared';
-import { DOURADO, SITE, VERDE, fundo, nomeCurto, paragrafo, topo, type OpcoesDestaque } from './destaquesDoPerfil.js';
+import { NOME_DO_GRUPO, POSICOES, POSICOES_T4, type Grupo, type Posicao, type TimeId } from '@liga/shared';
+import { DOURADO, SITE, VERDE, comMargem, nomeCurto, paragrafo, topo, type OpcoesDestaque } from './destaquesDoPerfil.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo } from './desenho.js';
 import { COLUNAS, COR, Pincel } from './pixel.js';
 
@@ -50,8 +50,7 @@ function rodape(pin: Pincel, txt: string, y = 392): void {
 
 /** Lista dos jogos do dia, um por linha (até 8). */
 export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readonly JogoDoDia[], dia: string, o: OpcoesDestaque = {}, titulo = 'Jogos de hoje'): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, titulo, dia, o) + 2;
   const passo = Math.min(40, Math.floor(236 / Math.max(1, jogos.length)));
   for (const j of jogos.slice(0, 8)) {
@@ -76,12 +75,12 @@ export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readon
     y += passo;
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
 /** Um jogo só, grande: para marcar os perfis dos dois Times no Story. */
 export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia, quando: string, o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   const y = topo(pin, 'Próximo jogo', j.grupo ? NOME_DO_GRUPO[j.grupo] : 'Varzeão da Mata', o);
   pin.placa(CX - 70, y + 6, 140, 34, { fundo: DOURADO, sombra: '#C99500' });
   pin.texto(quando, CX, y + 23, pin.caber(quando, 128, 22, FONTE_DISPLAY), FONTE_DISPLAY, COR.tinta);
@@ -110,36 +109,49 @@ export function desenharProximoJogo(ctx: CanvasRenderingContext2D, j: JogoDoDia,
   // Faixa vazia de propósito: é onde entram as menções aos perfis dos Times.
   paragrafo(pin, 'Chama a torcida!', CX, Math.max(yy + 8, 336), 230, 12, COR.placa, { peso: 700 });
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
-/** Vagas livres por Posição em cada Time de um Grupo (ou Série), até 8 Times. */
+/** Colunas e altura das linhas das Vagas: 7 Posições na T4 e linhas menores com mais de 8 Times. */
+export function layoutDasVagas(times: readonly VagasDoTime[]): { posicoes: readonly Posicao[]; alto: number; passo: number } {
+  const posicoes = times.some((v) => v.livres.LAT + v.livres.VOL + v.livres.PON > 0) ? POSICOES_T4 : POSICOES;
+  return times.length > 8 ? { posicoes, alto: 19, passo: 20.5 } : { posicoes, alto: 24, passo: 27 };
+}
+
+/** Vagas livres por Posição em cada Time de um Grupo (ou Série), até 10 Times (Expansão). */
 export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, times: readonly VagasDoTime[], o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, 'Vagas abertas', rotulo, o);
-  const colunas = (p: (typeof POSICOES)[number]) => 104 + POSICOES.indexOf(p) * 40;
-  for (const p of POSICOES) pin.texto(p, colunas(p), y + 6, 11, FONTE_DISPLAY, DOURADO);
+  const { posicoes, alto, passo } = layoutDasVagas(times);
+  const onze = posicoes.length > POSICOES.length;
+  const colunas = (i: number) => (onze ? 83 + i * 27 : 104 + i * 40);
+  const largura = onze ? 24 : 30;
+  posicoes.forEach((p, i) => pin.texto(p, colunas(i), y + 6, 11, FONTE_DISPLAY, DOURADO));
   y += 14;
+  const aperto = times.length > 8;
+  const meio = alto / 2;
   for (const v of times) {
-    pin.placa(10, y, COLUNAS - 20, 24, { fundo: COR.mataMedia, sombra: COR.mata });
-    desenharEscudo(pin, v.time, 15, y + 2, 0.84, { estrelas: false });
+    pin.placa(10, y, COLUNAS - 20, alto, { fundo: COR.mataMedia, sombra: COR.mata });
+    desenharEscudo(pin, v.time, 14, y + (aperto ? 1.5 : 2), aperto ? 0.64 : 0.84, { estrelas: false });
     const n = nomeCurto(v.time).toUpperCase();
-    pin.texto(n, 36, y + 12, pin.caber(n, 50, 11, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
-    for (const p of POSICOES) {
+    const larguraDoNome = onze ? 35 : 50;
+    pin.texto(n, 34, y + meio, pin.caber(n, larguraDoNome, 11, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
+    posicoes.forEach((p, i) => {
       const livre = v.livres[p];
-      const x = colunas(p);
+      const x = colunas(i);
       if (livre > 0) {
-        pin.placa(x - 15, y + 3, 30, 18, { fundo: VERDE, sombra: '#6FB35C', degrau: 1 });
-        pin.texto(String(livre), x, y + 12, 13, FONTE_DISPLAY, COR.tinta);
+        pin.placa(x - largura / 2, y + (aperto ? 2 : 3), largura, alto - (aperto ? 4 : 6), { fundo: VERDE, sombra: '#6FB35C', degrau: 1 });
+        pin.texto(String(livre), x, y + meio, 13, FONTE_DISPLAY, COR.tinta);
       } else {
-        pin.placa(x - 15, y + 3, 30, 18, { fundo: COR.mata, sombra: COR.mata, degrau: 1 });
-        pin.texto('CHEIO', x, y + 12, 7.5, FONTE_TEXTO, VERMELHO, { peso: 700 });
+        pin.placa(x - largura / 2, y + (aperto ? 2 : 3), largura, alto - (aperto ? 4 : 6), { fundo: COR.mata, sombra: COR.mata, degrau: 1 });
+        pin.texto('CHEIO', x, y + meio, onze ? 9 : 10, FONTE_DISPLAY, VERMELHO);
       }
-    }
-    y += 27;
+    });
+    y += passo;
   }
   paragrafo(pin, 'Número = vagas livres. Comente em qualquer Reels:', CX, y + 5, 236, 9.5, COR.placa);
   rodape(pin, 'ENTRO + TIME + POSIÇÃO');
+  });
 }
 
 /** Um confronto ainda sem Times: os dois lados são "vencedor de A × B". */
@@ -150,8 +162,7 @@ export interface ConfrontoADefinir {
 
 /** Chave do dia (Semis da Copa ou do Mata-mata antes de as fases anteriores acabarem). */
 export function desenharChave(ctx: CanvasRenderingContext2D, titulo: string, subtitulo: string, confrontos: readonly ConfrontoADefinir[], o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, titulo, subtitulo, o) + 4;
   for (const c of confrontos.slice(0, 2)) {
     pin.placa(10, y, COLUNAS - 20, 102, { fundo: COR.mataMedia, sombra: COR.mata, contorno: DOURADO });
@@ -173,12 +184,12 @@ export function desenharChave(ctx: CanvasRenderingContext2D, titulo: string, sub
     y += 116;
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
 /** Os jogos grandes de um dia (Semis, Final) num Story só, com Times já definidos. */
 export function desenharDecisivos(ctx: CanvasRenderingContext2D, titulo: string, subtitulo: string, jogos: readonly JogoDoDia[], o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => {
   let y = topo(pin, titulo, subtitulo, o) + 4;
   for (const j of jogos.slice(0, 2)) {
     pin.placa(10, y, COLUNAS - 20, 102, { fundo: COR.mataMedia, sombra: COR.mata, contorno: DOURADO });
@@ -198,6 +209,7 @@ export function desenharDecisivos(ctx: CanvasRenderingContext2D, titulo: string,
     y += 116;
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
+  });
 }
 
 export type StoryDoDia =
@@ -212,5 +224,5 @@ export function desenharStoryDoDia(ctx: CanvasRenderingContext2D, s: StoryDoDia,
   else if (s.tipo === 'PROXIMO_JOGO') desenharProximoJogo(ctx, s.jogo, s.quando, o);
   else if (s.tipo === 'DECISIVOS') desenharDecisivos(ctx, s.titulo, s.subtitulo, s.jogos, o);
   else if (s.tipo === 'CHAVE') desenharChave(ctx, s.titulo, s.subtitulo, s.confrontos, o);
-  else desenharVagas(ctx, s.rotulo, s.times.slice(0, 8), o);
+  else desenharVagas(ctx, s.rotulo, s.times.slice(0, 10), o);
 }

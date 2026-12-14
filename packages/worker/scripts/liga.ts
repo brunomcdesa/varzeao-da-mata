@@ -10,6 +10,7 @@
  *   pnpm liga rebalancear [--gravar]                Rebalanceamento da T2 (ADR-0036); sem --gravar só mostra o plano
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
  *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0168): registra aprovado um Pix achado no extrato sem aviso
+ *   pnpm liga recuperar-fila [--gravar]             inscreve quem saiu da Fila de espera na virada (ADR-0172); sem --gravar só mostra
  *   pnpm liga recompensa-t1 [--gravar]              Selo e Piso da Temporada 1 (ADR-0047); sem --gravar só mostra quem sobe
  *   USUARIO=fulano pnpm liga capitao [--gravar]     Capitão à mão do Time do Jogador (ADR-0079)
  *   TIME=onca pnpm liga capitao [--gravar]          tira o Capitão à mão: a faixa volta à regra de mais Partidas
@@ -49,6 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FALA_DO_TIME, IDENTIDADE, lerValorEmReais, TIMES, type Posicao, type TimeId } from '@liga/shared';
 import { trocasFechadasAgora } from '../src/coletar.js';
+import { recuperarFila } from '../src/recuperarFila.js';
 import { criarRng } from '@liga/sim';
 import {
   conectar,
@@ -288,6 +290,17 @@ async function main(): Promise<void> {
         break;
       }
 
+      case 'recuperar-fila': {
+        // Quem saiu da Fila de espera na virada da Temporada (ADR-0172). Sem --gravar só mostra.
+        const plano = await recuperarFila(banco, { agora: new Date(), gravar: args.gravar });
+        for (const r of plano) {
+          const para = r.destino ? `${r.destino.posicao} do ${r.destino.time}` : 'sem vaga: volta para a Fila';
+          console.log(`@${r.username}: pediu ${r.pedido.posicao} do ${r.pedido.time} → ${para}${r.destino && args.gravar ? (r.inscrito ? ' (inscrito)' : ' (NÃO inscrito)') : ''}`);
+        }
+        console.log(`${plano.length} na lista.${args.gravar ? '' : ' Simulação: nada foi gravado.'}`);
+        break;
+      }
+
       case 'inscrever': {
         // Inscrição pedida pela DM (não por comentário): mesmas regras do ENTRO. Time cheio
         // realoca no mais vazio, na mesma posição. Sem resposta automática (é DM).
@@ -305,7 +318,7 @@ async function main(): Promise<void> {
           banco,
           { igCommentId: `dm-${randomUUID()}`, igMediaId: 'dm', igUserId: id ?? `dm-${usuario.toLowerCase()}`, username: usuario, texto: pedido, comentadoEm: new Date() },
           // FORCAR=true: escolha do dono, ignora o equilíbrio de Elencos (ADR-0029).
-          { rodadaEmVotacao: null, realocar: true, forcar: process.env.FORCAR === 'true' },
+          { rodadaEmVotacao: null, forcar: process.env.FORCAR === 'true' },
         );
         const j = (await banco.query<{ time_id: string; posicao: string; ovr: number }>(`SELECT time_id, posicao, ovr FROM jogador WHERE lower(username) = lower($1)`, [usuario])).rows[0];
         console.log(`Resultado: ${r}${j ? ` → ${j.posicao} do ${j.time_id}, OVR ${j.ovr}` : ''}`);
@@ -719,11 +732,11 @@ async function main(): Promise<void> {
         // Comentários lidos e o que o leitor fez com cada um (sem @ de quem comentou).
         // Com --usuario, só os comentários dessa pessoa (e aí mostra o @).
         const de = process.env.USUARIO?.replace(/^@/, '').toLowerCase() || null;
-        const r = await banco.query<{ username: string; texto: string; tipo: string | null; resultado: string | null; comentado_em: Date }>(
-          `SELECT username, texto, tipo, resultado, comentado_em FROM comando WHERE ($1::text IS NULL OR lower(username) = $1) ORDER BY comentado_em DESC LIMIT 300`,
+        const r = await banco.query<{ ig_comment_id: string; username: string; texto: string; tipo: string | null; resultado: string | null; comentado_em: Date }>(
+          `SELECT ig_comment_id, username, texto, tipo, resultado, comentado_em FROM comando WHERE ($1::text IS NULL OR lower(username) = $1) ORDER BY comentado_em DESC LIMIT 300`,
           [de],
         );
-        for (const c of r.rows) console.log(`${new Date(c.comentado_em).toISOString().slice(5, 16)}  ${(c.resultado ?? '?').padEnd(15)} ${de ? `@${c.username} ` : ''}${JSON.stringify(c.texto)}`);
+        for (const c of r.rows) console.log(`${new Date(c.comentado_em).toISOString().slice(5, 16)}  ${(c.resultado ?? '?').padEnd(15)} ${de ? `@${c.username} [${c.ig_comment_id}] ` : ''}${JSON.stringify(c.texto)}`);
         console.log(`${r.rows.length} comentário(s).`);
         break;
       }

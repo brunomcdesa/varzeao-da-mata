@@ -15,7 +15,7 @@ const doTimeCurto = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t]
 import { avisarPessoas, avisoDaTransferencia } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { tecnicoObrigatorioNaPartida } from './planoDoTime.js';
-import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
+import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
@@ -571,6 +571,7 @@ async function efetivarPedido(b: Banco, p: PedidoAberto, agora: Date, comoAceito
 
 function motivoDaQueda(r: Resultado, mensagem?: string): string {
   if (mensagem === FECHADO_NA_COPA) return 'a Copa começou: durante a Copa ninguém troca de time, dá para pedir de novo depois da Final da Copa';
+  if (mensagem === FECHADO_NO_MATA_MATA) return 'o Mata-mata começou';
   if (mensagem === FECHADO_ATE_A_SUPERCOPA) return 'a Janela só abre depois da Supercopa';
   if (r === 'DESTINO_CHEIO') return 'a vaga acabou enquanto esperava';
   if (r === 'TRANSFERENCIA_USADA') return 'você já tinha usado a troca';
@@ -996,8 +997,8 @@ export async function vezNaFila(b: Banco, igUserId: string): Promise<number> {
 export type ChamadaDaFila = { novato: { igUserId: string; username: string; ref: string; time: TimeId; posicao: Posicao } } | AvisoDoPedido;
 /** Chama o primeiro da Fila de cada Time e Posição que tem vaga. */
 async function chamarFila(b: Banco, agora: Date): Promise<AvisoDoPedido[]> {
-  // A Fila expira com a Temporada: quem esperou noutra Temporada sai.
-  await b.query(`UPDATE fila_espera f SET status = 'SAIU' FROM temporada t WHERE t.id = f.temporada_id AND f.status = 'ESPERANDO' AND t.status = 'ENCERRADA'`);
+  // A Fila passa de uma Temporada para a outra (ADR-0172). Entre duas Temporadas ninguém é chamado.
+  if (!(await b.query(`SELECT 1 FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') LIMIT 1`)).rows.length) return [];
   const grupos = (await b.query<{ time_id: TimeId; posicao: Posicao }>(`SELECT DISTINCT time_id, posicao FROM fila_espera WHERE status = 'ESPERANDO'`)).rows;
   const avisos: AvisoDoPedido[] = [];
   // Durante a Copa (ADR-0088) e antes da Supercopa (ADR-0118) ninguém troca de Time: o veterano da vez espera, com o lugar guardado.

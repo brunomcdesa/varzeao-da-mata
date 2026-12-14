@@ -5,7 +5,7 @@
  *
  * Os textos ficam em constantes para os testes conferirem contra as regras do código.
  */
-import { CLASSICOS, FALA_DO_TIME, GRUPOS_DA_A_DE_16, IDENTIDADE, NOME_DO_GRUPO, nomeDoClassico, type Grupo, type Posicao, type TimeId } from '@liga/shared';
+import { CLASSICOS, FALA_DO_TIME, IDENTIDADE, nomeDoClassico, type PosicaoT4, type Serie, type TimeId } from '@liga/shared';
 import { boneco, uniforme } from './apresentacao.js';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo } from './desenho.js';
@@ -17,20 +17,20 @@ export type Destaque = 'ENTRAR' | 'FUNCIONA' | 'SITE' | 'TIMES' | 'PERFIS' | 'CA
 
 export type Story =
   | 'ENTRAR_COMO' | 'ENTRAR_POSICOES' | 'ENTRAR_TIMES' | 'ENTRAR_DEPOIS'
-  | 'FUNCIONA_JOGADOR' | 'FUNCIONA_DIA' | 'FUNCIONA_AJUDE' | 'FUNCIONA_CAPITAO'
+  | 'FUNCIONA_JOGADOR' | 'FUNCIONA_DIA' | 'FUNCIONA_AJUDE' | 'FUNCIONA_TREINO' | 'FUNCIONA_CAPITAO'
   | 'SITE_SITE' | 'SITE_APP' | 'SITE_AVISOS'
-  | 'TIMES_BARRO' | 'TIMES_GALHO' | 'TIMES_CLASSICOS_BARRO' | 'TIMES_CLASSICOS_GALHO'
+  | 'TIMES_A' | 'TIMES_B' | 'TIMES_CLASSICOS_A' | 'TIMES_CLASSICOS_B'
   | 'PERFIS_QUEM' | 'PERFIS_REGRAS' | 'PERFIS_GANHA'
-  | 'CAMPEOES_T1';
+  | 'CAMPEOES_T1' | 'CAMPEOES_T2' | 'CAMPEOES_T3' | 'CAMPEOES_T4';
 
 /** Ordem no perfil, nome que aparece embaixo da bolinha e os Stories de cada um. */
 export const DESTAQUES: readonly { id: Destaque; nome: string; stories: readonly Story[] }[] = [
   { id: 'ENTRAR', nome: 'Como entrar', stories: ['ENTRAR_COMO', 'ENTRAR_POSICOES', 'ENTRAR_TIMES', 'ENTRAR_DEPOIS'] },
-  { id: 'FUNCIONA', nome: 'Como funciona', stories: ['FUNCIONA_JOGADOR', 'FUNCIONA_DIA', 'FUNCIONA_AJUDE', 'FUNCIONA_CAPITAO'] },
+  { id: 'FUNCIONA', nome: 'Como funciona', stories: ['FUNCIONA_JOGADOR', 'FUNCIONA_DIA', 'FUNCIONA_AJUDE', 'FUNCIONA_TREINO', 'FUNCIONA_CAPITAO'] },
   { id: 'SITE', nome: 'Site e App', stories: ['SITE_SITE', 'SITE_APP', 'SITE_AVISOS'] },
-  { id: 'TIMES', nome: 'Times', stories: ['TIMES_BARRO', 'TIMES_GALHO', 'TIMES_CLASSICOS_BARRO', 'TIMES_CLASSICOS_GALHO'] },
+  { id: 'TIMES', nome: 'Times', stories: ['TIMES_A', 'TIMES_B', 'TIMES_CLASSICOS_A', 'TIMES_CLASSICOS_B'] },
   { id: 'PERFIS', nome: 'Perfis dos Times', stories: ['PERFIS_QUEM', 'PERFIS_REGRAS', 'PERFIS_GANHA'] },
-  { id: 'CAMPEOES', nome: 'Campeões', stories: ['CAMPEOES_T1'] },
+  { id: 'CAMPEOES', nome: 'Campeões', stories: ['CAMPEOES_T1', 'CAMPEOES_T2', 'CAMPEOES_T3', 'CAMPEOES_T4'] },
 ];
 
 /** "Perfis dos Times" → "perfis-dos-times". */
@@ -42,12 +42,21 @@ export const SITE = 'varzeaodamata.com.br';
 export const EXEMPLO_DE_INSCRICAO = 'ENTRO CAPIVARA ATA';
 
 /** Posições, com o jeito de escrever que o leitor de comentários entende (vocabulario.ts). */
-export const POSICOES_NO_DESTAQUE: readonly { posicao: Posicao; nome: string; escreva: string[] }[] = [
+export const POSICOES_NO_DESTAQUE: readonly { posicao: PosicaoT4; nome: string; escreva: string[] }[] = [
   { posicao: 'GOL', nome: 'Goleiro', escreva: ['goleiro', 'gol', 'arqueiro'] },
   { posicao: 'ZAG', nome: 'Zagueiro', escreva: ['zagueiro', 'zaga', 'defesa'] },
-  { posicao: 'MEI', nome: 'Meia', escreva: ['meia', 'meio campo', 'volante'] },
+  { posicao: 'LAT', nome: 'Lateral', escreva: ['lateral', 'ala'] },
+  { posicao: 'VOL', nome: 'Volante', escreva: ['volante', 'cabeça de área'] },
+  { posicao: 'MEI', nome: 'Meia', escreva: ['meia', 'meio campo'] },
+  { posicao: 'PON', nome: 'Ponta', escreva: ['ponta', 'extremo'] },
   { posicao: 'ATA', nome: 'Atacante', escreva: ['atacante', 'ataque', 'centroavante'] },
 ];
+
+/** As Séries da T4 (10 Times cada, depois da Expansão). */
+export const SERIES_NO_DESTAQUE: Readonly<Record<Serie, readonly TimeId[]>> = {
+  A: ['ARA', 'BOT', 'CAP', 'COR', 'JAC', 'LOB', 'ONC', 'PRE', 'SUC', 'TUC'],
+  B: ['ARN', 'BES', 'ESC', 'GAT', 'LEA', 'RAT', 'SAG', 'TAM', 'TAR', 'TAT'],
+};
 
 /** Perfis criados pelos Jogadores (ADR-0100), mostrados como exemplo. */
 export const PERFIS_DE_EXEMPLO: readonly { time: TimeId; arroba: string }[] = [
@@ -58,13 +67,22 @@ export const PERFIS_DE_EXEMPLO: readonly { time: TimeId; arroba: string }[] = [
 
 export interface CampeaoNoDestaque {
   temporada: number;
-  time: TimeId;
+  /** Campeão da Série A. */
+  time?: TimeId;
   /** Craque da Temporada (apelido ou @), se houver. */
   craque?: string;
+  serieB?: TimeId;
+  copa?: TimeId;
+  supercopa?: TimeId;
 }
 
 /** Campeões de cada Temporada, do mais antigo ao mais recente: um Story por Temporada. */
-export const CAMPEOES: readonly CampeaoNoDestaque[] = [{ temporada: 1, time: 'ONC' }];
+export const CAMPEOES: readonly CampeaoNoDestaque[] = [
+  { temporada: 1, time: 'ONC', craque: 'Provesi' },
+  { temporada: 2, time: 'ARA', craque: 'Gelado' },
+  { temporada: 3, time: 'BOT', craque: 'Muuuuuuraaalha', serieB: 'TUC', copa: 'JAC' },
+  { temporada: 4, supercopa: 'JAC' },
+];
 
 export interface OpcoesDestaque {
   escudo?: CanvasImageSource;
@@ -74,9 +92,9 @@ export interface OpcoesDestaque {
 export const VERDE = '#9FE08A';
 export const DOURADO = '#F2B705';
 
-/** Clássicos de um Grupo da T2, na ordem da lista oficial. */
-export function classicosDoGrupo(g: Grupo): { a: TimeId; b: TimeId; nome: string }[] {
-  const times = GRUPOS_DA_A_DE_16[g];
+/** Clássicos entre Times da mesma Série, na ordem da lista oficial. */
+export function classicosDaSerie(serie: Serie): { a: TimeId; b: TimeId; nome: string }[] {
+  const times = SERIES_NO_DESTAQUE[serie];
   return CLASSICOS.filter(([a, b]) => times.includes(a) && times.includes(b)).map(([a, b]) => ({ a, b, nome: nomeDoClassico(a, b)! }));
 }
 
@@ -246,9 +264,29 @@ function trofeu(pin: Pincel, cx: number, cy: number, e: number): void {
 
 // ---------------------------------------------------------------- stories
 
+/** Quanto o conteúdo do Story encolhe: sobra margem dos lados mesmo quando o celular corta as bordas. */
+export const ESCALA_DO_CONTEUDO = 0.84;
+
+/** Desenha o fundo na tela inteira e o conteúdo (texto e placas) reduzido, no meio. */
+export function comMargem(ctx: CanvasRenderingContext2D, conteudo: (pin: Pincel) => void): void {
+  fundo(new Pincel(ctx));
+  const { width: w, height: h } = ctx.canvas;
+  const tela = new OffscreenCanvas(w, h).getContext('2d')! as unknown as CanvasRenderingContext2D;
+  tela.imageSmoothingEnabled = false;
+  conteudo(new Pincel(tela));
+  const e = ESCALA_DO_CONTEUDO;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(tela.canvas, (w * (1 - e)) / 2, (h * (1 - e)) / 2, w * e, h * e);
+  ctx.restore();
+}
+
 export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: OpcoesDestaque = {}): void {
-  const pin = new Pincel(ctx);
-  fundo(pin);
+  comMargem(ctx, (pin) => desenharConteudo(pin, story, o));
+}
+
+function desenharConteudo(pin: Pincel, story: Story, o: OpcoesDestaque): void {
   const cx = COLUNAS / 2;
   const destaque = DESTAQUES.find((d) => d.stories.includes(story))!;
   const pagina = `${destaque.nome} · ${destaque.stories.indexOf(story) + 1}/${destaque.stories.length}`;
@@ -266,32 +304,32 @@ export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: Op
       break;
     }
     case 'ENTRAR_POSICOES': {
-      let y = topo(pin, 'As Posições', pagina, o) + 6;
+      let y = topo(pin, 'As Posições', pagina, o) + 2;
       for (const [i, p] of POSICOES_NO_DESTAQUE.entries()) {
-        const time: TimeId = (['TUC', 'TAT', 'ARA', 'ONC'] as const)[i]!;
-        pin.placa(14, y, 242, 52, { fundo: COR.mataMedia, sombra: COR.mata });
-        boneco(pin, 'FRENTE_PARADO', uniforme(time, p.posicao, `pos${i}`), 22, y + 4, 2.75);
-        pin.placa(60, y + 8, 40, 18, { fundo: DOURADO, sombra: '#C99500', degrau: 1 });
-        pin.texto(p.posicao, 80, y + 17, 15, FONTE_DISPLAY, COR.tinta);
-        pin.texto(p.nome, 108, y + 17, 17, FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
-        pin.texto(`vale: ${p.escreva.join(', ')}`, 60, y + 38, pin.caber(`vale: ${p.escreva.join(', ')}`, 188, 10, FONTE_TEXTO, 600), FONTE_TEXTO, COR.placa, { alinhar: 'left', peso: 600 });
-        y += 58;
+        const time: TimeId = (['TUC', 'TAT', 'ARA', 'ONC'] as const)[i % 4]!;
+        pin.placa(14, y, 242, 36, { fundo: COR.mataMedia, sombra: COR.mata });
+        boneco(pin, 'FRENTE_PARADO', uniforme(time, p.posicao, `pos${i}`), 22, y + 3, 1.85);
+        pin.placa(56, y + 4, 36, 15, { fundo: DOURADO, sombra: '#C99500', degrau: 1 });
+        pin.texto(p.posicao, 74, y + 11.5, 12, FONTE_DISPLAY, COR.tinta);
+        pin.texto(p.nome, 100, y + 12, 15, FONTE_DISPLAY, '#FFFFFF', { alinhar: 'left' });
+        pin.texto(`vale: ${p.escreva.join(', ')}`, 56, y + 27, pin.caber(`vale: ${p.escreva.join(', ')}`, 192, 9.5, FONTE_TEXTO, 600), FONTE_TEXTO, COR.placa, { alinhar: 'left', peso: 600 });
+        y += 40;
       }
-      paragrafo(pin, 'Escreva do seu jeito: o Varzeão entende.', cx, y + 6, 230, 10, VERDE);
+      paragrafo(pin, '11 em campo. Escreva do seu jeito: o Varzeão entende.', cx, y + 6, 236, 10, VERDE);
       break;
     }
     case 'ENTRAR_TIMES': {
       let y = topo(pin, 'Escolha o Time', pagina, o);
-      for (const g of ['CHAO', 'COPA'] as const) {
-        pin.texto(NOME_DO_GRUPO[g], cx, y + 6, 13, FONTE_DISPLAY, VERDE);
+      for (const serie of ['A', 'B'] as const) {
+        pin.texto(`Série ${serie}`, cx, y + 6, 13, FONTE_DISPLAY, VERDE);
         y += 14;
-        GRUPOS_DA_A_DE_16[g].forEach((t, i) => {
-          const x = 24 + (i % 4) * 60;
-          const yy = y + Math.floor(i / 4) * 50;
-          desenharEscudo(pin, t, x + 8, yy, 1.6, { estrelas: false });
-          pin.texto(nomeCurto(t).toUpperCase(), x + 24, yy + 45, pin.caber(nomeCurto(t).toUpperCase(), 56, 10, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF');
+        SERIES_NO_DESTAQUE[serie].forEach((t, i) => {
+          const x = 15 + (i % 5) * 48;
+          const yy = y + Math.floor(i / 5) * 46;
+          desenharEscudo(pin, t, x + 8, yy, 1.35, { estrelas: false });
+          pin.texto(nomeCurto(t).toUpperCase(), x + 24, yy + 39, pin.caber(nomeCurto(t).toUpperCase(), 46, 9, FONTE_DISPLAY), FONTE_DISPLAY, '#FFFFFF');
         });
-        y += 104;
+        y += 96;
       }
       paragrafo(pin, 'Use o nome do bicho no comentário: ENTRO ONÇA, ENTRO LOBO-GUARÁ…', cx, y + 2, 236, 9.5, COR.placa);
       break;
@@ -310,23 +348,23 @@ export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: Op
       pin.placa(96, y + 8, 70, 50, { fundo: DOURADO, sombra: '#C99500' });
       pin.texto('OVR', 131, y + 22, 13, FONTE_DISPLAY, COR.tinta);
       pin.texto('65', 131, y + 42, 26, FONTE_DISPLAY, COR.tinta);
-      paragrafo(pin, 'A força do Jogador, feita das 5 Habilidades.', 176, y + 18, 86, 9.5, COR.placa, { alinhar: 'left' });
+      paragrafo(pin, 'A força do Jogador, feita das 8 Habilidades.', 176, y + 18, 86, 9.5, COR.placa, { alinhar: 'left' });
       y += 86;
-      const habs: [string, number][] = [['Finalização', 72], ['Passe', 63], ['Drible', 66], ['Defesa', 41], ['Goleiro', 20]];
+      const habs: [string, number][] = [['Finalização', 72], ['Passe', 63], ['Drible', 66], ['Defesa', 41], ['Goleiro', 20], ['Cruzamento', 55], ['Velocidade', 70], ['Marcação', 45]];
       habs.forEach(([h, v], i) => {
-        const yy = y + i * 18;
+        const yy = y + i * 16;
         pin.texto(h, 22, yy + 6, 11, FONTE_TEXTO, '#FFFFFF', { alinhar: 'left', peso: 700 });
         pin.r(104, yy, 120, 11, COR.mata);
         pin.r(104, yy, Math.round((120 * v) / 99), 11, v >= 60 ? '#3DDC64' : v >= 40 ? DOURADO : '#FF6B5B');
         pin.texto(String(v), 246, yy + 6, 11, FONTE_DISPLAY, '#FFFFFF');
       });
-      y += 100;
-      paragrafo(pin, 'Elas mudam com o que você faz em campo: um gol sobe Finalização, ser driblado desce Defesa. Quem não joga não perde nada.', cx, y, 234, 10, COR.placa);
+      y += 138;
+      paragrafo(pin, 'Elas sobem com o que você faz em campo: um gol sobe Finalização. Nunca descem.', cx, y, 234, 10, COR.placa);
       break;
     }
     case 'FUNCIONA_DIA': {
       let y = topo(pin, 'Dia de jogo', pagina, o) + 4;
-      papel(pin, '8 jogos por dia · das 11h às 18h', cx, y, 236, 26, 18);
+      papel(pin, '10 jogos por dia · das 9h às 18h', cx, y, 236, 26, 18);
       y += 42;
       y = item(pin, '1', 'Corte', '30 min antes do jogo, sai a Escalação dos dois Times.', y);
       y = item(pin, '2', 'Apito Inicial', `O jogo completo passa Ao Vivo no site e no App.`, y + 4);
@@ -349,19 +387,24 @@ export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: Op
       }
       break;
     }
+    case 'FUNCIONA_TREINO': {
+      let y = topo(pin, 'Treino', pagina, o) + 4;
+      y = paragrafo(pin, 'Um mini-jogo de timing no site e no App, com o seu boneco.', cx, y, 230, 11, COR.placa) + 8;
+      y = item(pin, '1', 'Faça o Vínculo', 'Todo Jogador com Vínculo pode treinar.', y);
+      y = item(pin, '2', 'Escolha a Habilidade', 'Qualquer uma das 8.', y + 4);
+      y = item(pin, '3', 'Toque na hora certa', 'Quanto melhor a Nota do Treino, maior o ganho.', y + 4);
+      y = item(pin, '4', 'Uma vez por dia', 'Vira à meia-noite. Ganha até 1 ponto sem precisar jogar.', y + 4);
+      break;
+    }
     case 'FUNCIONA_CAPITAO': {
-      let y = topo(pin, 'O Capitão', pagina, o) + 6;
-      boneco(pin, 'FRENTE_PARADO', uniforme('ARA', 'MEI', 'capitao'), cx - 27, y, 4.5);
-      pin.placa(cx + 12, y + 30, 24, 14, { fundo: DOURADO, sombra: '#C99500', degrau: 1 });
-      pin.texto('C', cx + 24, y + 37, 12, FONTE_DISPLAY, COR.tinta);
-      y += 82;
-      y = paragrafo(pin, 'Quem tem mais jogos pelo Time usa a faixa. Pelo site, com Vínculo, ele escolhe antes de cada jogo:', cx, y, 230, 10.5, COR.placa) + 4;
-      tabuaComTexto(pin, 'Postura', cx - 60, y, 104, 28, 18);
-      tabuaComTexto(pin, 'Formação', cx + 60, y, 104, 28, 18);
-      y += 40;
-      ['2-2-2', '2-3-1', '3-2-1', '3-1-2'].forEach((f, i) => papel(pin, f, 40 + i * 63, y, 54, 22, 16));
-      y += 36;
-      paragrafo(pin, 'Sem Vínculo ou suspenso, a faixa passa para o próximo.', cx, y, 230, 10, VERDE);
+      let y = topo(pin, 'Quem comanda', pagina, o) + 6;
+      tabuaComTexto(pin, 'Técnico', cx, y, 140, 28, 19);
+      y = paragrafo(pin, 'Seguidor que não joga. Escolhe Postura, Formação, até 3 titulares e o Uniforme.', cx, y + 42, 230, 10.5, COR.placa) + 6;
+      ['4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2'].forEach((f, i) => papel(pin, f, 56 + (i % 3) * 79, y + Math.floor(i / 3) * 28, 70, 22, 15));
+      y += 66;
+      tabuaComTexto(pin, 'Capitão', cx, y, 140, 28, 19);
+      y = paragrafo(pin, 'Quem tem mais jogos pelo Time. Escolhe Batedores, cobradores, Marcação individual e o Grito.', cx, y + 42, 230, 10.5, COR.placa) + 8;
+      paragrafo(pin, 'Quer ser Técnico? Peça pela DM da Liga.', cx, y, 230, 10, VERDE);
       break;
     }
     case 'SITE_SITE': {
@@ -374,7 +417,7 @@ export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: Op
       y += 164;
       papel(pin, SITE, cx, y, 236, 28, 20);
       y += 44;
-      for (const l of ['O jogo completo, Ao Vivo', 'Tabela, Times e Jogadores', 'A Carreira e os troféus do seu Jogador']) {
+      for (const l of ['O jogo completo, Ao Vivo', 'Tabela, Times e Jogadores', 'A Carreira e os troféus do seu Jogador', 'Treino e Loja do seu Jogador']) {
         pin.texto(`• ${l}`, cx, y, 11, FONTE_TEXTO, COR.placa, { peso: 700 });
         y += 16;
       }
@@ -406,39 +449,40 @@ export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: Op
       y = paragrafo(pin, 'Escalação · 5 min antes do Apito · Gols · Fim de jogo', cx, y + 2, 236, 10.5, VERDE, { peso: 700 }) + 8;
       tabuaComTexto(pin, 'Vínculo', cx, y, 140, 28, 19);
       y = paragrafo(pin, 'No site, ache o seu Jogador, pegue o código e mande na DM da Liga. O Jogador fica ligado ao seu celular.', cx, y + 42, 230, 10.5, COR.placa) + 4;
-      paragrafo(pin, 'Com ele: Presença, visual do boneco, Transferência e, se for Capitão, Postura e Formação.', cx, y, 230, 10, VERDE);
+      paragrafo(pin, 'Com ele: Presença, Treino, visual do boneco, Loja e Transferência. Capitão e Técnico escolhem por lá.', cx, y, 230, 10, VERDE);
       break;
     }
-    case 'TIMES_BARRO':
-    case 'TIMES_GALHO': {
-      const g: Grupo = story === 'TIMES_BARRO' ? 'CHAO' : 'COPA';
-      let y = topo(pin, NOME_DO_GRUPO[g], pagina, o) + 2;
-      GRUPOS_DA_A_DE_16[g].forEach((t, i) => {
-        const col = i % 2;
-        const x = 16 + col * 122;
-        const yy = y + Math.floor(i / 2) * 58;
-        pin.placa(x, yy, 116, 52, { fundo: COR.mataMedia, sombra: COR.mata });
-        desenharEscudo(pin, t, x + 4, yy + 4, 1.8, { estrelas: false });
-        paragrafo(pin, IDENTIDADE[t].nome, x + 42, yy + 18, 70, 10.5, '#FFFFFF', { alinhar: 'left', fonte: FONTE_DISPLAY, peso: 400, entre: 1.05 });
+    case 'TIMES_A':
+    case 'TIMES_B': {
+      const serie: Serie = story === 'TIMES_A' ? 'A' : 'B';
+      let y = topo(pin, `Série ${serie}`, pagina, o) + 2;
+      SERIES_NO_DESTAQUE[serie].forEach((t, i) => {
+        const x = 16 + (i % 2) * 122;
+        const yy = y + Math.floor(i / 2) * 50;
+        pin.placa(x, yy, 116, 45, { fundo: COR.mataMedia, sombra: COR.mata });
+        desenharEscudo(pin, t, x + 6, yy + 3, 1.5, { estrelas: false });
+        paragrafo(pin, IDENTIDADE[t].nome, x + 42, yy + 15, 70, 10.5, '#FFFFFF', { alinhar: 'left', fonte: FONTE_DISPLAY, peso: 400, entre: 1.05 });
       });
-      y += 4 * 58 + 6;
-      paragrafo(pin, 'Temporada 2: os 2 primeiros de cada Grupo vão às Semifinais.', cx, y, 230, 10, VERDE);
+      y += 5 * 50 + 6;
+      paragrafo(pin, 'Os 4 primeiros vão às Semifinais. Entre as Séries, 2 sobem e 2 descem.', cx, y, 230, 10, VERDE);
       break;
     }
-    case 'TIMES_CLASSICOS_BARRO':
-    case 'TIMES_CLASSICOS_GALHO': {
-      const g: Grupo = story === 'TIMES_CLASSICOS_BARRO' ? 'CHAO' : 'COPA';
-      let y = topo(pin, `Clássicos do ${NOME_DO_GRUPO[g].replace('Grupo do ', '')}`, pagina, o);
-      for (const c of classicosDoGrupo(g)) {
-        pin.placa(14, y, 242, 28, { fundo: COR.mataMedia, sombra: COR.mata });
-        desenharEscudo(pin, c.a, 20, y + 3, 0.9, { estrelas: false });
-        desenharEscudo(pin, c.b, 50, y + 3, 0.9, { estrelas: false });
-        pin.texto('x', 45, y + 14, 9, FONTE_DISPLAY, COR.placa);
-        pin.texto(c.nome, 78, y + 9, pin.caber(c.nome, 172, 13, FONTE_DISPLAY), FONTE_DISPLAY, DOURADO, { alinhar: 'left' });
-        pin.texto(`${nomeCurto(c.a)} x ${nomeCurto(c.b)}`, 78, y + 20, 9, FONTE_TEXTO, COR.placa, { alinhar: 'left', peso: 600 });
-        y += 31;
+    case 'TIMES_CLASSICOS_A':
+    case 'TIMES_CLASSICOS_B': {
+      const serie: Serie = story === 'TIMES_CLASSICOS_A' ? 'A' : 'B';
+      let y = topo(pin, `Clássicos da ${serie}`, pagina, o);
+      const cs = classicosDaSerie(serie);
+      const passo = Math.min(31, Math.floor(300 / cs.length));
+      for (const c of cs) {
+        pin.placa(14, y, 242, passo - 3, { fundo: COR.mataMedia, sombra: COR.mata });
+        desenharEscudo(pin, c.a, 20, y + 2, 0.8, { estrelas: false });
+        desenharEscudo(pin, c.b, 50, y + 2, 0.8, { estrelas: false });
+        pin.texto('x', 45, y + 13, 9, FONTE_DISPLAY, COR.placa);
+        pin.texto(c.nome, 78, y + 8, pin.caber(c.nome, 172, 12, FONTE_DISPLAY), FONTE_DISPLAY, DOURADO, { alinhar: 'left' });
+        pin.texto(`${nomeCurto(c.a)} x ${nomeCurto(c.b)}`, 78, y + 19, 8.5, FONTE_TEXTO, COR.placa, { alinhar: 'left', peso: 600 });
+        y += passo;
       }
-      paragrafo(pin, 'No Clássico, as Habilidades podem mudar até o dobro.', cx, y + 6, 230, 10, VERDE);
+      paragrafo(pin, 'No Clássico, as Habilidades podem subir até o dobro.', cx, y + 6, 230, 10, VERDE);
       break;
     }
     case 'PERFIS_QUEM': {
@@ -485,18 +529,37 @@ export function desenharStory(ctx: CanvasRenderingContext2D, story: Story, o: Op
       item(pin, '4', 'Colaborador', 'Em todo Reels de jogo do Time, junto com a Liga.', y + 4);
       break;
     }
-    case 'CAMPEOES_T1': {
-      const c = o.campeao ?? CAMPEOES.find((x) => x.temporada === 1);
+    case 'CAMPEOES_T1':
+    case 'CAMPEOES_T2':
+    case 'CAMPEOES_T3':
+    case 'CAMPEOES_T4': {
+      const temporada = Number(story.slice(-1));
+      const c = o.campeao?.temporada === temporada ? o.campeao : CAMPEOES.find((x) => x.temporada === temporada);
       let y = topo(pin, 'Campeões', pagina, o) + 6;
       if (!c) break;
       tabuaComTexto(pin, `Temporada ${c.temporada}`, cx, y, 170, 30, 20);
       y += 40;
-      trofeu(pin, cx, y + 50, 0.8);
-      y += 108;
-      desenharEscudo(pin, c.time, cx - 25, y, 2.5);
-      y += 76;
-      pin.texto(IDENTIDADE[c.time].nome, cx, y, pin.caber(IDENTIDADE[c.time].nome, 236, 24, FONTE_DISPLAY), FONTE_DISPLAY, DOURADO, { contorno: COR.mata });
-      if (c.craque) pin.texto(`Craque da Temporada: ${c.craque}`, cx, y + 22, pin.caber(`Craque da Temporada: ${c.craque}`, 236, 11, FONTE_TEXTO, 700), FONTE_TEXTO, COR.placa, { peso: 700 });
+      const titulos = ([['Série A', c.time], ['Série B', c.serieB], ['Copa', c.copa], ['Supercopa', c.supercopa]] as const).filter((t): t is readonly [typeof t[0], TimeId] => !!t[1]);
+      if (titulos.length === 1 && c.time) {
+        trofeu(pin, cx, y + 50, 0.8);
+        y += 108;
+        desenharEscudo(pin, c.time, cx - 25, y, 2.5);
+        y += 76;
+        pin.texto(IDENTIDADE[c.time].nome, cx, y, pin.caber(IDENTIDADE[c.time].nome, 236, 24, FONTE_DISPLAY), FONTE_DISPLAY, DOURADO, { contorno: COR.mata });
+        y += 22;
+      } else {
+        trofeu(pin, cx, y + 36, 0.55);
+        y += 78;
+        for (const [titulo, t] of titulos) {
+          pin.placa(14, y, 242, 56, { fundo: COR.mataMedia, sombra: COR.mata });
+          desenharEscudo(pin, t, 24, y + 6, 1.7, { estrelas: false });
+          pin.texto(titulo, 72, y + 17, 13, FONTE_DISPLAY, VERDE, { alinhar: 'left' });
+          pin.texto(IDENTIDADE[t].nome, 72, y + 37, pin.caber(IDENTIDADE[t].nome, 176, 17, FONTE_DISPLAY), FONTE_DISPLAY, DOURADO, { alinhar: 'left' });
+          y += 62;
+        }
+        y += 8;
+      }
+      if (c.craque) pin.texto(`Craque da Temporada: ${c.craque}`, cx, y, pin.caber(`Craque da Temporada: ${c.craque}`, 236, 11, FONTE_TEXTO, 700), FONTE_TEXTO, COR.placa, { peso: 700 });
       break;
     }
   }

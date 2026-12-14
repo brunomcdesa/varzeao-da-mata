@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco.js';
 import { comentariosALer, corrigirTrocasDePosicao, faixaDoOvrInicial, jogadorPeloUsername, moverJogador, processarComentario, vincularConta, type Comentario } from '../src/coletar.js';
-import { FOLGA_DE_ELENCO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, sortearOvrInicial } from '../src/regras.js';
+import { OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, sortearOvrInicial } from '../src/regras.js';
 import { AgendaNaMemoria } from '../src/nuvem.js';
 import { craqueDaRodada } from '../src/resumo.js';
 import { importarVotosDoSite } from '../src/votoSite.js';
@@ -88,36 +88,16 @@ describe('Inscrição', () => {
     expect(linhas).toEqual([{ username: 'novo' }]);
   });
 
-  it('respeita o limite de equilíbrio entre Times', async () => {
-    for (let i = 0; i < FOLGA_DE_ELENCO; i++) {
-      expect(await processarComentario(banco, comentario(`cap${i}`, 'ENTRO CAPIVARA ATA'), semVotacao)).toBe('INSCRITO');
-    }
-    expect(await processarComentario(banco, comentario('cap-cheio', 'ENTRO CAPIVARA ATA'), { ...semVotacao, realocar: false })).toBe('TIME_CHEIO');
-    // Time cheio: entra no Time mais vazio, na mesma posição, e recebe uma resposta explicando.
+  it('entra no Time pedido mesmo com o Elenco bem maior que os outros (ADR-0171)', async () => {
+    for (let i = 0; i < 20; i++) await processarComentario(banco, comentario(`cap${i}`, 'ENTRO CAPIVARA ATA'), semVotacao);
     const respostas: string[] = [];
-    const ctx = { ...semVotacao, realocar: true, responder: async (_id: string, texto: string) => void respostas.push(texto) };
-    expect(await processarComentario(banco, comentario('cap-extra', 'ENTRO CAPIVARA ATA'), ctx)).toBe('REALOCADO');
-    const j = (await banco.query<{ time_id: string; posicao: string }>(`SELECT time_id, posicao FROM jogador WHERE ig_user_id = 'cap-extra'`)).rows[0]!;
-    expect(j.time_id).not.toBe('CAP');
-    expect(j.posicao).toBe('ATA');
-    expect(respostas[0]).toMatch(/time da Capivara encheu, então você entrou no time (do|da) \S+ para equilibrar a Liga\. Agora é atacante (do|da) \S+, OVR \d+/);
-    const confirmacao: string[] = [];
-    await processarComentario(banco, comentario('tat0', 'entro tatu goleiro', { username: 'goleirao' }), { ...semVotacao, responder: async (_id, t) => void confirmacao.push(t) });
-    expect(confirmacao[0]).toMatch(/^@goleirao você entrou no Varzeão da Mata! Agora é goleiro do Tatu, OVR \d+\./);
-    expect(await processarComentario(banco, comentario('onc0', 'ENTRO ONCA ATA'), semVotacao)).toBe('INSCRITO');
-  });
-
-  it('Inscrição manual forçada entra no Time cheio, na posição pedida (ADR-0029)', async () => {
-    for (let i = 0; i < FOLGA_DE_ELENCO; i++) await processarComentario(banco, comentario(`onc${i}`, 'ENTRO ONCA ATA'), semVotacao);
-    expect(await processarComentario(banco, comentario('dm-1', 'ENTRO ONCA ZAG'), { ...semVotacao, realocar: true, forcar: true })).toBe('INSCRITO');
-    const j = (await banco.query<{ time_id: string; posicao: string }>(`SELECT time_id, posicao FROM jogador WHERE ig_user_id = 'dm-1'`)).rows[0]!;
-    expect(j).toEqual({ time_id: 'ONC', posicao: 'ZAG' });
-    // Sem forçar, o mesmo pedido continua sendo realocado.
-    expect(await processarComentario(banco, comentario('dm-2', 'ENTRO ONCA ZAG'), { ...semVotacao, realocar: true })).toBe('REALOCADO');
+    const ctx = { ...semVotacao, responder: async (_id: string, texto: string) => void respostas.push(texto) };
+    expect(await processarComentario(banco, comentario('cap-extra', 'ENTRO CAPIVARA ZAG'), ctx)).toBe('INSCRITO');
+    expect(respostas[0]).toMatch(/você entrou no Varzeão da Mata! Agora é zagueiro da Capivara/);
   });
 
   it('mover: muda o Time cheio sem gastar a Transferência e mantém as Habilidades (ADR-0029)', async () => {
-    for (let i = 0; i < FOLGA_DE_ELENCO; i++) await processarComentario(banco, comentario(`onc${i}`, 'ENTRO ONCA ATA'), semVotacao);
+    for (let i = 0; i < 5; i++) await processarComentario(banco, comentario(`onc${i}`, 'ENTRO ONCA ATA'), semVotacao);
     await processarComentario(banco, comentario('pre1', 'ENTRO PREGUICA ZAG', { username: 'Jonatas_KS' }), semVotacao);
     await banco.query(`UPDATE jogador SET numero = 4 WHERE username = 'Jonatas_KS'`);
     await banco.query(`UPDATE jogador SET numero = 4 WHERE ig_user_id = 'onc0'`);
@@ -364,23 +344,11 @@ describe('Transferência (ADR-0012)', () => {
     expect(await corrigirTrocasDePosicao(banco)).toEqual([]);
   });
 
-  it('não vai para um Time cheio (mesma folga da Inscrição)', async () => {
-    for (let i = 0; i < FOLGA_DE_ELENCO; i++) await processarComentario(banco, comentario(`a${i}`, 'ENTRO ARARA ATA'), { ...ctx, realocar: false });
+  it('vai para o Time pedido mesmo com o Elenco bem maior que os outros (ADR-0171)', async () => {
+    for (let i = 0; i < 20; i++) await processarComentario(banco, comentario(`a${i}`, 'ENTRO ARARA ATA'), ctx);
     await processarComentario(banco, comentario('u1', 'ENTRO ONCA MEIA'), ctx);
-    expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR arara'), ctx)).toBe('DESTINO_CHEIO');
-    expect((await time('u1')).time_id).toBe('ONC');
-  });
-
-  it('na T4, permite transferência dentro da folga proporcional aos elencos de 30 vagas', async () => {
-    for (const [posicao, quantidade] of [['ATA', 4], ['MEI', 4], ['ZAG', 2]] as const) {
-      for (let i = 0; i < quantidade; i++) {
-        await processarComentario(banco, comentario(`p${posicao}${i}`, `ENTRO PREGUICA ${posicao}`), { ...ctx, realocar: false });
-      }
-    }
-    await processarComentario(banco, comentario('u1', 'ENTRO ONCA MEIA'), ctx);
-    await banco.query(`UPDATE temporada SET numero = 4 WHERE id = $1`, [temporada]);
-    expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR preguiça'), ctx)).toBe('TRANSFERIDO');
-    expect(await time('u1')).toMatchObject({ time_id: 'PRE', posicao: 'MEI' });
+    expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR arara'), ctx)).toBe('TRANSFERIDO');
+    expect((await time('u1')).time_id).toBe('ARA');
   });
 
   it('na T4, aceita transferência para uma Posição nova', async () => {

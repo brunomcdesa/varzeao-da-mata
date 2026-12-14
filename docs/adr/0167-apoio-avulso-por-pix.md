@@ -12,7 +12,7 @@ O ADR-0108 previu o apoio dos fãs só pelo Apoia-se, que é mensal. Muita gente
 
 - **Papel:** o Pix é um **Apoio avulso**, pago uma vez e de qualquer valor. O apoio mensal continua sendo o do Apoia-se. Não existe "Pix mensal".
 - **Regra de ouro (ADR-0108) igual:** o Apoio avulso nunca compra OVR, Habilidade, Escalação, Transferência nem Moedas. Também não há sorteio nem prêmio por Pix.
-- **QR estático, sem intermediário:** o site monta o BR Code (copia e cola e QR) com a chave aleatória do dono, o valor e um txid tirado do @ (`VDM` + letras e números). Não há taxa nem webhook. A troca para QR dinâmico, por intermediário com aviso automático, fica para quando o volume pedir, depois de pesquisar taxas e exigências.
+- **QR estático, sem intermediário:** o site monta o BR Code (copia e cola e QR) com a chave aleatória do dono e o valor, sem txid (`***`). O txid tirado do @ saiu em 14/12/2026: o primeiro Pix de teste (Itaú → Banco Inter) foi recusado pelo banco do recebedor ("Ordem rejeitada pelo participante do usuário recebedor"), e o mesmo Pix com `***` passou. O @ na descrição do QR (26-02) passou no Inter, mas não aparece para quem recebe, então também ficou de fora. Não há taxa nem webhook. A troca para QR dinâmico, por intermediário com aviso automático, fica para quando o volume pedir, depois de pesquisar taxas e exigências.
 - **Conta:** é a conta pessoal do dono, com **chave aleatória**, para o CPF não ficar público. A chave fica no segredo `LIGA_PIX_CHAVE` do ambiente PROD, que a borda recebe como `PIX_CHAVE`, e nunca vai para o código. Quando abrir o CNPJ (no 1º patrocínio, ADR-0108), basta trocar a chave.
 - **Ligação com o Jogador:** quem pagou avisa na página Apoie com o @, o valor e o nome que aparece no Pix. O aviso fica pendente no Painel do Dono. O dono confere no extrato e então aprova ou recusa. Sem decisão, o aviso expira em 7 dias. Cada @ tem no máximo 3 avisos pendentes, e cada rede no máximo 10 avisos por hora. Com o Turnstile configurado, o anti-robô vale como no voto.
 - **Privacidade:** o nome do pagador serve só para conferir. Ele é apagado quando o aviso é aprovado, recusado ou expira. Ficam só o @, o valor e as datas.
@@ -29,6 +29,6 @@ O ADR-0108 previu o apoio dos fãs só pelo Apoia-se, que é mensal. Muita gente
 ## Consequências
 
 - O dono confere cada Pix à mão. Com pouco volume, isso é rápido. Se crescer, o caminho é o QR dinâmico.
-- O txid ajuda a conferir só se o banco do dono mostrar o identificador no extrato. Quem confirma o pagamento é o nome junto com o valor e o horário.
+- Quem confirma o pagamento é o nome junto com o valor e o horário, no extrato.
 - Sem `LIGA_PIX_CHAVE`, a página Apoie mostra "em breve" e nada quebra.
 - Tabela nova `apoio_avulso` (migração 050). O Selo e os créditos leem os apoios mensais e os Apoios avulsos aprovados juntos.

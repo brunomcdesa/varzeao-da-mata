@@ -261,9 +261,6 @@ export const LIMITE_POR_POSICAO_T4: Readonly<Record<PosicaoT4, number>> = Object
 
 export const VAGAS_POR_TIME_T4 = POSICOES_T4.reduce((s, p) => s + LIMITE_POR_POSICAO_T4[p], 0);
 
-/** Mantém a proporção da folga antiga (5 de 14 vagas) na capacidade de 30 vagas da T4. */
-export const FOLGA_DE_ELENCO_T4 = Math.ceil((5 * VAGAS_POR_TIME_T4) / 14);
-
 /**
  * Quem cobre uma vaga sem ninguém da Posição: primeiro o par vizinho (LAT↔ZAG, VOL↔MEI,
  * PON↔ATA), depois as outras Posições de linha, da mais parecida para a menos. Goleiro só no gol.
