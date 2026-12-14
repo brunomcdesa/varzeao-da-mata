@@ -24,7 +24,7 @@ import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from './avisosPessoais.js';
 import { conferirCapitaes } from './capitaoAtivo.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA, criarTemporada, somarDias } from './calendario.js';
-import { processarComentario, type Comentario, type Resultado } from './coletar.js';
+import { comentariosALer, processarComentario, type Comentario, type Resultado } from './coletar.js';
 import { interpretar } from './comandos.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { Instagram, ErroInstagram } from './instagram.js';
@@ -198,10 +198,17 @@ export async function coletarComentarios(c: ContextoDoJob, o: { dias?: number } 
   return todos;
 }
 
+const ENVIOS_DO_SITE_JUNTOS = 8;
+
 export async function publicarSite(c: ContextoDoJob, o: { recarregarVinculos?: boolean } = {}): Promise<number> {
   const { arquivos } = await exportarSite(c.banco, agoraDe(c), { vinculos: await jogadoresComVinculo(c.agenda, { recarregar: o.recarregarVinculos ?? true }) });
-  for (const [caminho, conteudo] of arquivos) {
-    await c.armazenamento.enviar('publico', `dados/${caminho}`, JSON.stringify(conteudo), { tipo: 'application/json', cache: 'public, max-age=60' });
+  const lista = [...arquivos];
+  for (let i = 0; i < lista.length; i += ENVIOS_DO_SITE_JUNTOS) {
+    await Promise.all(
+      lista.slice(i, i + ENVIOS_DO_SITE_JUNTOS).map(([caminho, conteudo]) =>
+        c.armazenamento.enviar('publico', `dados/${caminho}`, JSON.stringify(conteudo), { tipo: 'application/json', cache: 'public, max-age=60' }),
+      ),
+    );
   }
   return arquivos.size;
 }
@@ -217,16 +224,23 @@ export async function jobColetar(c: ContextoDoJob): Promise<RelatorioColeta> {
   // Quem tem Vínculo (ADR-0111): o Capitão só decide Pedido se tiver (a cópia guardada basta).
   const comVinculo = await jogadoresComVinculo(c.agenda, { recarregar: false });
   const votacao = { ...(await contextoDaVotacao(c.banco)), responder: responderComentario(c), comVinculo };
-  for (const com of comentarios) {
+  const aLer = await comentariosALer(c.banco, comentarios);
+  if (comentarios.length > aLer.length) resultados.REPETIDO = comentarios.length - aLer.length;
+  for (const com of aLer) {
     const r = await processarComentario(c.banco, com, votacao);
     resultados[r] = (resultados[r] ?? 0) + 1;
   }
+  // Avisos pessoais (ADR-0111): marca logo, para a borda mandar mesmo se o resto do job falhar.
+  const marcarAvisos = async () => {
+    if (houveAvisoPessoal()) await c.agenda.gravar(CHAVE_AVISO_PESSOAL, '1', { validadeS: 86400 });
+  };
+  await marcarAvisos();
   await prazosDoTecnico(c);
+  await marcarAvisos();
   const { importados } = await sincronizarVotacao(c.banco, c.agenda, { importar: pendente('votos') });
   const pedidosDoSite = await processarPedidosDoSite(c.banco, c.agenda, agoraDe(c), pendente);
+  await marcarAvisos();
   const arquivosDoSite = await publicarSite(c, { recarregarVinculos: pendente('vinculos') });
-  // Avisos pessoais (ADR-0111) na fila: a borda manda no minuto seguinte.
-  if (houveAvisoPessoal()) await c.agenda.gravar(CHAVE_AVISO_PESSOAL, '1', { validadeS: 86400 });
   const rel = { comentarios: comentarios.length, resultados, votosDoSite: importados, pedidosDoSite, publicados, audiencia, arquivosDoSite };
   logDe(c)(`coletar: ${JSON.stringify(rel)}`);
   return rel;
