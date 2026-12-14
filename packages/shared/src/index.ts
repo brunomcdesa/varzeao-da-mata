@@ -544,3 +544,4 @@ export * from './cartoes.js';
 export * from './onze.js';
 export * from './treino.js';
 export * from './uniforme.js';
+export * from './pix.js';

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco.js';
-import { registrarApoio } from '../src/apoiador.js';
+import { registrarApoioManual } from '../src/apoioAvulso.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
 import { trocarDeConta } from '../src/trocaDeConta.js';
@@ -71,10 +71,10 @@ describe('Troca de Conta (ADR-0125)', () => {
   it('o Apoio vai junto para o @ novo', async () => {
     await comentar('conta-velha', 'velho', 'ENTRO ONC ATA', '2026-11-10T12:00:00Z');
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-12-01', seed: 3 });
-    await registrarApoio(banco, { username: 'velho', nivel: 15, agora: new Date('2026-11-15T12:00:00Z'), gravar: true });
+    await registrarApoioManual(banco, { username: 'velho', valorCentavos: 1500, agora: new Date('2026-11-15T12:00:00Z'), gravar: true });
     const r = await trocarDeConta(banco, 'velho', 'novo', { gravar: true });
     expect(r.apoios).toBe(1);
-    expect((await banco.query<{ username: string }>(`SELECT username FROM apoio`)).rows).toEqual([{ username: 'novo' }]);
+    expect((await banco.query<{ username: string }>(`SELECT username FROM apoio_avulso`)).rows).toEqual([{ username: 'novo' }]);
   });
 
   it('não aceita o mesmo @ nem @ desconhecido', async () => {

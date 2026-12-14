@@ -59,9 +59,10 @@ export async function trocarDeConta(
     );
   }
 
-  const apoioAberto = async (u: string) => (await b.query(`SELECT 1 FROM apoio WHERE username = lower($1) AND fim IS NULL`, [u])).rows.length > 0;
-  if ((await apoioAberto(de)) && (await apoioAberto(para))) throw new Error(`@${de} e @${para} têm Apoio aberto: encerre um deles no workflow apoiador antes.`);
-  const apoios = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM apoio WHERE username = lower($1)`, [de])).rows[0]!.n);
+  // Apoios (ADR-0168) e os períodos antigos do Apoia-se passam junto com o Jogador.
+  const apoios = Number(
+    (await b.query<{ n: string }>(`SELECT (SELECT count(*) FROM apoio WHERE username = lower($1)) + (SELECT count(*) FROM apoio_avulso WHERE username = lower($1)) AS n`, [de])).rows[0]!.n,
+  );
 
   const r: ResultadoDaTroca = {
     jogadorId: j.id,
@@ -78,7 +79,10 @@ export async function trocarDeConta(
 
   await b.transacao(async (t) => {
     await t.query(`UPDATE jogador_todos SET ig_user_id = $2, username = $3 WHERE id = $1`, [j.id, igNovo, para]);
+    // Sem apoio mensal desde o ADR-0168: período antigo ainda aberto fecha (evita dois abertos no mesmo @).
+    await t.query(`UPDATE apoio SET fim = now(), temporada_fim = temporada_inicio WHERE username = lower($1) AND fim IS NULL`, [de]);
     await t.query(`UPDATE apoio SET username = lower($2) WHERE username = lower($1)`, [de, para]);
+    await t.query(`UPDATE apoio_avulso SET username = lower($2) WHERE username = lower($1)`, [de, para]);
     await t.query(
       `INSERT INTO troca_de_conta (jogador_id, username_antigo, ig_user_id_antigo, username_novo, ig_user_id_novo, feita_em) VALUES ($1, $2, $3, $4, $5, $6)`,
       [j.id, j.username, j.ig_user_id, para, igNovo, opcoes.agora ?? new Date()],

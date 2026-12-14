@@ -1,7 +1,7 @@
-# Apoiador (ADR-0108). Só à mão: Actions → apoiador → Run workflow.
-# Liga o apoio do Apoia-se ao @ da pessoa: nível 5 ou 15 abre (ou troca de nível); nível vazio
-# encerra quando ela cancela. Quem joga ganha o Selo de Apoiador (e, com 15, o Item de Apoiador);
-# quem não joga entra só nos créditos do Resumo da Temporada.
+# Apoio (ADR-0168). Só à mão: Actions → apoiador → Run workflow.
+# Registra já aprovado um Pix que você achou no extrato sem aviso na página Apoie (a pessoa
+# mandou o @ pela DM, por exemplo). Quem joga ganha o Selo de Apoiador (e, somando R$ 15 na
+# Temporada, o Item de Apoiador); quem não joga entra só nos créditos do Resumo da Temporada.
 # Primeiro rode sem "gravar" (simulação: o log mostra o que vai mudar).
 name: apoiador
 on:
@@ -10,11 +10,9 @@ on:
       usuario:
         description: '@ de quem apoia (sem o @)'
         required: true
-      nivel:
-        description: 'Nível do apoio'
-        type: choice
-        options: ['15', '5', 'encerrar']
-        default: '15'
+      valor:
+        description: 'Valor do Pix em reais (ex.: 15,00)'
+        required: true
       gravar:
         description: 'Gravar (desmarcado = só simulação)'
         type: boolean
@@ -42,7 +40,7 @@ jobs:
       GEMINI_TTS_VOZ: ${{ vars.GEMINI_TTS_VOZ || 'Lumi' }}
       GEMINI_TTS_RPM: ${{ vars.GEMINI_TTS_RPM || '10' }}
       USUARIO: ${{ inputs.usuario }}
-      NIVEL: ${{ inputs.nivel != 'encerrar' && inputs.nivel || '' }}
+      VALOR: ${{ inputs.valor }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/preparar

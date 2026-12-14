@@ -55,6 +55,7 @@ export const ITENS_DO_MAIS: { href: string; secao: string; rotulo: string; dica:
   { href: '#/temporada', secao: 'temporada', rotulo: 'Temporada', dica: 'Artilharia, Notas e números' },
   { href: '#/historia', secao: 'historia', rotulo: 'História', dica: 'Campeões e Craques de cada Temporada' },
   { href: '#/avisos', secao: 'avisos', rotulo: 'Avisos de jogo', dica: 'Escalação, apito e gols no celular' },
+  { href: '#/apoie', secao: 'apoie', rotulo: 'Apoie a Liga', dica: 'Pix de qualquer valor, Selo e créditos' },
 ];
 
 const ABAS: { aba: AbaDoApp; href: string; rotulo: string }[] = [
