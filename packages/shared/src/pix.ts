@@ -20,8 +20,6 @@ export interface PixEstatico {
   valorCentavos?: number;
   /** Identificador do Pix (até 25 letras e números); "***" quando não há. */
   txid?: string;
-  /** Informação adicional (26-02), só ASCII; corta para o campo 26 caber em 99 caracteres. */
-  descricao?: string;
 }
 
 const semAcento = (s: string) =>
@@ -48,19 +46,13 @@ export function txidDoApoio(username: string): string {
   return `VDM${limpo}`.slice(0, 25);
 }
 
-function contaDoRecebedor(chave: string, descricao?: string): string {
-  const base = campo('00', 'br.gov.bcb.pix') + campo('01', chave);
-  const texto = semAcento(descricao ?? '').slice(0, 99 - base.length - 4);
-  return texto ? base + campo('02', texto) : base;
-}
-
 /** O "copia e cola" do Pix estático (o mesmo texto vira o QR Code). */
 export function pixCopiaECola(p: PixEstatico): string {
   const valor = p.valorCentavos && p.valorCentavos > 0 ? campo('54', (p.valorCentavos / 100).toFixed(2)) : '';
   const txid = (p.txid ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***';
   const corpo =
     campo('00', '01') +
-    campo('26', contaDoRecebedor(p.chave.trim(), p.descricao)) +
+    campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', p.chave.trim())) +
     campo('52', '0000') +
     campo('53', '986') +
     valor +

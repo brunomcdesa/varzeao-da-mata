@@ -37,7 +37,7 @@ const ROTAS: { padrao: RegExp; pagina: Pagina; secao: string; titulo: string }[]
   { padrao: /^\/partida\/(\d+)$/, pagina: paginaPartida, secao: 'jogos', titulo: 'Partida' },
   { padrao: /^\/historia$/, pagina: paginaHistoria, secao: 'historia', titulo: 'História' },
   { padrao: /^\/avisos$/, pagina: paginaAvisos, secao: 'avisos', titulo: 'Avisos de jogo' },
-  { padrao: /^\/apoie(?:\/teste)?$/, pagina: paginaApoie, secao: 'apoie', titulo: 'Apoie a Liga' },
+  { padrao: /^\/apoie$/, pagina: paginaApoie, secao: 'apoie', titulo: 'Apoie a Liga' },
   { padrao: /^\/loja$/, pagina: paginaLoja, secao: 'loja', titulo: 'Loja' },
   { padrao: /^\/meu-time$/, pagina: paginaMeuTime, secao: 'jogadores', titulo: 'Meu Time' },
   { padrao: /^\/vincular(?:\/([A-Za-z0-9_-]+))?$/, pagina: paginaVincular, secao: 'jogadores', titulo: 'Vincular' },

@@ -44,13 +44,11 @@ export const paginaApoie: Pagina = async (main) => {
   let livre = false;
   let arroba = meuArroba;
   let nomePagador = '';
-  // #/apoie/teste: o @ vai na descrição do Pix (26-02), para testar se o banco do recebedor aceita e mostra.
-  const emTeste = location.hash.endsWith('/apoie/teste');
 
   const botaoValor = (c: number): Html => html`<button type="button" class="apoie-valor" data-valor="${c}" aria-pressed="${String(!livre && valor === c)}">${reais(c)}</button>`;
 
   function desenhar(status = '', ok = false): void {
-    const codigo = valor ? pixCopiaECola({ chave, nome: recebedor.nome ?? 'Varzeao da Mata', cidade: recebedor.cidade ?? 'Londrina', valorCentavos: valor, ...(arroba && emTeste ? { descricao: `Apoio @${arroba}` } : {}) }) : ''; // sem txid ('***'): banco recebedor recusou o Pix com txid próprio (ADR-0167)
+    const codigo = valor ? pixCopiaECola({ chave, nome: recebedor.nome ?? 'Varzeao da Mata', cidade: recebedor.cidade ?? 'Londrina', valorCentavos: valor }) : ''; // sem txid ('***'): banco recebedor recusou o Pix com txid próprio (ADR-0167)
     main.innerHTML = html`<section class="placa apoie">
       ${titulo}
       <ol class="apoie-ganha">
