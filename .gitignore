@@ -9,3 +9,4 @@ dist/
 packages/site/.previa-entrada.*
 packages/site/.antes-src
 packages/renderer/.antes-src
+packages/site/.previa-telas.*

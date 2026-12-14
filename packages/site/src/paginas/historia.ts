@@ -90,7 +90,7 @@ function linhaDaTemporada(t: TemporadaNaHistoria): Html {
     <div class="temporada-campeao" style="${t.campeao ? `--cor:${IDENTIDADE[t.campeao].primaria}` : ''}">
       <p class="temporada-numero">Temporada ${t.numero}</p>
       ${t.campeao
-        ? html`${taca(34, 'trofeu')}<a class="campeao-time" href="#/time/${t.campeao}">${escudoImg(t.campeao, 3)}<span>${curto(t.campeao)}</span></a><p class="temporada-data">começou em ${inicio}</p>`
+        ? html`${taca(34, 'trofeu')}<a class="campeao-time" href="#/time/${t.campeao}">${escudoImg(t.campeao, 3, '', { reservar: true })}<span>${curto(t.campeao)}</span></a><p class="temporada-data">começou em ${inicio}</p>`
         : preTemporada
           ? html`<p class="temporada-andamento">Pré-temporada</p><p class="temporada-data">começa em ${inicio}</p>`
           : html`<p class="temporada-andamento">Em andamento</p><p class="temporada-data">começou em ${inicio}</p>`}

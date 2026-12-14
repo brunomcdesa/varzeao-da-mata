@@ -1176,7 +1176,8 @@ main:focus {
   justify-items: start;
   gap: 6px;
   height: 100%;
-  padding: 16px;
+  /* Em cima cabe a fila de estrelas de Título (8 px do escudo × 3) sem o clip-path cortar. */
+  padding: 40px 16px 16px;
   text-decoration: none;
   color: var(--tinta);
   background: var(--cor);
@@ -3738,7 +3739,8 @@ a.jogo:hover {
 }
 .campinho.meio-campo::before {
   background: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.55)) top / 100% 2px no-repeat;
-  inset: 0 4% 4%;
+  /* A linha de cima fica dentro da borda escura de 3px do campo, não por cima dela. */
+  inset: 3px 4% 4%;
   border-top: 0;
 }
 /* 11 em campo (T4): campo mais alto e rótulos mais estreitos para ninguém encostar. */
