@@ -1,6 +1,6 @@
 /** Peças pequenas de interface: HTML seguro, escudos e bonecos em pixel art, rótulos. */
 import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, ALTURA_SPRITE, LARGURA_ESCUDO, LARGURA_SPRITE, escudo, estrelasDoEscudo, filaDeEstrelas, sprite, spriteDoTecnico, visualDoJogador, uniformeAgora, aparencia, type Pose } from '@liga/renderer';
-import { FALA_DO_TIME, IDENTIDADE, nomeDoClassico, type ForcaDoTime, type ItensEquipados, type Posicao, type TimeId, type SituacaoDosCartoes } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, formacaoDasPosicoesT4, lugaresPorPosicaoT4, nomeDoClassico, type ForcaDoTime, type ItensEquipados, type Posicao, type PosicaoT4, type TimeId, type SituacaoDosCartoes } from '@liga/shared';
 
 /** Trecho de HTML já escapado. */
 export class Html {
@@ -228,25 +228,38 @@ export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
   const onze = [...baixo, ...(cima ?? [])].some((j) => j.posicao === 'LAT' || j.posicao === 'VOL' || j.posicao === 'PON');
   // Dois Times: cada um no seu campo, sem se encostar no meio. Um Time: o campo inteiro dele.
   const linhas: Record<Posicao, number> = meia ? { GOL: 0.88, ZAG: 0.66, LAT: 0.62, VOL: 0.55, MEI: 0.44, PON: 0.26, ATA: 0.2 } : { GOL: 0.95, ZAG: 0.83, LAT: 0.8, VOL: 0.77, MEI: 0.71, PON: 0.62, ATA: 0.59 };
-  const lugar = (j: NoCampinho, k: number, n: number, topo: boolean, ys: Record<Posicao, number>) => {
-    let y = ys[j.posicao];
+  const lugar = (j: NoCampinho, x: number, y: number, topo: boolean) => {
     if (topo) y = 1 - y;
-    const x = xDoCampinho(j.posicao, n, onze)[k] ?? 0.5;
     const nome = j.username ? j.apelido || `@${j.username}` : 'Base';
     const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? (onze ? 1.6 : 2) : 1.5)}<span class="nc-rotulo"><span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
     return html`<li class="no-campinho" style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%">${j.href ? html`<a href="${j.href}">${corpo}</a>` : corpo}</li>`;
   };
   const time = (js: NoCampinho[], topo: boolean) => {
     const vistos: Record<string, number> = {};
+    const formacao = onze ? formacaoDasPosicoesT4(js.map((j) => j.posicao)) : null;
+    const lugares = formacao ? lugaresPorPosicaoT4(formacao) : null;
     const total = (p: Posicao) => js.filter((j) => j.posicao === p).length;
-    const ys = onze ? linhasDoOnze(js) : linhas;
-    return js.map((j) => lugar(j, (vistos[j.posicao] = (vistos[j.posicao] ?? -1) + 1), total(j.posicao), topo, ys));
+    const ys = onze && !lugares ? linhasDoOnze(js) : linhas;
+    return js.map((j) => {
+      const k = (vistos[j.posicao] = (vistos[j.posicao] ?? -1) + 1);
+      // Onze numa Formação da T4: o desenho da Formação (linhas pelos números dela, ADR-0163).
+      if (lugares) {
+        const v = j.posicao === 'GOL' ? null : lugares[j.posicao as PosicaoT4]?.[k];
+        const { gol, defesa, frente } = meia ? LINHAS_DO_ONZE_EM_MEIO_CAMPO : LINHAS_DO_ONZE_EM_DOIS_TIMES;
+        if (j.posicao === 'GOL' || v) return lugar(j, v?.x ?? 0.5, v ? frente + (defesa - frente) * v.y : gol, topo);
+      }
+      return lugar(j, xDoCampinho(j.posicao, total(j.posicao), onze)[k] ?? 0.5, ys[j.posicao], topo);
+    });
   };
   return html`<div class="campinho ${meia ? 'meio-campo' : ''}${onze ? ' onze' : ''}"><ul aria-label="Escalação no campo">${time(baixo, false)}${cima ? time(cima, true) : ''}</ul></div>`;
 }
 
+/** Altura (0 a 1, de cima para baixo) do goleiro, da linha de trás e da linha da frente no campinho de 11. */
+const LINHAS_DO_ONZE_EM_MEIO_CAMPO = { gol: 0.88, defesa: 0.67, frente: 0.18 };
+const LINHAS_DO_ONZE_EM_DOIS_TIMES = { gol: 0.95, defesa: 0.84, frente: 0.6 };
+
 /**
- * Linhas do campinho com 11 em campo: goleiro, defesa (zagueiros e laterais), volantes, meias e
+ * Linhas do campinho com 11 em campo fora de uma Formação conhecida: goleiro, defesa (zagueiros e laterais), volantes, meias e
  * ataque (atacantes e pontas). Só as linhas que a Formação usa, repartidas por igual no campo.
  */
 function linhasDoOnze(js: NoCampinho[]): Record<Posicao, number> {

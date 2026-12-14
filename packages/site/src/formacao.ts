@@ -3,25 +3,22 @@
  * Time fica embaixo; cada quadradinho é uma vaga. Até a T3 são 7 vagas; na T4, 11, com laterais e
  * pontas nas laterais do campo e volantes à frente da zaga.
  */
-import { VAGAS_DA_FORMACAO, VAGAS_DA_FORMACAO_T4, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao } from '@liga/shared';
+import { VAGAS_DA_FORMACAO, X_DA_BORDA_T4, desenhoDaFormacaoT4, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao } from '@liga/shared';
 import { Html, html } from './ui.js';
 
 const LINHA_Y: Record<Posicao, number> = { GOL: 68, ZAG: 56, LAT: 52, VOL: 44, MEI: 34, PON: 22, ATA: 14 };
 
 /** x de cada vaga numa linha com `n` vagas (campo de 48 de largura). */
 const xs = (n: number): number[] => (n <= 0 ? [] : n === 1 ? [24] : n === 2 ? [15, 33] : n === 3 ? [10, 24, 38] : [6, 17, 31, 42]);
-/** Laterais e pontas ficam nas bordas; os outros dividem o meio do campo. */
-const NA_BORDA = new Set<Posicao>(['LAT', 'PON']);
-const BORDA_X = [5, 43];
 
-/** Quadradinhos de uma Formação da T4 (as 7 Posições, no 4-4-2 e nas outras 5). */
+/** Quadradinhos de uma Formação da T4: as linhas têm os números da Formação (ADR-0163). */
 export function vagasDoOnze(f: FormacaoT4): { posicao: Posicao; x: number; y: number }[] {
-  const v = VAGAS_DA_FORMACAO_T4[f];
-  return (Object.keys(LINHA_Y) as Posicao[]).flatMap((p) => {
-    const n = v[p];
-    const x = NA_BORDA.has(p) ? BORDA_X.slice(0, n) : xs(n);
-    return x.map((x) => ({ posicao: p, x, y: LINHA_Y[p] }));
-  });
+  const FRENTE = 14;
+  const DEFESA = 54;
+  return [
+    { posicao: 'GOL' as Posicao, x: 24, y: LINHA_Y.GOL },
+    ...desenhoDaFormacaoT4(f).map((v) => ({ posicao: v.posicao as Posicao, x: 5 + ((v.x - X_DA_BORDA_T4[0]) / (X_DA_BORDA_T4[1] - X_DA_BORDA_T4[0])) * 38, y: FRENTE + (DEFESA - FRENTE) * v.y })),
+  ];
 }
 
 export function desenhoDaFormacao(f: Formacao | FormacaoT4) {
