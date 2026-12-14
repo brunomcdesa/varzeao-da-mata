@@ -14,7 +14,7 @@ const comentario = (texto: string): Comentario => ({
   comentadoEm: new Date(Date.UTC(2026, 10, 6, 12, 0, 0)),
 });
 
-describe('Migração do OVR com as 8 Habilidades (ADR-0170)', () => {
+describe('Migração do OVR com as 8 Habilidades (ADR-0173)', () => {
   let banco: Banco;
   beforeEach(async () => {
     banco = await bancoDeTeste();

@@ -73,7 +73,7 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
   });
 });
 
-describe('OVR com as 8 Habilidades (ADR-0170)', () => {
+describe('OVR com as 8 Habilidades (ADR-0173)', () => {
   it('toda Habilidade pesa no OVR de toda Posição', () => {
     for (const p of POSICOES_T4) for (const h of HABILIDADES_T4) expect(PESOS_OVR_T4[p][h]).toBeGreaterThan(0);
   });

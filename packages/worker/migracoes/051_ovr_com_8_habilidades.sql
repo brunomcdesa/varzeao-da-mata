@@ -1,4 +1,4 @@
--- Pesos do OVR da T4 passam a usar as 8 Habilidades (ADR-0170). Para ninguém perder OVR, a
+-- Pesos do OVR da T4 passam a usar as 8 Habilidades (ADR-0173). Para ninguém perder OVR, a
 -- diferença entre o OVR exato antigo e o novo entra em todas as Habilidades; quem ganharia com a
 -- conta nova fica como está. O histórico das Partidas não muda.
 WITH ajuste AS (

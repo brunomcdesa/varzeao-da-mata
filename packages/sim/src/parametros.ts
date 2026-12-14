@@ -107,7 +107,7 @@ export const VERSAO_SIM_T3 = 24;
 
 /**
  * Temporada 4 (ADR-0161): Partida longa. Só com `entrada.t4` (junto com `t3`).
- * 25 com o OVR pesando as 8 Habilidades (ADR-0170).
+ * 25 com o OVR pesando as 8 Habilidades (ADR-0173).
  */
 export const VERSAO_SIM_T4 = 25;
 

@@ -38,7 +38,7 @@ export const NOME_DA_HABILIDADE_T4: Readonly<Record<HabilidadeT4, string>> = {
 };
 
 /**
- * Pesos do OVR na T4 (somam 1). As 8 Habilidades contam em todas as Posições (ADR-0170; antes,
+ * Pesos do OVR na T4 (somam 1). As 8 Habilidades contam em todas as Posições (ADR-0173; antes,
  * ADR-0148, só as da Posição).
  */
 export const PESOS_OVR_T4: Readonly<Record<PosicaoT4, Readonly<HabilidadesT4>>> = {
@@ -94,7 +94,7 @@ export function habilidadesDoPerfilT4(posicao: PosicaoT4, ovr: number, ruido?: P
 }
 
 /**
- * A virada para a T4 de quem já joga (ADR-0148 e ADR-0170): as três Habilidades novas nascem
+ * A virada para a T4 de quem já joga (ADR-0148 e ADR-0173): as três Habilidades novas nascem
  * pelo perfil da Posição e a diferença para o OVR exato continuar `ovrAntes` (o da T3) entra por
  * igual: em todas quando falta, só nas novas quando sobra.
  */
@@ -104,7 +104,7 @@ export function habilidadesNaViradaT4(posicao: Posicao, h: Habilidades, ovrAntes
   for (let i = 0; i < 30; i++) {
     const falta = ovrAntes - ovrExatoT4(posicao, depois);
     if (Math.abs(falta) < 0.05) break;
-    // Para subir, soma em todas (ADR-0170); para descer, só nas novas: ninguém perde o que tinha.
+    // Para subir, soma em todas (ADR-0173); para descer, só nas novas: ninguém perde o que tinha.
     const livres = (falta > 0 ? HABILIDADES_T4 : HABILIDADES_NOVAS_T4).filter((hab) => (falta > 0 ? depois[hab] < HABILIDADE_MAX : depois[hab] > HABILIDADE_MIN));
     const pesoLivre = livres.reduce((soma, hab) => soma + PESOS_OVR_T4[posicao][hab], 0);
     if (!pesoLivre) break;
