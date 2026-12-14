@@ -43,3 +43,9 @@ O Instagram (insights) entra mais tarde, quando a Meta liberar a permissão; o p
 - "Engajado" (votou, palpitou, confirmou Presença, comprou, pediu troca ou convidou em 30 dias) ao lado de
   "escalado". Continua provisório; a definição de "ativo" é do dono.
 - Nova seção "Uso do jogo": moedas e Loja, ações dos Técnicos, movimentos do elenco, Presença/Capitão e Avisos do App.
+
+## Adendo: Apoie a Liga no painel
+
+- Seção "Apoie a Liga (Pix)" lê só `apoio_avulso`: avisos por situação, apoiadores diferentes, valores e Temporada. Nunca expõe @ nem nome do pagador.
+- Valores em reais ficam só no painel da equipe (ADR-0108): o media kit usa contagens, não dinheiro.
+- Abertura da página não é medida: a rota é `#/apoie` e o Web Analytics enxerga só o caminho sem o `#`. Medir abertura e cópia do Pix exige contadores próprios na borda (decisão do dono).

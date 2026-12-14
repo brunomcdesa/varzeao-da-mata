@@ -69,6 +69,7 @@ var SEMANA=['dom','seg','ter','qua','qui','sex','sáb'];
 function diaDaSemana(iso){return SEMANA[new Date(String(iso).slice(0,10)+'T12:00:00Z').getUTCDay()];}
 var nomesDePais=null;try{nomesDePais=new Intl.DisplayNames(['pt-BR'],{type:'region'});}catch(e){}
 function pais(c){if(nomesDePais&&/^[A-Za-z]{2}$/.test(c)){try{var x=nomesDePais.of(c.toUpperCase());if(x)return x;}catch(e){}}return c;}
+function reais(c){return (c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
 function bonito(codigo){return String(codigo).replace(/[-_]+/g,' ');}
 function cartao(valor,rotulo){return h('div',{class:'cartao'},h('b',null,valor),h('span',null,rotulo));}
 function tabela(cabecalho,linhas,numericas){
@@ -196,6 +197,22 @@ function desenhar(d){
       ['Aparelhos com Avisos ligados',n(ap.aparelhosComAvisos)],['…já ligados a um Jogador',n(ap.aparelhosComJogador)]],[1]),
       'Aparelhos são celulares ou navegadores que aceitaram receber Avisos; não são pessoas.')));
   raiz.appendChild(su);
+
+  // ---- Apoie a Liga (Pix)
+  var ao=d.apoio,av=ao.avisos;
+  var sa=h('section',null,h('h2',null,'Apoie a Liga (Pix)'));
+  sa.appendChild(h('div',{class:'cartoes'},
+    cartao(n(av.total),'avisos de Pix recebidos ('+n(av.ultimos30d)+' nos últimos 30 dias)'),
+    cartao(n(av.aprovados),'apoios aprovados'+(ao.taxaDeAprovacao==null?'':' ('+ao.taxaDeAprovacao+'% dos avisos decididos)')),
+    cartao(n(ao.apoiadores),'apoiadores diferentes'),
+    cartao(reais(ao.valorAprovadoCentavos),'total aprovado'+(av.aprovados?' (média '+reais(ao.ticketMedioCentavos)+')':''))));
+  sa.appendChild(h('div',{class:'duas'},
+    caixa('Situação dos avisos',tabela(['Situação','Avisos'],[['Aprovados',n(av.aprovados)],['Esperando conferência',n(av.pendentes)],['Recusados',n(av.recusados)],['Expirados (7 dias sem decisão)',n(av.expirados)]],[1]),
+      ao.horasAteAprovar==null?'Ainda nenhum apoio aprovado.':'Do aviso à aprovação: em média '+dec(ao.horasAteAprovar)+' h.'),
+    caixa('Valores mais escolhidos (aprovados)',tabela(['Valor','Apoios'],ao.porValor.map(function(v){return[reais(v.valorCentavos),n(v.apoios)];}),[1]))));
+  sa.appendChild(caixa('Por Temporada',tabela(['Temporada','Apoios','Apoiadores','Total'],ao.porTemporada.map(function(t){return['T'+t.temporada,n(t.apoios),n(t.apoiadores),reais(t.valorCentavos)];}),[1,2,3]),
+    'Só para a equipe: valores em reais não vão para o media kit nem para lugar público (ADR-0108). Quantas pessoas abrem a página ainda não é medido: o site troca de página pelo # e a Cloudflare vê tudo como a mesma tela.'));
+  raiz.appendChild(sa);
 
   // ---- Instagram
   var si=h('section',null,h('h2',null,'Instagram'));
