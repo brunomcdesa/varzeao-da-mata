@@ -4,13 +4,15 @@
 #   GH_DISPARO_TOKEN  token do GitHub com Actions: leitura e escrita só neste repositório
 #   VAPID_PRIVADA     (segredo) chave privada dos Avisos do App (ADR-0042)
 #   LIGA_VAPID_PUBLICA (variável) chave pública dos Avisos; o site usa a mesma
-#   LIGA_PIX_CHAVE    (variável) chave aleatória do Pix da página Apoie (ADR-0154)
+#   LIGA_PIX_CHAVE    (variável) chave aleatória do Pix da página Apoie (ADR-0167)
 name: borda
 on:
   push:
     branches: [master]
-    # A lista dos Reels Programados (shared) entra no pacote da borda, que dispara o job na hora.
-    paths: ['packages/edge/**', 'packages/shared/src/programados.ts', '.github/workflows/borda.yml']
+    # O pacote da borda leva junto o shared e partes do worker (Loja, escolhas, Transferência,
+    # Reels Programados): mudou qualquer um deles, a borda tem que ser publicada de novo. Sem isso
+    # a borda ficou com a Loja antiga e recusava o Gorro de Natal (ADR-0150) que o site já mostrava.
+    paths: ['packages/edge/**', 'packages/shared/src/**', 'packages/worker/src/**', '.github/workflows/borda.yml']
   workflow_dispatch:
 concurrency: borda
 jobs:
@@ -54,7 +56,7 @@ jobs:
           else
             echo "Sem VAPID_PRIVADA (segredo) e LIGA_VAPID_PUBLICA (variável) no ambiente PROD: os Avisos do App ficam desligados."
           fi
-      - name: Chave do Pix da página Apoie (ADR-0154)
+      - name: Chave do Pix da página Apoie (ADR-0167)
         if: steps.config.outputs.ok == 'true'
         env:
           PIX_CHAVE: ${{ vars.LIGA_PIX_CHAVE }}

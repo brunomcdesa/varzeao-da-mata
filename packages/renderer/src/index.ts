@@ -4,9 +4,10 @@ export { Roteiro, type OpcoesRoteiro, type QuadroRoteiro, type Segmento, type Ti
 export { desenharCapa, desenharQuadroVideo, type OpcoesVideo, type PartidaParaVideo } from './video.js';
 export { RoteiroResumo, desenharQuadroResumo, narracaoDoResumo, type DadosDoResumo, type Cartela } from './resumo.js';
 export { DADOS_PADRAO as DADOS_DA_APRESENTACAO, RoteiroApresentacao, desenharQuadroApresentacao, narracaoDaApresentacao, type DadosDaApresentacao } from './apresentacao.js';
-export { DADOS_DA_ABERTURA_T2, dadosDaAberturaT3, RoteiroAberturaDaTemporada, desenharQuadroAbertura, narracaoDaAbertura, type DadosDaAberturaDaTemporada } from './aberturaTemporada.js';
+export { DADOS_DA_ABERTURA_T2, dadosDaAberturaT3, dadosDaAberturaT4, RoteiroAberturaDaTemporada, desenharQuadroAbertura, narracaoDaAbertura, type DadosDaAberturaDaTemporada } from './aberturaTemporada.js';
 export { RoteiroAgradecimentoT1, desenharQuadroAgradecimentoT1, narracaoDoAgradecimentoT1, type DadosDoAgradecimentoT1 } from './agradecimentoT1.js';
 export { RoteiroAgradecimentoT2, desenharQuadroAgradecimentoT2, narracaoDoAgradecimentoT2, type DadosDoAgradecimentoT2 } from './agradecimentoT2.js';
+export { RoteiroAgradecimentoT3, desenharQuadroAgradecimentoT3, narracaoDoAgradecimentoT3, type DadosDoAgradecimentoT3 } from './agradecimentoT3.js';
 export { RoteiroRebalanceamentoT2, desenharQuadroRebalanceamentoT2, narracaoDoRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from './rebalanceamentoT2.js';
 export { visualDoJogador, definirUniformes, uniformeAgora, FONTE_DISPLAY, FONTE_TEXTO } from './desenho.js';
 export { escudo, estrelasDoEscudo, definirEstrelas, filaDeEstrelas, larguraDasEstrelas, LARGURA_ESCUDO, ALTURA_ESCUDO, ALTURA_DAS_ESTRELAS } from './escudos.js';
@@ -25,3 +26,4 @@ export { RoteiroAmistosos, desenharQuadroAmistosos, narracaoDosAmistosos, NARRAD
 export { RoteiroPerfilDoTime, desenharQuadroPerfilDoTime, narracaoDoPerfilDoTime, NARRADOR_DO_PERFIL_DO_TIME, type DadosDoPerfilDoTime } from './perfilDoTime.js';
 export { cartaoSuspende, penduradosDaEscalacao, type SuspensaoNaPartida } from './suspensao.js';
 export type { JogoDoDia, StoryDoDia, VagasDoTime } from './storiesDoDia.js';
+export { desenharCenaDoTreino, NOME_DO_TREINO, LARGURA_DA_CENA, ALTURA_DA_CENA, type HabilidadeDoTreino, type ToqueNaCena, type QuemTreina } from './treino.js';

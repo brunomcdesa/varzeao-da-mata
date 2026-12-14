@@ -117,7 +117,7 @@ export function desenharVagas(ctx: CanvasRenderingContext2D, rotulo: string, tim
   const pin = new Pincel(ctx);
   fundo(pin);
   let y = topo(pin, 'Vagas abertas', rotulo, o);
-  const colunas = (p: Posicao) => 104 + POSICOES.indexOf(p) * 40;
+  const colunas = (p: (typeof POSICOES)[number]) => 104 + POSICOES.indexOf(p) * 40;
   for (const p of POSICOES) pin.texto(p, colunas(p), y + 6, 11, FONTE_DISPLAY, DOURADO);
   y += 14;
   for (const v of times) {

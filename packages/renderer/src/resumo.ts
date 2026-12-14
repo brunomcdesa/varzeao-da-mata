@@ -13,12 +13,14 @@ import type { Segmento } from './roteiro.js';
 import { aparencia, itensDe, sprite } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
 
+type EtapaDoPlacar = EtapaDaCopa | 'SUPERCOPA';
+
 export interface DadosDoResumo {
   temporada: number;
   rodada: number;
   fase: 'LIGA' | 'MATA_MATA';
   /** `serie`: em Temporadas com Série B, de qual Série é o placar (ADR-0017). */
-  placares: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: { mandante: number; visitante: number } | null; hora: number; serie?: Serie; etapa?: EtapaDaCopa }[];
+  placares: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: { mandante: number; visitante: number } | null; hora: number; serie?: Serie; etapa?: EtapaDoPlacar }[];
   /** Amistosos do dia (ADR-0129): cartela própria depois dos placares da disputa. */
   amistosos?: { mandante: TimeId; visitante: TimeId; golsMandante: number; golsVisitante: number; penaltis: null; hora: number }[];
   /** Tabela da Série A (ou da Liga inteira, antes das Séries). */
@@ -103,18 +105,18 @@ export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'FINALISTAS' | 'CA
  * Segmento do Roteiro com a cartela que ele mostra (tipo 'ABERTURA' = trilha cheia na mixagem).
  * `serie`: com Série B, placares, tabela e Candidatos ganham uma cartela por Série (ADR-0017).
  */
-export type SegmentoResumo = Segmento & { cartela: Cartela; serie?: Serie; etapa?: EtapaDaCopa };
+export type SegmentoResumo = Segmento & { cartela: Cartela; serie?: Serie; etapa?: EtapaDoPlacar };
 
 /** Cartelas que se repetem por Série quando a Temporada tem Série B. */
 const POR_SERIE: ReadonlySet<Cartela> = new Set(['PLACARES', 'TABELA', 'POSICOES', 'CANDIDATOS']);
 
-/** As etapas da Copa nos placares do dia, na ordem em que foram jogadas (ADR-0137). */
-export function etapasDosPlacares(d: Pick<DadosDoResumo, 'placares'>): EtapaDaCopa[] {
+/** As etapas da Copa ou a Supercopa nos placares do dia, na ordem em que foram jogadas. */
+export function etapasDosPlacares(d: Pick<DadosDoResumo, 'placares'>): EtapaDoPlacar[] {
   return [...new Set(d.placares.flatMap((p) => (p.etapa ? [p.etapa] : [])))];
 }
 
-/** Com Série B, os dados de uma cartela são só os da Série dela; na Copa, os placares são só os da etapa dela. */
-export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined, etapa?: EtapaDaCopa): Pick<DadosDoResumo, 'placares' | 'tabela' | 'candidatos' | 'destaques'> {
+/** Com Série B, os dados de uma cartela são só os da Série dela; na Copa/Supercopa, só os da etapa. */
+export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined, etapa?: EtapaDoPlacar): Pick<DadosDoResumo, 'placares' | 'tabela' | 'candidatos' | 'destaques'> {
   if (etapa) return { ...d, placares: d.placares.filter((p) => p.etapa === etapa) };
   if (!serie) return d;
   return {
@@ -169,8 +171,8 @@ export class RoteiroResumo {
     cartelas.push('CHAMADA', 'COMPARTILHE');
     // Com Série B: cada cartela por Série vira duas, a da A e a da B (se a B tiver o que mostrar).
     const comSeries = !!dados.tabelaB || !!dados.destaques?.some((x) => x.serie === 'B');
-    const lista: { cartela: Cartela; serie?: Serie; etapa?: EtapaDaCopa }[] = cartelas.flatMap((cartela) => {
-      // Copa (ADR-0137): uma cartela de placares por etapa, para não misturar Quartas e Semifinais.
+    const lista: { cartela: Cartela; serie?: Serie; etapa?: EtapaDoPlacar }[] = cartelas.flatMap((cartela) => {
+      // Copa (ADR-0137) e Supercopa: cartelas de placares separadas por etapa.
       if (cartela === 'PLACARES' && etapasDosPlacares(dados).length) return etapasDosPlacares(dados).map((etapa) => ({ cartela, etapa }));
       if (!comSeries || !POR_SERIE.has(cartela)) return [{ cartela }];
       return (['A', 'B'] as const).filter((serie) => {
@@ -218,13 +220,13 @@ export class RoteiroResumo {
 
 // ---------------------------------------------------------------- narração
 
-const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 /** "Nas Quartas de final", "Na Semifinal" → falado como "Nas Semifinais" (ADR-0137). */
-const naEtapa = (e: EtapaDaCopa) => (e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
-const dasEtapas = (e: EtapaDaCopa) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ');
-/** Título da cartela de placares de uma etapa da Copa. */
-const tituloDaEtapa = (e: EtapaDaCopa) => (e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
+const naEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Na Supercopa' : e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
+const dasEtapas = (e: EtapaDoPlacar) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ');
+/** Título da cartela de placares de uma etapa da Copa ou da Supercopa. */
+const tituloDaEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Supercopa' : e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
 /** "da Rodada 3", "das Semifinais". */
 const daRodada = (r: { fase: 'LIGA' | 'MATA_MATA'; rodada: number }) => {
   const n = nomeDaRodada(r.fase, r.rodada);

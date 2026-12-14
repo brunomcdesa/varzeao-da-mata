@@ -11,6 +11,7 @@ import type { DadosDaExplicacao } from '../src/explicacaoEscalacao.js';
 import type { DadosDaExplicacaoOvr } from '../src/explicacaoOvr.js';
 import type { DadosDoAgradecimentoT1 } from '../src/agradecimentoT1.js';
 import type { DadosDoAgradecimentoT2 } from '../src/agradecimentoT2.js';
+import type { DadosDoAgradecimentoT3 } from '../src/agradecimentoT3.js';
 import type { DadosDoRebalanceamentoT2 } from '../src/rebalanceamentoT2.js';
 import type { DadosDasNovidades } from '../src/novidades.js';
 import type { DadosDoPerfilDoTime } from '../src/perfilDoTime.js';
@@ -27,6 +28,7 @@ export interface VarzeaApi {
   prepararExplicacaoOvr(dados: DadosDaExplicacaoOvr, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   prepararAgradecimentoT1(dados: DadosDoAgradecimentoT1, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   prepararAgradecimentoT2(dados: DadosDoAgradecimentoT2, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
+  prepararAgradecimentoT3(dados: DadosDoAgradecimentoT3, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   prepararRebalanceamentoT2(dados: DadosDoRebalanceamentoT2, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   prepararNovidades(dados: DadosDasNovidades, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   prepararPerfilDoTime(dados: DadosDoPerfilDoTime, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;

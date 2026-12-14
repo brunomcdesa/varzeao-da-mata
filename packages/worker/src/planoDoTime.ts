@@ -4,7 +4,7 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { FALA_DO_TIME, FORMACAO_PADRAO, POSTURAS, ehFormacao, gritoDoTime, type Formacao, type Postura, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, FORMACAO_PADRAO, POSTURAS, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type Formacao, type Postura, type TimeId } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { MAXIMO_DE_FIXADOS, cargoDe, marcarDecisao, quemDecide, tecnicoDoTime } from './tecnico.js';
@@ -25,11 +25,18 @@ interface Sugestao {
   fixados?: string[];
 }
 
+/** A Partida é da T4 em diante: só o Técnico decide o Plano (ADR-0158). */
+export async function tecnicoObrigatorioNaPartida(b: Banco, partidaId: number): Promise<boolean> {
+  const numero = (await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada ro ON ro.id = p.rodada_id JOIN temporada t ON t.id = ro.temporada_id WHERE p.id = $1`, [partidaId])).rows[0]?.numero ?? 0;
+  return temTecnicoObrigatorio(numero);
+}
+
 /**
  * O Plano que vale na Escalação: o campo que o Técnico decidiu; senão a Sugestão do Capitão
  * (quando o Time tem Técnico); senão o que foi escolhido antes (Capitão sem Técnico) ou o padrão.
  */
 export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<TimeId, LinhaDoPlano>> {
+  const soTecnico = await tecnicoObrigatorioNaPartida(b, partidaId);
   const linhas = (
     await b.query<{ time_id: TimeId; postura: Postura | null; formacao: Formacao | null; fixados: string[] | null; escanteio: string[] | null; marcacao: { marcador: string; alvo: string } | null; sugestao: Sugestao | null; do_tecnico: Campo[] | null }>(
       `SELECT time_id, postura, formacao, fixados, escanteio, marcacao, sugestao, do_tecnico FROM postura WHERE partida_id = $1`,
@@ -40,8 +47,9 @@ export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<
   for (const l of linhas) {
     const doTecnico = new Set(l.do_tecnico ?? []);
     const sug = l.sugestao ?? {};
+    // Da T4 em diante (ADR-0158) só vale o que o Técnico decidiu; antes, vale a Sugestão e a escolha do Capitão.
     const vale = <K extends Campo>(c: K, coluna: LinhaDoPlano[K] | null | undefined): LinhaDoPlano[K] | undefined =>
-      doTecnico.has(c) ? (coluna ?? undefined) : ((sug[c] as LinhaDoPlano[K] | undefined) ?? coluna ?? undefined);
+      doTecnico.has(c) ? (coluna ?? undefined) : soTecnico ? undefined : ((sug[c] as LinhaDoPlano[K] | undefined) ?? coluna ?? undefined);
     r.set(l.time_id, {
       postura: vale('postura', l.postura) ?? 'EQUILIBRADA',
       formacao: vale('formacao', l.formacao) ?? FORMACAO_PADRAO,
@@ -129,12 +137,16 @@ export async function decidirPlano(
   const papel = await papelNoTime(b, pessoaId, agora, comVinculo);
   if (!papel) return { ok: false, mensagem: 'Não há jogo do seu Time aberto para escolher agora.' };
   if (!papel.tecnico && !papel.capitao) return { ok: false, mensagem: 'Só o Técnico ou o Capitão do Time mexem no plano.' };
+  if (!papel.tecnico && (await tecnicoObrigatorioNaPartida(b, papel.partidaId))) return { ok: false, mensagem: 'Só o Técnico mexe no plano. Sem Técnico, o Time joga no padrão.' };
   let v: unknown = valor;
   if (campo === 'postura' && !(POSTURAS as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Postura desconhecida.' };
-  if (campo === 'formacao' && !ehFormacao(String(valor))) return { ok: false, mensagem: 'Formação desconhecida.' };
+  // Onze em campo (T4, ADR-0148): Formações de 11 e até 5 fixados; até a T3, as de 7 e 3.
+  const onze = onzeEmCampo((await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [papel.partidaId])).rows[0]?.numero ?? 0);
+  if (campo === 'formacao' && !(onze ? ehFormacaoT4(String(valor)) : ehFormacao(String(valor)))) return { ok: false, mensagem: 'Formação desconhecida.' };
   if (campo === 'fixados') {
     const ids = Array.isArray(valor) ? [...new Set(valor.map(String))] : [];
-    if (ids.length > MAXIMO_DE_FIXADOS) return { ok: false, mensagem: `Fixe no máximo ${MAXIMO_DE_FIXADOS} titulares.` };
+    const maximo = onze ? FIXADOS_T4 : MAXIMO_DE_FIXADOS;
+    if (ids.length > maximo) return { ok: false, mensagem: `Fixe no máximo ${maximo} titulares.` };
     if (papel.capitao && ids.includes(pessoaId)) return { ok: false, mensagem: 'O Capitão não fixa a si mesmo.' };
     if (ids.length) {
       const doTime = (await b.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE time_id = $1 AND NOT banido AND id::text = ANY($2)`, [papel.time, ids])).rows;
@@ -159,6 +171,21 @@ export async function decidirPlano(
   }
   await gravar(b, papel.partidaId, papel.time, campo, v, pessoaId, agora);
   return { ok: true, mensagem: `${nome} salvo para o próximo jogo.` };
+}
+
+/**
+ * Lados cujo Técnico ativo decidiu a Postura para a Partida (ADR-0158): só eles podem ganhar o
+ * bônus tático do ciclo de Posturas. Vale da T4 em diante; antes, ninguém ganha.
+ */
+export async function tecnicoDecidiuPostura(b: Banco, partidaId: number, mandante: TimeId, visitante: TimeId): Promise<{ mandante?: true; visitante?: true }> {
+  const r: { mandante?: true; visitante?: true } = {};
+  if (!(await tecnicoObrigatorioNaPartida(b, partidaId))) return r;
+  for (const [lado, time] of [['mandante', mandante], ['visitante', visitante]] as const) {
+    if (!(await tecnicoDoTime(b, time))) continue;
+    const l = (await b.query<{ do_tecnico: Campo[] | null }>(`SELECT do_tecnico FROM postura WHERE partida_id = $1 AND time_id = $2`, [partidaId, time])).rows[0];
+    if (l?.do_tecnico?.includes('postura')) r[lado] = true;
+  }
+  return r;
 }
 
 /** Cobradores de escanteio (ADR-0112): 1 e 1 reserva, só o Capitão. */

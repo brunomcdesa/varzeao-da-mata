@@ -103,8 +103,12 @@ O horário marcado de uma Partida (12h, 14h, 16h ou 18h). Antes dele, o resultad
 _Avoid_: kickoff, início, horário do jogo
 
 **Ao Vivo**:
-A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo correndo 15 vezes mais rápido, de modo que os 90 minutos passam em cerca de 6.
+A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo acelerado. Até a Temporada 3 os 90 minutos passam em 4 min 30 s (o Ao Vivo dura 5 min, 7 no Mata-mata); a partir da T4, na Partida longa, em 7 min 30 s.
 _Avoid_: live, transmissão, tempo real
+
+**Partida longa**:
+A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0161.
+_Avoid_: jogo estendido, tempo extra
 
 **Público**:
 Quantas pessoas estão assistindo a um Ao Vivo naquele momento, mostrado no placar da página da Partida ("37 assistindo"). Só existe durante o Ao Vivo (ADR-0046).
@@ -260,6 +264,10 @@ _Avoid_: odds, probabilidade de aposta
 **Zebra**:
 Vitória de quem tinha 25% ou menos de Chance de vitória; o Narrador diz "Deu zebra!" no fim. ADR-0142.
 
+**Números do jogo**:
+Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. Quando o favorito (o Time com mais Chance de vitória) não vence, a cartela mostra de novo a Chance de vitória e o Narrador explica com esses números. ADR-0158.
+_Avoid_: scout, stats
+
 **Chances**:
 Cartela do Resumo da Rodada, da metade da Fase de Liga (a Rodada 4 de 7) até a penúltima Rodada: a chance de cada Time ir às Semifinais e de cair, por Grupo (ou por Série). Os jogos que faltam são simulados 20 mil vezes, todos com chances iguais, com os desempates da tabela. Quando é certo de verdade, aparece o selo **Na semi**, **Fora**, **Caiu** ou **Salvo**; sem certeza, nunca 0% nem 100% ("<1%", ">99%"). No Resumo da última Rodada, vira a cartela **Fim da Fase de Liga**, só com os selos. ADR-0099.
 _Avoid_: probabilidade, previsão, palpite (o Palpite é outra coisa)
@@ -318,11 +326,11 @@ A descida de um Time da Série A para a Série B no fim da Temporada. Os Jogador
 _Avoid_: descenso, queda, degola
 
 **Capitão**:
-O Jogador com mais Partidas por um Time, que escolhe a Postura e a Formação antes de cada Partida. Se não tiver Vínculo ou estiver suspenso, a faixa passa para o próximo com Vínculo. O dono pode pôr a faixa à mão num Jogador, que fica na frente da ordem até o dono tirar ou ele mudar de Time (ADR-0079). A partir da T3, com Técnico ativo, fica com os Batedores, os cobradores, a Chamada da Presença, a Marcação individual, o Grito da Temporada, a Braçadeira e as Sugestões; sem Técnico, decide também tudo o que seria do Técnico (ADR-0111, ADR-0112). Quem fica 3 jogos do Time sem nenhuma escolha de Capitão perde a faixa até a Temporada seguinte, e ela vai para o próximo ativo da ordem (ADR-0114).
+O Jogador com mais Partidas por um Time, que escolhe a Postura e a Formação antes de cada Partida. Se não tiver Vínculo ou estiver suspenso, a faixa passa para o próximo com Vínculo. O dono pode pôr a faixa à mão num Jogador, que fica na frente da ordem até o dono tirar ou ele mudar de Time (ADR-0079). A partir da T3 fica com os Batedores, os cobradores, a Chamada da Presença, a Marcação individual, o Grito da Temporada e a Braçadeira (ADR-0112). A partir da T4, não decide mais nada do que é do Técnico: sem Técnico, o Time joga no padrão (ADR-0158). Quem fica 3 jogos do Time sem nenhuma escolha de Capitão perde a faixa até a Temporada seguinte, e ela vai para o próximo ativo da ordem (ADR-0114).
 _Avoid_: líder, dono do time
 
 **Técnico**:
-O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites e a Fila. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
+O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites, a Fila e, a partir da T4, o Uniforme. A partir da T4 só ele decide (ADR-0158), e só ele ganha o Bônus tático; na T3 o Capitão ainda decide sem Técnico. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
 _Avoid_: treinador, professor, comandante
 
 **Sem Time**:
@@ -333,15 +341,15 @@ Deixar de jogar para virar Técnico. O Jogador sai do Elenco quando o dono aprov
 _Avoid_: aposentar, parar
 
 **Titular fixado**:
-Um dos até 3 Jogadores que o Técnico (ou o Capitão, sem Técnico) garante no próximo jogo, mesmo sem Presença; as outras vagas seguem o rodízio. O mesmo Jogador só pode ser fixado uma vez a cada 2 jogos do Time (ADR-0111).
+Um dos até 3 Jogadores que o Técnico garante no próximo jogo, mesmo sem Presença; as outras vagas seguem o rodízio. O mesmo Jogador só pode ser fixado uma vez a cada 2 jogos do Time (ADR-0111).
 _Avoid_: titular absoluto, intocável
 
 **Sugestão do Capitão**:
-A Postura, a Formação e até 3 titulares que o Capitão sugere ao Técnico. Vale se o Técnico não decidir até o Corte (ADR-0111).
+(Fim na T4, ADR-0158.) A Postura, a Formação e até 3 titulares que o Capitão sugeria ao Técnico. Não vale mais: Técnico que não decide deixa o Time no padrão.
 _Avoid_: recomendação, palpite
 
 **Pedido de Transferência**:
-A Transferência que, a partir da T3, espera o aceite do Técnico (ou do Capitão) do Time de destino: 24 horas ou até o Corte, e o silêncio vale como aceito. Recusado, não gasta a troca (ADR-0111).
+A Transferência que, a partir da T3, espera o aceite do Técnico (ou do Capitão) do Time de destino: 24 horas, e o silêncio vale como aceito. Recusado, não gasta a troca (ADR-0111). Aceito com a Copa rolando, a troca é feita depois da Final (ADR-0166).
 _Avoid_: proposta, solicitação
 
 **Convite**:
@@ -377,7 +385,7 @@ O pedaço da beira do campo, logo abaixo da faixa do Time na Arquibancada, com o
 _Avoid_: banco de reservas, casinha
 
 **Postura**:
-A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo pelo Capitão até o Corte. Sem escolha, é Equilibrada.
+A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo até o Corte: pelo Capitão até a T2, pelo Capitão ou pelo Técnico na T3 e só pelo Técnico a partir da T4 (ADR-0158). Sem escolha, é Equilibrada. As três formam um ciclo: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva (Bônus tático).
 _Avoid_: tática, estratégia, esquema
 
 **Batedores**:
@@ -432,12 +440,16 @@ As Partidas seguidas do próprio Time em que o Jogador ficou fora da Escalação
 _Avoid_: banco, jejum, tempo parado
 
 **Especialização**:
-A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro, Volante, Xerife ou Paredão), que dá um bônus num Duelo e um custo pequeno em outro. São 3 por Posição, no máximo uma valendo em cada jogo, trocada uma vez por Rodada. ADR-0023.
+A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro, Volante, Xerife ou Paredão), que dá um bônus num Duelo e um custo pequeno em outro. São 3 por Posição, no máximo uma valendo em cada jogo, trocada uma vez por Rodada. ADR-0023. Na T4 a Especialização Volante do meia passa a se chamar Marcador, para não confundir com a Posição Volante, e as Posições novas ganham as suas: Ala, Lateral Fixo e Construtor (LAT); Cabeça de Área, Volante Passador e Carregador (VOL); Driblador, Cruzador e Ponta Artilheiro (PON) (ADR-0148).
 _Avoid_: estilo, classe, perfil, função
 
 **Treino**:
-A Habilidade de foco que o Jogador escolhe pelo site; os ganhos dela sobem mais rápido. ADR-0023.
-_Avoid_: foco, upgrade, boost
+O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo. Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0159).
+_Avoid_: foco, upgrade, boost, minigame
+
+**Nota do Treino**:
+O resultado da sessão de Treino, pelos toques (Perfeito 2, Bom 1, Erro 0): Ouro só com todos Perfeitos (100% do ganho), Prata a partir de 60% dos pontos (80% do ganho), Bronze a partir de 35% (60%) e Completou abaixo disso (40%). É calculada no servidor a partir dos toques. ADR-0159.
+_Avoid_: medalha, rank, pontuação
 
 **Resenha**:
 O comentário do Jogador no Reels do último jogo do próprio Time, feito até o Corte da Partida seguinte. Quem tem Resenha e é escalado ganha Habilidade 50% mais rápido naquela Partida. A partir da T2, se a Partida seguinte for o Clássico, quem tem Resenha também passa na frente no rodízio da Escalação, logo depois do Craque e no mesmo nível da Presença. ADRs 0034 e 0039.
@@ -540,7 +552,7 @@ A camisa alternativa que um Time usa quando as suas cores se confundem com as do
 _Avoid_: camisa reserva, uniforme dois
 
 **Montador**:
-Onde o Técnico (sem Técnico, o Capitão) monta o uniforme do Time, na aba Uniforme da página do Time, a partir da T4: o modelo e as cores do Uniforme 1, do Uniforme 2 e do goleiro. Vale a partir do próximo jogo escalado; o dono pode vetar a última troca (ADR-0153).
+Onde o Técnico monta o uniforme do Time, na aba Uniforme da página do Time, a partir da T4: o modelo e as cores do Uniforme 1, do Uniforme 2 e do goleiro. Vale a partir do próximo jogo escalado; o dono pode vetar a última troca (ADR-0153).
 _Avoid_: editor de camisa, criador de uniforme
 
 **Uniforme 1**:
@@ -560,8 +572,12 @@ O número de 1 a 99 que o Jogador escolhe no site, único dentro do Time. Aparec
 _Avoid_: dorsal, número do jogador
 
 **Aparência**:
-A pele, a cor do cabelo e o penteado do boneco do Jogador, que o dono escolhe de graça no site. Sem escolha, vale a sorteada pelo @ (sempre a mesma).
+O Boneco, a pele, a cor do cabelo e o penteado do boneco do Jogador, que o dono escolhe de graça no site. Sem escolha, vale a sorteada pelo @ (sempre a mesma) e o Boneco masculino.
 _Avoid_: visual, skin, avatar
+
+**Boneco**:
+Masculino ou Feminino, escolhido na Aparência. O feminino tem silhueta e rosto próprios, não mostra a Barba, e o Narrador fala dele no feminino ("a goleira", "a atacante da Onça"). A Escalação guarda o Boneco da época do jogo para a narração (ADR-0156).
+_Avoid_: gênero, sexo, modelo feminino
 
 ### Economia
 
@@ -624,20 +640,48 @@ _Avoid_: golaço, pintura
 ### Monetização
 
 **Apoio**:
-Um Pix de qualquer valor para a Liga, pela página Apoie, a partir da T3. Só vale depois que o dono confere no extrato e aprova (o aviso sem conferência expira em 7 dias). Conta na Temporada em que foi aprovado. Dinheiro real nunca compra OVR, Habilidade, Escalação, Transferência nem Moedas (ADR-0154, ADR-0155).
+Um Pix de qualquer valor para a Liga, pela página Apoie, a partir da T3. Só vale depois que o dono confere no extrato e aprova (o aviso sem conferência expira em 7 dias). Conta na Temporada em que foi aprovado. Dinheiro real nunca compra OVR, Habilidade, Escalação, Transferência nem Moedas (ADR-0167, ADR-0168).
 _Avoid_: doação, Apoio avulso, Pix da Mata, gorjeta, assinatura
 
 **Apoiador**:
-Quem fez ao menos um Apoio. Ganha o Selo de Apoiador e o @ nos créditos do Resumo da Temporada; quem soma R$ 15 em Apoios numa Temporada ganha também o Item de Apoiador. Quem não joga entra só nos créditos (ADR-0108, ADR-0155).
+Quem fez ao menos um Apoio. Ganha o Selo de Apoiador e o @ nos créditos do Resumo da Temporada; quem soma R$ 15 em Apoios numa Temporada ganha também o Item de Apoiador. Quem não joga entra só nos créditos (ADR-0108, ADR-0168).
 _Avoid_: assinante, doador, sócio-torcedor, membro
 
 **Selo de Apoiador**:
-O selo da página de Carreira de quem é Apoiador: "Apoiou na T3", com as Temporadas em que apoiou, e fica para sempre (ADR-0108, ADR-0155).
+O selo da página de Carreira de quem é Apoiador: "Apoiou na T3", com as Temporadas em que apoiou, e fica para sempre (ADR-0108, ADR-0168).
 _Avoid_: selo VIP, selo pago
 
 **Item de Apoiador**:
-O Item exclusivo de quem somou R$ 15 em Apoios numa mesma Temporada: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador para sempre. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108, ADR-0155).
+O Item exclusivo de quem somou R$ 15 em Apoios numa mesma Temporada: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador para sempre. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108, ADR-0168).
 _Avoid_: item pago, item premium
+
+**Fase da Loja**:
+O momento em que um lote de Itens entra na Loja. Cada Temporada tem duas, a da abertura e a da Rodada 4, contadas desde a T3 (T3 = 1 e 2, T4 = 3 e 4). O Item fica à venda dali em diante, a não ser que tenha data para sair, como a Faixa da T4 (ADR-0154).
+_Avoid_: lote, temporada da Loja
+
+**Cabelo pintado**:
+O Encaixe da Loja que troca a cor do cabelo do boneco (platinado, vermelho, azul, verde ou rosa), a partir da T4 (ADR-0154).
+_Avoid_: tinta, luzes
+
+**Segunda pele**:
+O Encaixe da Loja que pinta os braços do boneco na cor da manga comprida, a partir da T4 (ADR-0154).
+_Avoid_: manga longa, manguinha
+
+**Na mão**:
+O Encaixe do Técnico para o que ele segura na beira do campo: a Garrafa de café ou o Megafone. Com prancheta, vai na outra mão (ADR-0154).
+_Avoid_: acessório de mão
+
+**Item de Conquista**:
+Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (Artilheiro de raiz), Faixa do Campeão (Campeão) e Luva da Muralha (Muralha), a partir da Rodada 4 da T4 (ADR-0155).
+_Avoid_: item bloqueado, recompensa
+
+**Rastro de fogo**:
+Item épico: o chute que vira gol de quem tem o Item deixa fogo atrás da bola, no Reels, no Ao Vivo e no Replay. Nos outros chutes, o rastro de sempre (ADR-0155).
+_Avoid_: chute de fogo, efeito
+
+**Imitar o bicho**:
+Comemoração de gol rara em que o Jogador faz o gesto do bicho do Time dele, com um efeito em volta (a garra e o arranhão da Onça, o Zzz da Preguiça, o respingo do Jacaré...). Vale o Time de quem marcou naquela Partida (ADR-0155).
+_Avoid_: dança do mascote
 
 **Item de época**:
 Item que só fica à venda num mês do ano (horário de Brasília), como o Gorro de Natal em dezembro. Quem comprou usa o ano todo; fora do mês, ele só aparece na Loja para quem já é dono (ADR-0150).
@@ -654,3 +698,6 @@ _Avoid_: anunciante, parceiro, publi
 **Placa**:
 A placa de publicidade na lateral do campo, a partir da T4, que aparece no Reels, no Ao Vivo e no Replay. Sem Patrocinador, mostra anúncios da própria Liga (Apoia-se, App, "Anuncie aqui") (ADR-0108).
 _Avoid_: banner, outdoor, faixa (Faixa é o Encaixe da cabeça)
+
+**Bônus tático**:
+A vantagem do Time com Técnico que decidiu a Postura até o Corte e escolheu a que vence a do rival no ciclo das Posturas: soma 0,02 à chance dele em todo duelo, uns 3 a 4 pontos percentuais de vitória. Time sem Técnico nunca ganha, mas também não perde nada (ADR-0158).

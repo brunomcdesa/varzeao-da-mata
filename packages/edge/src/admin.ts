@@ -6,7 +6,7 @@
  *   GET  /admin/pendencias         {email, janela, times, pedidos}
  *   POST /admin/tecnico/aprovar    {usuario, time}  → {ok, mensagem, ...}
  *   POST /admin/tecnico/recusar    {id}             → {ok, mensagem}
- *   POST /admin/apoio/decidir      {id, aprovar}    → {ok, mensagem}   (Apoio, ADR-0154)
+ *   POST /admin/apoio/decidir      {id, aprovar}    → {ok, mensagem}   (Apoio, ADR-0167)
  *
  * Quem entra é o Cloudflare Access, na frente de admin.varzeaodamata.com.br. A borda confere de
  * novo o JWT que o Access põe em `Cf-Access-Jwt-Assertion` (assinatura RS256 pelas chaves da
@@ -26,7 +26,7 @@ export interface AcoesDoAdmin {
   pendencias(): Promise<Record<string, unknown>>;
   aprovarTecnico(usuario: string, time: string): Promise<{ mensagem: string } & Record<string, unknown>>;
   recusarTecnico(id: number): Promise<boolean>;
-  /** Apoio (ADR-0154): aprova (conferido no extrato) ou recusa o aviso do Pix. */
+  /** Apoio (ADR-0167): aprova (conferido no extrato) ou recusa o aviso do Pix. */
   decidirApoio(id: number, aprovar: boolean): Promise<boolean>;
 }
 

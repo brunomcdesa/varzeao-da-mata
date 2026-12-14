@@ -4,10 +4,10 @@
  * casadas e Fila. O Mercado é de cada Jogador: os Convites e Trocas casadas que recebeu, o seu
  * Pedido e a sua vez na Fila. O Plano é segredo do Time: só vai para quem é dele.
  */
-import type { Formacao, Posicao, Postura, TimeId } from '@liga/shared';
+import { POSICOES_T4, temTecnicoObrigatorio, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
-import { LIMITE_POR_POSICAO } from './coletar.js';
-import { fixadosNoJogoAnterior, planosDaPartida } from './planoDoTime.js';
+import { LIMITE_POR_POSICAO, limitesAgora, onzeAgora } from './coletar.js';
+import { fixadosNoJogoAnterior, planosDaPartida, tecnicoObrigatorioNaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
 import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
@@ -23,6 +23,8 @@ export interface PessoaNoPainel {
 
 export interface PainelDoTime {
   papel: 'TECNICO' | 'CAPITAO' | 'JOGADOR';
+  /** Da T4 em diante (ADR-0158): só o Técnico decide o plano. */
+  tecnicoObrigatorio?: boolean;
   time: TimeId;
   tecnico: { username: string; apelido: string | null } | null;
   capitao: string | null;
@@ -91,11 +93,14 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
   const capitaoId = p ? await capitaoDaPartida(b, p.id, time, comVinculo) : null;
   const papel: PainelDoTime['papel'] = cargo ? 'TECNICO' : capitaoId === pessoaId && comVinculo.has(pessoaId) ? 'CAPITAO' : 'JOGADOR';
   const decide = await quemDecide(b, time, agora, comVinculo);
+  const obrigatorio = p ? await tecnicoObrigatorioNaPartida(b, p.id) : temTecnicoObrigatorio((await b.query<{ n: number | null }>('SELECT MAX(numero) AS n FROM temporada')).rows[0]?.n ?? 0);
   const euDecido = decide?.jogadorId === pessoaId;
 
   const elenco = (await pessoas(b, `time_id = $1 AND papel = 'JOGADOR' AND NOT banido ORDER BY posicao, ovr DESC`, [time])).map((x) => ({ ...x, vinculo: comVinculo.has(x.id) }));
+  const limites = await limitesAgora(b);
+  const posicoesDoPainel: readonly Posicao[] = (await onzeAgora(b)) ? POSICOES_T4 : ['GOL', 'ZAG', 'MEI', 'ATA'];
   const vagas = Object.fromEntries(
-    (['GOL', 'ZAG', 'MEI', 'ATA'] as const).map((pos) => [pos, { ocupadas: elenco.filter((x) => x.posicao === pos).length, limite: LIMITE_POR_POSICAO[pos], fila: 0 }]),
+    posicoesDoPainel.map((pos) => [pos, { ocupadas: elenco.filter((x) => x.posicao === pos).length, limite: limites[pos], fila: 0 }]),
   ) as PainelDoTime['vagas'];
   const filas = (
     await b.query<{ posicao: Posicao; username: string; jogador_id: string | null; time_id: TimeId | null; ovr: number | null }>(
@@ -131,6 +136,7 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
 
   const painel: PainelDoTime = {
     papel,
+    ...(obrigatorio ? { tecnicoObrigatorio: true } : {}),
     time,
     tecnico: tec ? { username: tec.username, apelido: tec.apelido } : null,
     capitao,
@@ -146,8 +152,8 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
   if (euDecido) {
     const pedidos = (
       await b.query<{ id: number; jogador_id: string; de_time: TimeId; posicao: Posicao; prazo: Date | string; decisor_id: string | null }>(
-        `SELECT id, jogador_id::text AS jogador_id, de_time, posicao, prazo, decisor_id::text AS decisor_id FROM pedido_transferencia WHERE para_time = $1 AND status = 'ABERTO' ORDER BY prazo`,
-        [time],
+        `SELECT id, jogador_id::text AS jogador_id, de_time, posicao, prazo, decisor_id::text AS decisor_id FROM pedido_transferencia WHERE para_time = $1 AND status = 'ABERTO' AND prazo > $2 ORDER BY prazo`,
+        [time, agora.toISOString()],
       )
     ).rows;
     const quem = new Map((await pessoas(b, `id::text = ANY($1)`, [pedidos.map((x) => x.jogador_id)])).map((x) => [x.id, x]));

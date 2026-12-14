@@ -5,45 +5,57 @@
  * legenda embaixo); o resto em cartelas, no estilo dos outros Reels de anúncio. Cada Reels tem o
  * seu Narrador; no de dentro de campo, os cinco Narradores se apresentam com a própria voz.
  */
-import { ESPECIALIZACOES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, coresDosItens, type ComemoracaoDaLoja, type ItensEquipados, type Posicao, type TimeId } from '@liga/shared';
+import { ESPECIALIZACOES, IDENTIDADE, MODELOS_DA_CAMISA, NOME_DO_MODELO, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, PALETA_DO_UNIFORME, coresDosItens, type ComemoracaoDaLoja, type Penteado, type ItensEquipados, type Posicao, type TimeId } from '@liga/shared';
 import { boneco, uniforme } from './apresentacao.js';
 import { cenario } from './cenario.js';
+import { ALTURA_DA_CENA, LARGURA_DA_CENA, NOME_DO_TREINO, desenharCenaDoTreino } from './treino.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro } from './desenho.js';
 import type { EventoSonoro, Fala } from './narracao.js';
 import { NARRADORES } from './narradores.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
 import type { Segmento } from './roteiro.js';
-import { quadroDaComemoracao, sprite, type Pose, type Visual } from './sprites.js';
+import { quadroDaComemoracao, sprite, vestir, type Pose, type Visual } from './sprites.js';
+import { COR_DO_EFEITO } from './comemoracoesT4.js';
+import { spriteDoTecnico } from './tecnico.js';
 import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA' | 'T4_EXPANSAO';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
-export const SERIE_DE_NOVIDADES: Record<2 | 3, readonly ReelsDeNovidades[]> = {
+export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
   // Técnico e Interesse (ADR-0111) abre a série da T3, às 10h.
   3: ['T3_TECNICO', 'T3_CAMPO', 'T3_LOJA', 'T3_PALPITE', 'T3_CAPITAO'],
+  // T4 (ADR-0157): Uniforme e Loja na abertura da T4; a segunda fase da Loja, 3ª da série, sai na Rodada 4.
+  // O Técnico obrigatório (ADR-0158) abre a série, às 10h.
+  4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2'];
-export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 => (r.startsWith('T3_') ? 3 : 2);
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA', 'T4_EXPANSAO'];
+export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
 export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'novidades-campo', CAPITAO: 'novidades-capitao', JOGADOR: 'novidades-jogador', SITE: 'novidades-site',
   T3_CAMPO: 'novidades-t3-campo', T3_LOJA: 'novidades-t3-loja', T3_PALPITE: 'novidades-t3-palpite', T3_CAPITAO: 'novidades-t3-capitao',
   T3_LOJA2: 'novidades-t3-loja2', T3_TECNICO: 'novidades-t3-tecnico',
+  T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
+  T4_ONZE: 'novidades-t4-onze', T4_PARTIDA_LONGA: 'novidades-t4-partida-longa', T4_EXPANSAO: 'novidades-t4-expansao',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'RITA', CAPITAO: 'TURBO', JOGADOR: 'BETO', SITE: 'ZE',
   T3_CAMPO: 'TURBO', T3_LOJA: 'ZE', T3_PALPITE: 'BETO', T3_CAPITAO: 'RITA', T3_LOJA2: 'ZE', T3_TECNICO: 'BETO',
+  T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO', T4_ONZE: 'RITA', T4_PARTIDA_LONGA: 'BETO', T4_EXPANSAO: 'BETO',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   CAMPO: 12, CAPITAO: 14, JOGADOR: 16, SITE: 18,
   T3_CAMPO: 12, T3_LOJA: 14, T3_PALPITE: 16, T3_CAPITAO: 18, T3_LOJA2: 10, T3_TECNICO: 10,
+  T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
+  // Fora da série: o Onze às 11h e a Partida longa à 1 da tarde, entre os Reels da série.
+  T4_ONZE: 11, T4_PARTIDA_LONGA: 13, T4_EXPANSAO: 13,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -81,7 +93,10 @@ type CartelaId =
   /** T3 (ADRs 0087 a 0091 e 0101). */
   | 'JUIZ' | 'MOEDAS' | 'LOJA' | 'PALPITE' | 'CONQUISTAS' | 'BATEDORES'
   /** Segunda fase da Loja (ADR-0101). */
-  | 'CORTES' | 'COMEMORACOES';
+  | 'CORTES' | 'COMEMORACOES'
+  /** T4 (ADR-0157): Uniforme e Loja. */
+  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS'
+  | 'EXPANSAO_T4' | 'PROMOVIDOS_T4';
 
 export interface CenaNovidade {
   id: string;
@@ -101,15 +116,17 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
+  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa', T4_EXPANSAO: 'Expansão da Liga',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
+  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa', T4_EXPANSAO: '',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const NUMERO: Record<number, string> = { 1: 'um', 19: 'dezenove', 20: 'vinte', 21: 'vinte e um' };
+const NUMERO: Record<number, string> = { 1: 'um', 13: 'treze', 15: 'quinze', 18: 'dezoito', 19: 'dezenove', 20: 'vinte', 21: 'vinte e um' };
 
 /** "amanhã" ou "na quinta, dia dezenove". */
 export function quandoEstreia(d: Pick<DadosDasNovidades, 'estreia' | 'publicadoEm'>): { falado: string; escrito: string } {
@@ -119,6 +136,7 @@ export function quandoEstreia(d: Pick<DadosDasNovidades, 'estreia' | 'publicadoE
   const hoje = Date.UTC(post.getUTCFullYear(), post.getUTCMonth(), post.getUTCDate(), 12);
   const semana = DIA_DA_SEMANA[new Date(estreia).getUTCDay()]!;
   const data = `${String(dia).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+  if (estreia === hoje) return { falado: 'hoje', escrito: `Hoje, ${semana} ${data}` };
   if (estreia - hoje === 86_400_000) return { falado: 'amanhã', escrito: `Amanhã, ${semana} ${data}` };
   return { falado: `${semana === 'sábado' || semana === 'domingo' ? 'no' : 'na'} ${semana}, dia ${NUMERO[dia] ?? dia}`, escrito: `${semana[0]!.toUpperCase()}${semana.slice(1)}, ${data}` };
 }
@@ -375,6 +393,144 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('chamada', 4.5, 'Corre lá e deixa o seu jogador com a sua cara! Link na bio.', { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
+    case 'T4_TECNICO':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora todo time precisa de um técnico!', { cartela: 'ABERTURA' }, 'animado'),
+        lista('mudou', 'O que muda', [
+          ['Só o Técnico decide', 'Postura, Formação, titulares fixados,\nPedidos, Convites e Uniforme.'],
+          ['Sem Técnico', 'O Time joga no padrão: Postura\nEquilibrada e Formação de sempre.'],
+          ['O Capitão', 'Continua em campo: braçadeira,\nbatedores, escanteio, marcação e grito.'],
+        ], 'Na temporada quatro, quem decide pelo time é o técnico. Postura, formação, titulares fixados, pedidos, convites e uniforme. Time sem técnico joga no padrão: postura equilibrada, formação de sempre e nada fixado. O capitão continua em campo: braçadeira, batedores, escanteio, marcação e o grito do time.', 'O Capitão não sugere mais o plano', 10),
+        lista('bonus', 'Bônus tático', [
+          ['Ciclo de Posturas', 'Ofensiva vence Equilibrada, que vence\nDefensiva, que vence Ofensiva.'],
+          ['Vantagem', 'Postura que vence a do rival: +2\nem todo duelo, uns 3 a 4 pontos.'],
+          ['Só do Técnico', 'Vale se ele decidir a Postura\naté o Corte.'],
+        ], 'E tem recompensa pra quem tem técnico: o bônus tático. É um pedra, papel e tesoura das posturas. A ofensiva vence a equilibrada, a equilibrada vence a defensiva, e a defensiva vence a ofensiva. Se a postura do seu time vence a do rival, o time ganha mais dois em todo duelo, algo como três a quatro pontos de chance de vitória. Mas só vale se o técnico escolher a postura até o corte.', 'Sem Técnico, sem bônus (e sem castigo)', 12),
+        lista('como', 'Como ter um', [
+          ['Pede o Vínculo', 'De Técnico, pelo site ou na DM.'],
+          ['Painel do Técnico', 'Tudo na aba Escalação do Time,\nno site e no App.'],
+        ], 'Quer ser técnico? Pede o vínculo de técnico. O painel fica na aba escalação do time, no site e no app. Quem já joga pode pendurar as chuteiras.', undefined, 8),
+        c('chamada', 5, `Cada time precisa do seu técnico. Pede o vínculo e assume o time!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_UNIFORME':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora o uniforme é do time! Quem escolhe é vocês.', { cartela: 'ABERTURA' }, 'animado'),
+        lista('quem', 'Quem monta', [
+          ['O Técnico', 'Sem Técnico, o Capitão\ndo próximo jogo.'],
+          ['Na página do Time', 'Na aba Uniforme, no site\ne no App, com Vínculo.'],
+          ['Todo mundo vê', 'O Elenco vê o uniforme novo\nantes do jogo.'],
+        ], 'Quem monta o uniforme é o técnico. Sem técnico, o capitão do próximo jogo. É na página do time, na aba uniforme, no site e no app. E o elenco inteiro vê o uniforme novo antes do jogo.', undefined, 9),
+        c('modelos', 9, 'São sete modelos de camisa: a clássica, que é a de hoje, lisa, listras em pé, listras deitadas, faixa diagonal, meio a meio, e mangas e gola.', { cartela: 'MODELOS' }),
+        c('cores', 9, 'A cor principal do uniforme um é sempre a do escudo. O resto é com vocês: a segunda cor, o calção e o meião, numa paleta de dezoito cores.', { cartela: 'UNIFORME_CORES' }),
+        c('uniforme-2', 9, 'E dá pra montar o uniforme dois, que entra quando as camisas se confundem, com a cor principal livre. E o goleiro ganha a cor dele.', { cartela: 'UNIFORME_2' }),
+        lista('regras', 'Como vale', [
+          ['A qualquer hora', 'Vale a partir do próximo\njogo escalado.'],
+          ['Número sempre legível', 'Nas costas, o miolo fica liso.'],
+          ['Replay não muda', 'Cada jogo guarda o uniforme\nque estava valendo.'],
+        ], 'Dá pra trocar quando quiser: vale a partir do próximo jogo escalado. Nas costas, o miolo da camisa fica liso pro número aparecer. E o replay nunca muda: cada jogo guarda o uniforme daquele dia.', 'Todo Time começa com o uniforme de sempre', 9),
+        c('chamada', 5, `Técnico, monta o uniforme do seu time!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_LOJA':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: a loja tem visual novo!', { cartela: 'ABERTURA' }, 'animado'),
+        c('tintas', 7, 'Agora dá pra pintar o cabelo! Platinado, vermelho, azul, verde ou rosa. Vinte moedas cada.', { cartela: 'TINTAS' }),
+        c('cortes', 9, 'Cinco cortes novos: moicano, black power, coque, mullet e dreads. E duas barbas: costeleta e barba por fazer.', { cartela: 'CORTES_T4' }),
+        c('pecas', 10, 'Tem meião arriado, segunda pele em sete cores, e a faixa da temporada quatro, que só sai nessa temporada. E os raros, de cem moedas: o cordão de ouro e a chuteira de duas cores.', { cartela: 'PECAS_T4' }),
+        c('goleiro', 9, 'Pro goleiro, calça comprida, boné e a luva de duas cores. E pro técnico, chapéu de palha, viseira, agasalho retrô, a garrafa de café, e o megafone, que é raro.', { cartela: 'GOL_TEC_T4' }),
+        // Boneco feminino (ADR-0156): grátis, no Meu Personagem, fora da Loja.
+        c('boneco', 10, 'E de graça, no meu personagem: agora tem boneco feminino! Com corpo e rosto próprios, e o narrador fala no feminino: a goleira, a atacante. E três penteados novos pra todo mundo: rabo de cavalo, longo solto e tranças longas.', { cartela: 'BONECO_T4' }),
+        c('chamada', 5, `Tá tudo na sacola no topo do site e do app, com o vínculo.${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_ONZE':
+      // ADR-0148 e ADR-0162: onze em campo, Posições novas, 6 Formações e a Inscrição.
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora são onze em campo! Onze contra onze, em todo jogo.', { cartela: 'ABERTURA' }, 'animado'),
+        c('onze', 9, 'Até a temporada três, cada time jogava com sete: o goleiro e mais seis. Agora são onze em campo, com mais gente do seu time em cada jogo.', { cartela: 'ONZE_T4' }),
+        lista('posicoes', 'Posições novas', [
+          ['Lateral', 'Corre pela beirada, cruza\ne ajuda a marcar.'],
+          ['Volante', 'Protege a defesa e\nmarca o meio.'],
+          ['Ponta', 'Dribla e acelera\npelos lados.'],
+        ], 'Chegam três posições: o lateral, que corre pela beirada e cruza. O volante, que protege a defesa e marca o meio. E o ponta, que dribla e acelera pelos lados. Com três habilidades novas: cruzamento, velocidade e marcação.', 'Entram Cruzamento, Velocidade e Marcação', 10),
+        c('formacoes', 9, 'E são seis formações: quatro quatro dois, quatro três três, três cinco dois, quatro dois três um, cinco três dois e quatro um dois um dois. O capitão escolhe no site, e o técnico também.', { cartela: 'FORMACOES_T4' }),
+        lista('entrar', 'Como entrar', [
+          ['Quem ainda não joga', 'Comente ENTRO, o Time\ne a Posição.'],
+          ['Quem já joga', 'Na Janela, troca pra Posição nova\nsem gastar a Transferência.'],
+          ['Mais vagas', 'Trinta por Time, para\ncaber muito mais gente.'],
+        ], 'Quem ainda não joga comenta entro, o time e a posição. Quem já joga pode trocar pra uma posição nova na janela, sem gastar a transferência. E agora cabem trinta jogadores por time.', undefined, 9),
+        c('chamada', 6, `A temporada quatro abre hoje, às seis da tarde, com a supercopa, já com onze contra onze. E ${HORA_FALADA[HORA_DAS_NOVIDADES.T4_PARTIDA_LONGA]}, tem mais: ${CHAMADA_DO_PROXIMO.T4_PARTIDA_LONGA}! Link na bio!`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_PARTIDA_LONGA':
+      // ADR-0161. Valores conferidos com `duracaoAoVivoMs` e a Timeline de 9000 s.
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora o jogo é mais longo! Mais tempo pra ver a sua partida ao vivo.', { cartela: 'ABERTURA' }, 'animado'),
+        c('duracao', 10, 'O ao vivo da liga e dos amistosos agora dura oito minutos, em vez de cinco. E o mata-mata, a copa e a supercopa passam de sete pra dez minutos, já com os pênaltis.', { cartela: 'DURACAO_T4' }),
+        lista('dentro', 'Dentro do jogo', [
+          ['Mais lances', 'Mais ataque, desarme, defesa\ne chute pra fora.'],
+          ['Relógio mais devagar', 'Um minuto de jogo a cada\ncinco segundos de tela.'],
+          ['Mesma média', 'Gols, faltas e cartões por jogo\ncontinuam como eram.'],
+        ], 'O jogo tem mais lances: mais ataque, mais desarme, mais defesa e mais chute pra fora. O relógio anda mais devagar: um minuto de jogo a cada cinco segundos. Mas a média de gols, de faltas e de cartões por jogo continua a mesma.', undefined, 10),
+        lista('jogador', 'Pro seu Jogador', [
+          ['Evolução igual', 'A Habilidade sobe no mesmo\nritmo da temporada três.'],
+          ['Nota igual', 'A Nota é ajustada pelo\ntamanho do jogo.'],
+          ['Mais narração', 'O Narrador tem mais\npra contar em campo.'],
+        ], 'Pra quem joga, nada muda: a habilidade sobe no mesmo ritmo da temporada três, e a nota é ajustada pelo tamanho do jogo. E o narrador tem mais pra contar.', undefined, 8),
+        c('chamada', 5, `Chama a galera e vem assistir ao vivo!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_EXPANSAO':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: a Liga cresceu! Quatro times novos chegam à Série B.', { cartela: 'ABERTURA' }, 'animado'),
+        lista('novos', 'Os quatro novos', [
+          ['Gato Preto', 'Sete vidas e nenhuma derrota.'],
+          ['Rato', 'Entra por qualquer buraco.'],
+          ['Escorpião', 'O ferrão vem no fim.'],
+          ['Aranha', 'Quem cai na teia não sai.'],
+        ], 'Na Série B chegam Gato Preto, Rato, Escorpião e Aranha. São quatro times novos, com elenco próprio e os seus clássicos.', 'Novos Fundadores podem trocar de graça', 9),
+        c('sem-rebaixamento', 8, 'Desta vez ninguém caiu da Série A. Como a Liga atingiu o limite de ocupação, os dois finalistas da Série B conquistaram o acesso, e as duas Séries passaram a ter dez times.', { cartela: 'EXPANSAO_T4' }),
+        c('promovidos', 8, 'As boas-vindas vão para os times promovidos da Série B: Capivara e Tucano chegam à Série A!', { cartela: 'PROMOVIDOS_T4' }),
+        c('chamada', 5, 'Esta foi uma expansão especial. Depois dela, voltam a valer duas vagas de acesso e duas de rebaixamento!', { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_TREINO':
+      cenas = [
+        c('abertura', 4.5, 'Novidades da temporada quatro: agora o treino é jogável! Treinar de verdade dá habilidade de verdade.', { cartela: 'ABERTURA' }, 'animado'),
+        lista('como', 'Como funciona', [
+          ['Escolha a Habilidade', 'Qualquer uma, para qualquer Posição.'],
+          ['Seis toques', 'Toque quando o marcador passar\npela zona verde.'],
+          ['Sobe na hora', 'A Habilidade sobe na hora,\nsem precisar jogar.'],
+        ], 'É assim: você escolhe a habilidade que quer treinar, qualquer uma, pra qualquer posição. São seis toques: é só tocar quando o marcador passar pela zona verde. E a habilidade sobe na hora, sem precisar jogar.', undefined, 9),
+        c('finalizacao', 8, 'No treino de finalização, é o chute no canto antes do goleiro. Toque certo, e a bola entra.', { cartela: 'TREINO_JOGO', k: 0 }),
+        c('drible', 8, 'No de drible, é passar pelo marcador sem perder a bola.', { cartela: 'TREINO_JOGO', k: 1 }),
+        c('goleiro', 8, 'E o goleiro treina defesa: a bola vem, e é só tocar na hora certa pra pular no canto.', { cartela: 'TREINO_JOGO', k: 2 }),
+        lista('outros', 'E tem mais treino', [
+          ['Passe e Cruzamento', 'A bola no pé de quem corre,\ne na cabeça do atacante.'],
+          ['Velocidade e Defesa', 'O arranque e o carrinho\nna hora certa.'],
+          ['Marcação', 'Chegar junto antes do atacante.'],
+        ], 'E tem mais: passe, cruzamento, velocidade, defesa e marcação. Cada habilidade tem o seu treino.', undefined, 8),
+        c('notas', 9, 'No fim, vem a nota. Ouro, se todos os toques forem perfeitos, e leva o ganho inteiro. Prata, bronze, e completou, que levam menos. Quanto mais perfeito, mais habilidade.', { cartela: 'NOTAS_TREINO' }),
+        lista('regras', 'Como vale', [
+          ['Um por dia', 'Só um Treino vale por dia.\nO dia vira à meia-noite.'],
+          ['Os outros são prática', 'Dá pra treinar de novo,\nmas sem ganho.'],
+          ['Fica mais difícil', 'Quanto maior a Habilidade,\nmenor a zona verde.'],
+          ['Treino de Ouro', '7 dias seguidos com nota Ouro\ndão a Conquista.'],
+        ], 'Só um treino vale por dia, e o dia vira à meia-noite. Os outros são só prática, sem ganho. Quanto maior a habilidade, menor a zona verde. E sete dias seguidos com nota ouro dão a conquista Treino de Ouro.', 'Precisa do Vínculo com o App', 10),
+        c('chamada', 5, 'Treina o seu jogador!', { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
+    case 'T4_LOJA2':
+      cenas = [
+        c('abertura', 5, 'E na rodada quatro, segunda, dia vinte e um, chega a segunda fase da loja!', { cartela: 'ABERTURA' }, 'animado'),
+        c('comemoracoes', 9, 'Quatro comemorações novas: coraçãozinho, pedir silêncio, continência e arqueiro. Item raro, cem moedas.', { cartela: 'COMEMORACOES_T4' }),
+        c('bicho', 10, 'E tem o imitar o bicho: cada time tem o seu gesto. A onça mostra a garra, a preguiça boceja, o jacaré abre o bocão, o boto salta do rio. Vale o time de quem fez o gol.', { cartela: 'BICHOS' }),
+        c('rastro', 8, 'E o primeiro item épico, de duzentas moedas: o rastro de fogo! No chute que vira gol, a bola deixa fogo pelo caminho.', { cartela: 'RASTRO' }),
+        c('conquista', 10, 'E os itens de conquista, também épicos, só pra quem tem a conquista: a chuteira do artilheiro, pra quem fez vinte gols, a faixa do campeão, pra quem tem título, e a luva da muralha, pro goleiro que fechou o gol.', { cartela: 'CONQUISTA_ITENS' }),
+        c('chamada', 4.5, `Vai juntando as moedas: chega tudo na rodada quatro, segunda, dia vinte e um!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
   }
   return cenas.filter((x) => !('clipe' in x.visual) || d.clipes[x.visual.clipe]);
 }
@@ -525,6 +681,9 @@ function opcoesDoJogo(p: PartidaParaVideo, o: OpcoesNovidades) {
     ...(o.fonteTexto ? { fonteTexto: o.fonteTexto } : {}),
   };
 }
+
+/** Canvas da cena do Treino, reaproveitado entre os quadros. */
+let cenaDoTreino: HTMLCanvasElement | OffscreenCanvas | null = null;
 
 export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: RoteiroNovidades, tVideo: number, o: OpcoesNovidades = {}): void {
   const pin = new Pincel(ctx);
@@ -697,6 +856,21 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     }
 
     case 'CHAMADA': {
+      if (d.reels === 'T4_LOJA2') {
+        // Sai na abertura da T4, mas esta parte da Loja só abre na Rodada 4 (ADR-0157).
+        surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
+        surge(entre(t, 0.3, 0.8), () => {
+          pin.texto('Chega na Rodada 4', COLUNAS / 2, 172, pin.caber('Chega na Rodada 4', 240, 30, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
+          pin.texto('Segunda, 21/12', COLUNAS / 2, 208, 22, display, COR.placa, { contorno: COR.contorno });
+          pin.texto('Link na bio', COLUNAS / 2, 246, 18, display, VERDE, { contorno: COR.contorno });
+        });
+        surge(entre(t, 1.2, 1.6), () => {
+          pin.tabua(34, 290, 202, 58);
+          linha(`Hoje, ${HORA_DAS_NOVIDADES.T4_TREINO}h`, 308, 13, VERDE);
+          pin.texto(TITULO.T4_TREINO, COLUNAS / 2, 330, pin.caber(TITULO.T4_TREINO, 180, 24, display), display, COR.amarelo, { contorno: COR.contorno });
+        });
+        break;
+      }
       if (d.reels === 'T3_LOJA2') {
         // A Loja nova sai no meio da Temporada: sem estreia, só o convite.
         surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
@@ -714,7 +888,11 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       });
       surge(entre(t, 0.9, 1.3), () => {
         pin.tabua(24, 236, 222, 64);
-        if (temporadaDasNovidades(d.reels) === 3) {
+        if (temporadaDasNovidades(d.reels) === 4) {
+          // T4: a Supercopa abre a Temporada, depois a Copa e a Liga (ADR-0118).
+          linha('Abre com a Supercopa, às 18h', 256, 14, COR.placa, 196);
+          linha('Depois, a Copa e a Liga', 280, 14, COR.placa, 196);
+        } else if (temporadaDasNovidades(d.reels) === 3) {
           // T3: a Copa abre a Temporada, depois A e B de 8 (ADRs 0050 e 0088).
           linha('Começa com a Copa: 16 Times', 256, 14, COR.placa, 196);
           linha('Depois, Séries A e B de 8 Times', 280, 14, COR.placa, 196);
@@ -725,7 +903,9 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         }
       });
       const serieDaChamada = serieDe(d.reels);
-      const proximo = serieDaChamada.includes(d.reels) ? serieDaChamada[serieDaChamada.indexOf(d.reels) + 1] : undefined;
+      // A Loja 2 da T4 sai em outro dia (Rodada 4): a Loja não chama "Hoje" para ela.
+      const seguinte = serieDaChamada.includes(d.reels) ? serieDaChamada[serieDaChamada.indexOf(d.reels) + 1] : undefined;
+      const proximo = seguinte === 'T4_LOJA2' ? undefined : seguinte;
       surge(entre(t, 1.6, 2.0), () => {
         if (proximo) {
           pin.tabua(34, 318, 202, 58);
@@ -972,6 +1152,471 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       });
       surge(entre(t, 6.4, 6.8), () => linha('Item raro: 100 Moedas', 392, 15, DOURADO, 226));
       surge(entre(t, 7.2, 7.6), () => linha('No gol: Ao Vivo, Replay e Reels', 418, 13, VERDE, 226));
+      break;
+    }
+    // ---------------------------------------------------------------- T4 (ADR-0157)
+    case 'TREINO_JOGO': {
+      const hab = (['FIN', 'DRI', 'GOL'] as const)[cena.visual.k ?? 0]!;
+      const info = NOME_DO_TREINO[hab];
+      titulo(`Treino de ${info.nome}`);
+      const dur = q.segmento.fim - q.segmento.inicio;
+      const px = pin.px;
+      surge(entre(t, 0.2, 0.5), () => {
+        pin.r(13, 79, 244, 198, COR.contorno);
+        if (!cenaDoTreino) cenaDoTreino = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(LARGURA_DA_CENA * px, ALTURA_DA_CENA * px) : Object.assign(document.createElement('canvas'), { width: LARGURA_DA_CENA * px, height: ALTURA_DA_CENA * px });
+        if (cenaDoTreino.width !== LARGURA_DA_CENA * px) { cenaDoTreino.width = LARGURA_DA_CENA * px; cenaDoTreino.height = ALTURA_DA_CENA * px; }
+        // Dois toques: o primeiro Perfeito e o segundo Bom, espaçados pela duração da cena.
+        const t1 = dur * 0.36, t2 = dur * 0.72;
+        const ultimo = t >= t2 ? { r: 'BOM' as const, d: t - t2 } : t >= t1 ? { r: 'PERFEITO' as const, d: t - t1 } : null;
+        const texto2 = desenharCenaDoTreino(cenaDoTreino, hab, { time: 'ONC', posicao: hab === 'GOL' ? 'GOL' : hab === 'DRI' ? 'MEI' : 'ATA', nome: 'treino-reels' }, t, ultimo?.r ?? null, ultimo?.d ?? 0);
+        ctx.drawImage(cenaDoTreino as CanvasImageSource, 14 * px, 80 * px, 242 * px, 196 * px);
+        if (texto2 && ultimo && ultimo.d < 1.4) pin.texto(texto2, COLUNAS / 2, 110, pin.caber(texto2, 220, 24, display), display, COR.placa, { contorno: COR.contorno, espessura: 1.5 });
+        // Barra do QTE: o marcador vai e volta; para onde o toque pegou.
+        pin.tabua(14, 290, 242, 70);
+        pin.r(28, 306, 214, 14, COR.contorno);
+        pin.r(29, 307, 212, 12, COR.placaSombra);
+        pin.r(105, 307, 60, 12, '#E8B923');
+        pin.r(121, 307, 28, 12, '#5FB04A');
+        const onda = (x: number) => { const m = x % 1.6 / 1.6; return m < 0.5 ? m * 2 : 2 - m * 2; };
+        const pos = ultimo ? (ultimo.r === 'PERFEITO' ? 0.5 : 0.58) : onda(t);
+        pin.r(28 + Math.round(212 * pos), 301, 3, 24, '#FFFFFF');
+        pin.texto('PERFEITO', COLUNAS / 2, 336, 11, display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto(ultimo ? (ultimo.r === 'PERFEITO' ? 'Perfeito!' : 'Bom') : 'Toque na zona verde', COLUNAS / 2, 351, 9, texto, COR.placa, { peso: 700 });
+      });
+      surge(entre(t, 0.6, 1.0), () => linha(info.sub, 392, 12, VERDE, 226));
+      break;
+    }
+    case 'ONZE_T4': {
+      titulo('Onze em campo');
+      // Dois mini-campos na mesma escala: o goleiro embaixo e as linhas subindo (7 até a T3, 11 na T4).
+      const campos: [string, string, number[], string][] = [
+        ['Até a Temporada 3', '7 em campo', [2, 2, 2], '#9AA58C'],
+        ['Temporada 4', '11 em campo', [4, 4, 2], COR.amarelo],
+      ];
+      campos.forEach(([nome, qtd, linhas, cor], g) => {
+        const y = 80 + g * 178;
+        surge(entre(t, 0.3 + g * 3, 0.7 + g * 3), () => {
+          pin.tabua(14, y, 242, 168);
+          pin.texto(nome, 135, y + 16, pin.caber(nome, 220, 17, display), display, cor, { contorno: COR.contorno });
+          pin.r(36, y + 30, 198, 96, COR.contorno);
+          pin.r(37, y + 31, 196, 94, COR.grama);
+          pin.r(37, y + 78, 196, 1, COR.cal);
+          const ponto = (px: number, py: number, cp: string) => {
+            pin.r(px - 4, py - 4, 8, 8, COR.contorno);
+            pin.r(px - 3, py - 3, 6, 6, cp);
+          };
+          ponto(135, y + 116, '#2B2B2B');
+          const ys = [y + 98, y + 74, y + 46];
+          const cores = ['#5B8FD9', VERDE, '#D9534F'];
+          linhas.forEach((n, l) => {
+            for (let i = 0; i < n; i++) ponto(135 + (i - (n - 1) / 2) * 38, ys[l]!, cores[l]!);
+          });
+          pin.texto(qtd, 135, y + 144, pin.caber(qtd, 220, 20, display), display, '#FFFFFF', { contorno: COR.contorno });
+        }, 10);
+      });
+      surge(entre(t, 6, 6.4), () => linha('Onze contra onze, em todo jogo', 440, 12, VERDE, 226));
+      break;
+    }
+    case 'FORMACOES_T4': {
+      titulo('6 Formações');
+      const formacoes: [string, string | null][] = [
+        ['4-4-2', 'Padrão'], ['4-3-3', null], ['3-5-2', 'Ligação direta'], ['4-2-3-1', null], ['5-3-2', 'Cobertura'], ['4-1-2-1-2', 'Tabela'],
+      ];
+      formacoes.forEach(([nome, jogada], k) => {
+        const x = 16 + (k % 2) * 122;
+        const y = 70 + Math.floor(k / 2) * 122;
+        surge(entre(t, 0.3 + k * 0.5, 0.7 + k * 0.5), () => {
+          pin.tabua(x, y, 116, 116);
+          const cx = x + 58;
+          pin.r(x + 8, y + 8, 100, 70, COR.contorno);
+          pin.r(x + 9, y + 9, 98, 68, COR.grama);
+          pin.r(x + 9, y + 43, 98, 1, COR.cal);
+          const ponto = (px: number, py: number, cp: string) => {
+            pin.r(px - 3, py - 3, 6, 6, COR.contorno);
+            pin.r(px - 2, py - 2, 4, 4, cp);
+          };
+          ponto(cx, y + 72, '#2B2B2B');
+          const linhas = nome.split('-').map(Number);
+          const passo = 54 / linhas.length;
+          linhas.forEach((n, l) => {
+            const cp = l === 0 ? '#5B8FD9' : l === linhas.length - 1 ? '#D9534F' : VERDE;
+            for (let i = 0; i < n; i++) ponto(cx + (i - (n - 1) / 2) * 17, y + 62 - passo * (l + 0.5), cp);
+          });
+          pin.texto(nome, cx, y + 92, pin.caber(nome, 106, 17, display), display, COR.amarelo, { contorno: COR.contorno });
+          if (jogada) pin.texto(jogada, cx, y + 108, pin.caber(jogada, 104, 10, texto, 700), texto, jogada === 'Padrão' ? COR.placaSombra : VERDE, { peso: 700 });
+        }, 12);
+      });
+      surge(entre(t, 3.6, 4.0), () => linha('O Capitão escolhe no site', 440, 12, VERDE));
+      break;
+    }
+    case 'DURACAO_T4': {
+      titulo('Ao Vivo mais longo');
+      // Barras na mesma escala (10 min = barra inteira). O Mata-mata já conta os pênaltis.
+      const grupos: [string, [string, number, string][]][] = [
+        ['Até a Temporada 3', [['Liga e Amistosos', 5, '#9AA58C'], ['Mata-mata e Copa', 7, '#9AA58C']]],
+        ['Temporada 4', [['Liga e Amistosos', 8, VERDE], ['Mata-mata, Copa e Supercopa', 10, COR.amarelo]]],
+      ];
+      grupos.forEach(([nome, barras], g) => {
+        const y = 84 + g * 168;
+        surge(entre(t, 0.3 + g * 2.2, 0.7 + g * 2.2), () => {
+          pin.tabua(14, y, 242, 156);
+          pin.texto(nome, 135, y + 18, pin.caber(nome, 220, 18, display), display, COR.amarelo, { contorno: COR.contorno });
+          barras.forEach(([quem, min, cor], k) => {
+            const yb = y + 38 + k * 56;
+            pin.texto(quem, 135, yb + 6, pin.caber(quem, 220, 11, texto, 700), texto, COR.placa, { peso: 700 });
+            const cresce = entre(t, 0.6 + g * 2.2 + k * 0.4, 1.4 + g * 2.2 + k * 0.4);
+            pin.r(26, yb + 16, 204, 24, COR.contorno);
+            pin.r(28, yb + 18, Math.max(1, Math.round((min / 10) * 200 * cresce)), 20, cor);
+            pin.texto(`${min} min`, 135, yb + 29, 14, display, '#FFFFFF', { contorno: COR.contorno });
+          });
+        }, 10);
+      });
+      surge(entre(t, 5.5, 5.9), () => linha('O Mata-mata já conta os pênaltis', 436, 12, VERDE, 226));
+      break;
+    }
+    case 'NOTAS_TREINO': {
+      titulo('A nota do Treino');
+      const notas: [string, string, string, string][] = [
+        ['Ouro', '#E8B923', 'Todos os toques Perfeitos', '100% do ganho'],
+        ['Prata', '#C8CDD6', '60% dos pontos', '80% do ganho'],
+        ['Bronze', '#B9773B', '35% dos pontos', '60% do ganho'],
+        ['Completou', '#9AA58C', 'Os seis toques', '40% do ganho'],
+      ];
+      notas.forEach(([nome, cor, regra, ganho], k) => {
+        const y = 84 + k * 76;
+        surge(entre(t, 0.3 + k * 0.9, 0.7 + k * 0.9), () => {
+          pin.tabua(14, y, 242, 66);
+          pin.r(26, y + 11, 44, 44, COR.contorno);
+          pin.r(27, y + 12, 42, 42, cor);
+          pin.texto(nome, 86, y + 21, pin.caber(nome, 160, 20, display), display, COR.amarelo, { alinhar: 'left', contorno: COR.contorno });
+          pin.texto(regra, 86, y + 40, pin.caber(regra, 160, 11, texto, 700), texto, COR.placa, { alinhar: 'left', peso: 700 });
+          pin.texto(ganho, 86, y + 55, 10, texto, VERDE, { alinhar: 'left', peso: 700 });
+        }, 10);
+      });
+      break;
+    }
+    case 'MODELOS': {
+      titulo('7 modelos de camisa');
+      MODELOS_DA_CAMISA.forEach((m, k) => {
+        const linha = k < 4 ? 0 : 1;
+        const coluna = linha === 0 ? k : k - 4;
+        const porLinha = linha === 0 ? 4 : 3;
+        const x = COLUNAS / 2 - (porLinha * 62) / 2 + coluna * 62;
+        const y = 82 + linha * 150;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x + 2, y, 58, 138);
+          boneco(pin, 'FRENTE_PARADO', { ...uniforme('ONC', 'ATA', `modelo-${k}`), detalhe: '#1A1A1A', calcao: '#1A1A1A', modelo: m }, x + 7, y + 10, 4);
+          const nome = NOME_DO_MODELO[m];
+          pin.texto(nome, x + 31, y + 120, pin.caber(nome, 54, 12, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 5.0, 5.4), () => linha('A Clássica é a camisa de hoje', 400, 13, VERDE, 226));
+      break;
+    }
+    case 'UNIFORME_CORES': {
+      titulo('Principal do escudo');
+      // Quatro Times montados: a principal é a do escudo, o resto da paleta.
+      const montados: [TimeId, NonNullable<Visual['modelo']>, string, string, string][] = [
+        ['ONC', 'LISTRAS_VERTICAIS', '#1A1A1A', '#1A1A1A', '#F2C705'],
+        ['ARA', 'MEIO_A_MEIO', '#F2C705', '#F2EFE6', '#2F6FE0'],
+        ['JAC', 'LISTRAS_HORIZONTAIS', '#F2EFE6', '#F2EFE6', '#2E8B57'],
+        ['TUC', 'MANGAS', '#F08A1C', '#1A1A1A', '#F08A1C'],
+      ];
+      montados.forEach(([time, modelo, detalhe, calcao, meiao], k) => {
+        const x = 10 + k * 63;
+        surge(entre(t, 0.4 + k * 0.7, 0.8 + k * 0.7), () => {
+          pin.placa(x, 82, 58, 120, { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.contorno });
+          boneco(pin, corre(k), { ...uniforme(time, 'ATA', `cores-${k}`), camisa: IDENTIDADE[time].primaria, detalhe, calcao, meiao, modelo }, x + 5, 90, 4);
+        });
+      });
+      // A paleta: 18 amostras em 3 linhas.
+      surge(entre(t, 3.6, 4.0), () => {
+        pin.tabua(20, 226, 230, 110);
+        PALETA_DO_UNIFORME.forEach((c, k) => {
+          const x = 34 + (k % 6) * 35;
+          const y = 238 + Math.floor(k / 6) * 31;
+          pin.r(x - 1, y - 1, 26, 26, COR.contorno);
+          pin.r(x, y, 24, 24, c.cor);
+        });
+      });
+      surge(entre(t, 4.6, 5.0), () => linha('2ª cor, calção e meião: 18 cores', 360, 13, COR.placa, 226));
+      break;
+    }
+    case 'UNIFORME_2': {
+      titulo('Uniforme 2 e goleiro');
+      const u1 = { ...uniforme('ONC', 'ATA', 'u2-a'), detalhe: '#1A1A1A', calcao: '#1A1A1A', modelo: 'LISTRAS_VERTICAIS' as const };
+      const u2 = { ...uniforme('ONC', 'ATA', 'u2-b'), camisa: '#F2EFE6', detalhe: IDENTIDADE.ONC.primaria, calcao: '#F2EFE6', meiao: '#F2EFE6', modelo: 'MANGAS' as const };
+      const gol = { ...uniforme('ONC', 'GOL', 'u2-c'), camisa: '#2E8B57', detalhe: IDENTIDADE.ONC.primaria, meiao: '#2E8B57', modelo: 'LISA' as const };
+      ([['Uniforme 1', u1], ['Uniforme 2', u2], ['Goleiro', gol]] as [string, Visual][]).forEach(([nome, v], k) => {
+        const x = 12 + k * 84;
+        surge(entre(t, 0.4 + k * 1.2, 0.8 + k * 1.2), () => {
+          pin.placa(x, 84, 78, 150, k === 1 ? { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno } : { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.contorno });
+          boneco(pin, k === 2 ? 'FRENTE_PARADO' : corre(k), v, x + 9, 94, 5);
+          pin.texto(nome, x + 39, 214, pin.caber(nome, 70, 14, display), display, k === 1 ? DOURADO : COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 4.2, 4.6), () => {
+        pin.tabua(20, 256, 230, 76);
+        linha('Uniforme 2: principal livre, bem', 276, 13, COR.placa, 210);
+        linha('diferente da do Uniforme 1', 296, 13, COR.placa, 210);
+        linha('Goleiro: cor própria, lisa', 318, 13, VERDE, 210);
+      });
+      break;
+    }
+    case 'TINTAS': {
+      titulo('Cabelo pintado');
+      const tintas: [string, string][] = [['Platinado', 'TINTA_PLATINADO'], ['Vermelho', 'TINTA_VERMELHO'], ['Azul', 'TINTA_AZUL'], ['Verde', 'TINTA_VERDE'], ['Rosa', 'TINTA_ROSA']];
+      tintas.forEach(([nome, codigo], k) => {
+        const linha = k < 3 ? 0 : 1;
+        const porLinha = linha === 0 ? 3 : 2;
+        const coluna = linha === 0 ? k : k - 3;
+        const x = COLUNAS / 2 - (porLinha * 70) / 2 + coluna * 70;
+        const y = 82 + linha * 150;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x + 2, y, 66, 138);
+          boneco(pin, k % 2 ? 'COSTAS_PARADO' : 'FRENTE_PARADO', { ...uniforme('CAP', 'MEI', `tinta-${k}`), ...vestir({ TINTA: codigo }, false) }, x + 11, y + 10, 4);
+          pin.texto(nome, x + 35, y + 120, pin.caber(nome, 60, 13, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 4.0, 4.4), () => linha('20 Moedas cada', 400, 14, VERDE, 226));
+      break;
+    }
+    case 'CORTES_T4': {
+      titulo('Cortes e barbas');
+      const lista7: [string, ItensEquipados][] = [
+        ['Moicano', { CORTE: 'CORTE_MOICANO' }], ['Black power', { CORTE: 'CORTE_BLACK_POWER' }], ['Coque', { CORTE: 'CORTE_COQUE' }], ['Mullet', { CORTE: 'CORTE_MULLET' }],
+        ['Dreads', { CORTE: 'CORTE_DREADS' }], ['Costeleta', { BARBA: 'BARBA_COSTELETA' }], ['Por fazer', { BARBA: 'BARBA_POR_FAZER' }],
+      ];
+      lista7.forEach(([nome, itens], k) => {
+        const linha = k < 4 ? 0 : 1;
+        const coluna = linha === 0 ? k : k - 4;
+        const porLinha = linha === 0 ? 4 : 3;
+        const x = COLUNAS / 2 - (porLinha * 62) / 2 + coluna * 62;
+        const y = 82 + linha * 150;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x + 2, y, 58, 138);
+          boneco(pin, (k === 3 || k === 4) && passo % 2 ? 'COSTAS_PARADO' : 'FRENTE_PARADO', { ...uniforme('JAC', 'MEI', `cortet4-${k}`), ...vestir(itens, false) }, x + 7, y + 10, 4);
+          pin.texto(nome, x + 31, y + 120, pin.caber(nome, 54, 12, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 5.0, 5.4), () => linha('20 Moedas cada', 400, 14, VERDE, 226));
+      break;
+    }
+    case 'BONECO_T4': {
+      titulo('Boneco feminino');
+      // Os dois Bonecos, girando: frente, lado, costas e a comemoração.
+      const giro: Pose[] = ['FRENTE_PARADO', 'LADO_PARADO', 'COSTAS_PARADO', 'FRENTE_COMEMORA'];
+      const pose = giro[Math.floor(passo / 3) % giro.length]!;
+      const dupla: [string, Visual][] = [
+        ['Masculino', { ...uniforme('ONC', 'ATA', 'boneco-m'), pele: '#C68B59', cabelo: '#2E1D12', penteado: 'CURTO' }],
+        ['Feminino', { ...uniforme('ONC', 'ATA', 'boneco-f'), pele: '#C68B59', cabelo: '#2E1D12', penteado: 'RABO', boneco: 'FEMININO' }],
+      ];
+      dupla.forEach(([nome, v], k) => {
+        const x = COLUNAS / 2 - 104 + k * 112;
+        surge(entre(t, 0.3 + k * 0.5, 0.7 + k * 0.5), () => {
+          pin.tabua(x, 72, 96, 122);
+          boneco(pin, pose, v, x + 18, 80, 5);
+          pin.texto(nome, x + 48, 178, pin.caber(nome, 88, 14, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 3.2, 3.6), () => linha('"A goleira", "a atacante da Onça"', 216, 13, VERDE));
+      // Os três penteados novos, no Boneco feminino.
+      const penteados: [string, Penteado, string, string][] = [
+        ['Rabo de cavalo', 'RABO', '#E2AE80', '#7A4A22'],
+        ['Longo solto', 'SOLTO', '#6E4426', '#111111'],
+        ['Tranças longas', 'TRANCADO', '#9A6238', '#B98A3E'],
+      ];
+      penteados.forEach(([nome, penteado, pele, cabelo], k) => {
+        const x = COLUNAS / 2 - 93 + k * 62;
+        surge(entre(t, 5.6 + k * 0.6, 6.0 + k * 0.6), () => {
+          pin.tabua(x + 2, 246, 58, 106);
+          boneco(pin, passo % 6 < 3 ? 'FRENTE_PARADO' : 'COSTAS_PARADO', { ...uniforme('JAC', 'MEI', `penteado-${k}`), pele, cabelo, penteado, boneco: 'FEMININO' }, x + 7, 254, 4);
+          pin.texto(nome, x + 31, 338, pin.caber(nome, 54, 12, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 7.8, 8.2), () => linha('De graça, no Meu Personagem', 380, 14, VERDE));
+      break;
+    }
+    case 'PECAS_T4': {
+      titulo('Peças novas');
+      const pecas: [string, ItensEquipados, string, Pose][] = [
+        ['Meião arriado', { MEIAO: 'MEIAO_ARRIADO' }, '20', 'FRENTE_PARADO'],
+        ['Segunda pele', { MANGA: 'MANGA_BRANCA' }, '20', 'FRENTE_PARADO'],
+        ['Faixa da T4', { FAIXA: 'FAIXA_T4' }, '20', 'FRENTE_PARADO'],
+        ['Cordão de ouro', { CORDAO: 'CORDAO_OURO' }, '100', 'FRENTE_PARADO'],
+        ['Chuteira bicolor', { CHUTEIRA: 'CHUTEIRA_BICOLOR_ROSA' }, '100', 'LADO_CORRE_A'],
+      ];
+      pecas.forEach(([nome, itens, preco, pose], k) => {
+        const linha = k < 3 ? 0 : 1;
+        const porLinha = linha === 0 ? 3 : 2;
+        const coluna = linha === 0 ? k : k - 3;
+        const x = COLUNAS / 2 - (porLinha * 82) / 2 + coluna * 82;
+        const y = 80 + linha * 156;
+        const raro = preco === '100';
+        surge(entre(t, 0.4 + k * 1.1, 0.8 + k * 1.1), () => {
+          pin.placa(x + 2, y, 78, 146, raro ? { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno } : { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.contorno });
+          boneco(pin, pose, { ...uniforme('TAM', 'ATA', `peca-${k}`), ...vestir(itens, false) }, x + 17, y + 8, 4);
+          pin.texto(nome, x + 41, y + 116, pin.caber(nome, 72, 12, display), display, raro ? DOURADO : COR.placa, { contorno: COR.contorno });
+          pin.r(x + 25, y + 126, 32, 16, COR.contorno);
+          pin.r(x + 26, y + 127, 30, 14, raro ? DOURADO : COR.amarelo);
+          pin.texto(preco, x + 41, y + 134, 12, display, COR.contorno);
+        });
+      });
+      surge(entre(t, 6.2, 6.6), () => linha('A Faixa da T4 só sai nesta Temporada', 410, 13, VERDE, 226));
+      break;
+    }
+    case 'GOL_TEC_T4': {
+      titulo('Goleiro e Técnico');
+      const gol: [string, ItensEquipados][] = [['Calça', { CALCA: 'CALCA_COMPRIDA' }], ['Boné', { CHAPEU: 'CHAPEU_BONE_GOLEIRO' }], ['Luva bicolor', { LUVA: 'LUVA_BICOLOR_ROSA' }]];
+      gol.forEach(([nome, itens], k) => {
+        const x = 18 + k * 80;
+        surge(entre(t, 0.3 + k * 0.6, 0.7 + k * 0.6), () => {
+          pin.tabua(x, 80, 74, 130);
+          boneco(pin, 'FRENTE_PARADO', { ...uniforme('TAT', 'GOL', `golt4-${k}`), ...vestir(itens, true) }, x + 13, 88, 4);
+          pin.texto(nome, x + 37, 196, pin.caber(nome, 66, 13, display), display, COR.placa, { contorno: COR.contorno });
+        });
+      });
+      const tec: [string, ItensEquipados][] = [['Palha', { BONE: 'BONE_PALHA' }], ['Viseira', { BONE: 'BONE_VISEIRA' }], ['Retrô', { ROUPA: 'ROUPA_RETRO' }], ['Café', { MAO: 'MAO_CAFE' }], ['Megafone', { MAO: 'MAO_MEGAFONE' }]];
+      tec.forEach(([nome, itens], k) => {
+        const x = 10 + k * 51;
+        surge(entre(t, 3.6 + k * 0.6, 4.0 + k * 0.6), () => {
+          pin.tabua(x, 228, 48, 110);
+          const img = spriteDoTecnico('PARADO', 'ONC', `@tecnico-${k}`, itens) as CanvasImageSource;
+          pin.ctx.drawImage(img, Math.round((x + 6) * pin.px), Math.round(236 * pin.px), 36 * pin.px, 48 * pin.px);
+          pin.texto(nome, x + 24, 322, pin.caber(nome, 44, 11, display), display, k === 4 ? DOURADO : COR.placa, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 7.0, 7.4), () => linha('Megafone e luva bicolor: raros (100)', 372, 13, DOURADO, 226));
+      break;
+    }
+    case 'COMEMORACOES_T4': {
+      titulo('Comemorações novas');
+      const lista4: [string, ComemoracaoDaLoja][] = [['Coraçãozinho', 'CORACAO'], ['Pedir silêncio', 'SILENCIO'], ['Continência', 'CONTINENCIA'], ['Arqueiro', 'ARQUEIRO']];
+      lista4.forEach(([nome, com], k) => {
+        const x = 16 + (k % 2) * 122;
+        const y = 80 + Math.floor(k / 2) * 150;
+        surge(entre(t, 0.4 + k * 1.2, 0.8 + k * 1.2), () => {
+          pin.placa(x, y, 116, 140, { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno });
+          const f = Math.min(1, (t % 1.8) / 1.4);
+          const q = quadroDaComemoracao(com, f);
+          boneco(pin, q.pose, { ...uniforme('ONC', 'ATA', `comt4-${k}`), comemoracao: com }, x + 34, y + 12, 4);
+          pin.texto(nome, x + 58, y + 124, pin.caber(nome, 104, 16, display), display, DOURADO, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 6.0, 6.4), () => linha('Item raro: 100 Moedas', 392, 15, DOURADO, 226));
+      break;
+    }
+    case 'BICHOS': {
+      titulo('Imitar o bicho');
+      // Seis Times, cada um com o seu gesto e o efeito em volta.
+      const times: TimeId[] = ['ONC', 'PRE', 'JAC', 'BOT', 'TUC', 'TAR'];
+      times.forEach((time, k) => {
+        const x = 8 + (k % 3) * 86;
+        const y = 76 + Math.floor(k / 3) * 156;
+        surge(entre(t, 0.4 + k * 0.8, 0.8 + k * 0.8), () => {
+          pin.placa(x, y, 82, 146, { fundo: '#5C4613', luz: '#F2C14E', sombra: COR.contorno });
+          const f = Math.min(1, (t % 2) / 1.5);
+          const q = quadroDaComemoracao('BICHO', f, time);
+          const e = 2.6;
+          const ox = x + 41 - 6 * e;
+          const oy = y + 30 - q.pulo * e;
+          const pts = (lista: readonly (readonly [number, number, string])[]) => {
+            for (const [px, py, cor] of lista) pin.r(ox + px * e, oy + py * e, e, e, COR_DO_EFEITO[cor] ?? '#FFFFFF');
+          };
+          if (q.efeito) pts(q.efeito.atras);
+          boneco(pin, q.pose, { ...uniforme(time, 'ATA', `bicho-${k}`), comemoracao: 'BICHO' }, ox, oy, e);
+          if (q.efeito) pts(q.efeito.frente);
+          const nome = IDENTIDADE[time].nome.split(' ').find((p) => p.length > 3 && !['Esporte', 'Clube', 'Futebol', 'Atlético', 'Associação', 'Sport', 'Club'].includes(p)) ?? time;
+          pin.texto(nome, x + 41, y + 132, pin.caber(nome, 76, 13, display), display, DOURADO, { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 6.0, 6.4), () => linha('Raro: 100 Moedas · vale o seu Time', 404, 13, DOURADO, 226));
+      break;
+    }
+    case 'RASTRO': {
+      titulo('Rastro de fogo');
+      // A bola atravessa a tela da esquerda para a direita, com o fogo atrás.
+      const fogo = ['#7A1F2B', '#D8322A', '#F08A1C', '#F7C531', '#FFF2A8'];
+      const ida = (t % 2.4) / 2.4;
+      const bx = 20 + ida * 230;
+      const by = 190 - Math.sin(ida * Math.PI) * 50;
+      surge(entre(t, 0.2, 0.6), () => {
+        for (let k = 0; k < 9; k++) {
+          const tr = Math.max(0, ida - k * 0.025);
+          const x = 20 + tr * 230;
+          const y = 190 - Math.sin(tr * Math.PI) * 50;
+          const tam = 9 - k * 0.7;
+          pin.r(x - tam / 2, y - tam / 2, tam, tam, fogo[Math.max(0, 4 - Math.floor(k / 2))]!);
+        }
+        pin.r(bx - 6, by - 6, 12, 12, COR.contorno);
+        pin.r(bx - 5, by - 5, 10, 10, '#F2F2EE');
+      });
+      surge(entre(t, 2.4, 2.8), () => {
+        pin.placa(70, 272, 130, 60, { fundo: '#4A1A6B', luz: '#C084FC', sombra: COR.contorno });
+        pin.texto('Épico', COLUNAS / 2, 292, 20, display, '#E9D5FF', { contorno: COR.contorno });
+        pin.texto('200 Moedas', COLUNAS / 2, 316, 15, display, COR.placa, { contorno: COR.contorno });
+      });
+      surge(entre(t, 4.0, 4.4), () => linha('Só no chute que vira gol', 370, 14, VERDE, 226));
+      break;
+    }
+    case 'CONQUISTA_ITENS': {
+      titulo('Itens de Conquista');
+      const itens: [string, string, ItensEquipados, Posicao, Pose][] = [
+        ['Chuteira do Artilheiro', '20 gols', { CHUTEIRA: 'CHUTEIRA_ARTILHEIRO' }, 'ATA', 'LADO_CORRE_A'],
+        ['Faixa do Campeão', '1 Título', { FAIXA: 'FAIXA_CAMPEAO' }, 'MEI', 'FRENTE_PARADO'],
+        ['Luva da Muralha', 'Jogo sem sofrer gol', { LUVA: 'LUVA_MURALHA' }, 'GOL', 'FRENTE_COMEMORA'],
+      ];
+      itens.forEach(([nome, requisito, eq, pos, pose], k) => {
+        const y = 76 + k * 104;
+        surge(entre(t, 0.4 + k * 2, 0.8 + k * 2), () => {
+          pin.placa(14, y, 242, 96, { fundo: '#4A1A6B', luz: '#C084FC', sombra: COR.contorno });
+          boneco(pin, pose, { ...uniforme('SAG', pos, `conq-${k}`), ...vestir(eq, pos === 'GOL') }, 24, y + 8, 5);
+          pin.texto(nome, 168, y + 34, pin.caber(nome, 160, 16, display), display, '#E9D5FF', { contorno: COR.contorno });
+          pin.texto(`Conquista: ${requisito}`, 168, y + 60, pin.caber(`Conquista: ${requisito}`, 160, 12, texto, 700), texto, COR.placa, { peso: 700 });
+        });
+      });
+      surge(entre(t, 7.0, 7.4), () => linha('Épicos: 200 Moedas', 404, 15, '#E9D5FF', 226));
+      break;
+    }
+    case 'EXPANSAO_T4': {
+      titulo('Expansão da Liga');
+      const series: [string, string, string, TimeId[]][] = [
+        ['Antes', 'Série A', '8 times', ['CAP', 'ONC']],
+        ['Antes', 'Série B', '8 times', ['QUA', 'GAM']],
+        ['Depois', 'Série A', '10 times', ['CAP', 'TUC']],
+        ['Depois', 'Série B', '10 times', ['GAT', 'RAT']],
+      ];
+      surge(entre(t, 0.2, 0.6), () => {
+        series.forEach(([momento, serie, vagas, times], k) => {
+          const x = k % 2 === 0 ? 18 : 154;
+          const y = k < 2 ? 82 : 244;
+          pin.placa(x, y, 118, 138, { fundo: k < 2 ? '#5C4613' : '#355C42', luz: k < 2 ? '#F2C14E' : '#A5CF8E', sombra: COR.contorno });
+          pin.texto(momento, x + 59, y + 18, 10, display, k < 2 ? COR.placa : VERDE, { contorno: COR.contorno });
+          pin.texto(serie, x + 59, y + 42, 16, display, k < 2 ? COR.amarelo : '#FFFFFF', { contorno: COR.contorno });
+          pin.texto(vagas, x + 59, y + 64, 12, texto, COR.placa, { peso: 700 });
+          times.forEach((time, i) => desenharEscudo(pin, time, x + 31 + i * 42, y + 82, 0.9));
+        });
+      });
+      surge(entre(t, 3.0, 3.5), () => {
+        pin.tabua(18, 394, 254, 34);
+        pin.texto('Ninguém caiu da Série A', COLUNAS / 2, 411, pin.caber('Ninguém caiu da Série A', 238, 16, display), display, COR.amarelo, { contorno: COR.contorno });
+      });
+      surge(entre(t, 4.2, 4.7), () => linha('Depois: 2 sobem · 2 descem', 436, 13, VERDE, 226));
+      break;
+    }
+    case 'PROMOVIDOS_T4': {
+      titulo('Quem sobe');
+      surge(entre(t, 0.3, 0.8), () => {
+        (['CAP', 'TUC'] as TimeId[]).forEach((time, k) => {
+          const x = k === 0 ? 36 : 178;
+          const y = 118;
+          pin.placa(x - 18, y - 12, 104, 186, { fundo: '#355C42', luz: '#A5CF8E', sombra: COR.contorno });
+          desenharEscudo(pin, time, x + 34, y + 16, 2.7);
+          pin.texto(k === 0 ? 'Capivara' : 'Tucano', x + 34, y + 126, 16, display, COR.amarelo, { contorno: COR.contorno });
+          pin.texto('Série B → Série A', x + 34, y + 150, 9, texto, COR.placa, { peso: 700 });
+        });
+      });
+      surge(entre(t, 4.0, 4.5), () => linha('Boas-vindas à Série A!', 410, 16, VERDE, 220));
       break;
     }
     case 'ESTRELA': {
@@ -1417,6 +2062,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
 
 /** Quanto o conteúdo de cada cartela desce para ficar no meio da tela (a LISTA se centraliza sozinha). */
 const DESCE: Partial<Record<string, number>> = {
+  TREINO_JOGO: 0, NOTAS_TREINO: 0, DURACAO_T4: 0, ONZE_T4: 0, FORMACOES_T4: 0,
   CAPITAO: 34, POSTURA: 22, FORMACAO: 16, NARRADORES: 14, NARRADOR: 14,
   VINCULO: 44, APELIDO: 52, ESPECIALIZACAO: 14, TREINO: 58, PRESENCA: 58, RESENHA: 56, SELECAO: 24,
   APP: 14, ESTRELA: 40,

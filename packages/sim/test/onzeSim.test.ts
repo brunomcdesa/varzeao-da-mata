@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
+import { simularPartidaT4 } from '../src/partidaT4.js';
+import { VERSAO_SIM_T4 } from '../src/parametros.js';
+import type { EntradaPartidaT4, ResultadoPartidaT4 } from '../src/tiposT4.js';
+import { escalacaoT4 } from './fabricasT4.js';
+
+const neutra = { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } as const;
+const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?: FormacaoT4; fase?: 'LIGA' | 'MATA_MATA' } = {}): EntradaPartidaT4 => {
+  const fa = o.fa ?? '4-4-2', fb = o.fb ?? '4-4-2';
+  return { mandante: escalacaoT4('CAP', o.a ?? 70, fa), visitante: escalacaoT4('ONC', o.b ?? 70, fb, 'R'), seed, fase: o.fase ?? 'LIGA', formacao: { mandante: fa, visitante: fb }, postura: neutra, juiz: 'NORMAL' };
+};
+const varias = (n: number, o: Parameters<typeof entrada>[1] = {}): ResultadoPartidaT4[] => Array.from({ length: n }, (_, i) => simularPartidaT4(entrada(i + 1, o)));
+const media = (rs: ResultadoPartidaT4[], f: (r: ResultadoPartidaT4) => number) => rs.reduce((s, r) => s + f(r), 0) / rs.length;
+
+describe('Simulação com onze em campo (ADR-0160)', () => {
+  const rs = varias(800);
+  // Formação com volantes e pontas (a 4-4-2 clássica não tem volante), para Posições que ela não usa.
+  const rs2 = varias(800, { fa: '4-2-3-1', fb: '4-2-3-1' });
+
+  it('é determinística, marca a T4 e a Partida longa', () => {
+    expect(simularPartidaT4(entrada(7))).toEqual(simularPartidaT4(entrada(7)));
+    expect(rs[0]).toMatchObject({ versaoSim: VERSAO_SIM_T4, longa: true, onze: true });
+  });
+
+  it('exige 11 titulares', () => {
+    const e = entrada(1);
+    expect(() => simularPartidaT4({ ...e, mandante: { ...e.mandante, jogadores: e.mandante.jogadores.slice(0, 7) } })).toThrow(/7 titulares/);
+  });
+
+  it('as três rotas aparecem, com o Meio na frente; a média de gols fica perto da T3', () => {
+    const conta = (rota: string) => media(rs, (r) => r.lances.filter((l) => l.rota === rota).length);
+    const [meio, lado, lanc] = [conta('MEIO'), conta('LADO'), conta('LANCAMENTO')];
+    expect(meio).toBeGreaterThan(lado);
+    expect(lado).toBeGreaterThan(lanc);
+    expect(lanc).toBeGreaterThan(2);
+    expect(media(rs, (r) => r.gols.mandante + r.gols.visitante)).toBeGreaterThan(3.1);
+    expect(media(rs, (r) => r.gols.mandante + r.gols.visitante)).toBeLessThan(3.9);
+    expect(media(rs, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeGreaterThan(1.6);
+    expect(media(rs, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeLessThan(2.5);
+  });
+
+  it('Lado tem corrida, cruzamento com cabeceio e corte; Lançamento tem corrida do atacante', () => {
+    const todos = rs.flatMap((r) => r.lances);
+    const doLado = todos.filter((l) => l.rota === 'LADO');
+    expect(doLado.some((l) => l.cruzamento && l.tipo === 'GOL')).toBe(true);
+    expect(doLado.some((l) => l.corte && l.tipo === 'GOL')).toBe(true);
+    expect(doLado.filter((l) => l.corrida).every((l) => l.flanco)).toBe(true);
+    expect(todos.filter((l) => l.rota === 'LANCAMENTO').some((l) => l.corrida?.venceu && l.tipo === 'GOL')).toBe(true);
+  });
+
+  it('com Pontas sai mais pelo Lado (4-3-3 e 4-4-2 contra o losango); no 3-5-2, mais Lançamento', () => {
+    const lado = (f: FormacaoT4) => media(varias(300, { fa: f }), (r) => r.lances.filter((l) => l.ataque === 'mandante' && l.rota === 'LADO').length);
+    const lanc = (f: FormacaoT4) => media(varias(300, { fa: f }), (r) => r.lances.filter((l) => l.ataque === 'mandante' && l.rota === 'LANCAMENTO').length);
+    expect(lado('4-3-3')).toBeGreaterThan(lado('4-1-2-1-2'));
+    expect(lado('4-4-2')).toBeGreaterThan(lado('4-1-2-1-2'));
+    expect(lanc('3-5-2')).toBeGreaterThan(lanc('4-4-2'));
+  });
+
+  it('o volante marca o criador no Meio; sem volante (4-4-2), o zagueiro', () => {
+    const doMeio = (rr: ResultadoPartidaT4[]) => rr.flatMap((r) => r.lances).filter((l) => l.rota === 'MEIO' && !l.contraAtaque);
+    expect(doMeio(rs2).every((l) => l.volante)).toBe(true);
+    expect(doMeio(rs).some((l) => l.volante)).toBe(false);
+  });
+
+  it('trocas só nas janelas (intervalo, 60 e 75), até 2 por janela e 5 por Time', () => {
+    const subs = rs.flatMap((r) => r.substituicoes);
+    expect(subs.length).toBeGreaterThan(0);
+    expect(new Set(subs.map((s) => s.janela))).toEqual(new Set(['INTERVALO', 60, 75]));
+    for (const r of rs) {
+      for (const lado of ['mandante', 'visitante'] as const) {
+        const doLado = r.substituicoes.filter((s) => s.lado === lado);
+        expect(doLado.length).toBeLessThanOrEqual(5);
+        for (const j of ['INTERVALO', 60, 75] as const) expect(doLado.filter((s) => s.janela === j).length).toBeLessThanOrEqual(2);
+      }
+    }
+    // Quem sai e quem entra aparecem nos desempenhos.
+    const r = rs.find((x) => x.substituicoes.length)!;
+    expect(r.desempenhos.filter((d) => d.substituicao === 'SAIU').length).toBe(r.substituicoes.length);
+    expect(r.desempenhos.filter((d) => d.substituicao === 'ENTROU').length).toBe(r.substituicoes.length);
+  });
+
+  it('Mata-mata empatado vai para os pênaltis e sempre tem vencedor', () => {
+    const mm = varias(200, { fase: 'MATA_MATA' });
+    expect(mm.every((r) => r.vencedor !== null)).toBe(true);
+    expect(mm.some((r) => r.penaltis)).toBe(true);
+  });
+
+  it('a Habilidade só sobe, e cada Habilidade nova sobe com a sua ação', () => {
+    const ds = rs2.flatMap((r) => r.desempenhos);
+    expect(ds.every((d) => Object.values(d.deltaHabilidades).every((v) => v >= 0))).toBe(true);
+    expect(ds.every((d) => d.deltaOvr >= 0)).toBe(true);
+    const sobe = (pos: PosicaoT4, h: 'VEL' | 'CRU' | 'MAR') => ds.filter((d) => d.posicao === pos).reduce((s, d) => s + d.deltaHabilidades[h], 0);
+    expect(sobe('LAT', 'VEL')).toBeGreaterThan(0);
+    expect(sobe('LAT', 'CRU')).toBeGreaterThan(0);
+    expect(sobe('VOL', 'MAR')).toBeGreaterThan(0);
+  });
+
+  it('a Nota média de cada Posição fica perto de 6 entre Times iguais', () => {
+    const ds = rs2.flatMap((r) => r.desempenhos).filter((d) => !d.substituicao);
+    for (const pos of ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'] as const) {
+      const l = ds.filter((d) => d.posicao === pos);
+      const m = l.reduce((s, d) => s + d.nota, 0) / l.length;
+      expect(m).toBeGreaterThan(5.4);
+      // Atacante único (4-2-3-1) concentra os gols: Nota média maior, de propósito.
+      expect(m).toBeLessThan(pos === 'ATA' ? 7.5 : 6.6);
+    }
+  });
+
+  it('Especializações: o Driblador corta mais e o Cruzador cruza mais', () => {
+    const comEspec = (espec: 'PONTA_DRIBLADOR' | 'CRUZADOR') => {
+      let cortes = 0, lado = 0;
+      for (let seed = 1; seed <= 300; seed++) {
+        const e = entrada(seed, { fa: '4-3-3' });
+        e.mandante.jogadores = e.mandante.jogadores.map((j) => (j.posicao === 'PON' ? { ...j, especializacao: espec } : j));
+        for (const l of simularPartidaT4(e).lances) {
+          if (l.ataque !== 'mandante' || l.rota !== 'LADO' || !l.corrida?.venceu) continue;
+          lado++;
+          if (l.corte) cortes++;
+        }
+      }
+      return cortes / lado;
+    };
+    expect(comEspec('PONTA_DRIBLADOR')).toBeGreaterThan(comEspec('CRUZADOR') + 0.15);
+  });
+
+  it('expulso sai de campo: não aparece em lances depois do cartão vermelho', () => {
+    for (const r of rs) {
+      const i = r.lances.findIndex((l) => l.falta?.cartao === 'VERMELHO');
+      if (i < 0) continue;
+      const autor = r.lances[i]!.falta!.autor;
+      const depois = r.lances.slice(i + 1);
+      const toca = depois.some((l) => [l.criador, l.finalizador, l.defensor, l.marcador].some((s) => s && s.lado === autor.lado && s.indice === autor.indice));
+      expect(toca).toBe(false);
+    }
+  });
+});

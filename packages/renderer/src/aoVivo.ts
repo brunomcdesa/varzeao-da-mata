@@ -15,12 +15,12 @@
  *      a hora em que ele vai ser dito;
  *   3. agendarAoVivo: com as durações reais de tudo, encaixa sem sobreposição.
  */
-import { FALA_DO_TIME, NOME_DO_GRUPO, POR_EXTENSO, doTime, valeAPermanencia, type BrigaPeloMataMata, type MataMataDaPartida, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, NOME_DO_GRUPO, POR_EXTENSO, doTime, valeAPermanencia, type BrigaPeloMataMata, type MataMataDaPartida, type Posicao, type PosicaoT4, type TimeId } from '@liga/shared';
 import { criarRng, type Lado } from '@liga/sim';
 import { falaDosGarantidos, falasDaNecessidade, montarNarracao, seAcabarAssim, type EventoSonoro, type OpcoesNarracao, type Tom } from './narracao.js';
 import { instanteDaCobranca } from './penaltis.js';
 import { Roteiro } from './roteiro.js';
-import { DURACAO_JOGO, VELOCIDADE_AO_VIVO, type BolaNoToque, type Timeline } from './timeline.js';
+import { VELOCIDADE_AO_VIVO, type BolaNoToque, type Timeline } from './timeline.js';
 
 export interface FalaAoVivo {
   id: string;
@@ -66,7 +66,7 @@ const FALA_DO_CLIMA_AO_VIVO = {
   CHUVA: 'A chuva não para, e a bola escorrega.',
   LAMA: 'Campo enlameado, difícil conduzir.',
 } as const;
-const POSICAO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+const POSICAO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 const NUMERO = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
 const numero = (n: number) => NUMERO[n] ?? String(n);
 /** Embaralha sem mexer na lista original (Fisher–Yates com o rng do sim). */
@@ -141,8 +141,8 @@ export function ancorasAoVivo(tl: Timeline, apelidos?: Record<Lado, (string | nu
     else if (s.tipo === 'FIM') falas.push({ ...base, em: aoVivo(tl.duracao) + 0.2, modo: 'de' });
   }
   // Intervalo: no meio do jogo o Locutor marca os 45 minutos.
-  const meio = aoVivo(DURACAO_JOGO / 2);
-  const p45 = tl.placarEm(DURACAO_JOGO / 2);
+  const meio = aoVivo(tl.duracaoDoJogo / 2);
+  const p45 = tl.placarEm(tl.duracaoDoJogo / 2);
   falas.push({ id: 'meio', texto: `Quarenta e cinco minutos! ${placarFalado(tl, p45)}`, tom: 'normal', tipo: 'ancora', em: meio, modo: 'de' });
   return falas;
 }
@@ -190,7 +190,7 @@ function frasesDaTela(tl: Timeline, l: Lado): Frase[] {
   const avanco = (t: Tela) => bolas(t).map((a) => (l === 'mandante' ? 1 - a.bola.y : a.bola.y));
   const xs = (t: Tela) => bolas(t).map((a) => a.bola.x);
   const passes = (t: Tela) => bolas(t).flatMap((a) => (a.tipo === 'PASSE' ? [a] : []));
-  const com = (t: Tela, k: number, ...p: Posicao[]) => {
+  const com = (t: Tela, k: number, ...p: PosicaoT4[]) => {
     const a = t.amostras[k];
     return a?.tipo === 'POSSE' && p.includes(a.com.posicao);
   };
@@ -252,7 +252,7 @@ function enchimento(
     const cabe = (t: string) => cursor + estimarDuracao(t) <= o.ate;
     // Confere a tela até o fim mais tarde possível da fala: voz mais lenta e entrada atrasada.
     const tela = (t: string) => telaEntre(tl, cursor, cursor + estimarDuracao(t) * FOLGA_DA_TELA + ATRASO_MAXIMO_ENCHIMENTO);
-    const m = momento(tl, { tJogo, emPenaltis: cursor * VELOCIDADE_AO_VIVO > DURACAO_JOGO, ditas, mataMata: o.mataMata, briga: o.briga, inicioDoVao: saida.length === 0 });
+    const m = momento(tl, { tJogo, emPenaltis: cursor * VELOCIDADE_AO_VIVO > tl.duracaoDoJogo, ditas, mataMata: o.mataMata, briga: o.briga, inicioDoVao: saida.length === 0 });
     const contexto = naoDitasPrimeiro([...embaralhar(rng, m.doMomento), ...embaralhar(rng, m.contexto)]);
     // Posse: só as que a tela mostra durante a fala.
     const daTela = (): string[] => {
@@ -307,7 +307,7 @@ function momento(
     const vale = mm ? [mm.supercopa ? `A Supercopa vai ser decidida nos pênaltis!` : mm.copa ? (mm.copa === 'FINAL' ? `A taça da Copa vai ser decidida nos pênaltis!` : `A vaga na Copa vai ser decidida nos pênaltis!`) : mm.etapa === 'FINAL' ? `O título vai ser decidido nos pênaltis!` : `A vaga na Final vai ser decidida nos pênaltis!`] : [];
     return { primeiro: [], doMomento: [], contexto: [`Tensão total na marca do pênalti.`, `A torcida não respira!`, `Quem vai bater agora?`, `Goleiro se ajeita na linha.`, `Silêncio na Mata...`, ...vale] };
   }
-  const minuto = Math.min(90, Math.max(1, Math.round(o.tJogo / 60)));
+  const minuto = Math.min(90, Math.max(1, Math.round(o.tJogo / tl.segundosPorMinuto)));
   const placar = tl.placarEm(o.tJogo);
   // Quem está com a bola agora (no toque de bola) ou quem ataca no próximo lance.
   const naTela = tl.bolaNoToque(o.tJogo);
@@ -492,9 +492,9 @@ export function eventosAoVivo(tl: Timeline): EventoSonoro[] {
     }
   }
   if (tl.disputa) {
-    ev.push({ tipo: 'APITO_FINAL', t: aoVivo(DURACAO_JOGO) });
+    ev.push({ tipo: 'APITO_FINAL', t: aoVivo(tl.duracaoDoJogo) });
     tl.disputa.cobrancas.forEach((_, k) => ev.push({ tipo: 'CHUTE', t: aoVivo(instanteDaCobranca(tl.disputa!, k)) - 0.1 }));
     ev.push({ tipo: 'APITO_FINAL', t: aoVivo(tl.disputa.fim) });
-  } else ev.push({ tipo: 'APITO_FINAL', t: aoVivo(DURACAO_JOGO) });
+  } else ev.push({ tipo: 'APITO_FINAL', t: aoVivo(tl.duracaoDoJogo) });
   return ev.sort((a, b) => a.t - b.t);
 }

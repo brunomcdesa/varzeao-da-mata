@@ -43,7 +43,7 @@ export const PREFIXO_PERFIL_SITE = 'perfil-site/';
 
 export interface PerfilDoSite {
   jogadorId: string;
-  visual?: { pele: string; cabelo: string; penteado: string };
+  visual?: { pele: string; cabelo: string; penteado: string; boneco?: string };
   numero?: number;
   /** Apelido (ADR-0014); vazio = voltar ao @. */
   apelido?: string;

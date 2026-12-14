@@ -6,12 +6,12 @@
  *
  * `planejarCorrecao` é pura; `corrigirLimitePorPosicao` lê, planeja e, só com `gravar`, aplica.
  */
-import { FALA_DO_TIME, POSICOES, type Posicao, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, LIMITE_POR_POSICAO_T4, POSICOES, POSICOES_T4, type Posicao, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
-import { LIMITE_POR_POSICAO, moverJogador } from './coletar.js';
+import { LIMITE_POR_POSICAO, moverJogador, onzeAgora } from './coletar.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
 
-const NOME_DA_POSICAO_FALADO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', MEI: 'meia', ATA: 'atacante' };
+const NOME_DA_POSICAO_FALADO: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 
 export interface JogadorNaPosicao {
   id: string;
@@ -29,19 +29,20 @@ export interface Correcao {
 const ordemDeInscricao = (a: JogadorNaPosicao, b: JogadorNaPosicao) => a.inscritoEm.localeCompare(b.inscritoEm) || Number(a.id) - Number(b.id);
 
 /** O plano. `conjuntos`: os Times que podem receber de cada Time (o Grupo dele, depois a Série). */
-export function planejarCorrecao(elenco: readonly JogadorNaPosicao[], conjuntos: (t: TimeId) => readonly (readonly TimeId[])[]): Correcao[] {
+export function planejarCorrecao(elenco: readonly JogadorNaPosicao[], conjuntos: (t: TimeId) => readonly (readonly TimeId[])[], onze = false): Correcao[] {
+  const limites: Readonly<Record<Posicao, number>> = onze ? LIMITE_POR_POSICAO_T4 : LIMITE_POR_POSICAO;
   const atual = new Map(elenco.map((j) => [j.id, j.time]));
   const na = (t: TimeId, p: Posicao) => elenco.filter((j) => j.posicao === p && atual.get(j.id) === t).length;
   const tamanho = (t: TimeId) => elenco.filter((j) => atual.get(j.id) === t).length;
   const times = [...new Set(elenco.map((j) => j.time))].sort();
   const correcoes: Correcao[] = [];
   for (const time of times) {
-    for (const p of POSICOES) {
-      while (na(time, p) > LIMITE_POR_POSICAO[p]) {
+    for (const p of (onze ? POSICOES_T4 : POSICOES) as readonly Posicao[]) {
+      while (na(time, p) > limites[p]) {
         const sai = elenco.filter((j) => j.posicao === p && atual.get(j.id) === time).sort(ordemDeInscricao).at(-1)!;
         let para: TimeId | undefined;
         for (const conjunto of conjuntos(time)) {
-          const comVaga = conjunto.filter((t) => t !== time && na(t, p) < LIMITE_POR_POSICAO[p]);
+          const comVaga = conjunto.filter((t) => t !== time && na(t, p) < limites[p]);
           if (!comVaga.length) continue;
           para = [...comVaga].sort((a, b) => na(a, p) - na(b, p) || tamanho(a) - tamanho(b) || a.localeCompare(b))[0];
           break;
@@ -87,7 +88,7 @@ export async function corrigirLimitePorPosicao(banco: Banco, opcoes: { gravar: b
   ).rows
     .filter((j) => ativos.has(j.time_id))
     .map((j) => ({ id: j.id, username: j.username, time: j.time_id, posicao: j.posicao, inscritoEm: new Date(j.inscrito_em).toISOString() }));
-  const correcoes = planejarCorrecao(elenco, conjuntos);
+  const correcoes = planejarCorrecao(elenco, conjuntos, await onzeAgora(banco));
   if (opcoes.gravar) {
     await banco.transacao(async (b) => {
       for (const c of correcoes) await moverJogador(b, c.jogador.username, c.para, c.jogador.posicao, c.jogador.id);

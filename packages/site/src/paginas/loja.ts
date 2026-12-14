@@ -92,7 +92,7 @@ export const paginaLoja: Pagina = async (main) => {
     }
     // Sem Vínculo não há o que comprar: o botão some e fica só a prévia.
     if (!carteira) main.querySelector('[data-acao-loja]')?.remove();
-    desenharIcones(main, baseDoBoneco());
+    desenharIcones(main, baseDoBoneco(), tecnico ?? undefined);
     desenhar();
   };
 
@@ -135,7 +135,7 @@ export const paginaLoja: Pagina = async (main) => {
   };
 };
 
-function estadoDe(c: Carteira | null, eu: JogadorPublico | null, faseDaLiga: 1 | 2 = 1): EstadoDaLoja {
+function estadoDe(c: Carteira | null, eu: JogadorPublico | null, faseDaLiga: number = 1): EstadoDaLoja {
   return {
     saldo: c ? c.saldo : null,
     donos: c?.loja?.donos ?? [],

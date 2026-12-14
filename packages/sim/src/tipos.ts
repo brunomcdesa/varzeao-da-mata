@@ -1,4 +1,4 @@
-import type { Canto, Escalacao, Formacao, HabilidadeId, Habilidades, JogadaDaFormacao, PerfilDoJuiz, Posicao, Postura, TimeId } from '@liga/shared';
+import type { Canto, Escalacao, Formacao, HabilidadeId, Habilidades, JogadaDaFormacao, PerfilDoJuiz, Posicao, PosicaoT4, Postura, TimeId } from '@liga/shared';
 
 export type Lado = 'mandante' | 'visitante';
 export type Fase = 'LIGA' | 'MATA_MATA';
@@ -44,11 +44,22 @@ export interface EntradaPartida {
     escanteio?: Partial<Record<Lado, readonly string[]>>;
     marcacao?: Partial<Record<Lado, { marcador: string; alvo: string }>>;
     /**
+     * Lados cujo Técnico ativo decidiu a Postura (ADR-0158, VERSAO_SIM_T3 24): só eles podem
+     * ganhar o bônus tático do ciclo de Posturas. Sem o campo, ninguém ganha.
+     */
+    tecnicoDecidiu?: Partial<Record<Lado, boolean>>;
+    /**
      * Amistoso (ADR-0129, VERSAO_SIM_T3 23): o ganho das Habilidades cai pela metade e o Clássico
      * não dobra as ações (o Clássico fica só na tela). A `fase` vem como LIGA: empate fica empatado.
      */
     amistoso?: boolean;
   };
+  /**
+   * Regras da Temporada 4 (VERSAO_SIM_T4, ADR-0161). Só valem junto com `t3`. Por enquanto, a
+   * Partida longa: cerca de 60% mais lances de ataque (o Ao Vivo passa a durar 8 min), com a média
+   * de gols, faltas, cartões, escanteios, Nota e evolução por jogo perto das da T3.
+   */
+  t4?: Record<string, never>;
 }
 
 /** FALTA (só na T2): a jogada parou numa falta do defensor; a cobrança vem no lance seguinte. */
@@ -143,7 +154,7 @@ export interface Cobranca {
 export interface Desempenho {
   slot: SlotRef;
   jogadorId: string | null;
-  posicao: Posicao;
+  posicao: PosicaoT4;
   gols: number;
   assistencias: number;
   desarmes: number;
@@ -166,7 +177,7 @@ export interface Desempenho {
    */
   substituicao?: 'SAIU' | 'ENTROU';
   /** Reserva que entrou fora de posição: a Posição de inscrição dele (`posicao` é a vaga). */
-  posicaoDeOrigem?: Posicao;
+  posicaoDeOrigem?: PosicaoT4;
   /** T2: faltas cometidas e cartões (dois amarelos na Partida viram vermelho). */
   faltas?: number;
   amarelos?: number;
@@ -202,6 +213,8 @@ export interface ResultadoPartida {
   /** T3 (ADR-0094): o Perfil do Juiz e os minutos de Acréscimos do 2º tempo. */
   juiz?: PerfilDoJuiz;
   acrescimos?: number;
+  /** T4 (ADR-0161): Partida longa. O Ao Vivo dura 8 min (10 no Mata-mata): os 90 minutos ocupam 9000 s de Timeline. */
+  longa?: true;
 }
 
 export interface Substituicao {

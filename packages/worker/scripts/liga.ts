@@ -3,13 +3,13 @@
  *
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
  *   USUARIO=fulano pnpm liga consultar-jogador     só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas
- *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
+ *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: OVR e Habilidades jogo a jogo; Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
  *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
  *   pnpm liga rebalancear [--gravar]                Rebalanceamento da T2 (ADR-0036); sem --gravar só mostra o plano
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
- *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0155): registra aprovado um Pix achado no extrato sem aviso
+ *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0168): registra aprovado um Pix achado no extrato sem aviso
  *   pnpm liga recompensa-t1 [--gravar]              Selo e Piso da Temporada 1 (ADR-0047); sem --gravar só mostra quem sobe
  *   USUARIO=fulano pnpm liga capitao [--gravar]     Capitão à mão do Time do Jogador (ADR-0079)
  *   TIME=onca pnpm liga capitao [--gravar]          tira o Capitão à mão: a faixa volta à regra de mais Partidas
@@ -454,7 +454,7 @@ async function main(): Promise<void> {
       }
 
       case 'apoiador': {
-        // Apoio (ADR-0155): registra já aprovado um Pix que chegou sem aviso no site. Sem --gravar é a simulação.
+        // Apoio (ADR-0168): registra já aprovado um Pix que chegou sem aviso no site. Sem --gravar é a simulação.
         const usuario = process.env.USUARIO ?? '';
         const valor = lerValorEmReais(process.env.VALOR ?? '');
         if (!usuario.trim() || !valor) throw new Error('Use: USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]');

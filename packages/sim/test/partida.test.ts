@@ -14,7 +14,7 @@ import { notaDaPartida } from '../src/nota.js';
 import { PROTECAO, RITMO, evoluir, fatorDeGanho, fatorDePerda, protegerPerdas, valorDaAcao, zeradas } from '../src/evolucao.js';
 import { PARAMETROS_T2 } from '../src/parametros.js';
 import { escalacao, escalacaoNa } from './fabricas.js';
-import { FORMACOES, type Formacao } from '@liga/shared';
+import { FORMACOES, familiaDaPosicao, type Formacao } from '@liga/shared';
 import { validarEscalacao } from '../src/partida.js';
 import { confronto } from '../scripts/formacoes.js';
 import type { SlotRef } from '../src/tipos.js';
@@ -105,7 +105,7 @@ describe('Habilidades (ADR-0010)', () => {
   it('o OVR depois é o das Habilidades depois', () => {
     const r = simularPartida({ ...base, mandante: escalacao('CAP', 66), visitante: escalacao('TAT', 64), seed: 9 });
     for (const d of r.desempenhos) {
-      expect(d.ovrDepois).toBe(ovrDasHabilidades(d.posicao, d.habilidadesDepois));
+      expect(d.ovrDepois).toBe(ovrDasHabilidades(familiaDaPosicao(d.posicao), d.habilidadesDepois));
       expect(d.deltaOvr).toBe(d.ovrDepois - d.ovrAntes);
     }
   });
@@ -766,7 +766,7 @@ describe('pontos por ação da T2 (ADR-0055)', () => {
         ...(t2 ? { t2: { postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } } as const } : {}),
       });
       for (const d of r.desempenhos) {
-        soma[d.posicao] = (soma[d.posicao] ?? 0) + d.deltaHabilidades[principal[d.posicao]];
+        soma[d.posicao] = (soma[d.posicao] ?? 0) + d.deltaHabilidades[principal[familiaDaPosicao(d.posicao)]];
         n[d.posicao] = (n[d.posicao] ?? 0) + 1;
       }
     }

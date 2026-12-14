@@ -7,11 +7,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DIAS_DA_COPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
+import { DIAS_DA_COPA, HORA_DA_SUPERCOPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
 import type { Instagram } from './instagram.js';
-import type { DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
+import type { DadosDaAberturaDaTemporada, DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoAgradecimentoT3, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
 import { TIME_PRIMO } from './rebalanceamento.js';
 import { seriesDaTemporada } from './series.js';
 import { PARAMETROS_T2 } from '@liga/sim';
@@ -53,12 +53,22 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t3-loja2': { temporada: 3, estreia: '2026-11-30' },
   'novidades-t3-tecnico': { temporada: 3, estreia: '2026-11-30' },
   'amistosos': { temporada: 3, estreia: '2026-11-30' },
+  // T4 (ADR-0157): a T4 abre com a Supercopa, domingo 13/12.
+  'novidades-t4-tecnico': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-uniforme': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-loja': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-loja2': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-treino': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-onze': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-partida-longa': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-expansao': { temporada: 4, estreia: '2026-12-13' },
 };
 
 /** Legenda de cada Programado. */
 async function legendaDe(banco: Banco, p: ReelsProgramado, temporada: number, estreia: string): Promise<string> {
   if (p.id === 'agradecimento-t1') return legendaDoAgradecimentoT1(await dadosDoAgradecimentoT1(banco, { publicarEm: p.publicarEm }));
   if (p.id === 'agradecimento-t2') return legendaDoAgradecimentoT2(await dadosDoAgradecimentoT2(banco, { publicarEm: p.publicarEm, copaEm: estreia }));
+  if (p.id.startsWith('novidades-t4-')) return legendaDasNovidadesT4(p.id);
   if (p.id.startsWith('novidades-t3-')) return legendaDasNovidadesT3(p.id, estreia, p.publicarEm);
   if (p.id.startsWith('novidades-')) return legendaDasNovidades(p.id, estreia, p.publicarEm);
   if (p.id === 'abertura-t3') {
@@ -182,7 +192,126 @@ export function legendaDaAberturaT3(serieA: readonly TimeId[], serieB: readonly 
   ].join('\n');
 }
 
+/** Legenda da Abertura da T4 (ADR-0118): Supercopa primeiro e Janela fechada até o fim dela. */
+export function legendaDaAberturaT4(s: NonNullable<DadosDaAberturaDaTemporada['supercopa']>): string {
+  const supercopa = diaEscrito(s.dia);
+  const copa = diaEscrito(s.estreiaDaCopa);
+  const liga = diaEscrito(s.estreiaDaLiga);
+  return [
+    '⚽ A Temporada 4 do Varzeão da Mata começa com a Supercopa!',
+    '',
+    `🏆 ${FALA_DO_TIME[s.mandante].curto} (campeão da Série A) × ${FALA_DO_TIME[s.visitante].curto} (campeão da Copa).`,
+    `📅 ${supercopa.texto}, às ${HORA_DA_SUPERCOPA}h. Jogo único, com pênaltis no empate.`,
+    '',
+    '🔒 A Janela de Transferências fica fechada até o fim da Supercopa. Trocas, Convites e pedidos de transferência só depois do apito final.',
+    '⚽ A T4 já começa com onze contra onze.',
+    '',
+    `🏁 A Copa começa ${copa.texto}. A Fase de Liga, ${liga.texto}.`,
+    'Assista ao vivo e acompanhe tabela, jogadores e novidades no link da bio.',
+    '',
+    '#futebol #varzea #jogo #liga',
+  ].join('\n');
+}
+
 /** Legendas dos Reels de Novidades da T3 (ADR-0092). */
+/** Legendas dos Reels de Uniforme, Loja e Treino da T4 (ADR-0157). */
+export function legendaDasNovidadesT4(id: string): string {
+  const fim = ['', 'Link na bio.', '', '#futebol #varzea #jogo #liga'];
+  const corpo: Record<string, string[]> = {
+    'novidades-t4-tecnico': [
+      '🧢 Novidades da Temporada 4 (1/4): agora todo Time precisa de um Técnico!',
+      '',
+      'Só o Técnico decide Postura, Formação, titulares fixados, Pedidos, Convites e Uniforme. Sem Técnico, o Time joga no padrão: Postura Equilibrada, Formação de sempre e nada fixado.',
+      'O Capitão continua em campo: Braçadeira, Batedores, escanteio, Marcação e Grito. Ele não sugere mais o plano.',
+      '',
+      '⚔️ Bônus tático: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva. Postura que vence a do rival: +2 em todo duelo (uns 3 a 4 pontos de vitória). Só vale se o Técnico decidir a Postura até o Corte. Sem Técnico, sem bônus e sem castigo.',
+      'Para ser Técnico, peça o Vínculo de Técnico. O painel fica na aba Escalação do Time, no site e no App.',
+      '',
+      'Às 12h: o Uniforme.',
+    ],
+    'novidades-t4-uniforme': [
+      '👕 Novidades da Temporada 4 (2/4): agora o uniforme é do Time!',
+      '',
+      'Quem monta é o Técnico (sem Técnico, o Capitão do próximo jogo), na aba Uniforme da página do Time, no site e no App.',
+      '7 modelos: Clássica, Lisa, Listras em pé, Listras deitadas, Faixa diagonal, Meio a meio e Mangas e gola.',
+      'A principal do Uniforme 1 é a cor do escudo. 2ª cor, calção e meião numa paleta de 18 cores.',
+      'Dá para montar também o Uniforme 2 (principal livre) e a cor do goleiro.',
+      '',
+      'Vale a partir do próximo jogo escalado. Nas costas, o miolo fica liso para o número aparecer. O Replay nunca muda.',
+      '',
+      'Às 14h: a Loja nova.',
+    ],
+    'novidades-t4-loja': [
+      '🛍️ Novidades da Temporada 4 (3/4): Loja nova!',
+      '',
+      `Cabelo pintado (platinado, vermelho, azul, verde e rosa), cortes moicano, black power, coque, mullet e dreads, barbas costeleta e por fazer: ${PRECO_DO_ITEM.BASICO} Moedas cada.`,
+      `Meião arriado, segunda pele em 7 cores e a Faixa da T4 (só nesta Temporada). Raros (${PRECO_DO_ITEM.RARO}): cordão de ouro e chuteira bicolor.`,
+      '🧤 Goleiro: calça, boné e luva bicolor. 📋 Técnico: chapéu de palha, viseira, agasalho retrô, garrafa de café e megafone.',
+      '',
+      `Na Rodada 4: comemorações novas, Imitar o bicho e os épicos (${PRECO_DO_ITEM.EPICO}): Rastro de fogo e Itens de Conquista.`,
+      '',
+      'Tá tudo na sacola no topo do site e do App, com Vínculo.',
+      '',
+      'Às 16h: o que chega na Rodada 4.',
+    ],
+    'novidades-t4-loja2': [
+      '🎉 Novidades da Temporada 4 (4/4): na Rodada 4 (segunda, 21/12), chega a segunda fase da Loja!',
+      '',
+      `Comemorações novas: coraçãozinho, pedir silêncio, continência e arqueiro. E o Imitar o bicho: cada Time com o seu gesto. Raras, ${PRECO_DO_ITEM.RARO} Moedas.`,
+      `🔥 Rastro de fogo: no chute que vira gol, a bola deixa fogo pelo caminho. Épico, ${PRECO_DO_ITEM.EPICO} Moedas.`,
+      `🏅 Itens de Conquista (épicos, ${PRECO_DO_ITEM.EPICO}): Chuteira do Artilheiro (20 gols), Faixa do Campeão (1 Título) e Luva da Muralha (jogo sem sofrer gol).`,
+      '',
+      'Vai juntando as Moedas: abre tudo na Rodada 4, na sacola no topo do site e do App, com Vínculo.',
+      '',
+      'Às 17h: o Treino jogável.',
+    ],
+    'novidades-t4-treino': [
+      '🏋️ Novidades da Temporada 4 (4/4): o Treino agora é jogável!',
+      '',
+      'Escolha uma Habilidade (qualquer uma, para qualquer Posição) e faça 6 toques na zona verde: Finalização, Passe, Drible, Velocidade, Cruzamento, Defesa, Marcação e Goleiro.',
+      'A Habilidade sobe na hora, sem precisar jogar. Nota Ouro (todos Perfeitos) leva o ganho inteiro; Prata, Bronze e Completou levam menos.',
+      'Só 1 Treino vale por dia (o dia vira à meia-noite); os outros são prática. Quanto maior a Habilidade, menor a zona verde.',
+      '🏅 7 dias seguidos com Ouro dão a Conquista Treino de Ouro.',
+      '',
+      'Treino é no site e no App, com Vínculo.',
+      '',
+      '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa.',
+    ],
+    'novidades-t4-onze': [
+      '🏟️ Novidades da Temporada 4: agora são onze em campo!',
+      '',
+      'Até a Temporada 3 cada Time jogava com 7. Agora são 11 contra 11, em todo jogo.',
+      '📍 Posições novas: Lateral, Volante e Ponta, com as Habilidades novas Cruzamento, Velocidade e Marcação.',
+      '📋 6 Formações: 4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2. Quem escolhe é o Técnico (sem Técnico, o Capitão), no site e no App.',
+      '',
+      'Pra entrar, comente ENTRO + Time + Posição. Quem já joga troca para uma Posição nova na Janela, sem gastar a Transferência. Agora são 30 vagas por Time.',
+      '',
+      '⚽ A Temporada 4 abre hoje, às 18h, com a Supercopa, já com onze contra onze. À 1 da tarde: a Partida longa.',
+    ],
+    'novidades-t4-partida-longa': [
+      '⏱️ Novidades da Temporada 4: a Partida ficou mais longa!',
+      '',
+      'Liga e Amistosos ao vivo: de 5 para 8 minutos. Mata-mata, Copa e Supercopa: de 7 para 10 minutos, já com os pênaltis.',
+      'Mais lances por jogo e o relógio anda mais devagar. A média de gols, faltas e cartões é a mesma.',
+      'Pro seu Jogador: a evolução das Habilidades e a Nota continuam iguais, e o Narrador tem mais para contar.',
+      '',
+      '⚽ A Supercopa abre a Temporada 4 hoje, às 18h, já com a Partida longa. Chama a galera e vem assistir ao vivo!',
+    ],
+    'novidades-t4-expansao': [
+      '🐾 A Liga cresceu! Na Temporada 4 chegam quatro times novos à Série B: Gato Preto, Rato, Escorpião e Aranha.',
+      '',
+      'Desta vez ninguém caiu da Série A. A Liga atingiu o limite de ocupação e, no modelo especial de expansão, os dois finalistas da Série B conquistaram o acesso. Com quatro novos times na B e dois promovidos, as duas Séries ficam com dez times.',
+      '',
+      'Parabéns à Capivara e ao Tucano pelo acesso à Série A! Boas-vindas aos quatro novos times.',
+      '',
+      'Depois desta expansão, voltam a valer duas vagas de acesso e duas de rebaixamento.',
+    ],
+  };
+  const linhas = corpo[id];
+  if (!linhas) throw new Error(`Novidades sem legenda: ${id}`);
+  return [...linhas, ...fim].join('\n');
+}
+
 export function legendaDasNovidadesT3(id: string, estreia: string, publicarEm: string): string {
   const copa = diaEscrito(estreia, publicarEm);
   const liga = diaEscrito(somarDiasISO(estreia, DIAS_DA_COPA));
@@ -445,6 +574,51 @@ export function legendaDoAgradecimentoT2(d: DadosDoAgradecimentoT2): string {
     `📊 ${d.jogadores} Jogadores em campo, ${d.jogos} jogos e ${d.gols} gols, tudo nos comentários de vocês.`,
     `🪙 Presente: na Temporada 3 chegam as Moedas, e quem jogou já começa com ${bonus} Moedas por Temporada jogada (jogou a T1 e a T2: ${2 * bonus}). Já estão na sua sacola, no site e no App, para gastar na Loja do boneco.`,
     d.aberturaAs !== undefined ? `👀 Hoje, às ${d.aberturaAs}h, sai a Abertura da Temporada 3.${copa} Ativa as notificações!` : `👀 A Temporada 3 vem aí.${copa} Ativa as notificações!`,
+    '',
+    '#varzeaodamata #futebol #varzea',
+  ].join('\n');
+}
+
+/** Números e Times do Reels de Fim da Temporada 3, incluindo Copa e Fase de Liga. */
+export async function dadosDoAgradecimentoT3(banco: Banco): Promise<DadosDoAgradecimentoT3> {
+  const j = (
+    await banco.query<{ jogos: number; gols: number; pendentes: number }>(
+      `SELECT count(*) FILTER (WHERE p.gols_mandante IS NOT NULL AND p.gols_visitante IS NOT NULL)::int AS jogos,
+              coalesce(sum(p.gols_mandante + p.gols_visitante), 0)::int AS gols,
+              count(*) FILTER (WHERE p.gols_mandante IS NULL OR p.gols_visitante IS NULL)::int AS pendentes
+         FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
+        WHERE t.numero = 3`,
+    )
+  ).rows[0]!;
+  if (!j.jogos) throw new Error('A Temporada 3 ainda não tem jogos.');
+  if (j.pendentes) throw new Error(`A Temporada 3 ainda tem ${j.pendentes} jogo(s) sem resultado: o Reels de agradecimento espera.`);
+  const jogadores = (
+    await banco.query<{ n: number }>(
+      `SELECT count(DISTINCT e.jogador_id)::int AS n FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id
+         JOIN temporada t ON t.id = r.temporada_id JOIN jogador_todos j ON j.id = e.jogador_id
+        WHERE t.numero = 3 AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL AND NOT j.banido`,
+    )
+  ).rows[0]!.n;
+  const times = (
+    await banco.query<{ time: TimeId }>(
+      `SELECT time FROM (
+         SELECT p.mandante_id AS time FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE t.numero = 3
+         UNION
+         SELECT p.visitante_id AS time FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE t.numero = 3
+       ) participantes ORDER BY time`,
+    )
+  ).rows.map((r) => r.time);
+  return { jogadores, jogos: j.jogos, gols: j.gols, times };
+}
+
+/** Legenda do Reels de Fim da Temporada 3. */
+export function legendaDoAgradecimentoT3(d: DadosDoAgradecimentoT3): string {
+  return [
+    '🏆 Fim da Temporada 3! Obrigado a cada um que comentou, confirmou Presença, palpitou, escolheu a Formação e torceu pelo seu Time.',
+    '',
+    `📊 ${d.jogadores} Jogadores em campo, ${d.jogos} jogos e ${d.gols} gols, tudo nos comentários de vocês.`,
+    '⚽ Na Temporada 4 são onze em campo, com novas Posições e Formações.',
+    '👀 A T4 vem aí. Quer jogar? Comente ENTRO, o Time e a Posição!',
     '',
     '#varzeaodamata #futebol #varzea',
   ].join('\n');

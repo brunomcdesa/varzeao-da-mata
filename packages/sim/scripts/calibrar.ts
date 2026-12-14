@@ -4,7 +4,7 @@
  * Com `t2`, as Partidas usam as regras da Temporada 2 (2-2-2, Postura Equilibrada) e os
  * pontos por ação da T2 (ADR-0055).
  */
-import { HABILIDADES, POSICOES, type Escalacao, type Posicao } from '@liga/shared';
+import { HABILIDADES, POSICOES, familiaDaPosicao, type Escalacao, type Posicao } from '@liga/shared';
 import { contribuicao } from '../src/nota.js';
 import { simularPartida } from '../src/partida.js';
 import { criarRng } from '../src/rng.js';
@@ -59,12 +59,12 @@ const escalacaoAleatoria = (time: 'CAP' | 'TAT'): Escalacao => ({
 });
 
 console.log('\n== Contribuição média por OVR (base das retas de EXPECTATIVA) ==');
-const amostras: Record<Posicao, { x: number; y: number }[]> = { GOL: [], ZAG: [], MEI: [], ATA: [] };
+const amostras: Record<Posicao, { x: number; y: number }[]> = { GOL: [], ZAG: [], LAT: [], VOL: [], MEI: [], PON: [], ATA: [] };
 for (let seed = 1; seed <= N; seed++) {
   const r = simularPartida({ mandante: escalacaoAleatoria('CAP'), visitante: escalacaoAleatoria('TAT'), seed, fase: 'LIGA', ...T2 });
   for (const d of r.desempenhos) {
     const resultado = r.vencedor === null ? 'empate' : r.vencedor === d.slot.lado ? 'vitoria' : 'derrota';
-    amostras[d.posicao].push({ x: d.ovrAntes - 65, y: contribuicao({ ...d, resultado }) });
+    amostras[familiaDaPosicao(d.posicao)].push({ x: d.ovrAntes - 65, y: contribuicao({ ...d, posicao: familiaDaPosicao(d.posicao), resultado }) });
   }
 }
 for (const posicao of POSICOES) {

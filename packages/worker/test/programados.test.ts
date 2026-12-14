@@ -4,7 +4,7 @@ import { dispararProgramadosAgora, programadosDaVez, type ReelsProgramado } from
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { AgendaNaMemoria, PastaLocal, type ItemDaAgenda } from '../src/nuvem.js';
-import { jobProgramados, legendaDaAbertura, legendaDaAberturaT3, legendaDasNovidades, legendaDasNovidadesT3 } from '../src/programados.js';
+import { jobProgramados, legendaDaAbertura, legendaDaAberturaT3, legendaDaAberturaT4, legendaDasNovidades, legendaDasNovidadesT3 } from '../src/programados.js';
 import { REELS_PROGRAMADOS } from '@liga/shared';
 import { dadosDoPerfilDoTime, legendaDaMudancaDeEndereco, legendaDosAmistosos, legendaDoPerfilDoTime, legendaDoRebalanceamentoT2 } from '../src/programados.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
@@ -84,7 +84,7 @@ describe('Reels Programados (ADR-0051)', () => {
   });
 
   it('Novidades da T2 (ADR-0063): quatro Reels na quarta, cada um com a sua legenda', () => {
-    const novidades = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-') && !p.id.startsWith('novidades-t3-'));
+    const novidades = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-') && !p.id.startsWith('novidades-t3-') && !p.id.startsWith('novidades-t4-'));
     expect(novidades.map((p) => p.id)).toEqual(['novidades-campo', 'novidades-capitao', 'novidades-jogador', 'novidades-site']);
     expect(new Set(REELS_PROGRAMADOS.map((p) => p.ref)).size).toBe(REELS_PROGRAMADOS.length);
     for (const p of novidades) {
@@ -107,6 +107,22 @@ describe('Reels Programados (ADR-0051)', () => {
     expect(l).not.toMatch(/Quati|15h às 18h/);
     expect(l).toContain('ENTRO + TIME + POSIÇÃO');
     expect(l).toContain('Estreia quinta, 19/11');
+  });
+
+  it('legenda da Abertura T4: Supercopa, Janela fechada e calendário correto (ADR-0118)', () => {
+    const l = legendaDaAberturaT4({
+      mandante: 'ONC',
+      visitante: 'TAT',
+      dia: '2026-12-13',
+      estreiaDaCopa: '2026-12-15',
+      estreiaDaLiga: '2026-12-18',
+    });
+    expect(l).toContain('Onça (campeão da Série A) × Tatu (campeão da Copa)');
+    expect(l).toContain('domingo, 13/12, às 18h');
+    expect(l).toContain('Janela de Transferências fica fechada até o fim da Supercopa');
+    expect(l).toContain('terça, 15/12');
+    expect(l).toContain('sexta, 18/12');
+    expect(l).not.toMatch(/undefined|@/);
   });
 
   it('Rebalanceamento da T2 (ADR-0067): quarta 18/11 às 10h, antes das Novidades; legenda sem @', async () => {
@@ -210,5 +226,74 @@ describe('Reserva no cron do GitHub (ADR-0051)', () => {
     for (const p of REELS_PROGRAMADOS.filter((x) => Date.parse(x.publicarEm) > Date.parse('2026-11-25T00:00:00Z'))) {
       for (const antes of [90, 60]) expect(coberto(new Date(Date.parse(p.publicarEm) - antes * 60_000)), `${p.id} - ${antes} min`).toBe(true);
     }
+  });
+});
+
+describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
+  it('os cinco no domingo da Supercopa (10h, 12h, 14h, 16h e 17h), com legenda própria', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const t4 = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t4-') && !['novidades-t4-partida-longa', 'novidades-t4-onze', 'novidades-t4-expansao'].includes(p.id));
+    expect(t4.map((p) => [p.id, p.publicarEm])).toEqual([
+      ['novidades-t4-tecnico', '2026-12-13T13:00:00Z'],
+      ['novidades-t4-uniforme', '2026-12-13T15:00:00Z'],
+      ['novidades-t4-loja', '2026-12-13T17:00:00Z'],
+      ['novidades-t4-loja2', '2026-12-13T19:00:00Z'],
+      ['novidades-t4-treino', '2026-12-13T20:00:00Z'],
+    ]);
+    for (const p of t4) {
+      const l = legendaDasNovidadesT4(p.id);
+      expect(l.length).toBeLessThan(2200);
+      expect(l).toContain('Link na bio.');
+    }
+    expect(legendaDasNovidadesT4('novidades-t4-tecnico')).toContain('Bônus tático');
+    expect(legendaDasNovidadesT4('novidades-t4-tecnico')).toContain('Às 12h: o Uniforme.');
+    expect(legendaDasNovidadesT4('novidades-t4-uniforme')).toContain('Às 14h: a Loja nova.');
+    expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Rodada 4 (segunda, 21/12)');
+    expect(legendaDasNovidadesT4('novidades-t4-loja2')).toContain('Às 17h: o Treino jogável.');
+    expect(legendaDasNovidadesT4('novidades-t4-treino')).toContain('(4/4)');
+  });
+
+  it('o Onze em campo sai domingo 13/12, às 11h, depois do Técnico, e chama a Partida longa da 1 da tarde', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-onze')!;
+    const longa = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-partida-longa')!;
+    const tecnico = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-tecnico')!;
+    expect(p.publicarEm).toBe('2026-12-13T14:00:00Z');
+    expect(Date.parse(tecnico.publicarEm)).toBeLessThan(Date.parse(p.publicarEm));
+    expect(Date.parse(p.publicarEm)).toBeLessThan(Date.parse(longa.publicarEm));
+    expect(new Set(REELS_PROGRAMADOS.map((x) => x.ref)).size).toBe(REELS_PROGRAMADOS.length);
+    const l = legendaDasNovidadesT4(p.id);
+    for (const t of ['11 contra 11', 'Lateral, Volante e Ponta', '4-1-2-1-2', 'ENTRO + Time + Posição', '30 vagas por Time', 'À 1 da tarde: a Partida longa.', 'Link na bio.']) expect(l).toContain(t);
+    expect(l.length).toBeLessThan(2200);
+    expect(l).not.toMatch(/undefined|NaN|@/);
+  });
+
+  it('a Partida longa sai domingo 13/12 à 1 da tarde, entre o Uniforme e a Loja, com a Supercopa das 18h na legenda', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-partida-longa')!;
+    expect(p.publicarEm).toBe('2026-12-13T16:00:00Z');
+    expect(Date.parse(p.publicarEm)).toBeGreaterThan(Date.parse('2026-12-13T15:00:00Z'));
+    expect(Date.parse(p.publicarEm)).toBeLessThan(Date.parse('2026-12-13T17:00:00Z'));
+    expect(REELS_PROGRAMADOS.filter((x) => x.ref === p.ref)).toHaveLength(1);
+    const l = legendaDasNovidadesT4(p.id);
+    expect(l).toContain('de 5 para 8 minutos');
+    expect(l).toContain('de 7 para 10 minutos, já com os pênaltis');
+    expect(l).toContain('Supercopa abre a Temporada 4 hoje, às 18h');
+    expect(l).toContain('Link na bio.');
+    expect(l.length).toBeLessThan(2200);
+    expect(l).not.toMatch(/undefined|NaN|@/);
+  });
+
+  it('a Expansão sai domingo 13/12 às 11h30, com os novos, promovidos e o motivo da permanência', async () => {
+    const { legendaDasNovidadesT4 } = await import('../src/programados.js');
+    const p = REELS_PROGRAMADOS.find((x) => x.id === 'novidades-t4-expansao')!;
+    expect(p.publicarEm).toBe('2026-12-13T14:30:00Z');
+    expect(REELS_PROGRAMADOS.filter((x) => x.ref === p.ref)).toHaveLength(1);
+    const legenda = legendaDasNovidadesT4(p.id);
+    for (const termo of ['Gato Preto', 'Rato', 'Escorpião', 'Aranha', 'ninguém caiu', 'Capivara', 'Tucano', 'dez times', 'duas vagas de acesso e duas de rebaixamento', 'Link na bio.']) {
+      expect(legenda).toContain(termo);
+    }
+    expect(legenda.length).toBeLessThan(2200);
+    expect(legenda).not.toMatch(/undefined|NaN|@/);
   });
 });

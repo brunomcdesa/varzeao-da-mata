@@ -1,6 +1,6 @@
-# 0154 — Apoio avulso por Pix
+# 0167 — Apoio avulso por Pix
 
-- Status: aceito (decidido com o dono em 02/12/2026). Revisto no mesmo dia pelo ADR-0155: sem Apoia-se, o "Apoio avulso" passa a se chamar só Apoio, dá o Item somando R$ 15 na Temporada, e o Selo é sempre histórico.
+- Status: aceito (decidido com o dono em 02/12/2026). Revisto no mesmo dia pelo ADR-0168: sem Apoia-se, o "Apoio avulso" passa a se chamar só Apoio, dá o Item somando R$ 15 na Temporada, e o Selo é sempre histórico.
 - Data: 2026-12-02
 - Complementa: ADR-0108
 
@@ -31,4 +31,4 @@ O ADR-0108 previu o apoio dos fãs só pelo Apoia-se, que é mensal. Muita gente
 - O dono confere cada Pix à mão. Com pouco volume, isso é rápido. Se crescer, o caminho é o QR dinâmico.
 - O txid ajuda a conferir só se o banco do dono mostrar o identificador no extrato. Quem confirma o pagamento é o nome junto com o valor e o horário.
 - Sem `LIGA_PIX_CHAVE`, a página Apoie mostra "em breve" e nada quebra.
-- Tabela nova `apoio_avulso` (migração 046). O Selo e os créditos leem os apoios mensais e os Apoios avulsos aprovados juntos.
+- Tabela nova `apoio_avulso` (migração 050). O Selo e os créditos leem os apoios mensais e os Apoios avulsos aprovados juntos.

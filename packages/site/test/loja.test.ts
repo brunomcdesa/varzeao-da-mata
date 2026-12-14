@@ -79,3 +79,18 @@ describe('Gorro de Natal na prateleira (ADR-0150)', () => {
     expect(encaixesDaLoja(false, 1, [], false, dezembro)).toContain('CHAPEU');
   });
 });
+
+describe('Prateleira da T4 (ADR-0154)', () => {
+  it('fase 3 mostra os Itens novos; o Boné de goleiro e a Calça só para o goleiro; a Faixa da T4 sai depois da fase 4', () => {
+    const codigos = (fase: number, goleiro: boolean, donos: string[] = []) => itensDaPrateleira(fase, donos, false, new Date('2026-11-20T12:00:00Z'), goleiro).map((i) => i.codigo);
+    expect(codigos(2, true)).not.toContain('CORTE_MOICANO');
+    expect(codigos(3, false)).toContain('CORTE_MOICANO');
+    expect(codigos(3, false)).not.toContain('CHAPEU_BONE_GOLEIRO');
+    expect(codigos(3, true)).toContain('CHAPEU_BONE_GOLEIRO');
+    expect(encaixesDaLoja(false, 3)).not.toContain('CALCA');
+    expect(encaixesDaLoja(true, 3)).toContain('CALCA');
+    expect(codigos(5, false)).not.toContain('FAIXA_T4');
+    expect(codigos(5, false, ['FAIXA_T4'])).toContain('FAIXA_T4');
+    expect(itensDaPrateleira(3, [], true).map((i) => i.codigo)).toEqual(expect.arrayContaining(['BONE_PALHA', 'BONE_VISEIRA', 'ROUPA_RETRO', 'MAO_CAFE', 'MAO_MEGAFONE']));
+  });
+});

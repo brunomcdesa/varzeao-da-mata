@@ -3,9 +3,9 @@
  * `capitao` e `ovr` (ou `pnpm liga capitao` / `pnpm liga ovr`). Sem `gravar`, é a simulação:
  * mostra o antes e o depois e não muda nada.
  */
-import { HABILIDADES, duracaoAoVivoMs, habilidadesComOvr, ovrDasHabilidades, type Habilidades, type Posicao, type TimeId } from '@liga/shared';
+import { HABILIDADES, POSICOES, duracaoAoVivoMs, habilidadesComOvr, habilidadesComOvrT4, ovrDasHabilidades, ovrT4, type Habilidades, type HabilidadesT4, type Posicao, type PosicaoT4, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
-import { habilidadesDe } from './regras.js';
+import { habilidadesDe, habilidadesT4De } from './regras.js';
 import { ordemDoCapitao } from './temporada2.js';
 
 interface Achado {
@@ -91,8 +91,8 @@ export interface ResultadoDoOvr {
   posicao: Posicao;
   ovrAntes: number;
   ovrDepois: number;
-  habilidadesAntes: Habilidades;
-  habilidadesDepois: Habilidades;
+  habilidadesAntes: Habilidades | HabilidadesT4;
+  habilidadesDepois: Habilidades | HabilidadesT4;
   gravado: boolean;
 }
 
@@ -106,19 +106,22 @@ export async function forcarOvr(b: Banco, username: string, alvo: number, opcoes
   // Escalado num jogo que ainda não terminou: o resultado dele gravaria o OVR antigo por cima.
   const agora = opcoes.agora ?? new Date();
   const pendentes = (
-    await b.query<{ apito_inicial: Date | string; fase: 'LIGA' | 'MATA_MATA'; resultado: unknown }>(
-      `SELECT p.apito_inicial, r.fase, p.resultado FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id WHERE e.jogador_id = $1`,
+    await b.query<{ apito_inicial: Date | string; fase: 'LIGA' | 'MATA_MATA'; resultado: unknown; temporada: number }>(
+      `SELECT p.apito_inicial, r.fase, p.resultado, t.numero AS temporada FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE e.jogador_id = $1`,
       [j.id],
     )
-  ).rows.filter((p) => p.resultado === null || new Date(p.apito_inicial).getTime() + duracaoAoVivoMs(p.fase) > agora.getTime());
+  ).rows.filter((p) => p.resultado === null || new Date(p.apito_inicial).getTime() + duracaoAoVivoMs(p.fase, p.temporada) > agora.getTime());
   if (pendentes.length) throw new Error(`@${j.username} está escalado num jogo que ainda não terminou: rode de novo depois do fim do jogo.`);
-  const antes = habilidadesDe(j.posicao, j.ovr, j.habilidades);
-  const depois = habilidadesComOvr(j.posicao, antes, alvo);
+  // Com as 8 Habilidades (T4) ou numa Posição nova, o ajuste é nas 8: o de 5 apagaria Cruzamento, Velocidade e Marcação.
+  const gravadas = typeof j.habilidades === 'string' ? (JSON.parse(j.habilidades) as Partial<HabilidadesT4>) : j.habilidades;
+  const naT4 = !(POSICOES as readonly string[]).includes(j.posicao) || typeof (gravadas as Partial<HabilidadesT4> | null)?.CRU === 'number';
+  const antes: Habilidades | HabilidadesT4 = naT4 ? habilidadesT4De(j.posicao as PosicaoT4, j.ovr, gravadas as Partial<HabilidadesT4> | null) : habilidadesDe(j.posicao, j.ovr, j.habilidades);
+  const depois: Habilidades | HabilidadesT4 = naT4 ? habilidadesComOvrT4(j.posicao as PosicaoT4, antes as HabilidadesT4, alvo) : habilidadesComOvr(j.posicao, antes as Habilidades, alvo);
   const r: ResultadoDoOvr = {
     username: j.username,
     posicao: j.posicao,
     ovrAntes: j.ovr,
-    ovrDepois: ovrDasHabilidades(j.posicao, depois),
+    ovrDepois: naT4 ? ovrT4(j.posicao as PosicaoT4, depois as HabilidadesT4) : ovrDasHabilidades(j.posicao, depois as Habilidades),
     habilidadesAntes: antes,
     habilidadesDepois: depois,
     gravado: false,

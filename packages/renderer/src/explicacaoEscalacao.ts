@@ -35,7 +35,7 @@ export interface DadosDaExplicacao {
 /** Conta os inscritos de cada Time por Posição (a partir do jogadores.json do site). */
 export function contarElencos(jogadores: readonly { time: TimeId; posicao: Posicao }[], times: readonly TimeId[]): Record<TimeId, ElencoPorPosicao> {
   const r = {} as Record<TimeId, ElencoPorPosicao>;
-  for (const t of times) r[t] = { GOL: 0, ZAG: 0, MEI: 0, ATA: 0 };
+  for (const t of times) r[t] = { GOL: 0, ZAG: 0, LAT: 0, VOL: 0, MEI: 0, PON: 0, ATA: 0 };
   for (const j of jogadores) if (r[j.time]) r[j.time][j.posicao]++;
   return r;
 }
@@ -139,8 +139,8 @@ export class RoteiroExplicacao {
 
 // ---------------------------------------------------------------- narração
 
-const POSICAO_FALADA: Record<Posicao, [string, string]> = { GOL: ['goleiro', 'goleiros'], ZAG: ['zagueiro', 'zagueiros'], MEI: ['meia', 'meias'], ATA: ['atacante', 'atacantes'] };
-const POSICAO_ESCRITA: Record<Posicao, [string, string]> = { GOL: ['Goleiro', 'Goleiros'], ZAG: ['Zagueiro', 'Zagueiros'], MEI: ['Meia', 'Meias'], ATA: ['Atacante', 'Atacantes'] };
+const POSICAO_FALADA: Record<Posicao, [string, string]> = { GOL: ['goleiro', 'goleiros'], ZAG: ['zagueiro', 'zagueiros'], LAT: ['lateral', 'laterais'], VOL: ['volante', 'volantes'], MEI: ['meia', 'meias'], PON: ['ponta', 'pontas'], ATA: ['atacante', 'atacantes'] };
+const POSICAO_ESCRITA: Record<Posicao, [string, string]> = { GOL: ['Goleiro', 'Goleiros'], ZAG: ['Zagueiro', 'Zagueiros'], LAT: ['Lateral', 'Laterais'], VOL: ['Volante', 'Volantes'], MEI: ['Meia', 'Meias'], PON: ['Ponta', 'Pontas'], ATA: ['Atacante', 'Atacantes'] };
 const NUMERO: Record<number, string> = { 0: 'nenhum', 1: 'um', 2: 'dois', 3: 'três', 4: 'quatro', 5: 'cinco', 6: 'seis', 7: 'sete', 8: 'oito', 9: 'nove', 10: 'dez' };
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 const plural = (p: Posicao, n: number) => POSICAO_FALADA[p][n === 1 ? 0 : 1];

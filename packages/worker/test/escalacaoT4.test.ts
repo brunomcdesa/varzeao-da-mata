@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HABILIDADES_T4, TIMES_FUNDADORES, TIMES_NOVOS, posicoesDaFormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
+import { VERSAO_SIM_T4 } from '@liga/sim';
+import type { Banco } from '../src/banco.js';
+import { criarTemporada } from '../src/calendario.js';
+import { processarComentario } from '../src/coletar.js';
+import { rodarPartida } from '../src/partida.js';
+import { bancoDeTeste } from './banco-de-teste.js';
+
+let banco: Banco;
+beforeEach(async () => {
+  banco = await bancoDeTeste();
+});
+afterEach(async () => {
+  await banco.fechar();
+});
+
+let n = 0;
+const PALAVRA: Record<PosicaoT4, string> = { GOL: 'GOLEIRO', ZAG: 'ZAGUEIRO', LAT: 'LATERAL', VOL: 'VOLANTE', MEI: 'MEIA', PON: 'PONTA', ATA: 'ATACANTE' };
+async function inscrever(time: TimeId, posicao: PosicaoT4): Promise<string> {
+  const quem = `${time}_${posicao}_${++n}`.toLowerCase();
+  await processarComentario(banco, { igCommentId: `c${n}`, igMediaId: 'm', igUserId: quem, username: quem, texto: `ENTRO ${time} ${PALAVRA[posicao]}`, comentadoEm: new Date('2026-12-20T12:00:00Z') }, { rodadaEmVotacao: null });
+  const id = (await banco.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE ig_user_id = $1`, [quem])).rows[0]!.id;
+  // O Time e a Posição pedidos (o equilíbrio de Elencos da Inscrição não é o assunto aqui).
+  await banco.query(`UPDATE jogador SET time_id = $2, posicao = $3 WHERE id = $1`, [id, time, posicao]);
+  return id;
+}
+const primeiraDoTime = async (temporadaId: number, time: TimeId) =>
+  (
+    await banco.query<{ id: number; mandante_id: TimeId }>(
+      `SELECT p.id, p.mandante_id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND r.fase = 'LIGA' AND p.copa_etapa IS NULL AND NOT p.amistoso AND (p.mandante_id = $2 OR p.visitante_id = $2) ORDER BY p.apito_inicial LIMIT 1`,
+      [temporadaId, time],
+    )
+  ).rows[0]!;
+
+describe('Escalação com onze em campo (T4, ADR-0148/0160)', () => {
+  it('escala 11 nas vagas da 4-4-2, cobre a vaga vazia com o vizinho, completa com a Base e simula no motor da T4', async () => {
+    const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    // Onça: goleiro, 2 zagueiros, 1 lateral (falta o 2º), 3 meias, 1 ponta (falta o 2º), 2 atacantes e 1 volante (a 4-4-2 não tem volante).
+    const ids: Record<string, string[]> = {};
+    for (const p of ['GOL', 'ZAG', 'ZAG', 'LAT', 'VOL', 'MEI', 'MEI', 'MEI', 'PON', 'ATA', 'ATA'] as PosicaoT4[]) (ids[p] ??= []).push(await inscrever('ONC', p));
+    const p = await primeiraDoTime(t4, 'ONC');
+    const job = await rodarPartida(banco, p.id, { seed: 5 });
+    const lado = p.mandante_id === 'ONC' ? 'mandante' : 'visitante';
+    const esc = job.dados.escalacoes[lado];
+    expect(esc.jogadores.map((j) => j.posicao)).toEqual(posicoesDaFormacaoT4('4-4-2'));
+    // A 2ª vaga de LAT: não há zagueiro nem ponta sobrando, entra o volante (que a 4-4-2 não usa).
+    const lats = esc.jogadores.filter((j) => (j.posicao as string) === 'LAT');
+    expect(lats.map((j) => j.jogadorId)).toContain(ids.LAT![0]);
+    expect(lats.some((j) => j.jogadorId === ids.VOL![0] && (j.posicaoDeOrigem as string) === 'VOL')).toBe(true);
+    // A 2ª vaga de PON: o meia que sobrou (a cobertura do PON começa pelo atacante e pelo lateral, já usados).
+    const pons = esc.jogadores.filter((j) => (j.posicao as string) === 'PON');
+    expect(pons.some((j) => j.posicaoDeOrigem === 'MEI')).toBe(true);
+    expect(esc.jogadores.filter((j) => j.jogadorId !== null)).toHaveLength(11);
+    // Habilidades da T4 (8) na Escalação, nascidas na virada.
+    for (const j of esc.jogadores) for (const h of HABILIDADES_T4) expect(typeof (j.habilidades as Record<string, number>)[h]).toBe('number');
+    expect(job.resultado.versaoSim).toBe(VERSAO_SIM_T4);
+    expect((job.resultado as unknown as { onze: boolean }).onze).toBe(true);
+    // O Jogador sai com as 8 Habilidades gravadas e o OVR nunca cai.
+    const j = (await banco.query<{ ovr: number; habilidades: Record<string, number> }>(`SELECT ovr, habilidades FROM jogador WHERE id = $1`, [ids.LAT![0]])).rows[0]!;
+    for (const h of HABILIDADES_T4) expect(typeof j.habilidades[h]).toBe('number');
+    const d = job.resultado.desempenhos.find((x) => x.jogadorId === ids.LAT![0])!;
+    expect(j.ovr).toBeGreaterThanOrEqual(d.ovrAntes);
+  });
+
+  it('Time sem ninguém escala 11 da Base', async () => {
+    const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    await inscrever('ONC', 'GOL');
+    const p = await primeiraDoTime(t4, 'ONC');
+    const job = await rodarPartida(banco, p.id, { seed: 3 });
+    const rival = p.mandante_id === 'ONC' ? 'visitante' : 'mandante';
+    expect(job.dados.escalacoes[rival].jogadores).toHaveLength(11);
+    expect(job.dados.escalacoes[rival].jogadores.every((j) => j.jogadorId === null)).toBe(true);
+  });
+});
+
+describe('Plano do Time na T4 (ADR-0148)', () => {
+  it('o Técnico escolhe uma Formação de 11 e fixa até 5; as de 7 deixam de valer', async () => {
+    const { aplicarEscolha } = await import('../src/temporada2.js');
+    const { planosDaPartida } = await import('../src/planoDoTime.js');
+    const { aprovarTecnico } = await import('../src/tecnico.js');
+    const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    const seis: string[] = [];
+    for (const p of ['ZAG', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'] as PosicaoT4[]) seis.push(await inscrever('ONC', p));
+    const agora = new Date('2027-01-02T12:00:00Z');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
+    const vinc = async () => new Set([tec.jogadorId]);
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '2-3-1' as never }, agora, vinc)).ok).toBe(false);
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-3-3' as never }, agora, vinc)).ok).toBe(true);
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FIXADOS', valor: seis }, agora, vinc)).ok).toBe(false);
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FIXADOS', valor: seis.slice(0, 5) }, agora, vinc)).ok).toBe(true);
+    const { proximaPartidaDoTime } = await import('../src/temporada2.js');
+    const prox = (await proximaPartidaDoTime(banco, 'ONC', agora))!;
+    const p = (await banco.query<{ id: number; mandante_id: TimeId }>(`SELECT id, mandante_id FROM partida WHERE id = $1`, [prox.id])).rows[0]!;
+    void t4;
+    expect((await planosDaPartida(banco, p.id)).get('ONC')?.formacao).toBe('4-3-3');
+    const job = await rodarPartida(banco, p.id, { seed: 2 });
+    const lado = p.mandante_id === 'ONC' ? 'mandante' : 'visitante';
+    expect(job.dados.escalacoes[lado].jogadores.map((j) => j.posicao)).toEqual(posicoesDaFormacaoT4('4-3-3'));
+  });
+});

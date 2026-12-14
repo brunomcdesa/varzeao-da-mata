@@ -18,7 +18,7 @@
  * A sessão é um segredo aleatório que só o navegador guarda; no KV fica só o hash dela.
  * Só a própria conta consegue mandar DM com o próprio @, então o código prova o dono.
  */
-import { FORMATO_DO_CODIGO_DO_UNIFORME, TIMES } from '@liga/shared';
+import { FORMATO_DO_CODIGO_DO_UNIFORME, POSICOES_T4, TIMES } from '@liga/shared';
 import { marcarPendencia } from './pendencias.js';
 
 export interface EnvVinculo {
@@ -89,10 +89,27 @@ const FORMATO: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], RegExp>> = {
 /** A Carteira de Moedas (ADR-0087): saldo e extrato só para o dono, pelo Vínculo. */
 export type ConsultarCarteira = (jogadorId: string) => Promise<unknown | null>;
 
+/** Treino jogável (ADR-0159): começar (sorteia a sessão) e concluir (tempos de cada toque). */
+export type PedidoDeTreino = { acao: 'COMECAR'; habilidade: string } | { acao: 'CONCLUIR'; sessaoId: string; tempos: number[] };
+export type OperarTreino = (jogadorId: string, pedido: PedidoDeTreino) => Promise<unknown | null>;
+/** Um toque leva no máximo uns 10 s; mais que isso nem é número de verdade. */
+const TEMPO_MAXIMO_DO_TOQUE_MS = 60_000;
+
+/** Confere o formato do pedido de Treino (a regra de verdade fica no worker). */
+export function pedidoDeTreino(c: unknown): PedidoDeTreino | null {
+  const x = c as { acao?: unknown; habilidade?: unknown; sessaoId?: unknown; tempos?: unknown };
+  if (x?.acao === 'COMECAR' && typeof x.habilidade === 'string' && /^[A-Z]{3}$/.test(x.habilidade)) return { acao: 'COMECAR', habilidade: x.habilidade };
+  if (
+    x?.acao === 'CONCLUIR' && typeof x.sessaoId === 'string' && /^\d{1,15}$/.test(x.sessaoId) && Array.isArray(x.tempos) && x.tempos.length <= 12 &&
+    x.tempos.every((t) => typeof t === 'number' && Number.isFinite(t) && t >= 0 && t <= TEMPO_MAXIMO_DO_TOQUE_MS)
+  ) return { acao: 'CONCLUIR', sessaoId: x.sessaoId, tempos: x.tempos as number[] };
+  return null;
+}
+
 type Graph = <T>(metodo: 'GET' | 'POST', caminho: string, params: Record<string, string>) => Promise<T>;
 type Disparar = (job: string) => Promise<boolean>;
 
-const POSICOES = ['GOL', 'ZAG', 'MEI', 'ATA'] as const;
+const POSICOES = POSICOES_T4;
 /** O código vale 15 minutos. */
 export const VALIDADE_CODIGO_S = 15 * 60;
 /** No máximo 8 códigos por rede (IP) por hora. */
@@ -259,9 +276,21 @@ export async function rotasDoVinculo(
   aplicar: AplicarAgora = async () => null,
   capitania: ConsultarCapitania = async () => null,
   carteira: ConsultarCarteira = async () => null,
+  treino: OperarTreino = async () => null,
 ): Promise<Response | null> {
   const { pathname } = new URL(req.url);
   if (req.method !== 'POST') return null;
+
+  if (pathname === '/treino') {
+    const c = await corpo<{ sessao: string }>(req);
+    if (!sessaoValida(c?.sessao)) return json({ erro: 'Sessão inválida' }, 400);
+    const pedido = pedidoDeTreino(c);
+    if (!pedido) return json({ erro: 'Pedido de Treino inválido' }, 400);
+    const s = await sessaoDe(env, c.sessao);
+    if (!s) return json({ erro: 'Não vinculado' }, 401);
+    const r = await treino(s.jogadorId, pedido);
+    return r ? json(r) : json({ erro: 'Treino indisponível agora' }, 503);
+  }
 
   if (pathname === '/carteira') {
     const c = await corpo<{ sessao: string }>(req);
@@ -369,14 +398,14 @@ export async function rotasDoVinculo(
   }
 
   if (pathname === '/perfil' || pathname === '/perfil/estado') {
-    const c = await corpo<{ sessao: string; visual: { pele: string; cabelo: string; penteado: string }; numero: number; apelido: string }>(req);
+    const c = await corpo<{ sessao: string; visual: { pele: string; cabelo: string; penteado: string; boneco?: string }; numero: number; apelido: string }>(req);
     if (!sessaoValida(c?.sessao)) return json({ erro: 'Sessão inválida' }, 400);
     const s = await sessaoDe(env, c.sessao);
     if (!s) return json({ erro: 'Não vinculado' }, 401);
     const chave = `perfil-site/${s.jogadorId}`;
     if (pathname === '/perfil/estado') return json((await env.AGENDA.get(chave, 'json')) ?? {});
     const v = c.visual;
-    const visual = v && typeof v === 'object' ? { pele: String(v.pele).slice(0, 9), cabelo: String(v.cabelo).slice(0, 9), penteado: String(v.penteado).slice(0, 12) } : undefined;
+    const visual = v && typeof v === 'object' ? { pele: String(v.pele).slice(0, 9), cabelo: String(v.cabelo).slice(0, 9), penteado: String(v.penteado).slice(0, 12), ...(v.boneco !== undefined ? { boneco: String(v.boneco).slice(0, 10) } : {}) } : undefined;
     const numero = c.numero !== undefined && c.numero !== null ? Number(c.numero) : undefined;
     if (numero !== undefined && (!Number.isInteger(numero) || numero < 1 || numero > 99)) return json({ erro: 'O número da camisa vai de 1 a 99.' }, 400);
     const apelido = typeof c.apelido === 'string' ? c.apelido.slice(0, 40) : undefined;

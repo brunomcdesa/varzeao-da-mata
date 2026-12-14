@@ -4,7 +4,7 @@
  * Só existe a partir da Temporada 2: na T1 a Carreira é uma Temporada só, e a página do
  * Jogador já mostra tudo.
  */
-import { CONQUISTA_POR_CODIGO, FALA_DO_TIME, IDENTIDADE, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, nomeVisivel, temRegrasT2, temporadaDoApp, type JogadorPublico, type TipoTrofeu } from '@liga/shared';
+import { CONQUISTA_POR_CODIGO, FALA_DO_TIME, IDENTIDADE, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, NOME_DA_HABILIDADE_T4, NOME_DA_NOTA, nomeVisivel, temRegrasT2, temporadaDoApp, type JogadorPublico, type TipoTrofeu } from '@liga/shared';
 import { jogadores, liga } from '../dados.js';
 import { bonecoImg, curto, escudoImg, html, nota, NOME_DA_POSICAO, type Html } from '../ui.js';
 import type { Pagina } from './tipos.js';
@@ -32,6 +32,16 @@ function seloFundador(f: NonNullable<JogadorPublico['fundador']>, completo: bool
 function seloConquista(codigo: string): Html {
   const q = CONQUISTA_POR_CODIGO.get(codigo);
   return q ? html`<span class="selo-conquista nivel-${q.nivel.toLowerCase()}" title="${q.descricao}">${q.nome}</span>` : html``;
+}
+
+/** Treino jogável (ADR-0159): sequência de dias e os últimos Treinos que valeram. */
+function blocoDosTreinos(t: NonNullable<JogadorPublico['treinos']>): Html {
+  const nomeDa = (h: string) => NOME_DA_HABILIDADE_T4[h as keyof typeof NOME_DA_HABILIDADE_T4] ?? h;
+  const data = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  return html`<section class="treinos-carreira placa">
+    <h2>Treino <small>${t.sequencia} ${t.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</small></h2>
+    <ul>${t.ultimos.map((x) => html`<li><span>${data(x.dia)}</span> <strong>${nomeDa(x.habilidade)}</strong> <span class="nota-${x.nota.toLowerCase()}"><span class="estrela-nota" aria-hidden="true">★</span> ${NOME_DA_NOTA[x.nota]}</span> <span>+${x.ganho.toFixed(1).replace('.', ',')}</span></li>`)}</ul>
+  </section>`;
 }
 
 /** Selo da Temporada 1 (ADR-0047): quem se inscreveu na primeira Temporada da Liga. */
@@ -106,6 +116,7 @@ export const paginaCarreira: Pagina = async (main, [id]) => {
           : ''}
       </div>
     </header>
+    ${j.treinos ? blocoDosTreinos(j.treinos) : ''}
     <ol class="lista-carreira">${temporadas.map((t) => cartaoDaTemporada(t, t.numero === atual, j.fundador, j.seloT1 === true, j.bracadeira?.find((x) => x.temporada === t.numero)?.jogos ?? 0))}</ol>
   </article>`.s;
 };

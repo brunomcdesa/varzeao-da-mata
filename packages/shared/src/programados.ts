@@ -53,6 +53,20 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   // Amistosos (ADR-0129): segunda 30/11, 20h de Brasília, véspera dos primeiros Amistosos (dia das
   // Quartas da Copa), depois do Resumo do dia (19h).
   { id: 'amistosos', ref: 2018, publicarEm: '2026-11-30T23:00:00Z' },
+  // T4 (ADRs 0157 e 0158): Técnico, Uniforme, Loja, Loja 2 e Treino no dia da abertura
+  // da T4 (Supercopa às 18h), às 10h, 12h, 14h, 16h e 17h.
+  { id: 'novidades-t4-tecnico', ref: 2023, publicarEm: '2026-12-13T13:00:00Z' },
+  { id: 'novidades-t4-uniforme', ref: 2019, publicarEm: '2026-12-13T15:00:00Z' },
+  { id: 'novidades-t4-loja', ref: 2020, publicarEm: '2026-12-13T17:00:00Z' },
+  { id: 'novidades-t4-loja2', ref: 2021, publicarEm: '2026-12-13T19:00:00Z' },
+  { id: 'novidades-t4-treino', ref: 2022, publicarEm: '2026-12-13T20:00:00Z' },
+  // Onze em campo (ADR-0148) e Partida longa (ADR-0161): fora da série, no mesmo domingo 13/12. O Onze
+  // às 11h, logo depois do Técnico (10h); a Partida longa à 1 da tarde, entre o Uniforme (12h) e a Loja
+  // (14h). Valem para a Supercopa das 18h, a primeira Partida de 11 contra 11 e de 10 min.
+  { id: 'novidades-t4-onze', ref: 2025, publicarEm: '2026-12-13T14:00:00Z' },
+  { id: 'novidades-t4-partida-longa', ref: 2024, publicarEm: '2026-12-13T16:00:00Z' },
+  // Expansão da Liga: domingo 13/12, às 11h30 de Brasília, após a aprovação da prévia.
+  { id: 'novidades-t4-expansao', ref: 2026, publicarEm: '2026-12-13T14:30:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */

@@ -1,6 +1,6 @@
 # 0108 — Monetização: Apoiador na T3, Patrocinador na T4
 
-- Status: aceito (decidido com o dono em 24/11/2026; prévias do Selo, dos créditos e da Faixa da Mata aprovadas). A parte do Apoia-se foi substituída pelo ADR-0155 (apoio só por Pix).
+- Status: aceito (decidido com o dono em 24/11/2026; prévias do Selo, dos créditos e da Faixa da Mata aprovadas). A parte do Apoia-se foi substituída pelo ADR-0168 (apoio só por Pix).
 - Data: 2026-11-24
 
 ## Contexto

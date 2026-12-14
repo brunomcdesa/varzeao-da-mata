@@ -8,16 +8,16 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId } from '@liga/shared';
+import { FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
-import { chanceDeVitoria, simularPartida, type Desempenho, type Lado, type ResultadoPartida } from '@liga/sim';
+import { chanceDeVitoria, chanceDeVitoriaT4, simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
 import { escalarPartida, type PartidaEscalada } from './escalacao.js';
 import { pagarPartida } from './moedas.js';
-import { capitaoEmCampo, gritosDaPartida } from './planoDoTime.js';
+import { capitaoEmCampo, gritosDaPartida, tecnicoDecidiuPostura } from './planoDoTime.js';
 import { beiraDaPartida, type BeiraDoCampo } from './beiraDoCampo.js';
 import { batedoresDaPartida, formacoesDaPartida, partidaTemRegrasT2, penduradosAntesDa, posturasDaPartida, tamanhoDosElencos } from './temporada2.js';
 
@@ -32,6 +32,8 @@ export interface DadosDoVideo {
   numeros?: Record<Lado, (number | null)[]>;
   /** Itens equipados na hora da Escalação (ADR-0101). */
   itens?: Record<Lado, (ItensEquipados | null)[]>;
+  /** Boneco feminino na hora da Escalação (ADR-0156): o Narrador diz "a goleira", "a atacante". */
+  femininas?: Record<Lado, boolean[]>;
   subtitulo?: string;
   /** Aparências escolhidas pelos donos (ADR-0013), pelo @. */
   aparencias?: Record<string, Aparencia>;
@@ -58,6 +60,8 @@ export interface DadosDoVideo {
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo "Amistoso" e abertura "sem valer pontos"; o cartão fica nele. */
   amistoso?: boolean;
+  /** Estatísticas da Partida (ADR-0158): a partir da T4, cartela "Números do jogo" no Reels. */
+  estatisticas?: boolean;
 }
 
 /** Grava o MP4 da Partida em `saida`. Injetado para os testes não dependerem do navegador. */
@@ -113,6 +117,11 @@ export function ovrQueFica(d: Pick<Desempenho, 'jogadorId' | 'posicao' | 'posica
   return posicao === d.posicao ? d.ovrDepois : ovrDasHabilidades(posicao, d.habilidadesDepois);
 }
 
+/** T4 (ADR-0148): fora de posição, o Jogador fica com o OVR da Posição de inscrição; só sobe. */
+export function ovrQueFicaT4(d: Pick<DesempenhoT4, 'posicao' | 'posicaoDeOrigem' | 'ovrDepois' | 'habilidadesDepois'>): number {
+  return d.posicaoDeOrigem ? ovrT4(d.posicaoDeOrigem, d.habilidadesDepois) : d.ovrDepois;
+}
+
 /**
  * Simula a Partida já escalada e grava tudo numa transação: seed, resultado, Notas,
  * Habilidades e OVR novos de cada Jogador (Jogadores da Base não mudam). Status → SIMULADA.
@@ -145,12 +154,30 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       // Regras da Temporada 3 (ADRs 0091 e 0094): Juiz sorteado pelo id da Partida e Batedores.
       // Capitão em campo (ADR-0112): cobradores de escanteio e Marcação individual.
       ...(t2 && temRegrasT3(p.temporada)
-        ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), ...(p.amistoso ? { amistoso: true } : {}) } }
+        ? { t3: { juiz: perfilDoJuiz(partidaId), batedores: await batedoresDaPartida(b, partidaId, p.mandante_id, p.visitante_id), ...(await capitaoEmCampo(b, partidaId, p.mandante_id, p.visitante_id)), tecnicoDecidiu: await tecnicoDecidiuPostura(b, partidaId, p.mandante_id, p.visitante_id), ...(p.amistoso ? { amistoso: true } : {}) } }
         : {}),
+      // Partida longa (T4, ADR-0161): mais lances e Ao Vivo de 8 min (10 no Mata-mata).
+      ...(t2 && temRegrasT3(p.temporada) && temPartidaLonga(p.temporada) ? { t4: {} } : {}),
     };
-    const resultado = simularPartida({ ...entrada, seed });
+    // Onze em campo (T4, ADR-0160): motor próprio, com a Formação de 11 (sem ela, a 4-4-2).
+    const onze = onzeEmCampo(p.temporada) && t2 !== undefined;
+    const entradaT4: Omit<EntradaPartidaT4, 'seed'> | null = onze
+      ? {
+          mandante: escalada.escalacoes.mandante as unknown as EscalacaoT4,
+          visitante: escalada.escalacoes.visitante as unknown as EscalacaoT4,
+          fase: p.amistoso ? 'LIGA' : p.fase,
+          formacao: {
+            mandante: ehFormacaoT4(t2.formacao.mandante) ? t2.formacao.mandante : FORMACAO_PADRAO_T4,
+            visitante: ehFormacaoT4(t2.formacao.visitante) ? t2.formacao.visitante : FORMACAO_PADRAO_T4,
+          },
+          postura: t2.postura,
+          juiz: perfilDoJuiz(partidaId),
+          ...(p.amistoso ? { amistoso: true } : {}),
+        }
+      : null;
+    const resultado = entradaT4 ? (simularPartidaT4({ ...entradaT4, seed }) as unknown as ResultadoPartida) : simularPartida({ ...entrada, seed });
     // Chance de vitória (ADR-0142): a mesma entrada com outras sementes, nunca a de verdade.
-    const chance = chanceDeVitoria(entrada);
+    const chance = entradaT4 ? chanceDeVitoriaT4(entradaT4) : chanceDeVitoria(entrada);
 
     for (const d of resultado.desempenhos) {
       const time = resultado.times[d.slot.lado];
@@ -166,7 +193,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       );
       if (d.jogadorId !== null) {
         // Fora de posição, o OVR da vaga vale só na Partida: o Jogador fica com o da Posição dele (ADR-0098).
-        const ovr = ovrQueFica(d, escalada.escalacoes[d.slot.lado]);
+        const ovr = onze ? ovrQueFicaT4(d as unknown as DesempenhoT4) : ovrQueFica(d, escalada.escalacoes[d.slot.lado]);
         await b.query(`UPDATE jogador SET ovr = $2, habilidades = $3 WHERE id = $1`, [d.jogadorId, ovr, JSON.stringify(d.habilidadesDepois)]);
       }
     }
@@ -247,6 +274,7 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
     apelidos: { mandante: [...escalada.apelidos.mandante, ...(escalada.banco?.mandante.map((x) => x.apelido) ?? [])], visitante: [...escalada.apelidos.visitante, ...(escalada.banco?.visitante.map((x) => x.apelido) ?? [])] },
     numeros: { mandante: [...escalada.numeros.mandante, ...(escalada.banco?.mandante.map((x) => x.numero) ?? [])], visitante: [...escalada.numeros.visitante, ...(escalada.banco?.visitante.map((x) => x.numero) ?? [])] },
     // Itens da Loja (ADR-0101): os equipados no Corte, do jeito que a Escalação guardou.
+    femininas: { mandante: [...(escalada.femininas?.mandante ?? escalada.nomes.mandante.map(() => false)), ...(escalada.banco?.mandante.map((x) => x.feminina ?? false) ?? [])], visitante: [...(escalada.femininas?.visitante ?? escalada.nomes.visitante.map(() => false)), ...(escalada.banco?.visitante.map((x) => x.feminina ?? false) ?? [])] },
     itens: { mandante: [...escalada.itens.mandante, ...(escalada.banco?.mandante.map((x) => x.itens ?? null) ?? [])], visitante: [...escalada.itens.visitante, ...(escalada.banco?.visitante.map((x) => x.itens ?? null) ?? [])] },
     subtitulo: p.amistoso ? subtituloDoAmistoso(new Date(p.apito_inicial)) : subtituloDaPartida(p.rodada, p.fase, new Date(p.apito_inicial), briga === null ? false : ehUltimaRodada(briga) || (briga.ultimaRodada ?? true), p.copa_etapa),
     aparencias: await aparenciasEscolhidas(banco),
@@ -260,6 +288,8 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   // Chance de vitória (ADR-0142): guardada pela simulação.
   const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;
   if (chance) dados.chance = chance;
+  // Estatísticas da Partida (ADR-0158): a partir da T4.
+  if (temEstatisticasDaPartida(p.temporada)) dados.estatisticas = true;
   // Capa do Reels (ADR-0106): o Grupo só existe na Fase de Liga com Grupos.
   if (p.fase === 'LIGA') {
     const grupo = grupoDoTime(await gruposDaTemporada(banco, p.temporada_id), p.mandante_id);

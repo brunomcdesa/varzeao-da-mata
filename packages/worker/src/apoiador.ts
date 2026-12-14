@@ -1,7 +1,7 @@
 /**
- * Apoiador (ADR-0108 e ADR-0155, GLOSSARY: Apoio, Apoiador, Selo de Apoiador, Item de Apoiador).
+ * Apoiador (ADR-0108 e ADR-0168, GLOSSARY: Apoio, Apoiador, Selo de Apoiador, Item de Apoiador).
  *
- * O apoio é só por Pix (ADR-0154, ADR-0155): cada Apoio aprovado conta na Temporada em que foi
+ * O apoio é só por Pix (ADR-0167, ADR-0168): cada Apoio aprovado conta na Temporada em que foi
  * aprovado e dá:
  * - o Selo de Apoiador na Carreira ("Apoiou na T3", com as Temporadas em que apoiou);
  * - o nome nos créditos do Resumo da Temporada;
@@ -32,11 +32,11 @@ async function temporadaMaisRecente(b: Banco): Promise<number> {
   return Math.max(n, PRIMEIRA_TEMPORADA_DO_APOIO);
 }
 
-/** A Temporada em que um apoio feito agora conta (ADR-0154). */
+/** A Temporada em que um apoio feito agora conta (ADR-0167). */
 export const temporadaDoApoio = (b: Banco) => temporadaMaisRecente(b);
 
 export interface ApoioPublico {
-  /** Sempre falso desde o ADR-0155 (sem apoio mensal); fica para o site antigo. */
+  /** Sempre falso desde o ADR-0168 (sem apoio mensal); fica para o site antigo. */
   ativo: boolean;
   /** Temporadas em que apoiou, em ordem (o Selo de quem parou diz "Apoiou na T3"). */
   temporadas: number[];
@@ -49,7 +49,7 @@ interface LinhaDeApoio {
   temporada_fim: number | null;
 }
 /**
- * Os Apoios aprovados (ADR-0154), como períodos de uma Temporada só, e os períodos antigos da
+ * Os Apoios aprovados (ADR-0167), como períodos de uma Temporada só, e os períodos antigos da
  * tabela `apoio` (Apoia-se), sempre como histórico.
  */
 async function periodos(b: Banco): Promise<LinhaDeApoio[]> {

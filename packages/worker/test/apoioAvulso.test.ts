@@ -7,7 +7,7 @@ import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
-describe('Apoio (ADR-0154), puro', () => {
+describe('Apoio (ADR-0167), puro', () => {
   it('limpa o @ e o nome; aceita qualquer valor acima de zero', () => {
     expect(validarAviso({ username: ' @Rafa.Gol ', valorCentavos: 1, nomePagador: '  Rafael   S ' })).toEqual({ ok: true, aviso: { username: 'rafa.gol', valorCentavos: 1, nomePagador: 'Rafael S' } });
   });
@@ -20,7 +20,7 @@ describe('Apoio (ADR-0154), puro', () => {
   });
 });
 
-describe('Apoio no banco (ADR-0154, ADR-0155)', () => {
+describe('Apoio no banco (ADR-0167, ADR-0168)', () => {
   let banco: Banco;
   beforeEach(async () => {
     banco = await bancoDeTeste();

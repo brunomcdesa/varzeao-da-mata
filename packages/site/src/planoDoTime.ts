@@ -3,7 +3,7 @@
  * Formação e a Postura que o Capitão escolheu para o próximo jogo. Os outros não veem: o
  * adversário não pode saber antes do Corte.
  */
-import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, FORMACAO_PADRAO, FORMACOES, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, FORMACOES_T4, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { contraO, quandoDoJogo } from './presenca.js';
 import { html } from './ui.js';
@@ -29,6 +29,21 @@ export function capitaniaAindaVale(c: Capitania | null | undefined, agora = Date
   return Boolean(c?.jogo && Date.parse(c.jogo.apito) - CORTE_MINUTOS * 60_000 > agora);
 }
 
+/** A Temporada atual tem 11 em campo (T4 em diante)? O site liga isto ao carregar a Liga. */
+let onzeNoSite = false;
+export const definirOnzeNoSite = (onze: boolean) => {
+  onzeNoSite = onze;
+};
+
+/** As Formações que o Capitão pode escolher: as 6 de 11 na T4, as 4 de 7 até a T3. */
+export const formacoesDaTemporada = (): readonly (Formacao | FormacaoT4)[] => (onzeNoSite ? FORMACOES_T4 : FORMACOES);
+export const descricaoDaFormacao = (f: Formacao | FormacaoT4) => (ehFormacaoT4(f) ? DESCRICAO_DA_FORMACAO_T4[f] : DESCRICAO_DA_FORMACAO[f]);
+/** A Formação guardada se valer na Temporada; senão a padrão (4-4-2 na T4, 2-2-2 antes). */
+export function formacaoValendo(f: unknown): Formacao | FormacaoT4 {
+  if (onzeNoSite) return ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4;
+  return ehFormacao(f) ? f : FORMACAO_PADRAO;
+}
+
 export const NOME_DA_POSTURA: Record<Postura, string> = { OFENSIVA: 'Ofensiva', EQUILIBRADA: 'Equilibrada', DEFENSIVA: 'Defensiva' };
 export const DESCRICAO_DA_POSTURA: Record<Postura, string> = {
   OFENSIVA: 'O Time ataca mais e deixa a defesa mais exposta.',
@@ -42,7 +57,7 @@ export function nomesDosBatedores(c: Capitania): string[] {
 }
 
 const ORDEM_DA_LISTA: Posicao[] = ['ATA', 'MEI', 'ZAG', 'GOL'];
-const SIGLA: Record<Posicao, string> = { ATA: 'ATA', MEI: 'MEI', ZAG: 'ZAG', GOL: 'GOL' };
+const SIGLA: Record<Posicao, string> = { ATA: 'ATA', PON: 'PON', MEI: 'MEI', VOL: 'VOL', LAT: 'LAT', ZAG: 'ZAG', GOL: 'GOL' };
 
 /**
  * Os formulários do Capitão (ADRs 0020, 0044 e 0091): Postura, Formação e, a partir da T3,
@@ -50,11 +65,11 @@ const SIGLA: Record<Posicao, string> = { ATA: 'ATA', MEI: 'MEI', ZAG: 'ZAG', GOL
  */
 export function formulariosDoCapitao(c: Capitania, time: string) {
   const atual: Postura = (POSTURAS as readonly string[]).includes(c.postura) ? (c.postura as Postura) : 'EQUILIBRADA';
-  const formacao: Formacao = ehFormacao(c.formacao) ? c.formacao : FORMACAO_PADRAO;
+  const formacao = formacaoValendo(c.formacao);
   const radio = (valor: Postura) =>
     html`<label class="opcao-t2"><input type="radio" name="valor" value="${valor}" ${valor === atual ? 'checked' : ''} /><span><strong>${NOME_DA_POSTURA[valor]}</strong><small>${DESCRICAO_DA_POSTURA[valor]}</small></span></label>`;
-  const opcaoFormacao = (f: Formacao) => {
-    const d = DESCRICAO_DA_FORMACAO[f];
+  const opcaoFormacao = (f: Formacao | FormacaoT4) => {
+    const d = descricaoDaFormacao(f);
     return html`<label class="opcao-t2 opcao-formacao"><input type="radio" name="valor" value="${f}" ${f === formacao ? 'checked' : ''} />${desenhoDaFormacao(f)}<span><strong>${d.nome}${d.jogada ? html` <em class="jogada-formacao">${d.jogada}</em>` : ''}</strong><small>${d.linha}</small></span></label>`;
   };
   return html`<form class="escolha-t2" data-tipo="POSTURA">
@@ -65,7 +80,7 @@ export function formulariosDoCapitao(c: Capitania, time: string) {
     </form>
     <form class="escolha-t2" data-tipo="FORMACAO">
       <p><strong>Formação</strong>: quantos jogam atrás, no meio e na frente. Quem ficar fora porque a Formação cortou a vaga passa na frente no jogo seguinte. Faltando gente numa Posição, alguém de outra joga fora de posição.</p>
-      <fieldset class="opcoes-t2 formacoes">${FORMACOES.map(opcaoFormacao)}</fieldset>
+      <fieldset class="opcoes-t2 formacoes">${formacoesDaTemporada().map(opcaoFormacao)}</fieldset>
       <p><button type="submit" class="botao">Escolher a Formação</button></p>
       <p class="estado-escolha" role="status" aria-live="polite"></p>
     </form>
@@ -99,10 +114,10 @@ export function valorDoFormulario(form: HTMLFormElement): string | string[] | nu
 }
 
 /** Postura e Formação valendo (sem escolha do Capitão: Equilibrada no 2-2-2). */
-export function planoDaCapitania(c: Capitania): { postura: Postura; formacao: Formacao } {
+export function planoDaCapitania(c: Capitania): { postura: Postura; formacao: Formacao | FormacaoT4 } {
   return {
     postura: (POSTURAS as readonly string[]).includes(c.postura) ? (c.postura as Postura) : 'EQUILIBRADA',
-    formacao: ehFormacao(c.formacao) ? c.formacao : FORMACAO_PADRAO,
+    formacao: formacaoValendo(c.formacao),
   };
 }
 
@@ -110,7 +125,7 @@ export function planoDaCapitania(c: Capitania): { postura: Postura; formacao: Fo
 export function blocoDoPlano(c: Capitania, jogadorId: string, agora = new Date(), time = 'Time') {
   const { postura, formacao } = planoDaCapitania(c);
   const batedores = nomesDosBatedores(c);
-  const d = DESCRICAO_DA_FORMACAO[formacao];
+  const d = descricaoDaFormacao(formacao);
   const jogo = c.jogo ? `${quandoDoJogo(c.jogo.apito, agora)}, ${contraO(c.jogo.adversario)}` : null;
   const capitao = c.eu
     ? html`<strong>Você</strong> é o Capitão: mude aqui embaixo ou <a href="#/jogador/${jogadorId}">no seu painel</a>, até o Corte.`

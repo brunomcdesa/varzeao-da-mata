@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { interpretar } from '../src/comandos.js';
+import { interpretar, interpretarNaT4 } from '../src/comandos.js';
 
 describe('Inscrição', () => {
   it('"Entrou" no lugar de "Entro": "Entrou arara ponta esquerda"', () => {
@@ -107,6 +107,16 @@ describe('Voto', () => {
   });
 });
 
+describe('Marcação do próprio autor', () => {
+  it('"@mayke.pxp entro no tatu, zagueiro" escrito por mayke.pxp → Inscrição', () => {
+    expect(interpretar('@mayke.pxp entro no tatu, zagueiro', 'mayke.pxp')).toEqual({ tipo: 'INSCRICAO', time: 'TAT', posicao: 'ZAG' });
+  });
+  it('marcar outra pessoa continua não valendo', () => {
+    expect(interpretar('@amigo entro no tatu, zagueiro', 'mayke.pxp')).toEqual({ tipo: 'IGNORADO' });
+    expect(interpretar('entro @amigo tatu zagueiro', 'mayke.pxp')).toEqual({ tipo: 'INVALIDO', prefixo: 'ENTRO', motivo: 'MARCOU_TERCEIRO' });
+  });
+});
+
 describe('Comentários sem Comando', () => {
   it('pedido sem o ENTRO no começo também vale', () => {
     expect(interpretar('vou entrar na capivara')).toEqual({ tipo: 'INSCRICAO', time: 'CAP' });
@@ -187,5 +197,12 @@ describe('Transferência (ADR-0012)', () => {
 
   it.each(['Vamos onça🔥', 'a onça vai ir pra final', 'o atacante da onça vai trocar de chuteira', 'vou pra cima onça'])('não é Transferência: %s', (texto) => {
     expect(interpretar(texto).tipo).not.toBe('TRANSFERENCIA');
+  });
+});
+
+describe('Marcação do próprio autor com onze em campo (T4)', () => {
+  it('o @ do próprio autor também é ignorado em interpretarNaT4', () => {
+    const c = interpretarNaT4('@fulano entro no tatu volante', 'fulano');
+    expect(c.tipo).toBe('INSCRICAO');
   });
 });

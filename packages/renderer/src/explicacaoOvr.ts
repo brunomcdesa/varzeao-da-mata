@@ -25,7 +25,7 @@ export interface DadosDaExplicacaoOvr {
 
 export const NOME_DA_HABILIDADE: Record<HabilidadeId, string> = { FIN: 'Finalização', PAS: 'Passe', DRI: 'Drible', DEF: 'Defesa', GOL: 'Goleiro' };
 const POSICOES: readonly Posicao[] = ['ATA', 'MEI', 'ZAG', 'GOL'];
-const POSICAO_ESCRITA: Record<Posicao, string> = { GOL: 'Goleiro', ZAG: 'Zagueiro', MEI: 'Meia', ATA: 'Atacante' };
+const POSICAO_ESCRITA: Record<Posicao, string> = { GOL: 'Goleiro', ZAG: 'Zagueiro', LAT: 'Lateral', VOL: 'Volante', MEI: 'Meia', PON: 'Ponta', ATA: 'Atacante' };
 
 /** "Finalização 55%": a Habilidade que mais pesa no OVR da Posição. */
 export function principalDa(posicao: Posicao): { habilidade: string; peso: number } {

@@ -24,9 +24,9 @@ export interface TimePublico {
   tecnico?: { id: string; username: string; apelido: string | null };
   /**
    * Quem decide no Time sem Técnico (ADR-0152): o Capitão com Vínculo, ou NINGUEM (ninguém responde
-   * pelo Time, ADR-0149 e ADR-0151). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
+   * pelo Time, ADR-0149 e ADR-0151), ou PADRAO (da T4 em diante, ADR-0158: sem Técnico o Time joga no padrão). Ausente quando o Time tem Técnico ou a exportação não sabe os Vínculos.
    */
-  decide?: { tipo: 'CAPITAO'; id: string; username: string; apelido: string | null } | { tipo: 'NINGUEM' };
+  decide?: { tipo: 'CAPITAO'; id: string; username: string; apelido: string | null } | { tipo: 'NINGUEM' } | { tipo: 'PADRAO' };
   /** Fila de espera por Posição (ADR-0111): quantos esperam vaga. */
   fila?: Partial<Record<'GOL' | 'ZAG' | 'MEI' | 'ATA', number>>;
   /** Uniforme montado (ADR-0153), a partir da T4: o que vale no próximo jogo escalado. */
@@ -80,6 +80,8 @@ export interface PartidaNoCalendario {
   copa?: import('./copa.js').EtapaDaCopa;
   /** Amistoso (ADR-0129): fora da competição; bloco próprio na Rodada e opção em Jogos. */
   amistoso?: true;
+  /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
+  longa?: true;
 }
 
 export interface RodadaPublica {
@@ -128,7 +130,7 @@ export interface LigaPublica {
   /** Copa em andamento (ADR-0088): da hora em que a Janela fecha até a Copa ter campeão, ninguém troca de Time. */
   trocasFechadasNaCopa?: boolean;
   /** Fase da Loja agora (ADR-0101), para quem vê a Loja sem Vínculo (sem a Carteira). */
-  faseDaLoja?: 1 | 2;
+  faseDaLoja?: number;
   /** Antes da Supercopa (ADR-0118): a Janela só abre quando ela termina. */
   trocasFechadasAteASupercopa?: boolean;
   rodadas: RodadaPublica[];
@@ -321,6 +323,8 @@ export interface JogadorPublico {
   /** Temporada 2 (ADR-0023): Especialização e Treino escolhidos. Ausentes na T1. */
   especializacao?: Especializacao | null;
   treino?: HabilidadeId | null;
+  /** Treino jogável (ADR-0159), da T4 em diante: sequência de dias e os últimos que valeram. */
+  treinos?: { sequencia: number; ultimos: { dia: string; habilidade: string; nota: 'COMPLETOU' | 'BRONZE' | 'PRATA' | 'OURO'; ganho: number }[] };
 }
 
 /**
@@ -359,6 +363,8 @@ export interface PartidaPublica {
   escalacoes: { mandante: EscalacaoPublica; visitante: EscalacaoPublica } | null;
   /** Chance de vitória (ADR-0142), a partir da Escalação. */
   chance?: ChanceDaPartida;
+  /** Estatísticas da Partida (ADR-0158): a partir da T4, "Números do jogo" no Replay. */
+  estatisticas?: true;
   /** ResultadoPartida completo (lances, desempenhos), só depois do Apito Inicial. */
   resultado: unknown | null;
   video: string | null;
@@ -385,6 +391,8 @@ export interface PartidaPublica {
   momentos?: MomentosDoAoVivo;
   /** Amistoso (ADR-0129): fora da competição; o Mata-mata e a Briga não se aplicam. */
   amistoso?: true;
+  /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). */
+  longa?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;
   /** T3 (ADR-0089): a Partida aceita Palpite (até o Corte, pelo Vínculo). */

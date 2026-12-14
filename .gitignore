@@ -4,3 +4,9 @@ dist/
 *.log
 *.mp4
 .cache/
+
+# Prévia das Formações (scripts/previa-formacoes.mjs)
+packages/site/.previa-entrada.*
+packages/site/.antes-src
+packages/renderer/.antes-src
+packages/site/.previa-telas.*

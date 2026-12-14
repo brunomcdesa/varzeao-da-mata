@@ -5,16 +5,17 @@
  *
  * A sessão é um segredo que só este navegador guarda (localStorage); a borda guarda o hash.
  */
-import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, FORMACAO_PADRAO, HABILIDADES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, POSTURAS, ehFormacao, type Canto, type Especializacao, type Formacao, type HabilidadeId, type Postura } from '@liga/shared';
+import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, FOLGA_DE_ELENCO_T4, FORMACAO_PADRAO, HABILIDADES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, POSTURAS, ehFormacao, type Canto, type Especializacao, type Formacao, type HabilidadeId, type Postura } from '@liga/shared';
 import type { Carteira } from '@liga/shared';
 import { blocoDaCarteira, ligarCarteira } from './carteira.js';
-import { NOME_DA_POSTURA, capitaniaAindaVale, formulariosDoCapitao, nomesDosBatedores, valorDoFormulario, type Capitania } from './planoDoTime.js';
+import { blocoDoTreino, ligarTreino } from './treino.js';
+import { NOME_DA_POSTURA, capitaniaAindaVale, formacaoValendo, formulariosDoCapitao, nomesDosBatedores, valorDoFormulario, type Capitania } from './planoDoTime.js';
 import { linhaDaPresenca } from './presenca.js';
 import { pedidoValido } from './pedidoDoSite.js';
-import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, CABELOS, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, TIMES, type Aparencia, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
+import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
 import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, uniformeAgora, type Pose } from '@liga/renderer';
 import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
-import { curto, html, NOME_DA_POSICAO, POSICOES_EM_ORDEM } from './ui.js';
+import { curto, html, NOME_DA_POSICAO, posicoesDaTemporada } from './ui.js';
 import type { MercadoDoJogador, PainelDoTime } from './painelDoTime.js';
 import type { Pagina } from './paginas/tipos.js';
 
@@ -212,7 +213,7 @@ export const blocoDoDono = () => (vinculoDisponivel() ? html`<section class="meu
  * `t2`: a Temporada atual tem as regras da Temporada 2 (ADRs 0020 a 0024). Sem ela, o painel
  * é exatamente o da T1: nada de Presença, Postura, Especialização, Treino ou Canto.
  */
-export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null): () => void {
+export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false, comBoneco = false): () => void {
   const achada = raiz.querySelector<HTMLElement>('.meu-personagem');
   if (!achada) return () => {};
   const caixa: HTMLElement = achada;
@@ -310,7 +311,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     const contagem = new Map<TimeId, number>(ativos.map((t) => [t, 0]));
     for (const x of todos) if (x.id !== j.id && contagem.has(x.time)) contagem.set(x.time, (contagem.get(x.time) ?? 0) + 1);
     const menor = Math.min(...contagem.values());
-    const temVaga = (t: TimeId) => t === j.time || contagem.get(t)! < menor + FOLGA;
+    const folga = treinoJogavel ? FOLGA_DE_ELENCO_T4 : FOLGA;
+    const temVaga = (t: TimeId) => t === j.time || contagem.get(t)! < menor + folga;
     const resultado = estado.processadoEm && estado.mensagem ? html`<p class="${estado.resultado === 'TRANSFERIDO' ? 'sucesso' : 'erro'}">${estado.mensagem}</p>` : '';
 
     // As duas partes ficam recolhidas (no celular ocupam muito); abrem sozinhas quando há
@@ -339,7 +341,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
                 ${ativos.map((t) => html`<option value="${t}" ${t === j.time ? 'selected' : ''} ${temVaga(t) ? '' : 'disabled'}>${curto(t)}${t === j.time ? ' (atual)' : temVaga(t) ? '' : ' (cheio)'}</option>`)}
               </select></label>
               <label><span>Posição</span><select name="posicao">
-                ${POSICOES_EM_ORDEM.map((p) => html`<option value="${p}" ${p === j.posicao ? 'selected' : ''}>${NOME_DA_POSICAO[p]}${p === j.posicao ? ' (atual)' : ''}</option>`)}
+                ${posicoesDaTemporada(treinoJogavel).map((p) => html`<option value="${p}" ${p === j.posicao ? 'selected' : ''}>${NOME_DA_POSICAO[p]}${p === j.posicao ? ' (atual)' : ''}</option>`)}
               </select></label>
               <p><button type="submit" class="botao">Pedir transferência</button></p>
             </form>`}
@@ -353,6 +355,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     if (t2) {
       caixa.insertAdjacentHTML('beforeend', blocoEscolhas().s);
       ligarEscolhas(g);
+      // Treino jogável (ADR-0159): na T4, o mini-jogo no lugar do foco.
+      if (treinoJogavel) ligarTreino(caixa, j, g.sessao, api);
     }
     caixa.insertAdjacentHTML('beforeend', blocoApelido().s);
     ligarApelido(g);
@@ -418,7 +422,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         <p class="estado-escolha" role="status" aria-live="polite"></p>
       </form>
     </details>
-    <details class="dobra" data-dobra="treino" ${abertas.has('treino') ? 'open' : ''}>
+    ${treinoJogavel ? blocoDoTreino(j, abertas.has('treino')) : html`<details class="dobra" data-dobra="treino" ${abertas.has('treino') ? 'open' : ''}>
       <summary>Treino <small>${treino ? NOME_DA_HABILIDADE[treino] : 'sem foco'}</small></summary>
       <form class="escolha-t2" data-tipo="TREINO">
         <p>A Habilidade em foco sobe 50% mais rápido quando você joga bem. Ela não cai mais devagar.</p>
@@ -429,7 +433,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         <p><button type="submit" class="botao">Salvar Treino</button></p>
         <p class="estado-escolha" role="status" aria-live="polite"></p>
       </form>
-    </details>
+    </details>`}
     <details class="dobra" data-dobra="canto" ${abertas.has('canto') ? 'open' : ''}>
       <summary>Canto do pênalti <small data-canto-atual>${canto ? NOME_DO_CANTO[canto] : 'sorteado'}</small></summary>
       <form class="escolha-t2" data-tipo="CANTO">
@@ -448,7 +452,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
   function blocoCapitania(c: Capitania | null) {
     if (!c) return html``;
     const atual = (POSTURAS as readonly string[]).includes(c.postura) ? (c.postura as Postura) : 'EQUILIBRADA';
-    const formacao: Formacao = ehFormacao(c.formacao) ? c.formacao : FORMACAO_PADRAO;
+    const formacao = formacaoValendo(c.formacao);
     if (!c.eu) {
       const agora = html`${NOME_DA_POSTURA[atual]}, no ${formacao}`;
       // T3 (ADR-0091): quem é do Time também vê os Batedores.
@@ -630,7 +634,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
   }
 
   // ---- visual do boneco e número da camisa
-  let escolha: Required<Aparencia> = { penteado: 'CURTO', ...aparencia(`@${j.username}`) } as Required<Aparencia>;
+  let escolha: Required<Aparencia> = { penteado: 'CURTO', boneco: 'MASCULINO', ...aparencia(`@${j.username}`) } as Required<Aparencia>;
   let numero: number | null = j.numero;
 
   function blocoVisual() {
@@ -642,9 +646,10 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       <div class="visual-grade">
         <canvas class="pixel previa-boneco" width="${LARGURA_SPRITE * 8}" height="${ALTURA_SPRITE * 8}" aria-label="Como o seu boneco vai ficar"></canvas>
         <div class="visual-opcoes">
+          ${comBoneco ? html`<fieldset><legend>Boneco</legend><div class="cortes">${BONECOS.map((b) => html`<button type="button" class="corte" data-boneco="${b}" aria-pressed="${String(b === escolha.boneco)}">${NOME_DO_BONECO[b]}</button>`)}</div></fieldset>` : ''}
           <fieldset><legend>Pele</legend><div class="amostras">${PELES.map((c) => swatch('pele', c, escolha.pele))}</div></fieldset>
           <fieldset><legend>Cabelo</legend><div class="amostras">${CABELOS.map((c) => swatch('cabelo', c, escolha.cabelo))}</div></fieldset>
-          <fieldset><legend>Corte</legend><div class="cortes">${PENTEADOS.map((p) => html`<button type="button" class="corte" data-penteado="${p}" aria-pressed="${String(p === escolha.penteado)}">${NOME_DO_PENTEADO[p]}</button>`)}</div></fieldset>
+          <fieldset><legend>Corte</legend><div class="cortes">${(comBoneco ? PENTEADOS : PENTEADOS_ATE_A_T3).map((p) => html`<button type="button" class="corte" data-penteado="${p}" aria-pressed="${String(p === escolha.penteado)}">${NOME_DO_PENTEADO[p]}</button>`)}</div></fieldset>
           <label class="camisa"><span>Número da camisa</span><input type="number" name="numero" min="1" max="99" inputmode="numeric" value="${numero ?? ''}" placeholder="1 a 99" /></label>
         </div>
       </div>
@@ -678,14 +683,15 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     };
     timersVisual.push(window.setTimeout(girar, 1100));
     form.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-pele], button[data-cabelo], button[data-penteado]');
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-pele], button[data-cabelo], button[data-penteado], button[data-boneco]');
       if (!b) return;
       if (b.dataset.pele) escolha = { ...escolha, pele: b.dataset.pele };
       if (b.dataset.cabelo) escolha = { ...escolha, cabelo: b.dataset.cabelo };
       if (b.dataset.penteado) escolha = { ...escolha, penteado: b.dataset.penteado as Penteado };
-      for (const x of form.querySelectorAll<HTMLButtonElement>('button[data-pele], button[data-cabelo], button[data-penteado]')) {
-        const v = x.dataset.pele ?? x.dataset.cabelo ?? x.dataset.penteado;
-        x.setAttribute('aria-pressed', String(v === escolha.pele || v === escolha.cabelo || v === escolha.penteado));
+      if (b.dataset.boneco) escolha = { ...escolha, boneco: b.dataset.boneco as Boneco };
+      for (const x of form.querySelectorAll<HTMLButtonElement>('button[data-pele], button[data-cabelo], button[data-penteado], button[data-boneco]')) {
+        const v = x.dataset.pele ?? x.dataset.cabelo ?? x.dataset.penteado ?? x.dataset.boneco;
+        x.setAttribute('aria-pressed', String(v === escolha.pele || v === escolha.cabelo || v === escolha.penteado || v === escolha.boneco));
       }
       quadro = 0;
       desenhar();

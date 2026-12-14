@@ -1,5 +1,5 @@
 /** Início: a Partida da vez (ao vivo ou a próxima), a Rodada, a votação do Craque e a tabela. */
-import { IDENTIDADE, duracaoAoVivoMs, nomeDaRodada, type LigaPublica, type PartidaNoCalendario, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { IDENTIDADE, duracaoAoVivoDaPartidaMs, nomeDaRodada, type LigaPublica, type PartidaNoCalendario, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { contagem, diaLongo, hora, liga, preTemporada, partida, partidasDaRodada, rodadaAtual, diaDaCopa, separaPorSerie, serieDaPartida, seriesDaLiga, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
 import { montarTimeline, transmitir } from '../transmissao.js';
 import { bonecoImg, curto, escudoImg, html, jogadorLink, nota, rotuloClassico, type Html } from '../ui.js';
@@ -41,9 +41,9 @@ function destaque(l: LigaPublica, p: PartidaNoCalendario | null): Html {
   return html`<div class="destaque ${s === 'AO_VIVO' ? 'rolando' : ''}">
     <p class="destaque-rotulo">${s === 'AO_VIVO' ? 'Rolando agora' : `Próximo jogo ${contagem(p.apito)}`}${p.amistoso ? ' · Amistoso' : comSeries ? ` · Série ${serieDaPartida(p)}` : ''}</p>
     <div class="destaque-confronto">
-      <a class="destaque-time" href="#/time/${p.mandante}">${escudoImg(p.mandante, 4)}<span>${curto(p.mandante)}</span></a>
+      <a class="destaque-time" href="#/time/${p.mandante}">${escudoImg(p.mandante, 4, '', { reservar: true })}<span>${curto(p.mandante)}</span></a>
       <span class="destaque-hora">${hora(p.apito)}</span>
-      <a class="destaque-time" href="#/time/${p.visitante}">${escudoImg(p.visitante, 4)}<span>${curto(p.visitante)}</span></a>
+      <a class="destaque-time" href="#/time/${p.visitante}">${escudoImg(p.visitante, 4, '', { reservar: true })}<span>${curto(p.visitante)}</span></a>
     </div>
     <div class="destaque-transmissao" hidden><canvas width="540" height="960" aria-label="Transmissão ao vivo"></canvas></div>
     ${classico ? html`<span class="classico-nome">${classico}</span>` : ''}
@@ -250,7 +250,7 @@ export const inicio: Pagina = async (main) => {
   // Recarrega quando a próxima Partida começa, ou quando o Ao Vivo acaba (placar, Card e
   // tabela atualizam na hora: veja completarLiga).
   const sd = daVez && situacaoAgora(daVez);
-  const proxima = !daVez ? null : sd === 'AGENDADA' ? Date.parse(daVez.apito) - Date.now() : sd === 'AO_VIVO' ? Date.parse(daVez.apito) + duracaoAoVivoMs(daVez.fase) - Date.now() : null;
+  const proxima = !daVez ? null : sd === 'AGENDADA' ? Date.parse(daVez.apito) - Date.now() : sd === 'AO_VIVO' ? Date.parse(daVez.apito) + duracaoAoVivoDaPartidaMs(daVez) - Date.now() : null;
   const relogio = proxima !== null && proxima < 2 ** 31 - 1 ? setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), proxima + 500) : 0;
   return () => {
     parar();

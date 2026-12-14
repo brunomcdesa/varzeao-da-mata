@@ -1,5 +1,5 @@
 /**
- * Apoio (ADR-0154 e ADR-0155, GLOSSARY: Apoio): Pix de qualquer valor, pela página Apoie. Quem paga avisa no site (@, valor e nome do pagador); o aviso fica pendente no Painel
+ * Apoio (ADR-0167 e ADR-0168, GLOSSARY: Apoio): Pix de qualquer valor, pela página Apoie. Quem paga avisa no site (@, valor e nome do pagador); o aviso fica pendente no Painel
  * do Dono até o dono conferir no extrato e aprovar ou recusar. Sem decisão, expira em 7 dias.
  *
  * Aprovado, dá o Selo de Apoiador ("Apoiou na T3") e o nome nos créditos do Resumo da
@@ -125,7 +125,7 @@ export interface ResultadoManual {
 }
 
 /**
- * Workflow apoiador (ADR-0155): registra já aprovado um Pix que o dono achou no extrato sem
+ * Workflow apoiador (ADR-0168): registra já aprovado um Pix que o dono achou no extrato sem
  * aviso no site (a pessoa mandou o @ pela DM, por exemplo). Sem `gravar`, só diz o que faria.
  */
 export async function registrarApoioManual(b: Banco, o: { username: string; valorCentavos: number; agora: Date; gravar: boolean }): Promise<ResultadoManual> {

@@ -66,8 +66,8 @@ export async function carteiraDoJogador(b: Banco, jogadorId: string, agora: Date
     ),
     b.query<{ codigo: string; temporada: number; pagou: boolean }>(`SELECT codigo, temporada, pagou FROM conquista WHERE jogador_id = $1 AND em <= $2 ORDER BY em`, [jogadorId, agora.toISOString()]),
     // Palpites ainda sem resultado aparecem sem pontos; os pontos só depois do fim do Ao Vivo.
-    b.query<{ partida_id: number; mandante: number; visitante: number; pontos: number | null; fim: Date | string; fase: 'LIGA' | 'MATA_MATA' }>(
-      `SELECT x.partida_id, x.mandante, x.visitante, x.pontos, p.apito_inicial AS fim, r.fase FROM palpite x JOIN partida p ON p.id = x.partida_id JOIN rodada r ON r.id = p.rodada_id
+    b.query<{ partida_id: number; mandante: number; visitante: number; pontos: number | null; fim: Date | string; fase: 'LIGA' | 'MATA_MATA'; temporada: number }>(
+      `SELECT x.partida_id, x.mandante, x.visitante, x.pontos, p.apito_inicial AS fim, r.fase, t.numero AS temporada FROM palpite x JOIN partida p ON p.id = x.partida_id JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
        WHERE x.jogador_id = $1 ORDER BY p.apito_inicial DESC LIMIT 30`,
       [jogadorId],
     ),
@@ -82,7 +82,7 @@ export async function carteiraDoJogador(b: Banco, jogadorId: string, agora: Date
       partidaId: x.partida_id,
       mandante: x.mandante,
       visitante: x.visitante,
-      pontos: new Date(x.fim).getTime() + duracaoAoVivoMs(x.fase) <= agora.getTime() ? x.pontos : null,
+      pontos: new Date(x.fim).getTime() + duracaoAoVivoMs(x.fase, x.temporada) <= agora.getTime() ? x.pontos : null,
     })),
   };
 }

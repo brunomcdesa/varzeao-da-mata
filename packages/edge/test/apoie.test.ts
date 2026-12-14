@@ -24,7 +24,7 @@ function banco() {
 }
 const aviso = (corpo: unknown, ip = '1.2.3.4') => new Request('https://borda/apoie/aviso', { method: 'POST', body: JSON.stringify(corpo), headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip } });
 
-describe('página Apoie na borda (ADR-0154)', () => {
+describe('página Apoie na borda (ADR-0167)', () => {
   it('GET /apoie: chave do ambiente, com nome e cidade; sem chave, null', async () => {
     const { kv: k } = kv();
     const r = await rotaDoApoie(new Request('https://borda/apoie'), { PIX_CHAVE: ' abc-123 ' }, k, null, json, agora);

@@ -1,0 +1,179 @@
+/**
+ * Botões da simulação com onze em campo (T4, ADR-0160), calibrados por `scripts/calibrar-onze.ts`
+ * para a média de gols, faltas e cartões ficar perto da T3 (Partida longa, ADR-0161).
+ * Mudar qualquer valor muda resultados de seeds antigas: exige subir VERSAO_SIM_T4.
+ */
+import type { PosicaoT4 } from '@liga/shared';
+
+export const PARAMETROS_ONZE = {
+  /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
+  fatorLances: 1.6,
+  /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
+  rotas: { MEIO: 0.55, LADO: 0.3, LANCAMENTO: 0.15 },
+  /** Formação: quanto sai de uma rota para outra. */
+  rotaComPontas: 0.05,
+  rotaNoLosango: 0.1,
+  rotaNo352: 0.1,
+  /** Postura: Ofensiva vai mais pelo Lado, Defensiva lança mais. */
+  rotaPostura: { OFENSIVA: { LADO: 0.04, LANCAMENTO: 0 }, EQUILIBRADA: { LADO: 0, LANCAMENTO: 0 }, DEFENSIVA: { LADO: -0.03, LANCAMENTO: 0.05 } },
+  /** Posse: volante com a bola (Passe) contra o volante rival (Marcação). */
+  basePosse: 0.5,
+  basePosseNaSaida: 0.8,
+  /** Meio: criador (Passe) contra o volante (Marcação) ou, sem volante, o zagueiro (Defesa). */
+  baseCriacaoVolante: 0.42,
+  baseCriacaoZagueiro: 0.4,
+  /** Meio: quem finaliza (atacante, meia ou ponta). */
+  finalizaNoMeio: { ATA: 0.7, MEI: 0.2, PON: 0.1 },
+  /** Finalizador contra o zagueiro: drible ou chute marcado (como até a T3). */
+  baseDrible: 0.56,
+  baseChuteMarcado: 0.68,
+  /** Chute contra o goleiro: depois de driblar (livre) e depois de chute marcado. */
+  baseChuteLivre: 0.6,
+  baseChuteApertado: 0.48,
+  /** Lado: corrida do ponta (ou lateral) contra o lateral rival, na Velocidade. */
+  baseCorrida: 0.55,
+  /** Lado: chance de o lateral Ala apoiar (ele corre no lugar do ponta). */
+  apoioDoAla: 0.3,
+  /** Lado: chance de cortar para dentro (senão cruza), e quanto a diferença Drible − Cruzamento puxa. */
+  chanceCorte: 0.3,
+  escalaCorte: 0.01,
+  corteDoLateral: 0.05,
+  /** Cruzamento (Cruzamento) contra o zagueiro (Defesa) que tenta cortar. */
+  baseCruzamento: 0.58,
+  /** Quem cabeceia o cruzamento. */
+  cabeceiaNoCruzamento: { ATA: 0.75, PON: 0.12, MEI: 0.13 },
+  /** Cabeceio: disputa com o zagueiro e depois contra o goleiro. */
+  baseDisputaCabeceio: 0.56,
+  baseCabeceio: 0.48,
+  /** Corte: Drible contra o lateral, depois chute apertado. */
+  baseCorte: 0.5,
+  /** Lançamento: quem lança (Passe, base difícil) e a corrida do atacante contra o zagueiro. */
+  baseLancamento: 0.42,
+  baseCorridaLancamento: 0.5,
+  chanceZagueiroLanca: 0.35,
+  /** Contra-ataque: chance e a corrida de quem sai (Velocidade) contra quem recompõe (Velocidade). */
+  chanceContraAtaque: 0.3,
+  baseRecomposicao: 0.6,
+  /** Faltas por desarme (já com a Partida longa) e onde acontecem. */
+  chanceFaltaNoMeio: 0.14,
+  chanceFaltaNoDrible: 0.18,
+  chanceFaltaNaCorrida: 0.11,
+  meioNaEntrada: 0.4,
+  dribleNaArea: 0.4,
+  chanceAmarelo: 0.25,
+  chanceAmareloNoPenalti: 0.35,
+  chanceVermelhoNoPenalti: 0.12,
+  baseFaltaDireta: 0.25,
+  /** Escanteio depois de defesa ou bloqueio. */
+  chanceEscanteio: 0.21,
+  chanceZagueiroCabeceia: 0.25,
+  baseCruzamentoEscanteio: 0.55,
+  baseCabeceioEscanteio: 0.46,
+  /** Trocas (ADR-0160): Nota parcial para sair, e faltas de quem tem amarelo. */
+  notaParaSair: 5,
+  faltasComAmareloParaSair: 2,
+  trocasPorJanela: 2,
+  /** Evolução: pontos por ação multiplicados por isto, pela Posição (ganho por jogo perto da T3). */
+  escalaDosPontos: { GOL: 0.9, ZAG: 0.45, LAT: 0.46, VOL: 0.22, MEI: 1.9, PON: 0.55, ATA: 1.25 } as Readonly<Record<PosicaoT4, number>>,
+  /** Nota: cada desarme do volante e do zagueiro vale esta fração. */
+  pesoDoDesarme: 0.5,
+} as const;
+
+/**
+ * Especializações na T4 (ADR-0160): soma à chance de quem ataca no Duelo indicado. As chaves
+ * `contra*` são do defensor, do ponto de vista do ataque (negativo = defende melhor).
+ */
+export const ESPECIALIZACAO_ONZE: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  // Posições de sempre (ADR-0023), com os efeitos de sempre.
+  ARTILHEIRO: { escolhaDrible: -0.15, drible: -0.04, chuteMarcado: 0.04, finalizacao: 0.03 },
+  DRIBLADOR: { escolhaDrible: 0.15, drible: 0.05, chuteMarcado: -0.04 },
+  OPORTUNISTA: { finalizacao: -0.02, pesoFinalizador: 1.8 },
+  ARMADOR: { criacao: 0.05, posse: 0.03 },
+  VOLANTE: { criacao: -0.04, contraPosse: -0.04 },
+  MEIA_ATACANTE: { criacao: -0.02, pesoFinalizador: 1.5 },
+  XERIFE: { contraDrible: -0.05, contraChuteMarcado: 0.04 },
+  BLOQUEADOR: { contraDrible: 0.04, contraChuteMarcado: -0.05 },
+  ANTECIPACAO: { contraCriacao: -0.05, contraDrible: 0.03, contraChuteMarcado: 0.03 },
+  PAREDAO: { contraChuteApertado: -0.05, contraChuteLivre: 0.04 },
+  GATO: { contraChuteApertado: 0.04, contraChuteLivre: -0.05 },
+  PEGADOR_DE_PENALTI: { contraPenalti: -0.08, contraChuteApertado: 0.02, contraChuteLivre: 0.02 },
+  // Posições novas da T4.
+  ALA: { corrida: 0.04, apoio: 0.3, contraCorrida: 0.04 },
+  LATERAL_FIXO: { contraCorrida: -0.05, apoio: -1, corrida: -0.02 },
+  CONSTRUTOR: { posse: 0.04, lancamento: 0.05, cruzamento: -0.04 },
+  CABECA_DE_AREA: { contraCriacao: -0.05, posse: -0.03 },
+  VOLANTE_PASSADOR: { posse: 0.05, lancamento: 0.04, contraCriacao: 0.03 },
+  CARREGADOR: { contraAtaque: 0.06, contraCriacao: 0.03 },
+  PONTA_DRIBLADOR: { escolhaCorte: 0.15, corte: 0.04, cruzamento: -0.04 },
+  CRUZADOR: { cruzamento: 0.05, escolhaCorte: -0.15 },
+  PONTA_ARTILHEIRO: { pesoCabeceio: 2, corrida: -0.03 },
+};
+
+/** Pontos de Habilidade por ação na T4 (cada Habilidade nova sobe com a sua ação). */
+export const ACOES_ONZE = {
+  gol: { hab: 'FIN', valor: 0.75 },
+  chuteDefendido: { hab: 'FIN', valor: -0.42 },
+  chuteFora: { hab: 'FIN', valor: -0.4 },
+  chuteBloqueado: { hab: 'FIN', valor: -0.3 },
+  cabeceioGanho: { hab: 'FIN', valor: 0.15 },
+  assistencia: { hab: 'PAS', valor: 0.85 },
+  assistenciaDeCruzamento: { hab: 'CRU', valor: 0.85 },
+  ganhouPosse: { hab: 'PAS', valor: 0.2 },
+  perdeuPosse: { hab: 'PAS', valor: -0.15 },
+  roubouPosse: { hab: 'MAR', valor: 0.3 },
+  criou: { hab: 'PAS', valor: 0.3 },
+  desarmadoNaCriacao: { hab: 'PAS', valor: -0.36 },
+  lancou: { hab: 'PAS', valor: 0.3 },
+  lancamentoCortado: { hab: 'PAS', valor: -0.3 },
+  driblou: { hab: 'DRI', valor: 0.4 },
+  desarmadoNoDrible: { hab: 'DRI', valor: -0.4 },
+  cortou: { hab: 'DRI', valor: 0.4 },
+  corteDesarmado: { hab: 'DRI', valor: -0.35 },
+  cruzou: { hab: 'CRU', valor: 0.35 },
+  cruzamentoCortado: { hab: 'CRU', valor: -0.3 },
+  ganhouCorrida: { hab: 'VEL', valor: 0.35 },
+  perdeuCorrida: { hab: 'VEL', valor: -0.3 },
+  segurouCorrida: { hab: 'VEL', valor: 0.35 },
+  desarmeNoMeio: { hab: 'MAR', valor: 0.5 },
+  superadoNoMeio: { hab: 'MAR', valor: -0.3 },
+  desarme: { hab: 'DEF', valor: 0.5 },
+  foiDriblado: { hab: 'DEF', valor: -0.3 },
+  bloqueio: { hab: 'DEF', valor: 0.5 },
+  golSofridoZagueiro: { hab: 'DEF', valor: -0.2 },
+  defesa: { hab: 'GOL', valor: 0.28 },
+  golSofridoGoleiro: { hab: 'GOL', valor: -0.4 },
+  semSofrerGol: { hab: 'GOL', valor: 0.4 },
+  penaltiConvertido: { hab: 'FIN', valor: 0.5 },
+  penaltiPerdido: { hab: 'FIN', valor: -0.6 },
+  penaltiPego: { hab: 'GOL', valor: 1 },
+} as const;
+export type AcaoOnze = keyof typeof ACOES_ONZE;
+
+/** Pesos da Nota na T4. */
+export const PESOS_NOTA_ONZE = {
+  base: 6,
+  gol: 1.2,
+  assistencia: 0.8,
+  desarme: 0.35,
+  defesa: 0.45,
+  bloqueio: 0.4,
+  drible: 0.3,
+  corrida: 0.25,
+  cruzamento: 0.25,
+  posse: 0.1,
+  golSofridoGoleiro: -0.5,
+  golSofridoDefesa: -0.2,
+  vitoria: 0.5,
+  derrota: -0.5,
+} as const;
+
+/** Expectativa da Nota por Posição (reta pelo OVR, referência 65), calibrada por `calibrar-onze`. */
+export const EXPECTATIVA_ONZE: Readonly<Record<PosicaoT4, { intercepto: number; inclinacao: number }>> = {
+  GOL: { intercepto: 0.057, inclinacao: 0.0519 },
+  ZAG: { intercepto: 0.274, inclinacao: 0.0391 },
+  LAT: { intercepto: 0.410, inclinacao: 0.0506 },
+  VOL: { intercepto: 1.601, inclinacao: 0.0439 },
+  MEI: { intercepto: 0.585, inclinacao: 0.0562 },
+  PON: { intercepto: 0.754, inclinacao: 0.0538 },
+  ATA: { intercepto: 1.094, inclinacao: 0.0798 },
+};

@@ -4,16 +4,18 @@
  * Temporada fica marcada: a seguinte nasce com os 4 Times da Expansão na Série B, ninguém cai da A
  * e 2 sobem da B, e as duas Séries ficam com 10 Times.
  */
-import { TIMES_DA_EXPANSAO, type TimeId } from '@liga/shared';
+import { TIMES_DA_EXPANSAO, VAGAS_POR_TIME_T4, onzeEmCampo, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO } from './coletar.js';
 import { seriesDaTemporada } from './series.js';
 
 export const LOTACAO_DA_EXPANSAO = 0.9;
 export const PRIMEIRA_TEMPORADA_COM_EXPANSAO = 3;
-/** Vagas de um Time pelo Limite por Posição: 2 goleiros e 4 em cada Posição de linha. Função
- * (e não constante) porque coletar.ts e series.ts se importam em ciclo com este arquivo. */
-export const vagasPorTime = (): number => Object.values(LIMITE_POR_POSICAO).reduce((s, n) => s + n, 0);
+/** Vagas de um Time pelo Limite por Posição: 2 goleiros e 4 em cada Posição de linha (14); a partir
+ * da T4, com 11 em campo, 30 (ADR-0148). Função (e não constante) porque coletar.ts e series.ts se
+ * importam em ciclo com este arquivo. */
+export const vagasPorTime = (temporada = 3): number =>
+  onzeEmCampo(temporada) ? VAGAS_POR_TIME_T4 : Object.values(LIMITE_POR_POSICAO).reduce((s, n) => s + n, 0);
 
 export interface Lotacao {
   ocupadas: number;
@@ -25,11 +27,12 @@ export interface Lotacao {
 /** Quantas vagas dos Times de uma Temporada estão ocupadas agora. */
 export async function lotacao(b: Banco, temporadaId: number): Promise<Lotacao> {
   const s = await seriesDaTemporada(b, temporadaId);
+  const numero = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporadaId])).rows[0]?.numero ?? 3;
   const times: TimeId[] = [...s.A, ...s.B];
   const ocupadas = Number(
     (await b.query<{ n: string }>(`SELECT count(*) AS n FROM jogador WHERE NOT banido AND time_id = ANY($1)`, [times])).rows[0]!.n,
   );
-  const vagas = times.length * vagasPorTime();
+  const vagas = times.length * vagasPorTime(numero);
   return { ocupadas, vagas, precisa: Math.ceil(vagas * LOTACAO_DA_EXPANSAO) };
 }
 

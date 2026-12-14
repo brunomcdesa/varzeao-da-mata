@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { HABILIDADES_DO_TREINO, type JogadorPublico } from '@liga/shared';
+import { blocoDoTreino } from '../src/treino.js';
+
+describe('Treino jogável no painel do dono (ADR-0159)', () => {
+  it('lista as 8 Habilidades com o valor e começa na primeira', () => {
+    const j = { habilidades: { FIN: 68, PAS: 61.2, DRI: 64.5, DEF: 41, GOL: 20, CRU: 55, VEL: 66.3, MAR: 39.8 } } as unknown as JogadorPublico;
+    const s = blocoDoTreino(j, true).s;
+    for (const h of HABILIDADES_DO_TREINO) expect(s).toContain(`value="${h}"`);
+    expect(s).toContain('68,0');
+    expect(s).toContain('39,8');
+    expect(s.match(/checked/g)).toHaveLength(1);
+    expect(s).toContain('O Treino não dá Moedas');
+  });
+
+  it('Habilidade que o Jogador ainda não tem aparece sem número', () => {
+    const j = { habilidades: { FIN: 68, PAS: 61, DRI: 64, DEF: 41, GOL: 20 } } as unknown as JogadorPublico;
+    expect(blocoDoTreino(j, false).s).toContain('—');
+  });
+});

@@ -18,7 +18,7 @@ const jogos: JogoDoDia[] = PARES.map(([mandante, visitante], i) => ({
   classico: nomeDoClassico(mandante, visitante) ?? null,
   fase: 'Rodada 7',
 }));
-const livres = (k: number): Record<Posicao, number> => ({ GOL: k % 3, ZAG: (k * 3) % 5, MEI: (k * 7) % 5, ATA: k % 2 ? 0 : (k * 2) % 5 });
+const livres = (k: number): Record<Posicao, number> => ({ GOL: k % 3, ZAG: (k * 3) % 5, MEI: (k * 7) % 5, ATA: k % 2 ? 0 : (k * 2) % 5, LAT: 0, VOL: 0, PON: 0 });
 const vagas = (g: 'CHAO' | 'COPA'): VagasDoTime[] => GRUPOS_DA_A_DE_16[g].map((time, i) => ({ time, livres: livres(i + (g === 'COPA' ? 3 : 0)) }));
 
 await exportarStoriesDoDia(pasta, [
