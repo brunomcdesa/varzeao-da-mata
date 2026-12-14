@@ -145,6 +145,19 @@ describe('Pedido de Transferência (ADR-0111)', () => {
     expect(await timeDe('gabi')).toBe('ONC');
   });
 
+  it('Pedido que só valeria depois do último jogo da Liga cai, sem gastar a troca (ADR-0166)', async () => {
+    await comentar('gabi', 'ENTRO Tatu meia');
+    await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    await banco.query(`UPDATE temporada SET campeao_copa_id = 'ONC' WHERE id = $1`, [t3]);
+    const ultimo = (await banco.query<{ apito: Date }>(`SELECT max(p.apito_inicial) AS apito FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND r.fase = 'LIGA'`, [t3])).rows[0]!.apito;
+    const em = (horas: number) => new Date(new Date(ultimo).getTime() + horas * 3_600_000);
+    expect(await comentar('gabi', 'TRANSFERIR Onça', em(-3).toISOString())).toBe('PEDIDO_ENVIADO');
+    const avisos = await resolverPrazos(banco, em(22));
+    expect(avisos[0]?.mensagem).toMatch(/Mata-mata começou.*Não gastou/);
+    expect(await timeDe('gabi')).toBe('TAT');
+    expect((await banco.query(`SELECT 1 FROM transferencia`)).rows).toEqual([]);
+  });
+
   it('sem resposta e com as 24 horas vencendo na Copa, o Pedido vale depois da Final (ADR-0166)', async () => {
     await comentar('gabi', 'ENTRO Tatu meia');
     await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
