@@ -6,6 +6,7 @@ import pixelify from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-no
 import type { TimeId } from '@liga/shared';
 import { cenario } from '../src/cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharTabuaDoPlacar, visualDoJogador } from '../src/desenho.js';
+import { escudo } from '../src/escudos.js';
 import { visualDoJuiz } from '../src/juiz.js';
 import { COLUNAS, COR, Pincel, ruido } from '../src/pixel.js';
 import { corDoNumero, pontosDoNumero, sprite, type Pose, type Visual } from '../src/sprites.js';
@@ -16,6 +17,7 @@ export interface Cena3D { titulo: string; ataque: 'mandante' | 'visitante'; bola
 export interface Dados {
   cenas: Cena3D[];
   redondo?: boolean;
+  refinado?: boolean;
   times: Record<'mandante' | 'visitante', TimeNaCena>;
   fps: number;
 }
@@ -40,6 +42,121 @@ function pixels(pose: Pose, v: Visual): (string | null)[][] {
 }
 
 let redondo = false;
+let refinado = false;
+
+// ---------- Boneco refinado: peças modeladas, luz de verdade e contorno de desenho ----------
+const DEGRAUS = (() => { const t = new THREE.DataTexture(new Uint8Array([105, 150, 215, 255, 255]), 5, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const toons = new Map<string, THREE.MeshToonMaterial>();
+const toon = (cor: string) => { let m = toons.get(cor); if (!m) { m = new THREE.MeshToonMaterial({ color: cor, gradientMap: DEGRAUS }); toons.set(cor, m); } return m; };
+const CONTORNO_3D = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.028, 1.0); }',
+  fragmentShader: 'void main(){ gl_FragColor = vec4(0.09, 0.06, 0.04, 1.0); }',
+});
+let comContorno = true;
+function peca(mae: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, contorno = true) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = comContorno; m.receiveShadow = false; mae.add(m);
+  if (contorno && comContorno) m.add(new THREE.Mesh(geo, CONTORNO_3D));
+  return m;
+}
+const esfera = (r: number) => new THREE.SphereGeometry(r, 24, 18);
+const capsula = (r: number, h: number) => new THREE.CapsuleGeometry(r, h, 6, 16);
+/** Perfil girado em torno do eixo: tronco, calção, meião. */
+const torno = (pontos: [number, number][]) => new THREE.LatheGeometry(pontos.map(([r, y]) => new THREE.Vector2(r, y)), 28);
+
+function textura(w: number, h: number, pintar: (g: CanvasRenderingContext2D) => void) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; pintar(c.getContext('2d')!);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+/** A camisa: u = 0 e 1 nas costas (número), u = 0,5 no peito (escudo). */
+function camisaPintada(v: Visual, time: TimeId | null, numero: number | null) {
+  return textura(512, 256, (g) => {
+    g.fillStyle = v.camisa; g.fillRect(0, 0, 512, 256);
+    g.fillStyle = v.detalhe;
+    const m = v.modelo ?? 'CLASSICA';
+    if (m === 'CLASSICA') g.fillRect(0, 128, 512, 34);
+    else if (m === 'LISTRAS_VERTICAIS') for (let x = 0; x < 512; x += 64) g.fillRect(x, 0, 30, 256);
+    else if (m === 'LISTRAS_HORIZONTAIS') for (let y = 20; y < 256; y += 56) g.fillRect(0, y, 512, 26);
+    else if (m === 'FAIXA_DIAGONAL') { g.beginPath(); g.moveTo(180, 0); g.lineTo(240, 0); g.lineTo(350, 256); g.lineTo(290, 256); g.fill(); }
+    else if (m === 'MEIO_A_MEIO') g.fillRect(128, 0, 128, 256);
+    g.fillRect(0, 0, 512, 14); // gola
+    if (time) { g.imageSmoothingEnabled = false; g.drawImage(escudo(time) as HTMLCanvasElement, 280, 52, 52, 60); }
+    if (numero !== null) {
+      g.font = '150px "Jersey 10"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round';
+      g.strokeStyle = '#17100a'; g.fillStyle = '#ffffff';
+      for (const x of [0, 512]) { g.strokeText(String(numero), x, 104); g.fillText(String(numero), x, 104); }
+    }
+  });
+}
+
+/** Rosto pintado numa casca colada na frente da cabeça. */
+function rosto(cabelo: string, feminino: boolean) {
+  return textura(256, 256, (g) => {
+    for (const x of [86, 170]) {
+      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, 128, 23, 29, 0, 0, 7); g.fill();
+      g.fillStyle = '#24170e'; g.beginPath(); g.ellipse(x, 133, 15, 21, 0, 0, 7); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + 6, 123, 7, 0, 7); g.fill();
+      g.strokeStyle = cabelo; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 22, 88); g.quadraticCurveTo(x, 76, x + 22, 88); g.stroke();
+      if (feminino) { g.strokeStyle = '#24170e'; g.lineWidth = 6; const d = x < 128 ? -1 : 1; g.beginPath(); g.moveTo(x + d * 20, 110); g.lineTo(x + d * 33, 98); g.stroke(); }
+      g.fillStyle = 'rgba(214,84,72,0.28)'; g.beginPath(); g.ellipse(x + (x < 128 ? -14 : 14), 176, 20, 12, 0, 0, 7); g.fill();
+    }
+    g.strokeStyle = '#7a2f24'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(108, 188); g.quadraticCurveTo(128, 204, 148, 188); g.stroke();
+  });
+}
+
+function cabelos(mae: THREE.Group, v: Visual, y: number) {
+  const m = toon(v.cabelo), p = v.penteado ?? 'CURTO', R = 0.47;
+  if (p === 'CARECA') return;
+  const calota = (abre: number, r: number, inclina: number) => { const c = peca(mae, new THREE.SphereGeometry(r, 28, 16, 0, Math.PI * 2, 0, Math.PI * abre), m, 0, y, -0.01); c.rotation.x = inclina; return c; };
+  if (p === 'BLACK') { const b = peca(mae, esfera(0.56), m, 0, y + 0.2, -0.12); b.scale.set(1.08, 0.95, 1); return; }
+  if (p === 'MOICANO') { calota(0.3, R + 0.005, -0.5); for (let k = 0; k < 6; k++) { const a = -0.9 + k * 0.42; peca(mae, esfera(0.12 - Math.abs(k - 2.5) * 0.008), m, 0, y + Math.cos(a) * 0.5, -Math.sin(a) * 0.5); } return; }
+  calota(0.5, R + 0.01, -0.62);
+  for (const [x, dy, z, r] of [[-0.19, 0.34, 0.27, 0.17], [0.03, 0.39, 0.27, 0.18], [0.22, 0.34, 0.25, 0.15]] as const) peca(mae, esfera(r), m, x, y + dy, z, false).scale.set(1.15, 0.62, 0.9);
+  if (p === 'RABO' || p === 'TRANCADO') { for (let k = 0; k < (p === 'RABO' ? 3 : 5); k++) peca(mae, esfera(0.17 - k * 0.02), m, 0, y + 0.1 - k * 0.17, -0.5 - (p === 'RABO' ? k * 0.05 : 0)); }
+  if (p === 'SOLTO') { peca(mae, capsula(0.3, 0.3), m, 0, y - 0.22, -0.24).scale.set(1.35, 1, 0.7); }
+}
+
+function criarRefinado(v: Visual, numero: number | null, time: TimeId | null): Boneco {
+  const raiz = new THREE.Group(), corpo = new THREE.Group(); raiz.add(corpo);
+  const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.44, 24), sombraMat); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.035; raiz.add(sombra);
+  const grupo = (mae: THREE.Object3D, x: number, y: number) => { const g = new THREE.Group(); g.position.set(x, y, 0); mae.add(g); return g; };
+  const pele = toon(v.pele), calcao = toon(v.calcao), meiao = toon(v.meiao), camisa = toon(v.camisa), chuteira = toon('#1d1a18'), branco = toon('#f4f1e6');
+  const goleiro = v.itens?.LUVA;
+  const tronco = grupo(corpo, 0, 4 * U);
+  const blusa = peca(tronco, torno([[0, -0.04], [0.33, -0.02], [0.32, 0.18], [0.36, 0.42], [0.37, 0.6], [0.29, 0.73], [0.12, 0.8], [0, 0.81]]), new THREE.MeshToonMaterial({ map: camisaPintada(v, time, numero), gradientMap: DEGRAUS }));
+  blusa.scale.z = 0.74; blusa.rotation.y = Math.PI; // a costura da textura fica nas costas
+  peca(tronco, capsula(0.11, 0.08), pele, 0, 0.82, 0, false);
+  const cabeca = grupo(tronco, 0, 5 * U);
+  peca(cabeca, esfera(0.46), pele, 0, 0.47, 0);
+  const cara = new THREE.Mesh(new THREE.SphereGeometry(0.466, 24, 18, Math.PI * 0.2, Math.PI * 0.6, Math.PI * 0.28, Math.PI * 0.5), new THREE.MeshToonMaterial({ map: rosto(v.cabelo, v.boneco === 'FEMININO'), transparent: true, gradientMap: DEGRAUS }));
+  cara.position.y = 0.47; cara.rotation.y = 0; cabeca.add(cara);
+  for (const x of [-0.45, 0.45]) peca(cabeca, esfera(0.085), pele, x, 0.42, -0.02, false).scale.set(0.6, 1, 0.8);
+  peca(cabeca, esfera(0.05), pele, 0, 0.4, 0.465, false);
+  cabelos(cabeca, v, 0.47);
+  const q: THREE.Group[] = [], j: THREE.Group[] = [], o: THREE.Group[] = [], c: THREE.Group[] = [];
+  for (const x of [-0.19, 0.19]) {
+    const quadril = grupo(corpo, x, 4 * U);
+    peca(quadril, torno([[0, 0.1], [0.19, 0.06], [0.185, -0.1], [0.17, -0.2], [0, -0.21]]), calcao);
+    peca(quadril, capsula(0.105, 0.1), pele, 0, -0.24, 0);
+    const joelho = grupo(quadril, 0, -2 * U);
+    peca(joelho, torno([[0, 0.03], [0.11, 0.01], [0.12, -0.1], [0.095, -0.22], [0, -0.23]]), meiao);
+    peca(joelho, new THREE.CylinderGeometry(0.119, 0.119, 0.045, 20), branco, 0, -0.035, 0, false);
+    const pe = peca(joelho, capsula(0.11, 0.14), chuteira, 0, -0.24, 0.07); pe.rotation.x = Math.PI / 2; pe.scale.set(1.05, 1, 0.85);
+    peca(joelho, new THREE.BoxGeometry(0.03, 0.02, 0.2), branco, x > 0 ? 0.11 : -0.11, -0.23, 0.07, false);
+    q.push(quadril); j.push(joelho);
+  }
+  for (const x of [-0.44, 0.44]) {
+    const ombro = grupo(tronco, x, 4 * U);
+    peca(ombro, capsula(0.115, 0.1), camisa, 0, -0.08, 0);
+    peca(ombro, capsula(0.082, 0.12), pele, 0, -0.23, 0);
+    const cotovelo = grupo(ombro, 0, -2 * U);
+    peca(cotovelo, capsula(0.078, 0.13), goleiro ? camisa : pele, 0, -0.09, 0);
+    peca(cotovelo, esfera(goleiro ? 0.14 : 0.1), goleiro ? toon(goleiro) : pele, 0, -0.25, 0);
+    o.push(ombro); c.push(cotovelo);
+  }
+  return { raiz, corpo, tronco, cabeca, q, j, o, c, fase: 0, rumo: 0, atual: Object.fromEntries(JUNTAS.map((k) => [k, 0])) as Record<Junta, number> };
+}
 type Grade = (string | null)[][];
 const LUZ = new THREE.Vector3(0.35, 0.8, 0.5).normalize();
 
@@ -136,7 +253,8 @@ function numeroNasCostas(n: number, cor: string) {
 
 const sombraMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false });
 
-function criarBoneco(v: Visual, numero: number | null): Boneco {
+function criarBoneco(v: Visual, numero: number | null, time: TimeId | null = null): Boneco {
+  if (refinado) return criarRefinado(v, numero, time);
   const f = pixels('FRENTE_PARADO', v), t = pixels('COSTAS_PARADO', v);
   const raiz = new THREE.Group(), corpo = new THREE.Group(); raiz.add(corpo);
   const sombra = new THREE.Mesh(new THREE.CircleGeometry(4 * U, 12), sombraMat); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.04; raiz.add(sombra);
@@ -317,16 +435,47 @@ function animar(b: Boneco, j: JogadorNoQuadro, i: number, fps: number, gestos: G
   aplicar(b);
 }
 
+/** Mesmo desenho do campo da Liga (faixas, terrão, cal), pintado liso e em alta resolução. */
+function gramado() {
+  const E = 6, c = document.createElement('canvas'); c.width = COLUNAS * E; c.height = 480 * E;
+  const g = c.getContext('2d')!; g.scale(E, E);
+  g.fillStyle = COR.mata; g.fillRect(0, 0, COLUNAS, 480);
+  const X = 18, Y = 62, W = 234, H = 400;
+  for (let y = 0; y < H; y += 40) { g.fillStyle = (y / 40) % 2 ? COR.gramaFaixa : COR.grama; g.fillRect(X - 8, Y + y, W + 16, 40); }
+  for (let i = 0; i < 9000; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,210,0.09)' : 'rgba(10,40,10,0.12)'; g.fillRect(X + ruido(i, 1, 21) * W, Y + ruido(i, 2, 21) * H, 0.35, 1.6 + ruido(i, 3, 21)); }
+  for (const [cx, cy, rx, ry] of [[X + W / 2, Y + 16, 36, 20], [X + W / 2, Y + H - 16, 36, 20], [X + W / 2, Y + H / 2, 28, 18]] as const) {
+    for (let i = 0; i < 260; i++) {
+      const a = ruido(i, 4, cy) * 6.29, d = Math.sqrt(ruido(i, 5, cy));
+      const x = cx + Math.cos(a) * d * rx, y = cy + Math.sin(a) * d * ry, r = 3 + ruido(i, 6, cy) * 4;
+      const m = g.createRadialGradient(x, y, 0, x, y, r); m.addColorStop(0, 'rgba(168,93,55,0.55)'); m.addColorStop(1, 'rgba(168,93,55,0)');
+      g.fillStyle = m; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
+  g.strokeStyle = COR.cal; g.lineWidth = 1.2; g.strokeRect(X, Y, W, H);
+  g.beginPath(); g.moveTo(X, Y + H / 2); g.lineTo(X + W, Y + H / 2); g.moveTo(X + W / 2 + 33, Y + H / 2); g.arc(X + W / 2, Y + H / 2, 33, 0, 7); g.stroke();
+  for (const topo of [true, false]) {
+    const y0 = topo ? Y : Y + H, s = topo ? 1 : -1;
+    g.strokeRect(X + W * 0.25, Math.min(y0, y0 + s * 48), W * 0.5, 48); g.strokeRect(X + W * 0.37, Math.min(y0, y0 + s * 18), W * 0.26, 18);
+    g.fillStyle = COR.cal; g.beginPath(); g.arc(X + W / 2, y0 + s * 34, 1.3, 0, 7); g.fill();
+  }
+  return c;
+}
+
 /** O próprio gramado em pixel art da Liga vira o chão; em volta, mata e torcida em blocos. */
 function campo(cena: THREE.Scene, times: Dados['times']) {
-  const tex = new THREE.CanvasTexture(cenario() as HTMLCanvasElement); tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const tex = new THREE.CanvasTexture(refinado ? gramado() : (cenario() as HTMLCanvasElement)); if (!refinado) tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const fundo = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), basico(COR.mata)); fundo.rotation.x = -Math.PI / 2; fundo.position.y = -0.05; cena.add(fundo);
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(27, 48), new THREE.MeshBasicMaterial({ map: tex })); chao.rotation.x = -Math.PI / 2; chao.position.z = -2.2; cena.add(chao);
   const caixa = (w: number, h: number, d: number, cor: string, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), basico(cor)); m.position.set(x, y, z); cena.add(m); };
   for (const s of [-1, 1]) {
     const F = C / 2;
-    for (const x of [-2.8, 2.8]) caixa(0.22, 2.7, 0.22, '#ffffff', x, 1.35, s * F);
-    caixa(5.82, 0.22, 0.22, '#ffffff', 0, 2.7, s * F);
+    if (refinado) {
+      for (const x of [-2.8, 2.8]) peca(cena, new THREE.CylinderGeometry(0.12, 0.12, 2.75, 16), toon('#ffffff'), x, 1.37, s * F);
+      peca(cena, new THREE.CylinderGeometry(0.12, 0.12, 5.84, 16), toon('#ffffff'), 0, 2.72, s * F).rotation.z = Math.PI / 2;
+    } else {
+      for (const x of [-2.8, 2.8]) caixa(0.22, 2.7, 0.22, '#ffffff', x, 1.35, s * F);
+      caixa(5.82, 0.22, 0.22, '#ffffff', 0, 2.7, s * F);
+    }
     const rede = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 1.3, 14, 7, 3), new THREE.MeshBasicMaterial({ color: '#C9D3C4', wireframe: true, transparent: true, opacity: 0.35 }));
     rede.position.set(0, 1.3, s * (F + 0.7)); cena.add(rede);
     for (let i = -14; i <= 14; i += 2) caixa(0.25, 1.2, 0.25, COR.madeira, i, 0.6, s * (F + 2.6));
@@ -336,7 +485,9 @@ function campo(cena: THREE.Scene, times: Dados['times']) {
       for (let i = 0; i < 20; i++) {
         const tm = (i * 7 + fila) % 3 === 0 ? times.visitante : times.mandante;
         const nome = `torcida-${s}-${fila}-${i}`;
+        comContorno = false;
         const b = criarBoneco({ ...visualDoJogador(tm.id, 'MEI', nome), numero: null }, null);
+        comContorno = true;
         b.raiz.position.set(-13.3 + i * 1.4 + (fila % 2) * 0.5, 0.5 + fila * 0.7, s * (F + 3.8 + fila * 1.3));
         b.corpo.rotation.y = s > 0 ? Math.PI : 0; b.o[0]!.rotation.z = i % 4 === 0 ? -2.6 : 0; b.o[1]!.rotation.z = i % 5 === 0 ? 2.6 : 0; b.raiz.scale.setScalar(0.75); cena.add(b.raiz);
       }
@@ -348,12 +499,20 @@ function campo(cena: THREE.Scene, times: Dados['times']) {
     const x = i < 180 ? lado * (15 + ruido(i, 1, 3) * 16) : (ruido(i, 2, 3) - 0.5) * 60;
     const z = i < 180 ? (ruido(i, 3, 3) - 0.5) * 62 : lado * (29 + ruido(i, 4, 3) * 14);
     const r = 1.2 + ruido(i, 5, 3) * 1.5, c = tons[i % 3]!;
+    if (refinado) {
+      comContorno = false;
+      peca(cena, new THREE.CylinderGeometry(0.18, 0.26, 1.6, 8), toon(COR.madeiraEscura), x, 0.8, z, false);
+      for (const [dx, dy, dz, k] of [[0, 1.6, 0, 1], [0.6, 1.2, 0.3, 0.7], [-0.6, 1.3, -0.2, 0.72], [0, 2.4, 0, 0.66]] as const) peca(cena, new THREE.IcosahedronGeometry(r * k * 0.72, 2), toon(tons[(i + Math.round(dy)) % 3]!), x + dx * r, 0.6 + dy * r * 0.8, z + dz * r, false);
+      comContorno = true;
+      continue;
+    }
     caixa(0.4, 1.4, 0.4, COR.madeiraEscura, x, 0.7, z); caixa(r * 1.6, r, r * 1.6, c, x, 1.4 + r / 2, z); caixa(r, r * 0.7, r, tons[(i + 1) % 3]!, x, 1.4 + r + r * 0.35, z);
   }
 }
 
 export function montar(d: Dados) {
-  redondo = !!d.redondo;
+  redondo = !!(d.redondo || d.refinado);
+  refinado = !!d.refinado;
   const tela = document.createElement('canvas'); tela.width = 1080; tela.height = 1920; document.body.appendChild(tela);
   const g = tela.getContext('2d')!;
   // Metade da resolução, ampliada sem suavizar: mantém o ar de pixel art.
@@ -361,8 +520,23 @@ export function montar(d: Dados) {
   r.setSize(redondo ? 1080 : 540, redondo ? 1920 : 960, false);
   const cena = new THREE.Scene(); cena.background = new THREE.Color(COR.mata);
   campo(cena, d.times);
+  if (refinado) {
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    cena.add(new THREE.HemisphereLight('#fff6e0', '#4c6a3c', 1.55));
+    const sol = new THREE.DirectionalLight('#ffe3ad', 1.9); sol.position.set(12, 24, 8); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
+    Object.assign(sol.shadow.camera, { left: -18, right: 18, top: 24, bottom: -24 }); cena.add(sol);
+    const chaoDaSombra = new THREE.Mesh(new THREE.PlaneGeometry(27, 48), new THREE.ShadowMaterial({ opacity: 0.24 }));
+    chaoDaSombra.rotation.x = -Math.PI / 2; chaoDaSombra.position.y = 0.02; chaoDaSombra.receiveShadow = true; cena.add(chaoDaSombra);
+  }
   const bola = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, redondo ? 2 : 0), new THREE.MeshBasicMaterial({ color: '#ffffff' })); cena.add(bola);
-  bola.add(new THREE.LineSegments(new THREE.EdgesGeometry(bola.geometry), new THREE.LineBasicMaterial({ color: COR.contorno })));
+  if (refinado) {
+    bola.geometry = new THREE.SphereGeometry(0.3, 24, 18); bola.castShadow = true;
+    bola.material = new THREE.MeshToonMaterial({ gradientMap: DEGRAUS, map: textura(512, 256, (p) => {
+      p.fillStyle = '#ffffff'; p.fillRect(0, 0, 512, 256); p.fillStyle = '#1b1b1b';
+      for (const [x, y] of [[0, 128], [128, 62], [128, 194], [256, 128], [384, 62], [384, 194], [512, 128], [256, 8], [256, 248]] as const) { p.beginPath(); for (let k = 0; k < 5; k++) p.lineTo(x + Math.cos(k * 1.2566) * 34, y + Math.sin(k * 1.2566) * 34); p.fill(); }
+    }) });
+    bola.add(new THREE.Mesh(bola.geometry, CONTORNO_3D));
+  } else bola.add(new THREE.LineSegments(new THREE.EdgesGeometry(bola.geometry), new THREE.LineBasicMaterial({ color: COR.contorno })));
   const cubo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   const rastro = Array.from({ length: 7 }, (_, n) => { const m = new THREE.Mesh(cubo, new THREE.MeshBasicMaterial({ color: COR.cal, transparent: true, opacity: 0.55 - n * 0.07 })); cena.add(m); return m; });
   const poeira = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(cubo, basico(COR.terrao)); m.visible = false; cena.add(m); return m; });
@@ -402,7 +576,9 @@ export function montar(d: Dados) {
       let b = bonecos.get(chave);
       if (!b) {
         const tm = d.times[j.slot.lado];
-        b = criarBoneco(visualDoJogador(tm.id, j.posicao, tm.nomes[j.slot.indice] ?? chave), tm.numeros[j.slot.indice] ?? null);
+        const vis = visualDoJogador(tm.id, j.posicao, tm.nomes[j.slot.indice] ?? chave);
+        if (refinado && j.posicao === 'GOL') vis.itens = { LUVA: '#f4f1e6', ...vis.itens };
+        b = criarBoneco(vis, tm.numeros[j.slot.indice] ?? null, tm.id);
         const dd = mundo(j.olhar).sub(mundo(j.pos)); b.rumo = Math.atan2(dd.x, dd.z);
         bonecos.set(chave, b); cena.add(b.raiz);
       }
@@ -466,7 +642,7 @@ export function montar(d: Dados) {
       b.raiz.visible = !(f < 0.85 && linha!.at(f, perto).distanceTo(b.raiz.position) < 1.8);
     }
     r.render(cena, camera);
-    g.imageSmoothingEnabled = false;
+    g.imageSmoothingEnabled = refinado;
     g.drawImage(r.domElement, 0, 0, 1080, 1920);
     const pin = new Pincel(g);
     desenharTabuaDoPlacar(pin, COLUNAS / 2, 8, 1, times, e.placar, FONTE_DISPLAY);
