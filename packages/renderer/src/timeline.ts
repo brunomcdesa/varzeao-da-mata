@@ -8,7 +8,7 @@
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
 import type { Escalacao, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
-import { familiaDaPosicao } from '@liga/shared';
+import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type ResultadoPartida, type SlotRef } from '@liga/sim';
 import {
   FISICA,
@@ -1113,10 +1113,23 @@ const BASE_ONZE: Record<Posicao, Record<number, Ponto[]>> = {
   ATA: { 1: [{ x: 0.5, y: 0.4 }], 2: [{ x: 0.4, y: 0.4 }, { x: 0.6, y: 0.4 }] },
 };
 
+/** Altura (0 a 1, de cima) da linha da frente e da de trás de um Time no campo de 11; o goleiro fica em 0,94. */
+const FRENTE_DO_ONZE = 0.4;
+const DEFESA_DO_ONZE = 0.83;
+
 export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
   const usados: Record<Posicao, number> = { GOL: 0, ZAG: 0, LAT: 0, VOL: 0, MEI: 0, PON: 0, ATA: 0 };
   // Onze em campo (T4): cada Posição no lugar dela.
   if (escalacao.jogadores.length === 11) {
+    // Numa Formação da T4 conhecida, o desenho é o dela: linhas pelos números (4-4-2 com 4 no meio, 3-5-2 com as alas no meio).
+    const formacao = formacaoDasPosicoesT4(escalacao.jogadores.map((j) => j.posicao));
+    if (formacao) {
+      const lugares = lugaresPorPosicaoT4(formacao);
+      return escalacao.jogadores.map((j) => {
+        const v = j.posicao === 'GOL' ? null : lugares[j.posicao as PosicaoT4]?.[usados[j.posicao]++];
+        return espelhar(v ? { x: v.x, y: FRENTE_DO_ONZE + (DEFESA_DO_ONZE - FRENTE_DO_ONZE) * v.y } : BASE_ONZE.GOL[1]![0]!, lado);
+      });
+    }
     const quantos = (p: Posicao) => escalacao.jogadores.filter((j) => j.posicao === p).length;
     return escalacao.jogadores.map((j) => {
       const linha = BASE_ONZE[j.posicao]?.[quantos(j.posicao)] ?? BASE_POR_POSICAO[j.posicao];

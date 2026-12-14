@@ -27,7 +27,7 @@ describe('Onze em campo no desenho (ADR-0148/0160)', () => {
     const pos = escalacoes.mandante.jogadores.map((j) => j.posicao);
     const de = (p: string) => b.filter((_, i) => pos[i] === p);
     expect(de('LAT').map((x) => x.x)).toEqual([0.12, 0.88]);
-    expect(de('PON').map((x) => x.x)).toEqual([0.14, 0.86]);
+    expect(de('PON').map((x) => x.x)).toEqual([0.12, 0.88]);
     expect(de('GOL')[0]!.y).toBeGreaterThan(de('ZAG')[0]!.y);
     expect(de('ZAG')[0]!.y).toBeGreaterThan(de('VOL')[0]!.y);
     expect(de('MEI')[0]!.y).toBeGreaterThan(de('ATA')[0]!.y);
