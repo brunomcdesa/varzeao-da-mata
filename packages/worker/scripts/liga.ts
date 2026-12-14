@@ -732,11 +732,11 @@ async function main(): Promise<void> {
         // Comentários lidos e o que o leitor fez com cada um (sem @ de quem comentou).
         // Com --usuario, só os comentários dessa pessoa (e aí mostra o @).
         const de = process.env.USUARIO?.replace(/^@/, '').toLowerCase() || null;
-        const r = await banco.query<{ username: string; texto: string; tipo: string | null; resultado: string | null; comentado_em: Date }>(
-          `SELECT username, texto, tipo, resultado, comentado_em FROM comando WHERE ($1::text IS NULL OR lower(username) = $1) ORDER BY comentado_em DESC LIMIT 300`,
+        const r = await banco.query<{ ig_comment_id: string; username: string; texto: string; tipo: string | null; resultado: string | null; comentado_em: Date }>(
+          `SELECT ig_comment_id, username, texto, tipo, resultado, comentado_em FROM comando WHERE ($1::text IS NULL OR lower(username) = $1) ORDER BY comentado_em DESC LIMIT 300`,
           [de],
         );
-        for (const c of r.rows) console.log(`${new Date(c.comentado_em).toISOString().slice(5, 16)}  ${(c.resultado ?? '?').padEnd(15)} ${de ? `@${c.username} ` : ''}${JSON.stringify(c.texto)}`);
+        for (const c of r.rows) console.log(`${new Date(c.comentado_em).toISOString().slice(5, 16)}  ${(c.resultado ?? '?').padEnd(15)} ${de ? `@${c.username} [${c.ig_comment_id}] ` : ''}${JSON.stringify(c.texto)}`);
         console.log(`${r.rows.length} comentário(s).`);
         break;
       }
