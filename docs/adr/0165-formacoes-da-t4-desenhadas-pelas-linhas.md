@@ -23,6 +23,11 @@ a 3-5-2 aparecia como 5 atrás, 3 no meio e 2 na frente, e a 4-4-2 como 4-2-4.
 - Quem recebe só a lista de Posições acha a Formação pelas vagas (`formacaoDasPosicoesT4`); se não
   achar, cai no desenho por Posição de antes.
 
+- **Espaço na partida:** com a frente em 0,40 do campo, a linha da frente de um Time caía na altura
+  da linha do meio do outro (os 2 lados espelhados) e os 22 se amontoavam no centro. A frente
+  passa para 0,46 e a defesa para 0,86 (goleiro em 0,94): as linhas dos dois Times ficam
+  intercaladas, sem se encostar. O zoom do campo (1,2×, ADR-0148) fica como está até o dono decidir.
+
 ## Consequências
 
 - Mudança visual: prévia ao dono antes de juntar ao master.

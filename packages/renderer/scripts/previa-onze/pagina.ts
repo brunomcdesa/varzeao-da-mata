@@ -5,7 +5,7 @@
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
 import { simularPartidaT4, type EscalacaoT4, type LanceT4, type ResultadoPartida } from '@liga/sim';
 import { desenharQuadroDoSite } from '../../src/efeitosDoSite.js';
-import { Timeline, VELOCIDADE_AO_VIVO } from '../../src/timeline.js';
+import { Timeline, VELOCIDADE_AO_VIVO, definirLinhasDoOnze } from '../../src/timeline.js';
 import { definirCampoDoOnze } from '../../src/video.js';
 
 const esc = (time: TimeId, f: FormacaoT4, ovr: number): EscalacaoT4 => ({
@@ -14,6 +14,8 @@ const esc = (time: TimeId, f: FormacaoT4, ovr: number): EscalacaoT4 => ({
   banco: (['ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'] as PosicaoT4[]).map((p, i) => ({ jogadorId: `${time}b${i}`, posicao: p, ovr: ovr - 3, habilidades: habilidadesDoPerfilT4(p, ovr - 3) })),
 });
 const SEED = Number((globalThis as unknown as { SEED?: number }).SEED ?? 21);
+const linhas = (globalThis as unknown as { LINHAS?: [number, number] }).LINHAS;
+if (linhas) definirLinhasDoOnze(linhas[0], linhas[1]);
 const e = { mandante: esc('ONC', '4-3-3', 72), visitante: esc('CAP', '4-4-2', 70) };
 const r = simularPartidaT4({ ...e, seed: SEED, fase: 'LIGA', formacao: { mandante: '4-3-3', visitante: '4-4-2' }, postura: { mandante: 'OFENSIVA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL' });
 const tl = new Timeline(r as unknown as ResultadoPartida, e as unknown as Record<'mandante' | 'visitante', Escalacao>);

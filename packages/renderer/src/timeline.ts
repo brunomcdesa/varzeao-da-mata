@@ -1114,8 +1114,13 @@ const BASE_ONZE: Record<Posicao, Record<number, Ponto[]>> = {
 };
 
 /** Altura (0 a 1, de cima) da linha da frente e da de trás de um Time no campo de 11; o goleiro fica em 0,94. */
-const FRENTE_DO_ONZE = 0.4;
-const DEFESA_DO_ONZE = 0.83;
+let FRENTE_DO_ONZE = 0.46;
+let DEFESA_DO_ONZE = 0.86;
+/** Só para prévias: testar outras alturas das linhas do onze (a Timeline lê ao ser criada). */
+export const definirLinhasDoOnze = (frente: number, defesa: number): void => {
+  FRENTE_DO_ONZE = frente;
+  DEFESA_DO_ONZE = defesa;
+};
 
 export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
   const usados: Record<Posicao, number> = { GOL: 0, ZAG: 0, LAT: 0, VOL: 0, MEI: 0, PON: 0, ATA: 0 };
