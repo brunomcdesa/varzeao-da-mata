@@ -11,15 +11,33 @@ import { Timeline } from '../src/timeline.js';
 
 const fps = 30, saida = process.argv[2] ?? 'poc3d.mp4';
 const so = process.argv.find((a) => a.startsWith('--quadros='))?.slice(10).split(',').map(Number);
-const p = partidaDeTeste(11, 'ONC', 'CAP');
-const tl = new Timeline(p.resultado, p.escalacoes);
-// Mesmo ritmo do Reels: o Roteiro diz qual instante do jogo aparece em cada instante do vídeo.
-const rot = new Roteiro(tl);
-const seg = rot.segmentos.find((s) => s.tipo === 'LANCE' && tl.janelas[s.lance!]!.lance.tipo === 'GOL')!;
-const quadros = Array.from({ length: Math.round((seg.fim - seg.inicio) * fps) }, (_, i) => tl.estado(rot.quadroEm(seg.inicio + i / fps).tJogo));
-console.log(`lance de ${(seg.fim - seg.inicio).toFixed(1)} s; Reels inteiro ${rot.duracao.toFixed(0)} s`);
-const lado = (l: 'mandante' | 'visitante') => ({ id: p.escalacoes[l].time, nomes: p.nomes![l], numeros: p.numeros![l] });
-const dados = { quadros, fps, times: { mandante: lado('mandante'), visitante: lado('visitante') } };
+
+/** Lances escolhidos (semente, índice) só para a vitrine dos movimentos. */
+const ESCOLHAS: [string, number, number[]][] = [
+  ['BOLA ROLANDO', 1, [9]],
+  ['ESCANTEIO', 1, [7]],
+  ['FALTA', 21, [0]],
+  ['COBRANCA DE FALTA', 21, [1]],
+  ['PENALTI', 19, [19]],
+];
+const titulos: Record<string, string> = { 'COBRANCA DE FALTA': 'COBRANÇA DE FALTA', PENALTI: 'PÊNALTI' };
+let base: ReturnType<typeof partidaDeTeste>;
+const cenas = ESCOLHAS.map(([titulo, seed, [indice]]) => {
+  const p = partidaDeTeste(seed, 'ONC', 'CAP', undefined, 'LIGA', true);
+  base ??= p;
+  const tl = new Timeline(p.resultado, p.escalacoes);
+  const lance = p.resultado.lances[indice!]!;
+  const seg = new Roteiro(tl).segmentos.find((s) => s.tipo === 'LANCE' && s.lance === indice);
+  const janela = tl.janelas[indice!]!;
+  const quadros = seg
+    ? Array.from({ length: Math.round((seg.fim - seg.inicio) * fps) }, (_, i) => tl.estado(new Roteiro(tl).quadroEm(seg.inicio + i / fps).tJogo))
+    : Array.from({ length: 7 * fps }, (_, i) => tl.estado(janela.inicio + ((janela.fim - janela.inicio) * i) / (7 * fps)));
+  console.log(`${titulo}: ${lance.tipo} ${lance.bolaParada ?? ''} ${seg ? 'ritmo do Reels' : 'ritmo aproximado'}, ${(quadros.length / fps).toFixed(1)} s`);
+  const autor = lance.finalizador ?? lance.criador;
+  return { protagonista: `${autor.lado}${autor.indice}`, titulo: titulos[titulo] ?? titulo, ataque: lance.ataque, bolaParada: lance.tipo === 'FALTA' ? 'FALTA' : (lance.bolaParada ?? null), quadros };
+});
+const lado = (l: 'mandante' | 'visitante') => ({ id: base.escalacoes[l].time, nomes: base.nomes![l], numeros: base.numeros![l] });
+const dados = { cenas, fps, times: { mandante: lado('mandante'), visitante: lado('visitante') } };
 
 const dir = await mkdtemp(join(tmpdir(), 'poc3d-'));
 await build({ entryPoints: [new URL('./cena.ts', import.meta.url).pathname], outfile: join(dir, 'cena.js'), bundle: true, format: 'iife', loader: { '.woff2': 'dataurl', '.png': 'dataurl' }, logLevel: 'warning' });
@@ -28,9 +46,9 @@ const nav = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-
 const pag = await nav.newPage();
 pag.on('pageerror', (e) => console.error(e.message));
 await pag.goto(`file://${dir}/index.html`);
-await pag.evaluate((d) => { return (window as any).preparar(d).then((q: unknown) => { (window as any).quadro = q; }); }, dados as any);
+const total: number = await pag.evaluate((d) => { return (window as any).preparar(d).then((q: unknown) => { (window as any).quadro = q; return (q as { total: number }).total; }); }, dados as any);
 const inicio = Date.now();
-const lista = so ?? quadros.map((_, i) => i);
+const lista = so ?? Array.from({ length: total }, (_, i) => i);
 for (const i of lista) {
   const url: string = await pag.evaluate((n) => (window as any).quadro(n), i);
   await writeFile(join(dir, `q${String(so ? i : i).padStart(4, '0')}.jpg`), Buffer.from(url.split(',')[1]!, 'base64'));
