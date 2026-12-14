@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GRUPOS_DA_A_DE_16, TIMES_FUNDADORES, TIMES_NOVOS, ehClassico } from '@liga/shared';
-import { DESTAQUES, POSICOES_NO_DESTAQUE, classicosDoGrupo, pastaDoDestaque } from '../src/destaquesDoPerfil.js';
+import { POSICOES_T4, ehClassico } from '@liga/shared';
+import { DESTAQUES, POSICOES_NO_DESTAQUE, SERIES_NO_DESTAQUE, classicosDaSerie, pastaDoDestaque } from '../src/destaquesDoPerfil.js';
 
 describe('Destaques do perfil (ADR-0109)', () => {
   it('seis destaques, na ordem do perfil, e nenhum Story repetido', () => {
@@ -9,23 +9,25 @@ describe('Destaques do perfil (ADR-0109)', () => {
     expect(new Set(stories).size).toBe(stories.length);
   });
 
-  it('as quatro Posições, na ordem do campo', () => {
-    expect(POSICOES_NO_DESTAQUE.map((p) => p.posicao)).toEqual(['GOL', 'ZAG', 'MEI', 'ATA']);
+  it('as 7 Posições da T4, na ordem do campo', () => {
+    expect(POSICOES_NO_DESTAQUE.map((p) => p.posicao)).toEqual([...POSICOES_T4]);
   });
 
-  it('os dois Grupos somam os 16 Times da Série A', () => {
-    expect([...GRUPOS_DA_A_DE_16.CHAO, ...GRUPOS_DA_A_DE_16.COPA].sort()).toEqual([...TIMES_FUNDADORES, ...TIMES_NOVOS].sort());
+  it('duas Séries de 10, sem Time repetido', () => {
+    expect(SERIES_NO_DESTAQUE.A).toHaveLength(10);
+    expect(SERIES_NO_DESTAQUE.B).toHaveLength(10);
+    expect(new Set([...SERIES_NO_DESTAQUE.A, ...SERIES_NO_DESTAQUE.B]).size).toBe(20);
   });
 
-  it('cada Grupo tem os seus 8 Clássicos, todos com nome e cada Time em dois', () => {
-    for (const g of ['CHAO', 'COPA'] as const) {
-      const cs = classicosDoGrupo(g);
-      expect(cs).toHaveLength(8);
+  it('os Clássicos de cada Série são entre Times dela e têm nome', () => {
+    for (const s of ['A', 'B'] as const) {
+      const cs = classicosDaSerie(s);
+      expect(cs.length).toBeGreaterThan(0);
       for (const c of cs) {
         expect(ehClassico(c.a, c.b)).toBe(true);
+        expect(SERIES_NO_DESTAQUE[s]).toEqual(expect.arrayContaining([c.a, c.b]));
         expect(c.nome).toMatch(/^Clássico d/);
       }
-      for (const t of GRUPOS_DA_A_DE_16[g]) expect(cs.filter((c) => c.a === t || c.b === t)).toHaveLength(2);
     }
   });
 
@@ -36,8 +38,10 @@ describe('Destaques do perfil (ADR-0109)', () => {
 });
 
 describe('Campeões no destaque', () => {
-  it('a Onça é a campeã da Temporada 1', async () => {
+  it('uma Temporada por Story, com Copa e Supercopa', async () => {
     const { CAMPEOES } = await import('../src/destaquesDoPerfil.js');
-    expect(CAMPEOES[0]).toEqual({ temporada: 1, time: 'ONC' });
+    expect(CAMPEOES.map((c) => c.temporada)).toEqual([1, 2, 3, 4]);
+    expect(CAMPEOES[2]).toMatchObject({ time: 'BOT', serieB: 'TUC', copa: 'JAC' });
+    expect(CAMPEOES[3]).toEqual({ temporada: 4, supercopa: 'JAC' });
   });
 });
