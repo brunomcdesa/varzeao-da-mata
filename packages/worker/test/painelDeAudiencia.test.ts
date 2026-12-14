@@ -33,6 +33,7 @@ describe('painel de audiência (ADR-0120)', () => {
     expect(p.uso.moedas).toMatchObject({ ganhas: 0, gastas: 0, compras: 0, topItens: [] });
     expect(p.uso.tecnicos).toMatchObject({ ativos: 0, decisoesDePedidos: 0 });
     expect(p.uso.app).toEqual({ aparelhosComAvisos: 0, aparelhosComJogador: 0 });
+    expect(p.apoio).toMatchObject({ avisos: { total: 0, aprovados: 0 }, taxaDeAprovacao: null, apoiadores: 0, valorAprovadoCentavos: 0, ticketMedioCentavos: 0, horasAteAprovar: null, porValor: [], porTemporada: [] });
     expect(p.instagram.disponivel).toBe(false);
     expect(p.geradoEm).toBe(AGORA.toISOString());
   });
@@ -158,5 +159,21 @@ describe('painel de audiência (ADR-0120)', () => {
     await banco.query(`INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times, jogador_id) VALUES ('https://push.exemplo.com/a', 'B', 'A', '{}', $1)`, [ana]);
     await banco.query(`INSERT INTO aviso_aparelho (endpoint, p256dh, auth, times) VALUES ('https://push.exemplo.com/b', 'B', 'A', '{}')`);
     expect((await lerPainelDeAudiencia(banco, AGORA)).uso.app).toEqual({ aparelhosComAvisos: 2, aparelhosComJogador: 1 });
+  });
+
+  it('apoio (Pix): avisos por situação, apoiadores, valores e Temporada, sem expor @ nem nome', async () => {
+    const ins = (u: string, v: number, sit: string, avisado: string, decidido: string | null, temp: number | null) =>
+      banco.query(`INSERT INTO apoio_avulso (username, valor_centavos, nome_pagador, avisado_em, situacao, decidido_em, temporada) VALUES ($1, $2, 'Fulano S', $3, $4, $5, $6)`, [u, v, avisado, sit, decidido, temp]);
+    await ins('ana', 500, 'APROVADO', '2026-12-01T10:00:00Z', '2026-12-01T14:00:00Z', 3);
+    await ins('ana', 1500, 'APROVADO', '2026-12-02T10:00:00Z', '2026-12-02T12:00:00Z', 3);
+    await ins('beto', 500, 'APROVADO', '2026-10-01T10:00:00Z', '2026-10-01T10:00:00Z', 2);
+    await ins('caio', 1000, 'RECUSADO', '2026-12-03T10:00:00Z', '2026-12-03T11:00:00Z', null);
+    await ins('duda', 500, 'PENDENTE', '2026-12-04T10:00:00Z', null, null);
+    const { apoio } = await lerPainelDeAudiencia(banco, AGORA);
+    expect(apoio.avisos).toEqual({ total: 5, ultimos30d: 4, pendentes: 1, aprovados: 3, recusados: 1, expirados: 0 });
+    expect(apoio).toMatchObject({ taxaDeAprovacao: 75, apoiadores: 2, valorAprovadoCentavos: 2500, ticketMedioCentavos: 833, horasAteAprovar: 2 });
+    expect(apoio.porValor).toEqual([{ valorCentavos: 500, apoios: 2 }, { valorCentavos: 1500, apoios: 1 }]);
+    expect(apoio.porTemporada).toEqual([{ temporada: 2, apoios: 1, apoiadores: 1, valorCentavos: 500 }, { temporada: 3, apoios: 2, apoiadores: 1, valorCentavos: 2000 }]);
+    expect(JSON.stringify(apoio)).not.toMatch(/ana|beto|Fulano/);
   });
 });
