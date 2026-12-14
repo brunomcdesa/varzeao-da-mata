@@ -34,6 +34,8 @@ const opcao = ${depois ? "{ reservar: true }" : '{}'};
 document.body.innerHTML = '<main style="padding:0 12px">'
   + '<h2 class="secao">Escalação provável <small>próximo jogo · 4-3-3</small></h2>' + campinho(lista)
   + '<ul class="grade-times">' + cartaz('ARA') + cartaz('BOT') + '</ul>'
+  + '<div class="destaque"><p class="destaque-rotulo">Próximo jogo em 3 horas</p><div class="destaque-confronto"><a class="destaque-time" href="#">' + escudoImg('ARA', 4, '', opcao) + '<span>Arara</span></a><span class="destaque-hora">12h</span><a class="destaque-time" href="#">' + escudoImg('BOT', 4, '', opcao) + '<span>Boto</span></a></div></div>'
+  + '<section class="galeria"><h2 class="secao">Títulos por Time</h2><ul class="galeria-lista">' + ['BOT', 'ARA'].map((t) => '<li><a href="#">' + escudoImg(t, 2, '', opcao) + '<span class="galeria-nome">' + IDENTIDADE[t].nome.split(' ')[0] + '</span><span class="galeria-tacas">' + taca(18, 'trofeu') + '</span><small>Série A</small></a></li>').join('') + '</ul></section>'
   + '<ol class="temporadas" style="list-style:none;padding:0"><li class="temporada"><div class="temporada-campeao" style="--cor:' + IDENTIDADE.BOT.primaria + '"><p class="temporada-numero">Temporada 3</p>' + taca(34, 'trofeu') + '<a class="campeao-time" href="#">' + escudoImg('BOT', 3, '', opcao) + '<span>Boto</span></a><p class="temporada-data">começou em 30 de novembro de 2026</p></div></li></ol></main>';
 `,
 );

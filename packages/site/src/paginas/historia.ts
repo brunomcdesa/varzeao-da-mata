@@ -114,7 +114,7 @@ export const paginaHistoria: Pagina = async (main) => {
       ? html`<section class="galeria" aria-labelledby="titulo-galeria">
           <h2 id="titulo-galeria" class="secao">Títulos por Time</h2>
           <ul class="galeria-lista">${ranking.map(
-            ({ time, titulos }) => html`<li><a href="#/time/${time}">${escudoImg(time, 2)}<span class="galeria-nome">${curto(time)}</span>
+            ({ time, titulos }) => html`<li><a href="#/time/${time}">${escudoImg(time, 2, '', { reservar: true })}<span class="galeria-nome">${curto(time)}</span>
               <span class="galeria-tacas">${titulos.map((x) => taca(18, CLASSE_DA_TACA[x.competicao]))}</span>
               <small>${legendaDosTitulos(titulos)}</small></a></li>`,
           )}</ul>

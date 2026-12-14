@@ -3738,10 +3738,9 @@ a.jogo:hover {
   aspect-ratio: 4 / 3;
 }
 .campinho.meio-campo::before {
-  background: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.55)) top / 100% 2px no-repeat;
-  /* A linha de cima fica dentro da borda escura de 3px do campo, não por cima dela. */
-  inset: 3px 4% 4%;
-  border-top: 0;
+  /* Meio campo: o retângulo fecha em cima como embaixo e dos lados (sobra de 4% de verde em volta). */
+  inset: 4%;
+  background: none;
 }
 /* 11 em campo (T4): campo mais alto e rótulos mais estreitos para ninguém encostar. */
 .campinho.meio-campo.onze {

@@ -41,9 +41,9 @@ function destaque(l: LigaPublica, p: PartidaNoCalendario | null): Html {
   return html`<div class="destaque ${s === 'AO_VIVO' ? 'rolando' : ''}">
     <p class="destaque-rotulo">${s === 'AO_VIVO' ? 'Rolando agora' : `Próximo jogo ${contagem(p.apito)}`}${p.amistoso ? ' · Amistoso' : comSeries ? ` · Série ${serieDaPartida(p)}` : ''}</p>
     <div class="destaque-confronto">
-      <a class="destaque-time" href="#/time/${p.mandante}">${escudoImg(p.mandante, 4)}<span>${curto(p.mandante)}</span></a>
+      <a class="destaque-time" href="#/time/${p.mandante}">${escudoImg(p.mandante, 4, '', { reservar: true })}<span>${curto(p.mandante)}</span></a>
       <span class="destaque-hora">${hora(p.apito)}</span>
-      <a class="destaque-time" href="#/time/${p.visitante}">${escudoImg(p.visitante, 4)}<span>${curto(p.visitante)}</span></a>
+      <a class="destaque-time" href="#/time/${p.visitante}">${escudoImg(p.visitante, 4, '', { reservar: true })}<span>${curto(p.visitante)}</span></a>
     </div>
     <div class="destaque-transmissao" hidden><canvas width="540" height="960" aria-label="Transmissão ao vivo"></canvas></div>
     ${classico ? html`<span class="classico-nome">${classico}</span>` : ''}
