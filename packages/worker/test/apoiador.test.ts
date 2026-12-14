@@ -102,7 +102,7 @@ describe('Apoiador no banco (ADR-0108)', () => {
     expect(texto).not.toContain('1500');
   });
 
-  it('Item de Apoiador: não se compra; quem soma R$ 15 na Temporada é dono a partir da Rodada 4, e fica para sempre', async () => {
+  it('Item de Apoiador: não se compra; quem soma R$ 30 na Temporada é dono a partir da Rodada 4, e fica para sempre', async () => {
     const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
     const fiel = await inscrever('CAP', 'ATA', 'fiel');
     const basico = await inscrever('ONC', 'ATA', 'basico');
@@ -111,10 +111,10 @@ describe('Apoiador no banco (ADR-0108)', () => {
     const depois = new Date(`${rodada4}T13:00:00Z`);
     const codigo = ITEM_DE_APOIADOR.codigo;
 
-    // R$ 10 + R$ 5 na mesma Temporada somam R$ 15; R$ 14,99 não chega.
-    await apoiar('fiel', 1000, dia('2026-11-24'));
-    await apoiar('fiel', 500, dia('2026-11-25'));
-    await apoiar('basico', 1499, dia('2026-11-24'));
+    // R$ 20 + R$ 10 na mesma Temporada somam R$ 30 (ADR-0169); R$ 29,99 não chega.
+    await apoiar('fiel', 2000, dia('2026-11-24'));
+    await apoiar('fiel', 1000, dia('2026-11-25'));
+    await apoiar('basico', 2999, dia('2026-11-24'));
     expect((await carteiraDoJogador(banco, fiel, antes)).loja?.donos).not.toContain(codigo);
 
     // O Item fica mesmo sem Apoio nas Temporadas seguintes.

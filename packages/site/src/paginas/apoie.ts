@@ -54,7 +54,7 @@ export const paginaApoie: Pagina = async (main) => {
       <ol class="apoie-ganha">
         <li><b>Selo de Apoiador</b> na sua Carreira ("Apoiou na T3").</li>
         <li>Seu <b>@ nos créditos</b> do Resumo da Temporada, sem o valor.</li>
-        <li>Somando <b>R$ 15 na Temporada</b>, a <b>Faixa da Mata</b> (Item de Apoiador) para o seu boneco.</li>
+        <li>Somando <b>R$ 30 na Temporada</b>, a <b>Faixa da Mata</b> (Item de Apoiador) para o seu boneco.</li>
       </ol>
       <p class="apoie-nota">Quem não joga entra nos créditos.</p>
 

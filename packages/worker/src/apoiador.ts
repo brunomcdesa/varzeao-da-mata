@@ -5,7 +5,7 @@
  * aprovado e dá:
  * - o Selo de Apoiador na Carreira ("Apoiou na T3", com as Temporadas em que apoiou);
  * - o nome nos créditos do Resumo da Temporada;
- * - o Item de Apoiador, para quem somou R$ 15 em Apoios numa mesma Temporada (a partir da
+ * - o Item de Apoiador, para quem somou R$ 30 em Apoios numa mesma Temporada (ADR-0169) (a partir da
  *   segunda fase da Loja).
  * A tabela `apoio` (do Apoia-se, que não seguiu) só é lida como histórico.
  * Nada disso mexe em OVR, Habilidade, Escalação, Transferência nem Moedas.
@@ -13,8 +13,8 @@
 import { ITEM_DE_APOIADOR } from '@liga/shared';
 import type { Banco } from './banco.js';
 
-/** Soma de Apoios numa mesma Temporada que dá o Item de Apoiador (R$ 15). */
-export const VALOR_DO_ITEM_CENTAVOS = 1500;
+/** Soma de Apoios numa mesma Temporada que dá o Item de Apoiador (R$ 30, ADR-0169). */
+export const VALOR_DO_ITEM_CENTAVOS = 3000;
 
 /** O @ como fica guardado: sem @, sem espaços, minúsculo. */
 export const normalizarArroba = (u: string) => u.trim().replace(/^@+/, '').toLowerCase();
@@ -88,7 +88,7 @@ export async function creditosDaTemporada(b: Banco, numero: number): Promise<str
 }
 
 /**
- * O Jogador somou R$ 15 em Apoios aprovados numa mesma Temporada (ou teve o nível de R$ 15 no
+ * O Jogador somou R$ 30 em Apoios aprovados numa mesma Temporada (ou teve o nível de R$ 15 no
  * Apoia-se antigo): é dono do Item de Apoiador, quando a fase abrir. Fica para sempre.
  */
 export async function temItemDeApoiador(b: Banco, jogadorId: string): Promise<boolean> {

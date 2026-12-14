@@ -644,7 +644,7 @@ Um Pix de qualquer valor para a Liga, pela página Apoie, a partir da T3. Só va
 _Avoid_: doação, Apoio avulso, Pix da Mata, gorjeta, assinatura
 
 **Apoiador**:
-Quem fez ao menos um Apoio. Ganha o Selo de Apoiador e o @ nos créditos do Resumo da Temporada; quem soma R$ 15 em Apoios numa Temporada ganha também o Item de Apoiador. Quem não joga entra só nos créditos (ADR-0108, ADR-0168).
+Quem fez ao menos um Apoio. Ganha o Selo de Apoiador e o @ nos créditos do Resumo da Temporada; quem soma R$ 30 em Apoios numa Temporada ganha também o Item de Apoiador. Quem não joga entra só nos créditos (ADR-0108, ADR-0168).
 _Avoid_: assinante, doador, sócio-torcedor, membro
 
 **Selo de Apoiador**:
@@ -652,7 +652,7 @@ O selo da página de Carreira de quem é Apoiador: "Apoiou na T3", com as Tempor
 _Avoid_: selo VIP, selo pago
 
 **Item de Apoiador**:
-O Item exclusivo de quem somou R$ 15 em Apoios numa mesma Temporada: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador para sempre. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108, ADR-0168).
+O Item exclusivo de quem somou R$ 30 em Apoios numa mesma Temporada: a Faixa da Mata, dourada com a folha verde-mata no centro. Não está à venda na Loja nem custa Moedas, e continua do Jogador para sempre. Sai na Rodada 4 da T3, junto com a segunda fase da Loja (ADR-0108, ADR-0168, ADR-0169).
 _Avoid_: item pago, item premium
 
 **Fase da Loja**:

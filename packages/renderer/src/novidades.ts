@@ -544,7 +544,7 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
           ['Site e App', 'O Ao Vivo, o Replay e os Avisos.'],
           ['O endereço da Liga', 'O domínio e o servidor.'],
         ], 'Cada jogo narrado, o site, o app, o ao vivo e o endereço da Liga têm custo. O seu Pix ajuda a pagar tudo isso, de qualquer valor.', 'Qualquer valor ajuda', 8),
-        c('ganha', 11, 'E quem apoia ganha o Selo de Apoiador na carreira, e o arroba nos créditos do resumo da temporada. E quem somar quinze reais na mesma temporada ganha a Faixa da Mata, o item de apoiador, pro boneco usar em campo.', { cartela: 'APOIE_GANHA' }),
+        c('ganha', 11, 'E quem apoia ganha o Selo de Apoiador na carreira, e o arroba nos créditos do resumo da temporada. E quem somar trinta reais na mesma temporada ganha a Faixa da Mata, o item de apoiador, pro boneco usar em campo.', { cartela: 'APOIE_GANHA' }),
         lista('como', 'Como apoiar', [
           ['1. Escolha o valor', 'Na página Apoie, no site e no App.'],
           ['2. Pague com Pix', 'Pelo QR Code ou copia e cola.'],
@@ -1610,7 +1610,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         boneco(pin, 'FRENTE_COMEMORA', { ...uniforme('ONC', 'ATA', 'apoie-faixa'), ...vestir({ FAIXA: 'FAIXA_DA_MATA' }, false) }, 38, 241, 6);
         pin.texto('Faixa da Mata', 186, 252, pin.caber('Faixa da Mata', 120, 18, display), display, DOURADO, { contorno: COR.contorno });
         pin.texto('Item de Apoiador', 186, 278, pin.caber('Item de Apoiador', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
-        pin.texto('R$ 15 somados', 186, 312, pin.caber('R$ 15 somados', 120, 14, display), display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto('R$ 30 somados', 186, 312, pin.caber('R$ 30 somados', 120, 14, display), display, COR.amarelo, { contorno: COR.contorno });
         pin.texto('na Temporada', 186, 334, pin.caber('na Temporada', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
       });
       break;

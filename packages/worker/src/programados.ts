@@ -313,7 +313,7 @@ export function legendaDasNovidadesT4(id: string): string {
       'O Varzeão é de graça e vai continuar de graça. O seu Pix, de qualquer valor, ajuda a pagar a voz dos Narradores, o site, o App e o endereço da Liga.',
       '',
       '🏅 Quem apoia ganha o Selo de Apoiador na Carreira e o @ nos créditos do Resumo da Temporada.',
-      '🌿 Somando R$ 15 na mesma Temporada, ganha a Faixa da Mata, o Item de Apoiador, para o boneco usar em campo.',
+      '🌿 Somando R$ 30 na mesma Temporada, ganha a Faixa da Mata, o Item de Apoiador, para o boneco usar em campo.',
       '',
       '📲 Como: página Apoie, no site e no App. Escolha o valor, pague pelo QR Code ou copia e cola e avise com o seu @. A conferência sai em até 7 dias.',
       '',

@@ -60,12 +60,12 @@ describe('Apoio no banco (ADR-0167, ADR-0168)', () => {
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
     const dividido = await inscrever('CAP', 'ATA', 'dividido');
     const somado = await inscrever('ONC', 'ATA', 'somado');
-    await avisarApoio(banco, { username: 'somado', valorCentavos: 1000, nomePagador: 'Sol S' }, dia('2026-12-02'));
+    await avisarApoio(banco, { username: 'somado', valorCentavos: 2000, nomePagador: 'Sol S' }, dia('2026-12-02'));
     await decidirApoioAvulso(banco, (await avisosPendentes(banco, dia('2026-12-02')))[0]!.id, 'APROVADO', dia('2026-12-02'));
-    await registrarApoioManual(banco, { username: 'somado', valorCentavos: 500, agora: dia('2026-12-03'), gravar: true });
-    await registrarApoioManual(banco, { username: 'dividido', valorCentavos: 1000, agora: dia('2026-12-03'), gravar: true });
+    await registrarApoioManual(banco, { username: 'somado', valorCentavos: 1000, agora: dia('2026-12-03'), gravar: true });
+    await registrarApoioManual(banco, { username: 'dividido', valorCentavos: 2000, agora: dia('2026-12-03'), gravar: true });
     await criarTemporada(banco, { numero: 4, primeiraRodada: '2026-12-20', seed: 4, series });
-    await registrarApoioManual(banco, { username: 'dividido', valorCentavos: 500, agora: dia('2026-12-21'), gravar: true });
+    await registrarApoioManual(banco, { username: 'dividido', valorCentavos: 1000, agora: dia('2026-12-21'), gravar: true });
     expect(await temItemDeApoiador(banco, somado)).toBe(true);
     expect(await temItemDeApoiador(banco, dividido)).toBe(false);
     expect((await apoiadores(banco)).get('dividido')).toEqual({ ativo: false, temporadas: [3, 4] });

@@ -300,7 +300,7 @@ describe('Novidades da T4 (ADR-0157 e ADR-0158)', () => {
   it('Apoie a Liga (ADR-0167): legenda com o porquê, o que ganha, como e a regra de ouro', async () => {
     const { legendaDasNovidadesT4 } = await import('../src/programados.js');
     const l = legendaDasNovidadesT4('novidades-t4-apoie');
-    for (const t of ['Pix', 'Selo de Apoiador', 'Faixa da Mata', 'R$ 15', 'página Apoie', 'não compra OVR', 'Link na bio.']) expect(l).toContain(t);
+    for (const t of ['Pix', 'Selo de Apoiador', 'Faixa da Mata', 'R$ 30', 'página Apoie', 'não compra OVR', 'Link na bio.']) expect(l).toContain(t);
     expect(l.length).toBeLessThan(2200);
   });
 });

@@ -17,7 +17,7 @@ describe('Reels Apoie a Liga (ADR-0167, ADR-0168)', () => {
   it('diz o porquê, o que ganha, como apoiar e a regra de ouro', () => {
     const cenas = cenasDasNovidades(dados);
     const texto = cenas.map((c) => c.fala).join(' ').toLowerCase();
-    for (const t of ['de graça', 'pix', 'selo de apoiador', 'créditos', 'quinze reais', 'faixa da mata', 'página apoie', 'só visual', 'não compra ovr']) expect(texto).toContain(t);
+    for (const t of ['de graça', 'pix', 'selo de apoiador', 'créditos', 'trinta reais', 'faixa da mata', 'página apoie', 'só visual', 'não compra ovr']) expect(texto).toContain(t);
     expect(cenas.map((c) => c.id)).toEqual(['abertura', 'porque', 'ganha', 'como', 'regra', 'chamada']);
   });
 });
