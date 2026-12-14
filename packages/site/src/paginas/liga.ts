@@ -286,7 +286,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
       )}`;
   main.innerHTML = html`<article class="pagina-time" style="--cor:${id.primaria};--cor2:${id.secundaria};--sobre:${tintaSobre(id.primaria)}">
     <header class="faixa-time">
-      ${escudoImg(t, 5)}
+      ${escudoImg(t, 5, '', { reservar: true })}
       <div>
         <h1>${id.nome}</h1>
         <p class="bordao">“${FALA_DO_TIME[t].bordao}”</p>
