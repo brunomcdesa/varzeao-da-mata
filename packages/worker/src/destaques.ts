@@ -64,7 +64,7 @@ async function partidasEncerradas(banco: Banco, filtro: { rodadaId: number } | {
   return (
     await banco.query<{ resultado: ResultadoPartida; serie: Serie }>(
       `SELECT p.resultado, p.serie FROM partida p JOIN rodada r ON r.id = p.rodada_id
-       WHERE ${onde} AND p.resultado IS NOT NULL AND p.gols_mandante IS NOT NULL ${'temporadaId' in filtro ? 'AND p.copa_etapa IS NULL' : ''} ORDER BY p.apito_inicial`,
+       WHERE ${onde} AND NOT p.amistoso AND p.resultado IS NOT NULL AND p.gols_mandante IS NOT NULL ${'temporadaId' in filtro ? 'AND p.copa_etapa IS NULL' : ''} ORDER BY p.apito_inicial`,
       [valor],
     )
   ).rows;

@@ -80,4 +80,27 @@ describe('Resumo da Rodada', () => {
     expect(selecao.find((x) => x.posicao === 'MEI')).toMatchObject({ username: 'onc-ata', posicaoDeOrigem: 'ATA' });
     expect(selecao.find((x) => x.posicao === 'ATA')!.posicaoDeOrigem).toBeUndefined();
   });
+
+  it('Amistoso fica fora da Seleção da Rodada, como no Craque (ADR-0129)', async () => {
+    const rodada = (await banco.query<{ id: number }>(`SELECT id FROM rodada WHERE numero = 1`)).rows[0]!.id;
+    const ids = (await banco.query<{ id: number }>(`SELECT id FROM partida WHERE rodada_id = $1 ORDER BY id`, [rodada])).rows;
+    for (const { id } of ids) await rodarPartida(banco, id, { seed: id * 13 });
+    await banco.query(`UPDATE partida SET amistoso = true WHERE id = $1`, [ids[0]!.id]);
+    const { atacante } = (
+      await banco.query<{ atacante: string }>(
+        `SELECT j.username AS atacante FROM escalacao e JOIN jogador j ON j.id = e.jogador_id WHERE e.partida_id = $1 AND j.posicao = 'ATA' LIMIT 1`,
+        [ids[0]!.id],
+      )
+    ).rows[0]!;
+    // A maior Nota da Rodada é a do atacante do Amistoso.
+    await banco.query(
+      `UPDATE partida SET resultado = jsonb_set(resultado, '{desempenhos}',
+         (SELECT jsonb_agg(CASE WHEN d->>'jogadorId' = (SELECT id::text FROM jogador WHERE username = $2) THEN d || '{"nota":10}'::jsonb ELSE d END) FROM jsonb_array_elements(resultado->'desempenhos') d))
+       WHERE id = $1`,
+      [ids[0]!.id, atacante],
+    );
+
+    const selecao = await destaquesDaRodadaNoBanco(banco, rodada, 2, false);
+    expect(selecao.map((x) => x.username)).not.toContain(atacante);
+  });
 });
