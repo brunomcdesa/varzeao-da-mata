@@ -28,4 +28,14 @@ describe('Pix estático da página Apoie (ADR-0167)', () => {
     expect(lerValorEmReais('10')).toBe(1000);
     for (const ruim of ['', '0', 'abc', '1,234', '-5']) expect(lerValorEmReais(ruim)).toBeNull();
   });
+
+  it('descrição (26-02) entra dentro do campo 26, sem acento, e corta para caber em 99', () => {
+    const chave = '123e4567-e12b-12d1-a456-426655440000';
+    const c = pixCopiaECola({ chave, nome: 'N', cidade: 'C', descricao: 'Apoio @rafa.gol' });
+    expect(c).toContain('26770014br.gov.bcb.pix0136' + chave + '0215Apoio @rafa.gol');
+    expect(c.slice(-4)).toBe(crc16Pix(c.slice(0, -4)));
+    const longo = pixCopiaECola({ chave, nome: 'N', cidade: 'C', descricao: 'Apoio @' + 'x'.repeat(60) });
+    expect(longo.slice(4, 6)).toBe('26');
+    expect(Number(longo.slice(6, 8))).toBe(99);
+  });
 });
