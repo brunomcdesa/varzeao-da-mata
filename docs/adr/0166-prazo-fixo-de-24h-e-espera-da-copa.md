@@ -20,3 +20,5 @@ vencia já com ela em andamento, e o Pedido que devia valer como aceito caía.
 - A troca pode acontecer depois do Corte de um jogo: o Jogador joga pelo Time novo a partir do
   próximo jogo escalado.
 - A vaga não fica reservada durante a espera: se encher, a troca cai sem gastar a do Jogador.
+
+Pedido, Convite ou Troca casada que só sairia depois do Corte do último jogo da Fase de Liga cai, sem gastar a troca: ninguém muda de Time para jogar o Mata-mata.

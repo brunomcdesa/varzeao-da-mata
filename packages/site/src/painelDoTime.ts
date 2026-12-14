@@ -338,7 +338,7 @@ export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fec
   };
   return html`<section class="placa mesa-do-tecnico" aria-labelledby="titulo-disponiveis">
     <h2 id="titulo-disponiveis" class="secao">Jogadores disponíveis <small>${lista.length} · por OVR</small></h2>
-    <p class="legenda">De outros Times, com a troca livre: quem dá para trazer agora. Quem não tem Vínculo não responde pelo site: o Convite vale como aceito no fim do prazo (24 horas, ou o Corte), a não ser que o Time dele segure; na Troca casada, o aceite dele já conta.</p>
+    <p class="legenda">De outros Times, com a troca livre: quem dá para trazer agora. Quem não tem Vínculo não responde pelo site: o Convite vale como aceito no fim do prazo (24 horas), a não ser que o Time dele segure; na Troca casada, o aceite dele já conta.</p>
     ${fechado ? html`<p>${fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: Convites e Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: Convites e Trocas casadas começam quando ela terminar.'}</p>` : ''}
     <label class="filtro-disponiveis"><span>Posição</span><select data-filtro-disponiveis><option value="">Todas</option>${ordemDe(p.vagas).map((pos) => html`<option value="${pos}" ${filtro === pos ? 'selected' : ''}>${NOME_DA_POSICAO[pos]}</option>`)}</select></label>
     ${lista.length

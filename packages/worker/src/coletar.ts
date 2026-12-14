@@ -558,6 +558,10 @@ export async function transferirJogador(
   if (!temporada) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: 'as transferências estão fechadas: só valem na Fase de Liga. Elas reabrem na próxima temporada. ⚽' };
   }
+  // Pedido, Convite ou Troca casada que só sairia depois do Corte do último jogo da Liga cai (ADR-0166).
+  if (o.efetivaEm && (await temporadaDaTransferencia(b, o.efetivaEm)) === null) {
+    return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_NO_MATA_MATA };
+  }
   if (await copaEmAndamento(b, temporada, o.efetivaEm ?? o.quando)) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_NA_COPA };
   }
@@ -889,6 +893,8 @@ export async function trocasFechadasPelaCopa(b: Banco, agora: Date): Promise<boo
 
 /** A mensagem de quando a troca não vale porque a Copa está em andamento. */
 export const FECHADO_NA_COPA = 'durante a Copa ninguém troca de time. As transferências reabrem depois da Final da Copa, antes da Fase de Liga. ⚽';
+/** A mensagem de quando a resposta só veio com o Mata-mata já valendo (ADR-0166). */
+export const FECHADO_NO_MATA_MATA = 'o Mata-mata começou: não dá mais para trocar de time nesta temporada. ⚽';
 /** A mensagem de quando a troca não vale porque a Supercopa ainda não acabou (ADR-0118). */
 export const FECHADO_ATE_A_SUPERCOPA = 'a Janela abre depois da Supercopa (domingo, 18h). Até lá ninguém troca de time. ⚽';
 
