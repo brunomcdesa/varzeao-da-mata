@@ -8,6 +8,10 @@ describe('Estrutura da Temporada (ADR-0064)', () => {
     expect([etapaDa('MATA_MATA', 8), etapaDa('MATA_MATA', 9)]).toEqual(['SEMIFINAL', 'FINAL']);
   });
 
+  it('Séries de 10 (9 Rodadas, ADR-0093): Semifinais na 10 e Final na 11', () => {
+    expect([etapaDa('MATA_MATA', 10), etapaDa('MATA_MATA', 11)]).toEqual(['SEMIFINAL', 'FINAL']);
+  });
+
   it('caem os 4 últimos de cada Grupo na T2, 2 com Série B e nenhum na T1', () => {
     expect(timesQueCaem({ temSerieB: false, porGrupo: true })).toBe(4);
     expect(timesQueCaem({ temSerieB: true, porGrupo: false })).toBe(2);
