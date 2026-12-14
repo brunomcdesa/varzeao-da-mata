@@ -305,7 +305,7 @@ async function main(): Promise<void> {
           banco,
           { igCommentId: `dm-${randomUUID()}`, igMediaId: 'dm', igUserId: id ?? `dm-${usuario.toLowerCase()}`, username: usuario, texto: pedido, comentadoEm: new Date() },
           // FORCAR=true: escolha do dono, ignora o equilíbrio de Elencos (ADR-0029).
-          { rodadaEmVotacao: null, realocar: true, forcar: process.env.FORCAR === 'true' },
+          { rodadaEmVotacao: null, forcar: process.env.FORCAR === 'true' },
         );
         const j = (await banco.query<{ time_id: string; posicao: string; ovr: number }>(`SELECT time_id, posicao, ovr FROM jogador WHERE lower(username) = lower($1)`, [usuario])).rows[0];
         console.log(`Resultado: ${r}${j ? ` → ${j.posicao} do ${j.time_id}, OVR ${j.ovr}` : ''}`);
