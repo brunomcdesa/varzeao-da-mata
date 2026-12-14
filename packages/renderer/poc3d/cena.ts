@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 // POC: cena 3D (three.js) com o visual da Liga, lendo os mesmos EstadoQuadro do desenho 2D.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -59,10 +60,16 @@ function peca(mae: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Materia
   if (contorno && comContorno) m.add(new THREE.Mesh(geo, CONTORNO_3D));
   return m;
 }
-const esfera = (r: number) => new THREE.SphereGeometry(r, 24, 18);
-const capsula = (r: number, h: number) => new THREE.CapsuleGeometry(r, h, 6, 16);
+// Geometrias e texturas repetidas são criadas uma vez só (torcida e 23 Bonecos usam as mesmas).
+const guardadas = new Map<string, unknown>();
+const uma = <T,>(chave: string, criar: () => T) => { let v = guardadas.get(chave) as T | undefined; if (!v) { v = criar(); guardadas.set(chave, v); } return v; };
+/** A torcida, vista de longe, usa menos faces. */
+const lados = (n: number) => (comContorno ? n : Math.ceil(n / 2.5));
+const esfera = (r: number) => uma(`e${r}|${comContorno}`, () => new THREE.SphereGeometry(r, lados(18), lados(14)));
+const capsula = (r: number, h: number) => uma(`c${r}|${h}|${comContorno}`, () => new THREE.CapsuleGeometry(r, h, lados(4), lados(12)));
 /** Perfil girado em torno do eixo: tronco, calção, meião. */
-const torno = (pontos: [number, number][]) => new THREE.LatheGeometry(pontos.map(([r, y]) => new THREE.Vector2(r, y)), 28);
+const torno = (pontos: [number, number][]) => uma(`t${pontos.join()}|${comContorno}`, () => new THREE.LatheGeometry(pontos.map(([r, y]) => new THREE.Vector2(r, y)), lados(20)));
+const cilindro = (r: number, h: number) => uma(`i${r}|${h}|${comContorno}`, () => new THREE.CylinderGeometry(r, r, h, lados(16)));
 
 function textura(w: number, h: number, pintar: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; pintar(c.getContext('2d')!);
@@ -93,7 +100,7 @@ function camisaPintada(v: Visual, time: TimeId | null, numero: number | null) {
 /** Rosto pintado numa casca colada na frente da cabeça. */
 function rosto(cabelo: string, feminino: boolean) {
   return textura(256, 256, (g) => {
-    for (const x of [86, 170]) {
+    for (const x of [76, 180]) {
       g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, 128, 23, 29, 0, 0, 7); g.fill();
       g.fillStyle = '#24170e'; g.beginPath(); g.ellipse(x, 133, 15, 21, 0, 0, 7); g.fill();
       g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x + 6, 123, 7, 0, 7); g.fill();
@@ -108,7 +115,7 @@ function rosto(cabelo: string, feminino: boolean) {
 function cabelos(mae: THREE.Group, v: Visual, y: number) {
   const m = toon(v.cabelo), p = v.penteado ?? 'CURTO', R = 0.47;
   if (p === 'CARECA') return;
-  const calota = (abre: number, r: number, inclina: number) => { const c = peca(mae, new THREE.SphereGeometry(r, 28, 16, 0, Math.PI * 2, 0, Math.PI * abre), m, 0, y, -0.01); c.rotation.x = inclina; return c; };
+  const calota = (abre: number, r: number, inclina: number) => { const c = peca(mae, uma(`k${r}|${abre}|${comContorno}`, () => new THREE.SphereGeometry(r, lados(22), lados(12), 0, Math.PI * 2, 0, Math.PI * abre)), m, 0, y, -0.01); c.rotation.x = inclina; return c; };
   if (p === 'BLACK') { const b = peca(mae, esfera(0.56), m, 0, y + 0.2, -0.12); b.scale.set(1.08, 0.95, 1); return; }
   if (p === 'MOICANO') { calota(0.3, R + 0.005, -0.5); for (let k = 0; k < 6; k++) { const a = -0.9 + k * 0.42; peca(mae, esfera(0.12 - Math.abs(k - 2.5) * 0.008), m, 0, y + Math.cos(a) * 0.5, -Math.sin(a) * 0.5); } return; }
   calota(0.5, R + 0.01, -0.62);
@@ -119,36 +126,38 @@ function cabelos(mae: THREE.Group, v: Visual, y: number) {
 
 function criarRefinado(v: Visual, numero: number | null, time: TimeId | null): Boneco {
   const raiz = new THREE.Group(), corpo = new THREE.Group(); raiz.add(corpo);
-  const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.44, 24), sombraMat); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.035; raiz.add(sombra);
+  const sombra = new THREE.Mesh(uma('sombra', () => new THREE.CircleGeometry(0.44, 24)), sombraMat); sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.035; raiz.add(sombra);
   const grupo = (mae: THREE.Object3D, x: number, y: number) => { const g = new THREE.Group(); g.position.set(x, y, 0); mae.add(g); return g; };
   const pele = toon(v.pele), calcao = toon(v.calcao), meiao = toon(v.meiao), camisa = toon(v.camisa), chuteira = toon('#1d1a18'), branco = toon('#f4f1e6');
   const goleiro = v.itens?.LUVA;
   const tronco = grupo(corpo, 0, 4 * U);
-  const blusa = peca(tronco, torno([[0, -0.04], [0.33, -0.02], [0.32, 0.18], [0.36, 0.42], [0.37, 0.6], [0.29, 0.73], [0.12, 0.8], [0, 0.81]]), new THREE.MeshToonMaterial({ map: camisaPintada(v, time, numero), gradientMap: DEGRAUS }));
+  const blusa = peca(tronco, torno([[0, -0.04], [0.33, -0.02], [0.32, 0.18], [0.36, 0.42], [0.37, 0.6], [0.29, 0.73], [0.12, 0.8], [0, 0.81]]), uma(`s${v.camisa}|${v.detalhe}|${v.modelo}|${time}|${numero}`, () => new THREE.MeshToonMaterial({ map: camisaPintada(v, time, numero), gradientMap: DEGRAUS })));
   blusa.scale.z = 0.74; blusa.rotation.y = Math.PI; // a costura da textura fica nas costas
   peca(tronco, capsula(0.11, 0.08), pele, 0, 0.82, 0, false);
   const cabeca = grupo(tronco, 0, 5 * U);
   peca(cabeca, esfera(0.46), pele, 0, 0.47, 0);
-  const cara = new THREE.Mesh(new THREE.SphereGeometry(0.466, 24, 18, Math.PI * 0.2, Math.PI * 0.6, Math.PI * 0.28, Math.PI * 0.5), new THREE.MeshToonMaterial({ map: rosto(v.cabelo, v.boneco === 'FEMININO'), transparent: true, gradientMap: DEGRAUS }));
+  const cara = new THREE.Mesh(uma(`f|${comContorno}`, () => new THREE.SphereGeometry(0.466, lados(20), lados(14), Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.28, Math.PI * 0.5)), uma(`r${v.cabelo}|${v.boneco}`, () => new THREE.MeshToonMaterial({ map: rosto(v.cabelo, v.boneco === 'FEMININO'), transparent: true, gradientMap: DEGRAUS })));
   cara.position.y = 0.47; cara.rotation.y = 0; cabeca.add(cara);
-  for (const x of [-0.45, 0.45]) peca(cabeca, esfera(0.085), pele, x, 0.42, -0.02, false).scale.set(0.6, 1, 0.8);
-  peca(cabeca, esfera(0.05), pele, 0, 0.4, 0.465, false);
+  for (const x of [-0.45, 0.45]) peca(cabeca, esfera(0.08), pele, x, 0.42, -0.09, false).scale.set(0.6, 1, 0.8);
+  peca(cabeca, esfera(0.065), pele, 0, 0.39, 0.47);
   cabelos(cabeca, v, 0.47);
   const q: THREE.Group[] = [], j: THREE.Group[] = [], o: THREE.Group[] = [], c: THREE.Group[] = [];
   for (const x of [-0.19, 0.19]) {
     const quadril = grupo(corpo, x, 4 * U);
     peca(quadril, torno([[0, 0.1], [0.19, 0.06], [0.185, -0.1], [0.17, -0.2], [0, -0.21]]), calcao);
     peca(quadril, capsula(0.105, 0.1), pele, 0, -0.24, 0);
+    peca(quadril, cilindro(0.176, 0.035), toon(v.detalhe), 0, -0.16, 0, false);
     const joelho = grupo(quadril, 0, -2 * U);
     peca(joelho, torno([[0, 0.03], [0.11, 0.01], [0.12, -0.1], [0.095, -0.22], [0, -0.23]]), meiao);
-    peca(joelho, new THREE.CylinderGeometry(0.119, 0.119, 0.045, 20), branco, 0, -0.035, 0, false);
+    peca(joelho, cilindro(0.119, 0.045), branco, 0, -0.035, 0, false);
     const pe = peca(joelho, capsula(0.11, 0.14), chuteira, 0, -0.24, 0.07); pe.rotation.x = Math.PI / 2; pe.scale.set(1.05, 1, 0.85);
-    peca(joelho, new THREE.BoxGeometry(0.03, 0.02, 0.2), branco, x > 0 ? 0.11 : -0.11, -0.23, 0.07, false);
+    peca(joelho, uma('listra', () => new THREE.BoxGeometry(0.03, 0.02, 0.2)), branco, x > 0 ? 0.11 : -0.11, -0.23, 0.07, false);
     q.push(quadril); j.push(joelho);
   }
   for (const x of [-0.44, 0.44]) {
     const ombro = grupo(tronco, x, 4 * U);
     peca(ombro, capsula(0.115, 0.1), camisa, 0, -0.08, 0);
+    peca(ombro, cilindro(0.119, 0.05), toon(v.detalhe), 0, -0.14, 0, false);
     peca(ombro, capsula(0.082, 0.12), pele, 0, -0.23, 0);
     const cotovelo = grupo(ombro, 0, -2 * U);
     peca(cotovelo, capsula(0.078, 0.13), goleiro ? camisa : pele, 0, -0.09, 0);
@@ -461,8 +470,84 @@ function gramado() {
   return c;
 }
 
+
+type Redes = { malha: THREE.Mesh; base: Float32Array; lado: number }[];
+
+/** Funde as malhas paradas por material: menos chamadas de desenho, mesma imagem. */
+function fundir(cena: THREE.Scene, grupo: THREE.Group) {
+  grupo.updateMatrixWorld(true);
+  const lotes = new Map<string, { mat: THREE.Material; sombra: boolean; geos: THREE.BufferGeometry[] }>();
+  grupo.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh) return;
+    const mat = m.material as THREE.MeshBasicMaterial;
+    const k = `${mat.type}|${mat.map?.uuid ?? mat.color?.getHexString() ?? ''}|${mat.transparent}|${mat.side}|${m.castShadow}`;
+    const lote = lotes.get(k) ?? { mat, sombra: m.castShadow, geos: [] }; lotes.set(k, lote);
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const nome of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(nome)) g.deleteAttribute(nome);
+    lote.geos.push(g.applyMatrix4(m.matrixWorld));
+  });
+  for (const { mat, sombra, geos } of lotes.values()) { const m = new THREE.Mesh(mergeGeometries(geos)!, mat); m.castShadow = sombra; m.matrixAutoUpdate = false; cena.add(m); }
+}
+
+/** O que faz um campo de várzea: bandeirinha, placa, bar, banco, moita, pedra e tufo de grama. */
+function varzea(g: THREE.Group, times: Dados['times']) {
+  const F = C / 2, lisa = (cor: string) => toon(cor);
+  const bloco = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) => peca(g, new THREE.BoxGeometry(w, h, d), mat, x, y, z, false);
+  const placa = (texto: string, fundo: string, tinta: string) => new THREE.MeshBasicMaterial({ map: textura(512, 96, (p) => {
+    p.fillStyle = '#4a2f1d'; p.fillRect(0, 0, 512, 96); p.fillStyle = fundo; p.fillRect(8, 8, 496, 80);
+    p.font = '68px "Jersey 10"'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillStyle = tinta; p.fillText(texto, 256, 52);
+  }) });
+  comContorno = false;
+  const placas = [placa('VARZEÃO DA MATA', '#f2b705', '#2a1a0e'), placa('BAR DO CAMPINHO', '#f4ead2', '#8a2f1f'), placa('TEMPORADA 2', '#2f7d5c', '#fff6dc')];
+  const cores = ['#f2b705', '#d8322a', '#f4f1e6', '#3fae9a', '#2f6fd0'];
+  const bandeira = new THREE.ConeGeometry(0.2, 0.46, 3);
+  const varal = (a: THREE.Vector3, b: THREE.Vector3) => {
+    const curva = new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, 0.5).setY(Math.min(a.y, b.y) - 0.9), b);
+    peca(g, new THREE.TubeGeometry(curva, 30, 0.018, 4), lisa('#2a1a0e'), 0, 0, 0, false);
+    const n = Math.floor(a.distanceTo(b) / 0.55);
+    for (let i = 1; i < n; i++) { const p = curva.getPoint(i / n); const m = peca(g, bandeira, lisa(cores[i % cores.length]!), p.x, p.y - 0.24, p.z, false); m.rotation.x = Math.PI; m.scale.z = 0.15; m.rotation.y = a.x === b.x ? Math.PI / 2 : 0; }
+  };
+  for (const s of [-1, 1]) {
+    const z = s * (F + 2.45);
+    for (let i = 0; i < 3; i++) { const m = bloco(5.2, 0.95, 0.12, placas[(i + (s > 0 ? 1 : 0)) % 3]!, -8.4 + i * 8.4, 0.55, z); if (s > 0) m.rotation.y = Math.PI; }
+    for (const x of [-14.4, -4.8, 4.8, 14.4]) peca(g, new THREE.CylinderGeometry(0.09, 0.11, 5.2, 8), lisa('#5a3a24'), x, 2.6, s * (F + 3), true);
+    for (const [a, b] of [[-14.4, -4.8], [-4.8, 4.8], [4.8, 14.4]] as const) varal(new THREE.Vector3(a, 5.1, s * (F + 3)), new THREE.Vector3(b, 5.1, s * (F + 3)));
+  }
+  // Bandeirinhas de escanteio.
+  for (const x of [-L / 2, L / 2]) for (const z of [-F, F]) {
+    peca(g, new THREE.CylinderGeometry(0.04, 0.04, 1.5, 8), lisa('#f4f1e6'), x, 0.75, z);
+    bloco(0.5, 0.32, 0.03, lisa('#f2b705'), x + 0.27, 1.34, z);
+  }
+  // Bancos de reserva e o bar, nas laterais.
+  for (const [z, id] of [[-7, times.mandante.id], [7, times.visitante.id]] as const) {
+    const x = -L / 2 - 2.2;
+    bloco(0.9, 0.14, 5, lisa('#8a5a36'), x, 0.6, z); for (const dz of [-2.2, 2.2]) bloco(0.7, 0.55, 0.16, lisa('#5a3a24'), x, 0.28, z + dz);
+    bloco(1.8, 0.12, 5.6, lisa(visualDoJogador(id, 'MEI', 'banco').camisa), x - 0.3, 2.6, z); for (const dz of [-2.7, 2.7]) bloco(0.14, 2.6, 0.14, lisa('#5a3a24'), x - 1, 1.3, z + dz);
+  }
+  const bx = L / 2 + 3.4;
+  for (const z of [-4, 9]) {
+    bloco(2.6, 2.3, 4, lisa(z < 0 ? '#e8d9b0' : '#c96f4a'), bx, 1.15, z);
+    for (const k of [-1, 1]) { const t = bloco(1.9, 0.14, 4.6, lisa('#a8452f'), bx + k * 0.8, 2.75, z); t.rotation.z = -k * 0.42; }
+    bloco(0.1, 1, 2.2, lisa('#3a2517'), bx - 1.32, 1.35, z);
+    const m = bloco(0.08, 0.6, 3.2, placas[1]!, bx - 1.36, 2.2, z); m.rotation.y = 0; 
+  }
+  // Moitas, pedras e tufos na beirada do campo.
+  const moita = new THREE.IcosahedronGeometry(1, 1), pedra = new THREE.DodecahedronGeometry(1, 0), folha = new THREE.ConeGeometry(0.05, 0.34, 4);
+  for (let i = 0; i < 90; i++) {
+    const lado = i % 2 ? 1 : -1, x = lado * (L / 2 + 1.1 + ruido(i, 7, 9) * 2.4), z = (ruido(i, 8, 9) - 0.5) * 44, r = 0.2 + ruido(i, 9, 9) * 0.45;
+    const m = peca(g, i % 7 === 0 ? pedra : moita, lisa(i % 7 === 0 ? '#8d8a7d' : [COR.mataMedia, COR.mataClara, COR.folha][i % 3]!), x, r * 0.5, z, false); m.scale.set(r, r * 0.75, r);
+  }
+  for (let i = 0; i < 700; i++) {
+    const x = (ruido(i, 10, 4) - 0.5) * (L + 2), z = (ruido(i, 11, 4) - 0.5) * (C + 3);
+    if (Math.abs(x) < L / 2 - 0.3 && Math.abs(z) < F - 0.3) continue;
+    for (const k of [-1, 0, 1]) peca(g, folha, lisa(k ? COR.folha : COR.mataClara), x + k * 0.08, 0.15, z + k * 0.03, false).rotation.z = -k * 0.35;
+  }
+  comContorno = true;
+}
+
 /** O próprio gramado em pixel art da Liga vira o chão; em volta, mata e torcida em blocos. */
-function campo(cena: THREE.Scene, times: Dados['times']) {
+function campo(palco: THREE.Scene, times: Dados['times']): Redes {
+  const redes: Redes = [], cena = new THREE.Group();
   const tex = new THREE.CanvasTexture(refinado ? gramado() : (cenario() as HTMLCanvasElement)); if (!refinado) tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const fundo = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), basico(COR.mata)); fundo.rotation.x = -Math.PI / 2; fundo.position.y = -0.05; cena.add(fundo);
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(27, 48), new THREE.MeshBasicMaterial({ map: tex })); chao.rotation.x = -Math.PI / 2; chao.position.z = -2.2; cena.add(chao);
@@ -476,8 +561,9 @@ function campo(cena: THREE.Scene, times: Dados['times']) {
       for (const x of [-2.8, 2.8]) caixa(0.22, 2.7, 0.22, '#ffffff', x, 1.35, s * F);
       caixa(5.82, 0.22, 0.22, '#ffffff', 0, 2.7, s * F);
     }
-    const rede = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 1.3, 14, 7, 3), new THREE.MeshBasicMaterial({ color: '#C9D3C4', wireframe: true, transparent: true, opacity: 0.35 }));
-    rede.position.set(0, 1.3, s * (F + 0.7)); cena.add(rede);
+    const rede = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 1.3, 22, 11, 3), new THREE.MeshBasicMaterial({ color: '#C9D3C4', wireframe: true, transparent: true, opacity: 0.35 }));
+    rede.position.set(0, 1.3, s * (F + 0.7)); palco.add(rede);
+    redes.push({ malha: rede, base: (rede.geometry.attributes.position!.array as Float32Array).slice(), lado: s });
     for (let i = -14; i <= 14; i += 2) caixa(0.25, 1.2, 0.25, COR.madeira, i, 0.6, s * (F + 2.6));
     caixa(29, 0.18, 0.12, COR.madeiraLuz, 0, 1.0, s * (F + 2.6));
     for (let fila = 0; fila < 3; fila++) {
@@ -502,12 +588,14 @@ function campo(cena: THREE.Scene, times: Dados['times']) {
     if (refinado) {
       comContorno = false;
       peca(cena, new THREE.CylinderGeometry(0.18, 0.26, 1.6, 8), toon(COR.madeiraEscura), x, 0.8, z, false);
-      for (const [dx, dy, dz, k] of [[0, 1.6, 0, 1], [0.6, 1.2, 0.3, 0.7], [-0.6, 1.3, -0.2, 0.72], [0, 2.4, 0, 0.66]] as const) peca(cena, new THREE.IcosahedronGeometry(r * k * 0.72, 2), toon(tons[(i + Math.round(dy)) % 3]!), x + dx * r, 0.6 + dy * r * 0.8, z + dz * r, false);
+      for (const [dx, dy, dz, k] of [[0, 1.6, 0, 1], [0.6, 1.2, 0.3, 0.7], [-0.6, 1.3, -0.2, 0.72], [0, 2.4, 0, 0.66]] as const) peca(cena, new THREE.IcosahedronGeometry(r * k * 0.72, 1), toon(tons[(i + Math.round(dy)) % 3]!), x + dx * r, 0.6 + dy * r * 0.8, z + dz * r, false);
       comContorno = true;
       continue;
     }
     caixa(0.4, 1.4, 0.4, COR.madeiraEscura, x, 0.7, z); caixa(r * 1.6, r, r * 1.6, c, x, 1.4 + r / 2, z); caixa(r, r * 0.7, r, tons[(i + 1) % 3]!, x, 1.4 + r + r * 0.35, z);
   }
+  if (refinado) { varzea(cena, times); fundir(palco, cena); } else palco.add(...cena.children);
+  return redes;
 }
 
 export function montar(d: Dados) {
@@ -519,12 +607,14 @@ export function montar(d: Dados) {
   const r = new THREE.WebGLRenderer({ antialias: redondo, preserveDrawingBuffer: true });
   r.setSize(redondo ? 1080 : 540, redondo ? 1920 : 960, false);
   const cena = new THREE.Scene(); cena.background = new THREE.Color(COR.mata);
-  campo(cena, d.times);
+  const redes = campo(cena, d.times);
   if (refinado) {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     cena.add(new THREE.HemisphereLight('#fff6e0', '#4c6a3c', 1.55));
     const sol = new THREE.DirectionalLight('#ffe3ad', 1.9); sol.position.set(12, 24, 8); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
     Object.assign(sol.shadow.camera, { left: -18, right: 18, top: 24, bottom: -24 }); cena.add(sol);
+    const fundoDeLuz = new THREE.DirectionalLight('#bfe4ff', 1.1); fundoDeLuz.position.set(-10, 9, -20); cena.add(fundoDeLuz);
+    cena.fog = new THREE.Fog('#24402c', 34, 72);
     const chaoDaSombra = new THREE.Mesh(new THREE.PlaneGeometry(27, 48), new THREE.ShadowMaterial({ opacity: 0.24 }));
     chaoDaSombra.rotation.x = -Math.PI / 2; chaoDaSombra.position.y = 0.02; chaoDaSombra.receiveShadow = true; cena.add(chaoDaSombra);
   }
@@ -539,7 +629,12 @@ export function montar(d: Dados) {
   } else bola.add(new THREE.LineSegments(new THREE.EdgesGeometry(bola.geometry), new THREE.LineBasicMaterial({ color: COR.contorno })));
   const cubo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   const rastro = Array.from({ length: 7 }, (_, n) => { const m = new THREE.Mesh(cubo, new THREE.MeshBasicMaterial({ color: COR.cal, transparent: true, opacity: 0.55 - n * 0.07 })); cena.add(m); return m; });
-  const poeira = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(cubo, basico(COR.terrao)); m.visible = false; cena.add(m); return m; });
+  const bolinha = new THREE.IcosahedronGeometry(0.13, 1), nuvem = new THREE.MeshBasicMaterial({ color: '#d9a878', transparent: true, opacity: 0.6, depthWrite: false });
+  const confete = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.26), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 260); confete.frustumCulled = false; confete.visible = false; cena.add(confete);
+  const eixo = new THREE.Object3D(), corConfete = new THREE.Color();
+  for (let k = 0; k < 260; k++) confete.setColorAt(k, corConfete.set(['#f2b705', '#ffffff', '#3fae9a', '#d8322a'][k % 4]!));
+  const estrela = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.55, 8, 1), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, depthWrite: false, side: THREE.DoubleSide })); estrela.visible = false; cena.add(estrela);
+  const poeira = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(refinado ? bolinha : cubo, refinado ? nuvem : basico(COR.terrao)); m.visible = false; cena.add(m); return m; });
   const camera = new THREE.PerspectiveCamera(46, 1080 / 1920, 0.1, 200);
   const times = { mandante: d.times.mandante.id, visitante: d.times.visitante.id };
   const todos = d.cenas.map((c) => acharGestos(c, d.fps));
@@ -635,6 +730,31 @@ export function montar(d: Dados) {
       camera.position.set(p.x + fora * 8, 4.6, p.z - sentido * 3.5);
       camera.lookAt(p.x, 1.1, p.z + sentido * 1.2);
     }
+    if (refinado) {
+      // Rede estufa onde a bola entrou.
+      for (const rd of redes) {
+        const a = rd.malha.geometry.attributes.position!, v = a.array as Float32Array; v.set(rd.base);
+        if (golHa < 1.4 && rd.lado === sentido) {
+          const forca = 0.9 * Math.exp(-golHa * 2.5) * Math.cos(golHa * 14), bx = pb.x, by = pb.y - 1.3;
+          for (let k = 0; k < v.length; k += 3) if (v[k + 2]! * rd.lado > 0.3) v[k + 2]! += rd.lado * forca * Math.exp(-((v[k]! - bx) ** 2 + (v[k + 1]! - by) ** 2) / 1.6);
+        }
+        a.needsUpdate = true;
+      }
+      confete.visible = golHa < 2.6;
+      if (confete.visible) {
+        for (let k = 0; k < 260; k++) {
+          const t0 = golHa, x = (ruido(k, 1, 5) - 0.5) * 12, z = sentido * (C / 2) - sentido * ruido(k, 2, 5) * 6;
+          eixo.position.set(x + Math.sin(t0 * 3 + k) * 0.35, Math.max(0.05, 1.5 + ruido(k, 3, 5) * 3.5 - t0 * (0.8 + ruido(k, 4, 5))), z);
+          eixo.rotation.set(t0 * 6 + k, t0 * 4 + k * 2, k); eixo.updateMatrix(); confete.setMatrixAt(k, eixo.matrix);
+        }
+        confete.instanceMatrix.needsUpdate = true;
+      }
+      // Estalo no contato do pé ou da cabeça com a bola.
+      let toque = 9;
+      for (const gs of gestos.values()) for (const x of gs) if (x.tipo === 'CHUTE' || x.tipo === 'CABECEIO') { const tau = (i - x.contato) / d.fps; if (tau >= 0 && tau < toque) toque = tau; }
+      estrela.visible = toque < 0.14;
+      if (estrela.visible) { estrela.position.copy(pb); estrela.quaternion.copy(camera.quaternion); estrela.scale.setScalar(0.7 + toque * 9); (estrela.material as THREE.MeshBasicMaterial).opacity = 1 - toque / 0.14; }
+    }
     // No replay, some quem fica na frente de quem está sendo mostrado.
     const linha = astro ? new THREE.Line3(camera.position.clone().setY(0), astro.raiz.position.clone()) : null, perto = new THREE.Vector3();
     for (const b of [...bonecos.values(), ...(juiz ? [juiz] : [])]) {
@@ -652,7 +772,7 @@ export function montar(d: Dados) {
     if (letreiro) pin.texto(letreiro, COLUNAS / 2, 100, letreiro.length > 9 ? 38 : 50, FONTE_DISPLAY, COR.amarelo, { contorno: COR.contorno, peso: 400 });
     return tela.toDataURL('image/jpeg', 0.92);
   };
-  return Object.assign(desenhar, { total: lista.length });
+  return Object.assign(desenhar, { total: lista.length, info: () => ({ chamadas: r.info.render.calls, triangulos: r.info.render.triangles, geometrias: r.info.memory.geometries, texturas: r.info.memory.textures }) });
 }
 
 export async function preparar(d: Dados) {

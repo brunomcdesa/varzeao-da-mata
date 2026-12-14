@@ -55,5 +55,6 @@ for (const i of lista) {
 }
 const s = (Date.now() - inicio) / 1000;
 console.log(`${lista.length} quadros em ${s.toFixed(1)} s (${((s / lista.length) * 1000).toFixed(0)} ms/quadro). Pasta: ${dir}`);
+console.log(JSON.stringify(await pag.evaluate(() => (window as any).quadro.info())));
 await nav.close();
 if (!so) spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', join(dir, 'q%04d.jpg'), '-c:v', 'libx264', '-crf', '21', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', saida], { stdio: 'inherit' });
