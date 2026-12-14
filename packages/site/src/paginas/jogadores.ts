@@ -200,7 +200,7 @@ export function barrasDeHabilidade(posicao: Posicao, h: Habilidades, antes?: Hab
   const hs = h as unknown as Partial<Record<HabilidadeT4, number>>;
   const as = antes as unknown as Partial<Record<HabilidadeT4, number>> | undefined;
   const daPosicao = habilidadesDaPosicao(posicao, hs);
-  // Na tela do Jogador aparecem todas as que ele tem; as que não pesam no OVR vêm depois.
+  // Na tela do Jogador aparecem todas as que ele tem; as de menor peso vêm depois.
   const outras = todas ? HABILIDADES_T4.filter((id) => typeof hs[id] === 'number' && !daPosicao.includes(id)) : [];
   const barra = (id: HabilidadeT4): Html => {
     const v = Math.round(hs[id] ?? 0);
@@ -210,7 +210,7 @@ export function barrasDeHabilidade(posicao: Posicao, h: Habilidades, antes?: Hab
       <dd><span class="hab-barra" style="--v:${v}" aria-hidden="true"></span><b>${v}</b>${d ? html`<small class="${d > 0 ? 'sobe' : 'desce'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</small>` : ''}</dd>
     </div>`;
   };
-  return html`<dl class="habilidades">${daPosicao.map(barra)}${outras.length ? html`<div class="hab-outras">Fora do OVR</div>${outras.map(barra)}` : ''}</dl>`;
+  return html`<dl class="habilidades">${[...daPosicao, ...outras].map(barra)}</dl>`;
 }
 
 export function card(j: JogadorPublico, o: { pequeno?: boolean } = {}): Html {
