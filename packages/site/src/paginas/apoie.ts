@@ -4,7 +4,7 @@
  * Dono; aprovado, dá o Selo "Apoiou na T3" na Carreira e o @ nos créditos da Temporada.
  */
 import qrcode from 'qrcode-generator';
-import { lerValorEmReais, pixCopiaECola, txidDoApoio, VALORES_DO_APOIO } from '@liga/shared';
+import { lerValorEmReais, pixCopiaECola, VALORES_DO_APOIO } from '@liga/shared';
 import { BASE_API, jogadores } from '../dados.js';
 import { jogadorVinculado } from '../meuPersonagem.js';
 import { Html, html } from '../ui.js';
@@ -48,7 +48,7 @@ export const paginaApoie: Pagina = async (main) => {
   const botaoValor = (c: number): Html => html`<button type="button" class="apoie-valor" data-valor="${c}" aria-pressed="${String(!livre && valor === c)}">${reais(c)}</button>`;
 
   function desenhar(status = '', ok = false): void {
-    const codigo = valor ? pixCopiaECola({ chave, nome: recebedor.nome ?? 'Varzeao da Mata', cidade: recebedor.cidade ?? 'Londrina', valorCentavos: valor, ...(arroba ? { txid: txidDoApoio(arroba) } : {}) }) : '';
+    const codigo = valor ? pixCopiaECola({ chave, nome: recebedor.nome ?? 'Varzeao da Mata', cidade: recebedor.cidade ?? 'Londrina', valorCentavos: valor }) : ''; // sem txid ('***'): banco recebedor recusou o Pix com txid próprio (ADR-0167)
     main.innerHTML = html`<section class="placa apoie">
       ${titulo}
       <ol class="apoie-ganha">
@@ -103,7 +103,7 @@ export const paginaApoie: Pagina = async (main) => {
       valor = lerValorEmReais((e.target as HTMLInputElement).value);
       desenhar(valor ? '' : 'Valor inválido. Use, por exemplo, 7,50.');
     });
-    // O @ entra no identificador do Pix (ajuda a conferir): guarda sem redesenhar a cada letra.
+    // Guarda o @ sem redesenhar a cada letra.
     main.querySelector<HTMLInputElement>('input[name=arroba]')?.addEventListener('change', (e) => {
       arroba = (e.target as HTMLInputElement).value.trim().replace(/^@+/, '');
       desenhar();
