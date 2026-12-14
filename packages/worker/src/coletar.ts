@@ -4,7 +4,7 @@
  * não muda nada (idempotência pelo ig_comment_id).
  */
 import type { Habilidades, HabilidadesT4, Posicao, PosicaoT4, TimeId } from '@liga/shared';
-import { FOLGA_DE_ELENCO_T4, LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
+import { LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
 import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
@@ -14,7 +14,7 @@ import { CONTA_DA_LIGA, citacoes, interpretar, interpretarNaT4, type Comando } f
 import { PREFIXO_SEM_ID } from './instagram.js';
 import { PRIMO_NA_B, seriesAtivas, timesAtivos, type SeriesDaTemporada } from './series.js';
 import { aplicarEscolha } from './temporada2.js';
-import { FOLGA_DE_ELENCO, FORMACAO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, REALOCAR_QUANDO_CHEIO, habilidadesDe, habilidadesT4De, perfilNaPosicao, perfilNaPosicaoT4, sortearHabilidadesIniciais, sortearHabilidadesIniciaisT4, type FaixaDoOvr } from './regras.js';
+import { FORMACAO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, habilidadesDe, habilidadesT4De, perfilNaPosicao, perfilNaPosicaoT4, sortearHabilidadesIniciais, sortearHabilidadesIniciaisT4, type FaixaDoOvr } from './regras.js';
 import { normalizar } from './vocabulario.js';
 import { jaFoiPerfilDoTime } from './perfilDoTime.js';
 import { CORTE_MINUTOS } from './escalacao.js';
@@ -80,9 +80,7 @@ export interface Contexto {
   postDaVotacao?: string | null;
   /** Responde um comentário no Instagram (ex.: avisar quem foi realocado). Erros não param a coleta. */
   responder?: (igCommentId: string, texto: string) => Promise<void>;
-  /** Sobrescreve REALOCAR_QUANDO_CHEIO (testes). */
-  realocar?: boolean;
-  /** Inscrição manual do dono (workflow inscrever-jogador): ignora o equilíbrio de Elencos (ADR-0029). */
+  /** Inscrição manual do dono (workflow inscrever-jogador): ignora o Limite por Posição (ADR-0029). */
   forcar?: boolean;
   /** Quem tem Vínculo (ADR-0111): o Capitão só decide Pedido se tiver. Sem isso, só o Técnico decide. */
   comVinculo?: ReadonlySet<string>;
@@ -187,7 +185,7 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
     resultado = comando.motivo;
     // "Tem transferência?": explica como pedir (só na primeira leitura, para não repetir).
     if (comando.prefixo === 'TRANSFERIR' && primeira) {
-      await ctx.responder?.(c.igCommentId, `@${c.username} tem sim! Comente TRANSFERIR e o time (e a posição, se quiser), por exemplo: TRANSFERIR Preguiça zagueiro. Vale uma vez por temporada, na Fase de Liga, para um time que não fique desequilibrado. ⚽`);
+      await ctx.responder?.(c.igCommentId, `@${c.username} tem sim! Comente TRANSFERIR e o time (e a posição, se quiser), por exemplo: TRANSFERIR Preguiça zagueiro. Vale uma vez por temporada, na Fase de Liga, para um time com vaga na posição. ⚽`);
     }
   }
   else if (comando.tipo === 'INSCRICAO') resultado = jogador ? await jaInscrito(b, c, comando, ctx) : await inscrever(b, c, comando.time, comando.posicao, ctx);
@@ -306,10 +304,9 @@ export function limitePorPosicaoDaTemporada(temporada: number): Readonly<Record<
 
 
 /**
- * O Time onde o novato entra. Sem Séries (T1): o pedido, ou o Time mais vazio se o pedido passou
- * do equilíbrio de Elencos. Com a A de 16 Times (ADR-0058): o Time pedido, se tem vaga na
- * Posição; senão, outro Time da A com vaga nela; sem vaga em nenhum, o Time Primo na B (ou, sem
- * Série B, o Time da A com menos gente na Posição). Na B vale o equilíbrio entre os Times da B.
+ * O Time onde o novato entra: o pedido, enquanto houver vaga na Posição (ADR-0170: não há mais
+ * equilíbrio de Elencos). Posição cheia, vai para outro Time com vaga nela: com a A de 16 Times
+ * (ADR-0058), na A e depois no Time Primo na B; com A e B (ADR-0080), primeiro na mesma Série.
  */
 function destinoDoNovato(
   pedido: TimeId,
@@ -320,14 +317,7 @@ function destinoDoNovato(
   limite: number,
   /** T3 em diante (A e B de 8): quantos cada Time ativo tem na Posição pedida (ADR-0080). */
   naPosicaoDeTodos: ReadonlyMap<string, number> | null = null,
-  folga = FOLGA_DE_ELENCO,
 ): { time: TimeId; motivo: Motivo } {
-  const maisVazio = (times: readonly TimeId[], ideal?: TimeId): TimeId => {
-    const menor = Math.min(...times.map((t) => contagem.get(t) ?? 0));
-    if (ideal && (contagem.get(ideal) ?? 0) < menor + folga) return ideal;
-    const vazios = times.filter((t) => (contagem.get(t) ?? 0) === menor);
-    return vazios[desempate % vazios.length]!;
-  };
   // A Série A de 16 (T2, ADR-0058 e ADR-0062): Limite por Posição entre os Times da A.
   // A Série A de 16 sem B é só a T2; Séries de 10 (Expansão, ADR-0093) seguem a regra das duas Séries.
   const comAGrande = series.A.length > TIMES_POR_SERIE.A && !series.B.length;
@@ -345,16 +335,11 @@ function destinoDoNovato(
       return { time: empatados[desempate % empatados.length]!, motivo: 'OUTRO_DA_A' };
     }
     // Sem Série B (T2, ADR-0062): o Time da A com menos gente na Posição.
-    if (!series.B.length) {
-      const menor = Math.min(...series.A.map(na));
-      const menores = series.A.filter((t) => na(t) === menor);
-      return { time: menores[desempate % menores.length]!, motivo: 'OUTRO_DA_A' };
-    }
-    const primo = PRIMO_NA_B[pedido];
-    return { time: maisVazio(series.B, primo && series.B.includes(primo) ? primo : undefined), motivo: 'SERIE_B' };
+    const menor = Math.min(...series.A.map(na));
+    const menores = series.A.filter((t) => na(t) === menor);
+    return { time: menores[desempate % menores.length]!, motivo: 'OUTRO_DA_A' };
   }
-  const daSerie = comAGrande ? series.B : [...series.A, ...series.B];
-  const time = maisVazio(daSerie, pedido);
+  const time = pedido;
   // Limite por Posição com A e B de 8 (T3, ADR-0080): Posição cheia no Time escolhido, vai para o
   // Time com vaga nela que tem menos gente na Posição, primeiro na mesma Série, depois na outra.
   // Sem vaga em nenhum, fica onde estava (não acontece antes da Expansão, ADR-0093).
@@ -372,10 +357,10 @@ function destinoDoNovato(
       return { time: empatados[desempate % empatados.length]!, motivo: 'OUTRO_TIME' };
     }
   }
-  return { time, motivo: time === pedido ? 'PEDIDO' : 'EQUILIBRIO' };
+  return { time, motivo: 'PEDIDO' };
 }
 
-type Motivo = 'PEDIDO' | 'EQUILIBRIO' | 'OUTRO_DA_A' | 'SERIE_B' | 'OUTRO_TIME';
+type Motivo = 'PEDIDO' | 'OUTRO_DA_A' | 'SERIE_B' | 'OUTRO_TIME';
 
 /** Quantos Jogadores cada Time tem numa Posição. */
 async function naPosicaoPorTime(b: Banco, times: readonly TimeId[], posicao: Posicao, menos?: string): Promise<Map<string, number>> {
@@ -414,13 +399,11 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
     // A e B de 8 (T3 em diante): o Limite por Posição vale em todos os Times (ADR-0080).
     const comDuasDeOito = series.B.length > 0;
     const naPosicaoDeTodos = comDuasDeOito ? await naPosicaoPorTime(b, ativos, noPedido) : null;
-    const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, limites[noPedido], naPosicaoDeTodos, onze ? FOLGA_DE_ELENCO_T4 : FOLGA_DE_ELENCO);
-    if (d.motivo === 'EQUILIBRIO' && !(ctx.realocar ?? REALOCAR_QUANDO_CHEIO)) return 'TIME_CHEIO';
+    const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, limites[noPedido], naPosicaoDeTodos);
     ({ time, motivo } = d);
   }
-  // Mudou por Posição cheia (outro da A ou a B): segue na mesma Posição; realocado por
-  // equilíbrio, a pedida ou a mais vazia do Time novo.
-  const posicao = motivo === 'SERIE_B' || motivo === 'OUTRO_DA_A' || motivo === 'OUTRO_TIME' ? noPedido : (pedida ?? (time === pedido ? noPedido : await posicaoMaisVazia(b, time, onze)));
+  // Mudou de Time (Posição cheia): segue na mesma Posição.
+  const posicao = noPedido;
 
   // T3 (ADR-0111): sem vaga na Posição em nenhum Time, o novato entra na Fila do Time pedido.
   if (!ctx.forcar && series.B.length && (await temporadaAtualComT3(b))) {
@@ -472,11 +455,7 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
         ? `@${c.username} as vagas de ${NOME_DA_POSICAO_FALADO[posicao]} ${doTime(pedido)} já estão completas, então você entrou no time ${doTime(time)}, da Série ${series.A.includes(time) ? 'A' : 'B'}. Agora é ${vaga}. Bem-vindo ao Varzeão! ⚽`
       : motivo === 'OUTRO_DA_A'
         ? `@${c.username} as vagas de ${NOME_DA_POSICAO_FALADO[posicao]} ${doTime(pedido)} já estão completas, então você entrou no time ${doTime(time)}, também da Série A. Agora é ${vaga}. Bem-vindo ao Varzeão! ⚽`
-        : motivo === 'SERIE_B'
-        ? `@${c.username} as vagas de ${NOME_DA_POSICAO_FALADO[posicao]} estão completas em todos os times da Série A, então você começa na Série B, no time ${doTime(time)}. Agora é ${vaga}. Dá para subir com o time ou transferir na próxima Janela. Bem-vindo ao Varzeão! ⚽`
-        : TIMES_DA_EXPANSAO.includes(time)
-          ? `@${c.username} o time ${doTime(pedido)} encheu, então você entrou no time ${doTime(time)}, um dos Times novos da Liga. Agora é ${vaga}.${fundador} Bem-vindo ao Varzeão! ⚽`
-          : `@${c.username} o time ${doTime(pedido)} encheu, então você entrou no time ${doTime(time)} para equilibrar a Liga. Agora é ${vaga}. Bem-vindo ao Varzeão! ⚽`,
+        : `@${c.username} as vagas de ${NOME_DA_POSICAO_FALADO[posicao]} estão completas em todos os times da Série A, então você começa na Série B, no time ${doTime(time)}. Agora é ${vaga}. Dá para subir com o time ou transferir na próxima Janela. Bem-vindo ao Varzeão! ⚽`
   );
   return time === pedido ? 'INSCRITO' : 'REALOCADO';
 }
@@ -506,7 +485,7 @@ async function jaInscrito(b: Banco, c: Comentario, pedido: { time: TimeId; posic
 
 /**
  * Transferência (ADR-0012): uma por Temporada, só na Fase de Liga, para um Time que não
- * fique desequilibrado (mesma regra da Inscrição). Vale para as Escalações a partir do
+ * esteja cheio na Posição (mesma regra da Inscrição). Vale para as Escalações a partir do
  * próximo Corte (as já feitas ficam como estão). O Jogador leva as Habilidades; o OVR é o
  * delas na posição nova.
  */
@@ -586,16 +565,6 @@ export async function transferirJogador(
     const todos = [...series.A, ...series.B];
     if (!todos.includes(destino)) {
       return { resultado: 'DESTINO_CHEIO', mensagem: `o time ${doTime(destino)} ainda não estreou: ele entra na Liga com a Série B. Você pode pedir de novo quando a temporada dele começar. ⚽` };
-    }
-    // Equilíbrio: conta os Elencos sem ele (ele sai da origem) e aplica a regra da Inscrição,
-    // comparando com os Times da mesma Série do destino (ADR-0058).
-    const ativos = series.B.includes(destino) ? series.B : series.B.length ? series.A : todos;
-    const contagem = await elencos(b, ativos, jogadorId);
-    const menor = Math.min(...contagem.values());
-    const folga = onze ? FOLGA_DE_ELENCO_T4 : FOLGA_DE_ELENCO;
-    if (!o.ignorarLimite && contagem.get(destino)! >= menor + folga) {
-      const vazios = ativos.filter((t) => contagem.get(t) === menor && t !== j.time_id).map((t) => doTime(t).replace(/^d[oa] /, ''));
-      return { resultado: 'DESTINO_CHEIO', mensagem: `o time ${doTime(destino)} está cheio agora, então a transferência não deu. Times com vaga: ${vazios.join(', ')}. ⚽` };
     }
   }
 
@@ -741,7 +710,7 @@ export async function jogadorPeloUsername(b: Banco, username: string): Promise<{
 }
 
 /**
- * Mudança de Time feita à mão pelo dono (ADR-0029): ignora o equilíbrio de Elencos e não gasta
+ * Mudança de Time feita à mão pelo dono (ADR-0029): ignora o Limite por Posição e não gasta
  * a Transferência do Jogador. Leva as Habilidades; o OVR é o delas na posição nova. A camisa vai
  * junto, a não ser que o número já tenha dono no Time novo. Vale a partir do próximo Corte.
  */
