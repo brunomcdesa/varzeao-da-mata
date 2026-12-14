@@ -1,6 +1,6 @@
 # 0168 — Apoio só por Pix (sem Apoia-se)
 
-- Status: aceito (decidido com o dono em 02/12/2026)
+- Status: aceito (decidido com o dono em 02/12/2026). O valor do Item subiu para R$ 30 no ADR-0169.
 - Data: 2026-12-02
 - Substitui: a parte do Apoia-se do ADR-0108. Revê: ADR-0167.
 

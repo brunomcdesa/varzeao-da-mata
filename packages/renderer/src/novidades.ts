@@ -21,7 +21,7 @@ import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA' | 'T4_EXPANSAO';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA' | 'T4_EXPANSAO' | 'T4_APOIE';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
 export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
@@ -32,7 +32,7 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA', 'T4_EXPANSAO'];
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA', 'T4_EXPANSAO', 'T4_APOIE'];
 export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
@@ -42,12 +42,15 @@ export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   T3_LOJA2: 'novidades-t3-loja2', T3_TECNICO: 'novidades-t3-tecnico',
   T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
   T4_ONZE: 'novidades-t4-onze', T4_PARTIDA_LONGA: 'novidades-t4-partida-longa', T4_EXPANSAO: 'novidades-t4-expansao',
+  T4_APOIE: 'novidades-t4-apoie',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   CAMPO: 'RITA', CAPITAO: 'TURBO', JOGADOR: 'BETO', SITE: 'ZE',
   T3_CAMPO: 'TURBO', T3_LOJA: 'ZE', T3_PALPITE: 'BETO', T3_CAPITAO: 'RITA', T3_LOJA2: 'ZE', T3_TECNICO: 'BETO',
   T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO', T4_ONZE: 'RITA', T4_PARTIDA_LONGA: 'BETO', T4_EXPANSAO: 'BETO',
+  // Apoio por Pix (ADR-0167): Seu Dito, no tom do agradecimento.
+  T4_APOIE: 'DITO',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
@@ -56,6 +59,7 @@ export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
   // Fora da série: o Onze às 11h e a Partida longa à 1 da tarde, entre os Reels da série.
   T4_ONZE: 11, T4_PARTIDA_LONGA: 13, T4_EXPANSAO: 13,
+  T4_APOIE: 12,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -95,7 +99,7 @@ type CartelaId =
   /** Segunda fase da Loja (ADR-0101). */
   | 'CORTES' | 'COMEMORACOES'
   /** T4 (ADR-0157): Uniforme e Loja. */
-  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS'
+  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS' | 'APOIE_GANHA' | 'APOIE_REGRA'
   | 'EXPANSAO_T4' | 'PROMOVIDOS_T4';
 
 export interface CenaNovidade {
@@ -116,13 +120,13 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
-  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa', T4_EXPANSAO: 'Expansão da Liga',
+  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa', T4_EXPANSAO: 'Expansão da Liga', T4_APOIE: 'Apoie a Liga',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa', T4_EXPANSAO: '',
+  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa', T4_EXPANSAO: '', T4_APOIE: '',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -531,6 +535,25 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('chamada', 4.5, `Vai juntando as moedas: chega tudo na rodada quatro, segunda, dia vinte e um!${chamaProximo}`, { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
+    case 'T4_APOIE':
+      // Apoio por Pix (ADR-0167, ADR-0168): por quê, o que ganha, como, e a regra de ouro.
+      cenas = [
+        c('abertura', 5, 'O Varzeão é de graça, e vai continuar de graça. Mas agora dá pra dar uma força pra Liga, com Pix!', { cartela: 'ABERTURA' }, 'animado'),
+        lista('porque', 'Pra onde vai', [
+          ['A voz dos Narradores', 'Cada jogo narrado custa.'],
+          ['Site e App', 'O Ao Vivo, o Replay e os Avisos.'],
+          ['O endereço da Liga', 'O domínio e o servidor.'],
+        ], 'Cada jogo narrado, o site, o app, o ao vivo e o endereço da Liga têm custo. O seu Pix ajuda a pagar tudo isso, de qualquer valor.', 'Qualquer valor ajuda', 8),
+        c('ganha', 11, 'E quem apoia ganha o Selo de Apoiador na carreira, e o arroba nos créditos do resumo da temporada. E quem somar trinta reais na mesma temporada ganha a Faixa da Mata, o item de apoiador, pro boneco usar em campo.', { cartela: 'APOIE_GANHA' }),
+        lista('como', 'Como apoiar', [
+          ['1. Escolha o valor', 'Na página Apoie, no site e no App.'],
+          ['2. Pague com Pix', 'Pelo QR Code ou copia e cola.'],
+          ['3. Avise que pagou', 'Com o seu @ e o nome do Pix.'],
+        ], 'É assim: entra na página Apoie, no site ou no app. Escolhe o valor, paga com Pix, pelo QR code ou pelo copia e cola, e avisa que pagou, com o seu arroba. Depois da conferência, o selo aparece na sua carreira.', 'Conferido em até 7 dias', 10),
+        c('regra', 7, 'E uma regra que não muda: apoio é só visual. Pix não compra OVR, habilidade, escalação, transferência nem moedas. Em campo, todo mundo é igual.', { cartela: 'APOIE_REGRA' }),
+        c('chamada', 5, 'Obrigado a todo mundo que faz o Varzeão acontecer! Link na bio.', { cartela: 'CHAMADA' }, 'animado'),
+      ];
+      break;
   }
   return cenas.filter((x) => !('clipe' in x.visual) || d.clipes[x.visual.clipe]);
 }
@@ -720,7 +743,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     // "Novidades da T2 · 2/4" no canto de cima das cartelas.
     const serie = serieDe(d.reels);
     const k = serie.indexOf(d.reels);
-    pin.texto(`Novidades da T${temporadaDasNovidades(d.reels)}${k >= 0 ? ` · ${k + 1}/${serie.length}` : ''}`, COLUNAS / 2, 14, 10, texto, VERDE, { peso: 700 });
+    pin.texto(d.reels === 'T4_APOIE' ? 'Apoie a Liga' : `Novidades da T${temporadaDasNovidades(d.reels)}${k >= 0 ? ` · ${k + 1}/${serie.length}` : ''}`, COLUNAS / 2, 14, 10, texto, VERDE, { peso: 700 });
   };
   const corre = (k: number): Pose => ((passo + k) % 2 ? 'FRENTE_CORRE_A' : 'FRENTE_CORRE_B');
   const cartao = (x: number, y: number, cor: string, esc = 1) => {
@@ -790,8 +813,8 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
   switch (cartela) {
     case 'ABERTURA': {
       surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 104, 92));
-      surge(entre(t, 0.35, 0.8), () => pin.texto('Novidades da', COLUNAS / 2, 184, 30, display, COR.placa, { contorno: COR.contorno, espessura: 1.5 }));
-      const nomeDaTemporada = `Temporada ${temporadaDasNovidades(d.reels)}`;
+      surge(entre(t, 0.35, 0.8), () => pin.texto(d.reels === 'T4_APOIE' ? 'Varzeão da Mata' : 'Novidades da', COLUNAS / 2, 184, d.reels === 'T4_APOIE' ? 26 : 30, display, COR.placa, { contorno: COR.contorno, espessura: 1.5 }));
+      const nomeDaTemporada = d.reels === 'T4_APOIE' ? 'Apoio por Pix' : `Temporada ${temporadaDasNovidades(d.reels)}`;
       surge(entre(t, 0.55, 1.0), () => pin.texto(nomeDaTemporada, COLUNAS / 2, 222, pin.caber(nomeDaTemporada, 240, 44, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 }));
       surge(entre(t, 1.1, 1.6), () => {
         const nome = TITULO[d.reels];
@@ -868,6 +891,15 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
           pin.tabua(34, 290, 202, 58);
           linha(`Hoje, ${HORA_DAS_NOVIDADES.T4_TREINO}h`, 308, 13, VERDE);
           pin.texto(TITULO.T4_TREINO, COLUNAS / 2, 330, pin.caber(TITULO.T4_TREINO, 180, 24, display), display, COR.amarelo, { contorno: COR.contorno });
+        });
+        break;
+      }
+      if (d.reels === 'T4_APOIE') {
+        surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 96, 80));
+        surge(entre(t, 0.3, 0.8), () => {
+          pin.texto('Obrigado!', COLUNAS / 2, 172, 34, display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
+          pin.texto('Página Apoie', COLUNAS / 2, 212, 22, display, COR.placa, { contorno: COR.contorno });
+          pin.texto('Link na bio', COLUNAS / 2, 246, 18, display, VERDE, { contorno: COR.contorno });
         });
         break;
       }
@@ -1557,6 +1589,45 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
         pin.texto('200 Moedas', COLUNAS / 2, 316, 15, display, COR.placa, { contorno: COR.contorno });
       });
       surge(entre(t, 4.0, 4.4), () => linha('Só no chute que vira gol', 370, 14, VERDE, 226));
+      break;
+    }
+    case 'APOIE_GANHA': {
+      titulo('O que você ganha');
+      const selos: [string, string][] = [
+        ['Selo de Apoiador', 'Apoiou na T4, na Carreira'],
+        ['Nos créditos', 'O seu @ no Resumo da Temporada'],
+      ];
+      selos.forEach(([nome, apoio], k) => {
+        const y = 70 + k * 62;
+        surge(entre(t, 0.3 + k * 1.6, 0.7 + k * 1.6), () => {
+          pin.placa(18, y, 234, 54, { fundo: '#355C42', luz: VERDE, sombra: COR.contorno });
+          pin.texto(nome, COLUNAS / 2, y + 20, pin.caber(nome, 214, 17, display), display, COR.amarelo, { contorno: COR.contorno });
+          pin.texto(apoio, COLUNAS / 2, y + 40, pin.caber(apoio, 214, 12, texto, 700), texto, COR.placa, { peso: 700 });
+        });
+      });
+      surge(entre(t, 4.2, 4.7), () => {
+        pin.placa(18, 194, 234, 190, { fundo: '#5C4613', luz: DOURADO, sombra: COR.contorno });
+        boneco(pin, 'FRENTE_COMEMORA', { ...uniforme('ONC', 'ATA', 'apoie-faixa'), ...vestir({ FAIXA: 'FAIXA_DA_MATA' }, false) }, 38, 241, 6);
+        pin.texto('Faixa da Mata', 186, 252, pin.caber('Faixa da Mata', 120, 18, display), display, DOURADO, { contorno: COR.contorno });
+        pin.texto('Item de Apoiador', 186, 278, pin.caber('Item de Apoiador', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
+        pin.texto('R$ 30 somados', 186, 312, pin.caber('R$ 30 somados', 120, 14, display), display, COR.amarelo, { contorno: COR.contorno });
+        pin.texto('na Temporada', 186, 334, pin.caber('na Temporada', 120, 12, texto, 700), texto, COR.placa, { peso: 700 });
+      });
+      break;
+    }
+    case 'APOIE_REGRA': {
+      titulo('A regra de ouro');
+      const nao = ['OVR', 'Habilidade', 'Escalação', 'Transferência', 'Moedas'];
+      surge(entre(t, 0.2, 0.6), () => linha('O Pix não compra:', 84, 16, COR.amarelo, 226));
+      nao.forEach((nome, k) => {
+        const y = 108 + k * 46;
+        surge(entre(t, 0.6 + k * 0.5, 1.0 + k * 0.5), () => {
+          pin.tabua(48, y, 174, 38);
+          pin.texto(`✕  ${nome}`, COLUNAS / 2, y + 20, pin.caber(`✕  ${nome}`, 160, 17, display), display, '#FFFFFF', { contorno: COR.contorno });
+        });
+      });
+      surge(entre(t, 4.0, 4.5), () => linha('Apoio é só visual', 362, 16, VERDE, 226));
+      surge(entre(t, 4.6, 5.1), () => linha('Em campo, todo mundo é igual', 392, 13, COR.placa, 226));
       break;
     }
     case 'CONQUISTA_ITENS': {

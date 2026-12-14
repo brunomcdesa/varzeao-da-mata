@@ -67,6 +67,8 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t4-partida-longa', ref: 2024, publicarEm: '2026-12-13T16:00:00Z' },
   // Expansão da Liga: domingo 13/12, às 11h30 de Brasília, após a aprovação da prévia.
   { id: 'novidades-t4-expansao', ref: 2026, publicarEm: '2026-12-13T14:30:00Z' },
+  // Apoio por Pix (ADR-0167, ADR-0168): segunda 14/12, ao meio-dia de Brasília, depois da aprovação da prévia.
+  { id: 'novidades-t4-apoie', ref: 2027, publicarEm: '2026-12-14T15:00:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */
