@@ -37,6 +37,13 @@ describe('Estrelas de Título (ADR-0060)', () => {
     expect(filaDeEstrelas('CAP')).toEqual(['ouro']);
   });
 
+  it('o campeão da Supercopa ganha a estrela azul na hora, depois das outras', () => {
+    const e = estrelasDosTimes([{ numero: 4, campeao: null, campeaoSupercopa: 'JAC' }, { numero: 3, campeao: 'ONC', campeaoCopa: 'JAC' }]);
+    expect(e.JAC).toEqual({ ouro: 0, prata: 0, bronze: 1, supercopa: 1 });
+    definirEstrelas(e);
+    expect(filaDeEstrelas('JAC')).toEqual(['bronze', 'supercopa']);
+  });
+
   it('até 3 estrelas cabem na largura do escudo (20)', () => {
     expect(larguraDasEstrelas(0)).toBe(0);
     expect(larguraDasEstrelas(1)).toBe(7);
