@@ -152,8 +152,8 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
   if (euDecido) {
     const pedidos = (
       await b.query<{ id: number; jogador_id: string; de_time: TimeId; posicao: Posicao; prazo: Date | string; decisor_id: string | null }>(
-        `SELECT id, jogador_id::text AS jogador_id, de_time, posicao, prazo, decisor_id::text AS decisor_id FROM pedido_transferencia WHERE para_time = $1 AND status = 'ABERTO' ORDER BY prazo`,
-        [time],
+        `SELECT id, jogador_id::text AS jogador_id, de_time, posicao, prazo, decisor_id::text AS decisor_id FROM pedido_transferencia WHERE para_time = $1 AND status = 'ABERTO' AND prazo > $2 ORDER BY prazo`,
+        [time, agora.toISOString()],
       )
     ).rows;
     const quem = new Map((await pessoas(b, `id::text = ANY($1)`, [pedidos.map((x) => x.jogador_id)])).map((x) => [x.id, x]));

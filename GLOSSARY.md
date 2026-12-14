@@ -349,7 +349,7 @@ _Avoid_: titular absoluto, intocável
 _Avoid_: recomendação, palpite
 
 **Pedido de Transferência**:
-A Transferência que, a partir da T3, espera o aceite do Técnico (ou do Capitão) do Time de destino: 24 horas ou até o Corte, e o silêncio vale como aceito. Recusado, não gasta a troca (ADR-0111).
+A Transferência que, a partir da T3, espera o aceite do Técnico (ou do Capitão) do Time de destino: 24 horas, e o silêncio vale como aceito. Recusado, não gasta a troca (ADR-0111). Aceito com a Copa rolando, a troca é feita depois da Final (ADR-0166).
 _Avoid_: proposta, solicitação
 
 **Convite**:

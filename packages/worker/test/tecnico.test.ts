@@ -127,17 +127,33 @@ describe('Técnico (ADR-0111)', () => {
 });
 
 describe('Pedido de Transferência (ADR-0111)', () => {
-  it('Pedido feito na Janela e aceito durante a Copa cai, com aviso (a troca não acontece no meio da Copa, ADR-0088)', async () => {
+  it('Pedido aceito durante a Copa fica guardado e é feito depois da Final, pela Janela (ADR-0166)', async () => {
     await comentar('gabi', 'ENTRO Tatu meia');
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
-    expect(await comentar('gabi', 'TRANSFERIR Onça', '2026-11-28T14:00:00Z')).toBe('PEDIDO_ENVIADO');
-    const p = (await banco.query<{ id: number }>(`SELECT id FROM pedido_transferencia WHERE status = 'ABERTO'`)).rows[0]!;
-    // Segunda 30/11, 12h de Brasília: a Copa já começou.
+    // Domingo 29/11, 15h de Brasília: as 24 horas passam do Corte da Copa (segunda, 10h30).
+    expect(await comentar('gabi', 'TRANSFERIR Onça', '2026-11-29T18:00:00Z')).toBe('PEDIDO_ENVIADO');
+    const p = (await banco.query<{ id: number; prazo: Date }>(`SELECT id, prazo FROM pedido_transferencia WHERE status = 'ABERTO'`)).rows[0]!;
+    expect(new Date(p.prazo).toISOString()).toBe('2026-11-30T18:00:00.000Z');
     const r = await decidirPedido(banco, tec.jogadorId, p.id, true, new Date('2026-11-30T15:00:00Z'), new Set());
-    expect(r).toMatchObject({ ok: true, mensagem: 'Não deu para aceitar: o pedido caiu.' });
-    expect(r.aviso?.mensagem).toContain('a Copa começou');
+    expect(r).toMatchObject({ ok: true, mensagem: 'Pedido aceito: a troca acontece depois da Final da Copa.' });
+    expect(await decidirPedido(banco, tec.jogadorId, p.id, false, new Date('2026-11-30T16:00:00Z'), new Set())).toMatchObject({ ok: false });
+    expect(await resolverPrazos(banco, new Date('2026-11-30T20:00:00Z'))).toEqual([]);
     expect(await timeDe('gabi')).toBe('TAT');
-    expect((await banco.query<{ status: string }>(`SELECT status FROM pedido_transferencia WHERE id = $1`, [p.id])).rows[0]!.status).toBe('CAIU');
+    await banco.query(`UPDATE temporada SET campeao_copa_id = 'ONC' WHERE id = $1`, [t3]);
+    const avisos = await resolverPrazos(banco, new Date('2026-12-02T23:00:00Z'));
+    expect(avisos[0]?.mensagem).toMatch(/aceito.*Janela/);
+    expect(await timeDe('gabi')).toBe('ONC');
+  });
+
+  it('sem resposta e com as 24 horas vencendo na Copa, o Pedido vale depois da Final (ADR-0166)', async () => {
+    await comentar('gabi', 'ENTRO Tatu meia');
+    await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    await comentar('gabi', 'TRANSFERIR Onça', '2026-11-29T18:00:00Z');
+    expect(await resolverPrazos(banco, new Date('2026-11-30T18:05:00Z'))).toEqual([]);
+    expect(await timeDe('gabi')).toBe('TAT');
+    await banco.query(`UPDATE temporada SET campeao_copa_id = 'ONC' WHERE id = $1`, [t3]);
+    await resolverPrazos(banco, new Date('2026-12-02T23:00:00Z'));
+    expect(await timeDe('gabi')).toBe('ONC');
   });
 
   it('durante a Copa, Convite e Troca casada nem nascem', async () => {
@@ -599,5 +615,23 @@ describe('Meu Time: Jogadores disponíveis (ADR-0123)', () => {
     const dela = (await painelDoTime(banco, dani!, PRE, vinculos))!;
     expect(dela.disponiveis).toBeUndefined();
     expect(dela.vinculadosDeFora).toBeUndefined();
+  });
+});
+
+describe('Convite e Troca casada aceitos com a Copa rolando (ADR-0166)', () => {
+  it('o Convite aceito na Copa é feito depois da Final, contando pela Janela', async () => {
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
+    await comentar('nina', 'ENTRO Capivara meia');
+    const nina = await idDe('nina');
+    const domingo = new Date('2026-11-29T18:00:00Z');
+    expect(await convidar(banco, { autorId: tec.jogadorId, jogadorId: nina, agora: domingo, comVinculo: new Set([nina]) })).toMatchObject({ ok: true });
+    const c = (await banco.query<{ id: number }>(`SELECT id FROM convite WHERE jogador_id = $1`, [nina])).rows[0]!;
+    expect(await responderConvite(banco, nina, c.id, true, new Date('2026-11-30T15:00:00Z'))).toEqual({ ok: true, mensagem: 'Convite aceito: a troca acontece depois da Final da Copa.' });
+    await resolverPrazos(banco, new Date('2026-11-30T20:00:00Z'));
+    expect(await timeDe('nina')).toBe('CAP');
+    await banco.query(`UPDATE temporada SET campeao_copa_id = 'ONC' WHERE id = $1`, [t3]);
+    await resolverPrazos(banco, new Date('2026-12-02T23:00:00Z'));
+    expect(await timeDe('nina')).toBe('ONC');
+    expect((await banco.query(`SELECT janela FROM transferencia WHERE jogador_id = $1`, [nina])).rows).toEqual([{ janela: true }]);
   });
 });
