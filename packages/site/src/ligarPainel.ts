@@ -5,7 +5,7 @@
  */
 import { LIMITE_POR_POSICAO_T4, onzeEmCampo, temporadaDoApp, type JogadorPublico, type LigaPublica, type Posicao, type TimeId } from '@liga/shared';
 import { enviarEscolhaDoVinculo, painelDoVinculo, painelGuardado, pedirTransferenciaDoVinculo, type TipoDeEscolha } from './meuPersonagem.js';
-import { abaContratacoes, blocoDoMercado, blocoDoOutroTime, blocoDoPlanoT3, blocoSerTecnico, valorDoPainel, type MercadoDoJogador, type PainelDoTime } from './painelDoTime.js';
+import { abaContratacoes, blocoDoMercado, blocoDoOutroTime, blocoDoPlanoT3, blocoSerTecnico, formacaoDoPainel, valorDoPainel, type MercadoDoJogador, type PainelDoTime } from './painelDoTime.js';
 import { ligarMontador } from './montador.js';
 import { html } from './ui.js';
 
@@ -74,7 +74,7 @@ export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaP
       ligarMontador(lugarDoUniforme, o.time, o.l.times.find((x) => x.id === o.time)?.uniforme, () => void painelDoVinculo(true).then(desenhar));
     }
     // Quem foi fixado no jogo anterior entra só pelo rodízio (ADR-0111): não conta como fixado.
-    if (doTime && p) o.aoMudarPlano(p.plano?.formacao ?? null, (p.plano?.fixados ?? []).filter((id) => !(p.plano?.descanso ?? []).includes(id)));
+    if (doTime && p) o.aoMudarPlano(formacaoDoPainel(p), (p.plano?.fixados ?? []).filter((id) => !(p.plano?.descanso ?? []).includes(id)));
     const grupo = main.querySelector<HTMLElement>('.subabas[data-subabas="time"]');
     grupo?.querySelector('[data-aba="contratacoes"]')?.remove();
     grupo?.querySelector('[data-painel="contratacoes"]')?.remove();

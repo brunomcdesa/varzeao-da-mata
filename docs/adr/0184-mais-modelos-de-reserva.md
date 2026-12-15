@@ -29,3 +29,9 @@ vozes prontas da reserva atual, com cota própria. A página do Google indica de
 
 O `regravar-partida` exige voz (`LOCUTOR_EXIGIR_VOZ`): sem cota, falha em vez de publicar outro Reels mudo. Com
 `so_reels=sim`, a cota fica para o Reels, e a narração do Ao Vivo que falta sai no job partida (ADR-0097).
+
+## Áudio longo demais
+
+Nas amostras de 15/12/2026, o 2.5 flash às vezes devolveu 60 a 170 s para três falas curtas. Uma fala
+sozinha não passa pela conferência do corte, então a reserva confere a duração (8 s + 1 s a cada 10
+letras): passou disso, pede de novo até duas vezes e depois passa para o próximo modelo.

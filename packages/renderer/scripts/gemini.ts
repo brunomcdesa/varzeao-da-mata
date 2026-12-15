@@ -251,10 +251,33 @@ export class SemAudio extends Error {
  * Pedido da reserva (ADR-0133): a API antiga não tem o estilo por trecho, então a instrução
  * vai no começo do texto e as falas seguem separadas por pausas longas, para o corte.
  */
-export function pedidoAntigo(falas: { texto: string; tom: Tom }[], voz: string, jeito?: string): unknown {
+export function pedidoAntigo(falas: { texto: string; tom: Tom }[], voz: string, jeito?: string, emocao: EmocaoDaReserva = 'atual'): unknown {
+  if (emocao !== 'atual') return corpoAntigo(textoComEmocao(falas, voz, emocao, jeito), voz);
   const grito = falas.some((f) => f.tom === 'grito') ? ' Nos gols, grite com emoção, esticando o "gol".' : '';
   const instrucao = `Narre em português do Brasil, como ${jeito ?? BASE.toLowerCase()}.${grito} Leia só as falas a seguir, na ordem, com uma pausa longa entre elas:`;
-  const texto = `${instrucao}\n\n${falas.map((f) => paraFalar(f.texto, voz)).join(SEPARADOR)}`;
+  return corpoAntigo(`${instrucao}\n\n${falas.map((f) => paraFalar(f.texto, voz)).join(SEPARADOR)}`, voz);
+}
+
+/**
+ * Como a reserva recebe a emoção (ADR-0185): `atual` (uma instrução geral), `direcao` (cena e
+ * energia descritas antes do texto) ou `marcas` (a direção mais uma marca de voz em cada fala).
+ */
+export type EmocaoDaReserva = 'atual' | 'direcao' | 'marcas';
+const MARCA: Record<Tom, string> = { normal: '[excited]', animado: '[very excited, loud]', grito: '[shouting, euphoric]' };
+
+function textoComEmocao(falas: { texto: string; tom: Tom }[], voz: string, emocao: EmocaoDaReserva, jeito?: string): string {
+  const direcao = [
+    'Cena: final de campeonato de várzea, arquibancada lotada, narração ao vivo no rádio.',
+    `Narrador: ${jeito ?? `${BASE}.`} Vive o jogo com paixão, nunca lê em tom neutro.`,
+    'Energia: voz alta e projetada, ritmo rápido. A tensão sobe na jogada, o tom explode na defesa e no lance perigoso.',
+    'Gol: grito a plenos pulmões, eufórico, esticando bem a vogal de "gol".',
+    `Leia em português do Brasil só as falas depois de TEXTO, na ordem, com uma pausa longa entre elas.${emocao === 'marcas' ? ' O que está entre colchetes é direção de voz: não leia.' : ''}`,
+  ].join('\n');
+  const linhas = falas.map((f) => `${emocao === 'marcas' ? `${MARCA[f.tom]} ` : ''}${paraFalar(f.texto, voz)}`);
+  return `${direcao}\n\nTEXTO:\n${linhas.join(SEPARADOR)}`;
+}
+
+function corpoAntigo(texto: string, voz: string): unknown {
   return {
     contents: [{ parts: [{ text: texto }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozReservaDe(voz) } } } },
@@ -361,6 +384,9 @@ function aparar(a: Float32Array, taxa: number): Float32Array {
   return a.slice(Math.max(0, i - folga), Math.min(a.length, f + folga));
 }
 
+/** Segundos que uma fala pode durar: folga para o grito esticado mais 10 letras por segundo. */
+export const duracaoMaxima = (texto: string) => 8 + texto.length / 10;
+
 /**
  * Sintetiza várias falas num pedido só (cada uma com o estilo do seu tom) e devolve uma
  * por fala (WAV 48 kHz). Confere se a duração de cada pedaço é coerente com o tamanho do
@@ -373,12 +399,13 @@ export async function falarVariasGemini(
   modelo: string,
   diagnostico?: (wav: Uint8Array, motivo: string) => Promise<void>,
   jeito?: string,
+  emocao?: EmocaoDaReserva,
 ): Promise<Uint8Array[] | null> {
   const descricao = `um lote de ${falas.length} falas`;
   let wav: Uint8Array;
   try {
     wav = ehDeReserva(modelo)
-      ? await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)
+      ? await pedir(pedidoAntigo(falas, voz, jeito, emocao), chave, descricao, modelo)
       : await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, descricao);
   } catch (e) {
     if (!(e instanceof SemAudio)) throw e;
@@ -393,8 +420,14 @@ export async function falarVariasGemini(
     return [codificarWav(silencio, silencio)];
   }
   if (falas.length === 1) {
-    const { amostras } = lerWavMono(wav);
-    const [unica] = dividirPorSilencio(amostras, 1)!;
+    let [unica] = dividirPorSilencio(lerWavMono(wav).amostras, 1)!;
+    // Os modelos de reserva às vezes disparam: a fala vem com minutos de áudio a mais (ADR-0184).
+    // Uma fala sozinha não passa pela conferência do corte, então a duração é conferida aqui.
+    for (let k = 0; ehDeReserva(modelo) && unica!.length / 48000 > duracaoMaxima(falas[0]!.texto); k++) {
+      if (k === 2) throw new Error(`Gemini TTS recusou ${descricao}: áudio longo demais para "${falas[0]!.texto.slice(0, 60)}"`);
+      console.log('  … áudio longo demais para a fala; pedindo de novo');
+      [unica] = dividirPorSilencio(lerWavMono(await pedir(pedidoAntigo(falas, voz, jeito, emocao), chave, descricao, modelo)).amostras, 1)!;
+    }
     return [codificarWav(unica!, unica!)];
   }
   const { amostras } = lerWavMono(wav);

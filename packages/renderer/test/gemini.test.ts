@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // Nos testes não há limite real de pedidos por minuto.
 process.env.GEMINI_TTS_RPM = '10000';
 import { codificarWav, lerWavMono } from '../src/audio.js';
-import { CotaDiariaEsgotada, ESTILO, ESTILO_CURTO, estiloDe, dividirPorSilencio, falarLoteGemini, falarVariasGemini, pedidoGeminiVarias, esperaPedida, extrairAudio, para48k, pedidoGemini, paraFalar } from '../scripts/gemini.js';
+import { CotaDiariaEsgotada, ESTILO, ESTILO_CURTO, estiloDe, dividirPorSilencio, falarLoteGemini, falarVariasGemini, pedidoGeminiVarias, esperaPedida, extrairAudio, para48k, pedidoGemini, paraFalar, pedidoAntigo } from '../scripts/gemini.js';
 
 describe('Gemini TTS', () => {
   it('monta o pedido com voz, estilo do tom e texto separados', () => {
@@ -212,5 +212,49 @@ describe('Voz reserva com o filtro de segurança (ADR-0133)', () => {
     expect(lerWavMono(so!).amostras.every((a) => a === 0)).toBe(true);
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+});
+
+describe('Emoção na voz reserva (ADR-0185)', () => {
+  const falas = [
+    { texto: 'O meia vai pela ponta...', tom: 'normal' as const },
+    { texto: 'Gooool da Onça!', tom: 'grito' as const },
+  ];
+  const textoDe = (emocao?: 'atual' | 'direcao' | 'marcas') => (pedidoAntigo(falas, 'pt-br-techagent-4', 'Narrador jovem.', emocao) as any).contents[0].parts[0].text as string;
+
+  it('sem escolha, o pedido continua o de hoje', () => {
+    expect(textoDe()).toBe(textoDe('atual'));
+    expect(textoDe()).not.toContain('Cena:');
+  });
+
+  it('direcao descreve a cena; marcas põe uma direção por fala, com o grito no gol', () => {
+    expect(textoDe('direcao')).toContain('Cena:');
+    expect(textoDe('direcao')).not.toContain('[');
+    expect(textoDe('marcas')).toContain('[excited] O meia vai pela ponta...');
+    expect(textoDe('marcas')).toContain('[shouting, euphoric] Gooool da Onça!');
+  });
+});
+
+describe('Fala sozinha longa demais na reserva (ADR-0184)', () => {
+  const pcm = (seg: number) => {
+    const a = new Int16Array(24000 * seg).map((_, i) => Math.round(8000 * Math.sin(i / 5)));
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from(a.buffer).toString('base64') } }] } }] }));
+  };
+  const falar = () => falarVariasGemini([{ texto: 'Pra fora!', tom: 'normal' }], 'k', 'Lumi', 'gemini-2.5-flash-preview-tts');
+
+  it('pede de novo e usa o áudio bom; se insistir, recusa (e o próximo modelo assume)', async () => {
+    vi.stubEnv('GEMINI_TTS_RPM', '1000000');
+    let n = 0;
+    vi.stubGlobal('fetch', async () => pcm(++n === 1 ? 60 : 1));
+    try {
+      const [wav] = (await falar())!;
+      expect(n).toBe(2);
+      expect(lerWavMono(wav!).amostras.length / 48000).toBeLessThan(2);
+      vi.stubGlobal('fetch', async () => pcm(60));
+      await expect(falar()).rejects.toThrow('recusou');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });
