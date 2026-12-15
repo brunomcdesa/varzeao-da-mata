@@ -70,9 +70,10 @@ function figurinha(titulo: string, c: { jogadorId: string; username: string; ape
 const rotuloDe = (c: { numero: number; rotulo?: string }) => c.rotulo ?? String(c.numero);
 /** Dia da Copa (ADR-0088): Rodadas 100 em diante do Mata-mata. */
 const ehDiaDaCopa = (r: { fase: string; numero: number }) => r.fase === 'MATA_MATA' && r.numero >= 100;
+const copaDeVinte = (l: LigaPublica) => l.calendario.some((p) => p.copa === 'CLASSICO');
 /** "da Rodada 3", "da Copa: Oitavas de Clássico", "das Semifinais". */
-const doDiaDoCraque = (r: { fase: 'LIGA' | 'MATA_MATA'; numero: number }) =>
-  r.fase === 'LIGA' ? `da Rodada ${r.numero}` : ehDiaDaCopa(r) ? `da ${nomeDaRodada(r.fase, r.numero)}` : 'das Semifinais';
+const doDiaDoCraque = (r: { fase: 'LIGA' | 'MATA_MATA'; numero: number }, copaDeVinte: boolean) =>
+  r.fase === 'LIGA' ? `da Rodada ${r.numero}` : ehDiaDaCopa(r) ? `da ${nomeDaRodada(r.fase, r.numero, copaDeVinte)}` : 'das Semifinais';
 
 function votacao(l: LigaPublica): Html {
   const comSeries = temSeries(l);
@@ -98,7 +99,7 @@ function votacao(l: LigaPublica): Html {
     const rotuloDoNumero = (n: number) => rotuloDe(aberta.candidatos.find((c) => c.numero === n) ?? { numero: n });
     const comoComentar = comSeries ? 'a letra e o número (A3, B3) do seu escolhido' : 'só o número do seu escolhido';
     return html`<section class="placa votacao" aria-labelledby="titulo-votacao" data-rodada="${aberta.id}">
-      <h2 id="titulo-votacao">${temporada ? 'Quem é o Craque da Temporada?' : `Craque ${doDiaDoCraque(aberta)}`}</h2>
+      <h2 id="titulo-votacao">${temporada ? 'Quem é o Craque da Temporada?' : `Craque ${doDiaDoCraque(aberta, copaDeVinte(l))}`}</h2>
       <p>${
         temporada
           ? html`Os 5 com a maior nota média da Temporada${comSeries ? ', em cada Série' : ''}. ${noSite ? 'Vote aqui ou comente' : 'Comente'} ${comoComentar} no post do Resumo da Final no ${perfil()}, até amanhã às 18h. O resultado sai às 19h.`
@@ -133,7 +134,7 @@ function votacao(l: LigaPublica): Html {
     </section>`;
   }
   if (ultimoCraque) {
-    const nome = `Craque ${doDiaDoCraque(ultimoCraque)}`;
+    const nome = `Craque ${doDiaDoCraque(ultimoCraque, copaDeVinte(l))}`;
     const cartao = (c: NonNullable<typeof ultimoCraque.craque>, s: Serie, id: string) => {
       const cand = ultimoCraque.candidatos.find((x) => x.jogadorId === c.jogadorId);
       return figurinha(`${nome}${ehDiaDaCopa(ultimoCraque) ? '' : daSerie(s)}`, { ...c, ...(cand ? { posicao: cand.posicao } : {}) }, `${curto(c.time)}${cand ? ` · nota ${nota(cand.nota)}` : ''}, escolhido pelos seguidores`, id);
@@ -188,7 +189,7 @@ export const inicio: Pagina = async (main) => {
   // Amistosos (ADR-0129): bloco próprio, abaixo dos jogos oficiais do dia.
   const amistosos = doDia.filter((p) => p.amistoso);
   const jogos = doDia.filter((p) => !p.amistoso);
-  const titulo = jogos.length ? nomeDaRodada(jogos[0]!.fase, n!) : `Temporada ${l.temporada?.numero ?? ''}`;
+  const titulo = jogos.length ? nomeDaRodada(jogos[0]!.fase, n!, copaDeVinte(l)) : `Temporada ${l.temporada?.numero ?? ''}`;
   const novaTemporada = l.proximaTemporada;
   main.innerHTML = html`
     ${novaTemporada

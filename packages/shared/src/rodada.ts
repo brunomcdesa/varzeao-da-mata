@@ -1,4 +1,4 @@
-import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_COPA, ehRodadaDaCopa, ehRodadaDaSupercopa, nomeDaRodadaDaCopa, type EtapaDaCopa } from './copa.js';
+import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_COPA, ehRodadaDaCopa, ehRodadaDaFinalDaCopa, ehRodadaDaSupercopa, nomeDaRodadaDaCopa, type EtapaDaCopa } from './copa.js';
 
 /**
  * A Temporada tem uma Rodada por dia: a Fase de Liga, depois as Semifinais e a Final, cada uma
@@ -32,7 +32,7 @@ export type Etapa = 'LIGA' | 'SEMIFINAL' | 'FINAL' | 'COPA' | 'SUPERCOPA';
 
 /**
  * A etapa de uma Rodada pelo número: a Final é sempre 2 dias depois da última Rodada da Liga. As
- * Rodadas da Copa (101 a 103, ADR-0088) são do Mata-mata, mas não do das Séries.
+ * Rodadas da Copa (101 a 107, ADR-0088) são do Mata-mata, mas não do das Séries.
  */
 export function etapaDa(fase: 'LIGA' | 'MATA_MATA', numero: number): Etapa {
   if (fase === 'LIGA') return 'LIGA';
@@ -77,7 +77,7 @@ export function mataMataDaPartida(o: { fase: 'LIGA' | 'MATA_MATA'; rodada: numbe
   if (etapa === 'LIGA') return null;
   if (etapa === 'SUPERCOPA' || o.copa === 'SUPERCOPA') return { etapa: 'FINAL', temporada: o.temporada, serie: null, supercopa: true };
   if (etapa === 'COPA') {
-    const copa = (o.copa as EtapaDaCopa | null | undefined) ?? (o.rodada === RODADA_DA_COPA.FINAL ? 'FINAL' : o.rodada === RODADA_DA_COPA.OITAVAS ? 'OITAVAS' : 'QUARTAS');
+    const copa = (o.copa as EtapaDaCopa | null | undefined) ?? (ehRodadaDaFinalDaCopa(o.rodada) ? 'FINAL' : o.rodada === RODADA_DA_COPA.OITAVAS ? 'OITAVAS' : 'QUARTAS');
     return { etapa: copa === 'FINAL' ? 'FINAL' : 'SEMIFINAL', temporada: o.temporada, serie: null, copa };
   }
   return { etapa, temporada: o.temporada, serie: o.comSeries ? o.serie : null };

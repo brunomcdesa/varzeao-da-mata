@@ -1,0 +1,45 @@
+# Muda o 1º dia da Fase de Liga da Temporada atual (ADR-0178), com todas as Rodadas junto e os mesmos
+# horários; a Copa não muda. Só à mão: Actions → mudar-inicio-da-liga → Run workflow. Primeiro rode sem
+# "gravar" (o log mostra o calendário). Só vale antes do primeiro jogo da Liga ser escalado.
+name: mudar-inicio-da-liga
+on:
+  workflow_dispatch:
+    inputs:
+      inicio:
+        description: 'Novo dia da Rodada 1 (AAAA-MM-DD)'
+        type: string
+        required: true
+      gravar:
+        description: 'Mudar de verdade (desmarcado = só simulação)'
+        type: boolean
+        default: false
+jobs:
+  mudar:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      INICIO: ${{ inputs.inicio }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_APP_ID: ${{ vars.IG_APP_ID }}
+      IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_PUBLICO: ${{ vars.R2_BUCKET_PUBLICO }}
+      R2_BUCKET_PRIVADO: ${{ vars.R2_BUCKET_PRIVADO }}
+      R2_URL_PUBLICA: ${{ vars.R2_URL_PUBLICA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - if: ${{ !inputs.gravar }}
+        run: pnpm liga mudar-inicio-da-liga --inicio "$INICIO"
+      - if: ${{ inputs.gravar }}
+        run: pnpm liga mudar-inicio-da-liga --inicio "$INICIO" --gravar
+      # A coleta republica os dados do site (calendário novo).
+      - if: ${{ inputs.gravar }}
+        run: pnpm job coletar

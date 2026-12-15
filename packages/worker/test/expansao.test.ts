@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FASE_DO_CLASSICO, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, ehClassico, repescagemDaCopa, quartasComRepescagem, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
-import { criarTemporada, horariosDaLiga } from '../src/calendario.js';
+import { criarTemporada, mudarInicioDaLiga, horariosDaLiga } from '../src/calendario.js';
+import { criarAmistososPendentes } from '../src/amistosos.js';
 import { avancarCopa, cabeACopa, formatoDaCopa } from '../src/copa.js';
 import { conferirExpansao, lotacao } from '../src/expansao.js';
 import { avancarMataMata, estruturaDaTemporada } from '../src/mataMata.js';
@@ -114,6 +115,16 @@ describe('Expansão por lotação (ADR-0093)', () => {
         [t4],
       )
     ).rows;
+    // Copa de 20 em 5 dias (ADR-0178): a Fase de Liga começa no 6º.
+    const diaDaR1 = async () => (await banco.query<{ d: string; a: string }>(`SELECT to_char(r.data, 'YYYY-MM-DD') AS d, to_char(min(p.apito_inicial) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24') AS a FROM rodada r JOIN partida p ON p.rodada_id = r.id WHERE r.temporada_id = $1 AND r.numero = 1 GROUP BY r.id`, [t4])).rows[0]!;
+    expect(await diaDaR1()).toEqual({ d: '2026-12-19', a: '2026-12-19 12' });
+    // Mudar o início da Liga leva as 9 Rodadas junto, só uma vez, sem cair em cima da Copa.
+    expect(await mudarInicioDaLiga(banco, t4, '2026-12-21')).toEqual({ antes: '2026-12-19', dias: 2 });
+    expect(await mudarInicioDaLiga(banco, t4, '2026-12-21')).toEqual({ antes: '2026-12-21', dias: 0 });
+    expect(await diaDaR1()).toEqual({ d: '2026-12-21', a: '2026-12-21 12' });
+    expect((await banco.query<{ d: string }>(`SELECT to_char(max(data), 'YYYY-MM-DD') AS d FROM rodada WHERE temporada_id = $1`, [t4])).rows[0]!.d).toBe('2026-12-29');
+    await expect(mudarInicioDaLiga(banco, t4, '2026-12-14')).rejects.toThrow('Já há jogo da Copa');
+    await mudarInicioDaLiga(banco, t4, '2026-12-19');
     expect(r1.map((p) => [p.serie, p.hora])).toEqual([9, 10, 11, 12, 13].map((h) => ['B', h]).concat([14, 15, 16, 17, 18].map((h) => ['A', h])));
 
     // Copa de 20: dia 1, os 10 Clássicos das 9h às 18h.
@@ -129,7 +140,11 @@ describe('Expansão por lotação (ADR-0093)', () => {
     expect(legendaDoResumo(resumo).split('\n')[0]).toBe('📋 Resumo da Copa (Fase do Clássico) da Temporada 4');
     expect(await avancarCopa(banco, t4)).toBe('REPESCAGEM_CRIADA');
     const rep = await jogosDaCopa(t4, 'REPESCAGEM');
-    expect(rep.map((j) => [j.dia, j.hora])).toEqual([['2026-12-15', 11], ['2026-12-15', 12]]);
+    // Os 16 Times sem jogo oficial fazem 8 Amistosos, das 9h às 16h.
+    expect(await criarAmistososPendentes(banco, new Date('2026-12-14T22:00:00Z'))).toBe(8);
+    const horas = (await banco.query<{ hora: number }>(`SELECT ((extract(hour from p.apito_inicial AT TIME ZONE 'UTC')::int + 21) % 24) AS hora FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND r.numero = 104 ORDER BY p.apito_inicial`, [t4])).rows.map((x) => x.hora);
+    expect(horas).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(rep.map((j) => [j.dia, j.hora])).toEqual([['2026-12-15', 17], ['2026-12-15', 18]]);
     // Os Times novos que passaram da Fase do Clássico contam como a pior campanha: vão à Repescagem.
     const vencedores = await Promise.all(classico.map(async (j) => {
       const r = (await banco.query<{ resultado: { vencedor: 'mandante' | 'visitante'; times: Record<string, TimeId> } }>(`SELECT resultado FROM partida WHERE id = $1`, [j.id])).rows[0]!.resultado;
@@ -142,15 +157,20 @@ describe('Expansão por lotação (ADR-0093)', () => {
     for (const j of rep) await rodarPartida(banco, j.id, { seed: j.id });
     expect(await avancarCopa(banco, t4)).toBe('QUARTAS_CRIADAS');
     const quartas = await jogosDaCopa(t4, 'QUARTAS');
-    expect(quartas.map((j) => [j.dia, j.hora])).toEqual([14, 15, 16, 17].map((h) => ['2026-12-15', h]));
+    expect(quartas.map((j) => [j.dia, j.hora])).toEqual([15, 16, 17, 18].map((h) => ['2026-12-16', h]));
     for (const j of quartas) await rodarPartida(banco, j.id, { seed: j.id });
     expect(await avancarCopa(banco, t4)).toBe('SEMIFINAIS_CRIADAS');
     const semis = await jogosDaCopa(t4, 'SEMIFINAL');
-    expect(semis.map((j) => [j.dia, j.hora])).toEqual([['2026-12-16', 15], ['2026-12-16', 16]]);
+    expect(semis.map((j) => [j.dia, j.hora])).toEqual([['2026-12-17', 17], ['2026-12-17', 18]]);
     for (const j of semis) await rodarPartida(banco, j.id, { seed: j.id });
     expect(await avancarCopa(banco, t4)).toBe('FINAL_CRIADA');
     const final = await jogosDaCopa(t4, 'FINAL');
-    expect(final.map((j) => [j.dia, j.hora])).toEqual([['2026-12-16', 18]]);
+    expect(final.map((j) => [j.dia, j.hora])).toEqual([['2026-12-18', 18]]);
+    // O Resumo das Semifinais já mostra a Final de amanhã.
+    const diaDasSemis = (await banco.query<{ id: number }>(`SELECT id FROM rodada WHERE temporada_id = $1 AND numero = 106`, [t4])).rows[0]!.id;
+    const resumoDasSemis = await dadosDoResumo(banco, diaDasSemis);
+    expect(resumoDasSemis.proximaEtapa).toBe('FINAL');
+    expect(legendaDoResumo(resumoDasSemis).split('\n')[0]).toBe('📋 Resumo da Copa (Semifinais) da Temporada 4');
     for (const j of final) await rodarPartida(banco, j.id, { seed: j.id });
     expect(await avancarCopa(banco, t4)).toBe('COPA_ENCERRADA');
   }, 400_000);

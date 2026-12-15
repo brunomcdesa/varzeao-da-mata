@@ -194,7 +194,7 @@ O Reels das 19h que fecha o dia: placares e tabelas das duas Séries, Novos Cont
 _Avoid_: compacto, melhores momentos, recap
 
 **Pré-temporada**:
-Os dias antes da primeira Rodada de uma Temporada, dedicados a apresentar os Times, captar Inscrições e abrir a Janela de Transferências. Até a T2, sem Partidas; a partir da T3, termina com os 3 dias da Copa, depois que a Janela fecha (ADR-0088).
+Os dias antes da primeira Rodada de uma Temporada, dedicados a apresentar os Times, captar Inscrições e abrir a Janela de Transferências. Até a T2, sem Partidas; a partir da T3, termina com os dias da Copa (3 com 16 Times, 5 com 20), depois que a Janela fecha (ADR-0088, ADR-0178).
 _Avoid_: aquecimento, lançamento
 
 **Clássico**:
@@ -222,7 +222,7 @@ Partida fora da competição entre dois Times sem jogo oficial no dia, nos dias 
 _Avoid_: jogo-treino, festival, rachão
 
 **Copa**:
-O Mata-mata com os 16 Times das duas Séries, a partir da T3, nos 3 últimos dias da Pré-temporada: Oitavas de Clássico, Quartas e Semifinais, Final. Jogo único, com Disputa de pênaltis no empate. Habilidade, Cartões e Moedas valem; a Suspensão da Copa só vale dentro dela (ADR-0088).
+O Mata-mata com todos os Times das duas Séries, a partir da T3, nos últimos dias da Pré-temporada. Com 16 Times, em 3 dias: Oitavas de Clássico, Quartas e Semifinais, Final. Com 20, em 5 dias, uma etapa por dia: Fase do Clássico, Repescagem, Quartas, Semifinais e Final (ADR-0178). Jogo único, com Disputa de pênaltis no empate. Habilidade, Cartões e Moedas valem; a Suspensão da Copa só vale dentro dela (ADR-0088).
 _Avoid_: copinha, torneio, taça
 
 **Oitavas de Clássico**:
@@ -246,7 +246,7 @@ Da T5 em diante, a Fase do Clássico alterna a cada Copa: Temporada ímpar joga 
 _Avoid_: sorteio dos clássicos, troca de rivais
 
 **Repescagem**:
-Na Copa com 20 Times, os 2 jogos entre os 4 vencedores da Fase do Clássico com pior campanha na Temporada anterior; os 2 vencedores vão às Quartas (ADR-0093).
+Na Copa com 20 Times, os 2 jogos entre os 4 vencedores da Fase do Clássico com pior campanha na Temporada anterior; os 2 vencedores vão às Quartas, no dia seguinte (ADR-0093, ADR-0178).
 _Avoid_: playoff, preliminar
 
 **Supercopa**:

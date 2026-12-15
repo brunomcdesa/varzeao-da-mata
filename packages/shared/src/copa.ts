@@ -1,8 +1,8 @@
 /**
  * Copa A+B (ADR-0088): Mata-mata com os 16 Times das duas Séries, nos 3 últimos dias da
- * Pré-temporada, a partir da T3. As oitavas são os 8 segundos Clássicos (Oitavas de Clássico).
+ * Pré-temporada, a partir da T3 (com 20 Times, 5 dias). As oitavas são os 8 segundos Clássicos (Oitavas de Clássico).
  *
- * No banco, a Copa usa Rodadas do Mata-mata com números próprios (101 a 103), para não se
+ * No banco, a Copa usa Rodadas do Mata-mata com números próprios (101 a 107), para não se
  * misturar com a Fase de Liga (1 a 7) nem com as Semifinais (8) e a Final (9) das Séries. A
  * etapa de cada Partida fica nela mesma (`partida.copa_etapa`), porque Quartas e Semifinais
  * caem no mesmo dia.
@@ -30,23 +30,25 @@ export const RODADA_DA_ETAPA: Record<EtapaDaCopa, number> = {
 };
 
 /**
- * Copa com 20 Times, depois da Expansão (ADR-0093), também em 3 dias: dia 1 a Fase do Clássico
- * (10 jogos); dia 2 a Repescagem (os 4 vencedores com pior campanha na Temporada anterior) e as
- * Quartas; dia 3 as Semifinais e a Final. Usa as mesmas Rodadas 101 a 103.
+ * Copa com 20 Times, depois da Expansão (ADR-0093), em 5 dias, uma etapa por dia (ADR-0178): Fase
+ * do Clássico (10 jogos), Repescagem (os 4 vencedores com pior campanha na Temporada anterior),
+ * Quartas, Semifinais e Final. O 1º dia é a Rodada 101, como na de 16; os outros têm números
+ * próprios (104 a 107), para o nome do dia não depender do formato.
  */
 export const RODADA_DA_ETAPA_DE_20: Record<EtapaDaCopa, number> = {
   ...RODADA_DA_ETAPA,
-  CLASSICO: RODADA_DA_COPA.OITAVAS,
-  REPESCAGEM: RODADA_DA_COPA.QUARTAS_E_SEMIS,
-  QUARTAS: RODADA_DA_COPA.QUARTAS_E_SEMIS,
-  SEMIFINAL: RODADA_DA_COPA.FINAL,
-  FINAL: RODADA_DA_COPA.FINAL,
+  REPESCAGEM: 104,
+  QUARTAS: 105,
+  SEMIFINAL: 106,
+  FINAL: 107,
 };
+/** A Rodada da Final da Copa, nos dois formatos. */
+export const ehRodadaDaFinalDaCopa = (numero: number): boolean => numero === RODADA_DA_COPA.FINAL || numero === RODADA_DA_ETAPA_DE_20.FINAL;
 export const HORARIOS_DA_COPA_DE_20: Record<EtapaDaCopa, readonly number[]> = {
   CLASSICO: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
-  REPESCAGEM: [11, 12],
-  QUARTAS: [14, 15, 16, 17],
-  SEMIFINAL: [15, 16],
+  REPESCAGEM: [17, 18],
+  QUARTAS: [15, 16, 17, 18],
+  SEMIFINAL: [17, 18],
   FINAL: [18],
   OITAVAS: [],
 };
@@ -55,7 +57,7 @@ export const ETAPAS_DA_COPA_DE_16: readonly EtapaDaCopa[] = ['OITAVAS', 'QUARTAS
 export const ETAPAS_DA_COPA_DE_20: readonly EtapaDaCopa[] = ['CLASSICO', 'REPESCAGEM', 'QUARTAS', 'SEMIFINAL', 'FINAL'];
 export const MESMO_DIA_DA_ANTERIOR: Record<16 | 20, ReadonlySet<EtapaDaCopa>> = {
   16: new Set<EtapaDaCopa>(['SEMIFINAL']),
-  20: new Set<EtapaDaCopa>(['QUARTAS', 'FINAL']),
+  20: new Set<EtapaDaCopa>(),
 };
 
 /**
@@ -145,8 +147,10 @@ export function temSupercopa(numeroDaTemporada: number): boolean {
   return numeroDaTemporada >= PRIMEIRA_TEMPORADA_COM_SUPERCOPA;
 }
 
-/** Dias da Copa: a Fase de Liga começa no dia seguinte à Final da Copa. */
+/** Dias da Copa de 16 e da de 20 (ADR-0178): a Fase de Liga começa no dia seguinte à Final da Copa. */
 export const DIAS_DA_COPA = 3;
+export const DIAS_DA_COPA_DE_20 = 5;
+export const diasDaCopa = (formato: 16 | 20): number => (formato === 20 ? DIAS_DA_COPA_DE_20 : DIAS_DA_COPA);
 
 /** Horários (Brasília) de cada etapa, na ordem da chave. */
 export const HORARIOS_DA_COPA: Record<EtapaDaCopa, readonly number[]> = {
@@ -185,12 +189,10 @@ export const NOME_DA_ETAPA_DA_COPA: Record<EtapaDaCopa, string> = {
 
 /** O dia inteiro da Copa, para o calendário e o Resumo. */
 export function nomeDaRodadaDaCopa(numero: number, comVinte = false): string {
-  if (comVinte) {
-    if (numero === RODADA_DA_COPA.OITAVAS) return 'Copa: Fase do Clássico';
-    if (numero === RODADA_DA_COPA.QUARTAS_E_SEMIS) return 'Copa: Repescagem e Quartas';
-    return 'Copa: Semifinais e Final';
-  }
-  if (numero === RODADA_DA_COPA.OITAVAS) return 'Copa: Oitavas de Clássico';
+  if (numero === RODADA_DA_COPA.OITAVAS) return comVinte ? 'Copa: Fase do Clássico' : 'Copa: Oitavas de Clássico';
+  if (numero === RODADA_DA_ETAPA_DE_20.REPESCAGEM) return 'Copa: Repescagem';
+  if (numero === RODADA_DA_ETAPA_DE_20.QUARTAS) return 'Copa: Quartas de final';
+  if (numero === RODADA_DA_ETAPA_DE_20.SEMIFINAL) return 'Copa: Semifinais';
   if (numero === RODADA_DA_COPA.QUARTAS_E_SEMIS) return 'Copa: Quartas e Semifinais';
   return 'Copa: Final';
 }
