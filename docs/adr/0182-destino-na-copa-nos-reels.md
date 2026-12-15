@@ -1,6 +1,6 @@
 # ADR-0182: Destino na Copa nos Reels
 
-- Status: proposto (espera a aprovação da prévia)
+- Status: aceito
 - Data: 2026-12-15
 
 ## Contexto
