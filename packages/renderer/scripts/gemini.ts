@@ -27,6 +27,12 @@ export const VOZ_PADRAO = 'Lumi';
  * com uma voz pronta do modelo, e o estilo vai como instrução no texto.
  */
 export const MODELO_RESERVA = 'gemini-3.1-flash-tts-preview';
+/**
+ * Todos os modelos da API antiga, na ordem de uso (ADR-0184): cada um tem cota própria e as mesmas
+ * vozes prontas. São versões preview, que o Google pode desligar: um modelo que recusa passa a vez.
+ */
+export const MODELOS_DE_RESERVA: readonly string[] = [MODELO_RESERVA, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+export const ehDeReserva = (modelo: string) => MODELOS_DE_RESERVA.includes(modelo);
 export const VOZ_RESERVA: Record<string, string> = {
   'pt-br-storyteller-10': 'Charon',
   'pt-br-assistant-9': 'Sadachbia',
@@ -35,8 +41,9 @@ export const VOZ_RESERVA: Record<string, string> = {
   Lumi: 'Achird',
 };
 export const vozReservaDe = (voz: string) => VOZ_RESERVA[voz] ?? 'Charon';
-/** O próximo modelo quando a cota do dia acaba: principal → lite → reserva → nenhum. */
-export const proximoModelo = (modelo: string): string | null => (modelo === MODELO_RESERVA ? null : modelo === MODELO_LITE ? MODELO_RESERVA : MODELO_LITE);
+/** O próximo modelo quando a cota do dia acaba: principal → lite → os de reserva, na ordem → nenhum. */
+export const proximoModelo = (modelo: string): string | null =>
+  ehDeReserva(modelo) ? (MODELOS_DE_RESERVA[MODELOS_DE_RESERVA.indexOf(modelo) + 1] ?? null) : modelo === MODELO_LITE ? MODELO_RESERVA : MODELO_LITE;
 
 const BASE = 'Narrador de futebol de várzea brasileiro, voz de rádio, sotaque brasileiro';
 export const ESTILO: Record<Tom, string> = {
@@ -209,7 +216,7 @@ async function pedir(corpo: unknown, chave: string, descricao: string, modeloAnt
 }
 
 export function falarGemini(texto: string, tom: Tom, chave: string, voz: string, modelo: string, jeito?: string): Promise<Uint8Array> {
-  if (modelo === MODELO_RESERVA) return pedir(pedidoAntigo([{ texto, tom }], voz, jeito), chave, `a fala "${texto}"`, modelo);
+  if (ehDeReserva(modelo)) return pedir(pedidoAntigo([{ texto, tom }], voz, jeito), chave, `a fala "${texto}"`, modelo);
   return pedir(pedidoGemini(texto, tom, voz, modelo, jeito), chave, `a fala "${texto}"`);
 }
 
@@ -244,10 +251,33 @@ export class SemAudio extends Error {
  * Pedido da reserva (ADR-0133): a API antiga não tem o estilo por trecho, então a instrução
  * vai no começo do texto e as falas seguem separadas por pausas longas, para o corte.
  */
-export function pedidoAntigo(falas: { texto: string; tom: Tom }[], voz: string, jeito?: string): unknown {
+export function pedidoAntigo(falas: { texto: string; tom: Tom }[], voz: string, jeito?: string, emocao: EmocaoDaReserva = 'atual'): unknown {
+  if (emocao !== 'atual') return corpoAntigo(textoComEmocao(falas, voz, emocao, jeito), voz);
   const grito = falas.some((f) => f.tom === 'grito') ? ' Nos gols, grite com emoção, esticando o "gol".' : '';
   const instrucao = `Narre em português do Brasil, como ${jeito ?? BASE.toLowerCase()}.${grito} Leia só as falas a seguir, na ordem, com uma pausa longa entre elas:`;
-  const texto = `${instrucao}\n\n${falas.map((f) => paraFalar(f.texto, voz)).join(SEPARADOR)}`;
+  return corpoAntigo(`${instrucao}\n\n${falas.map((f) => paraFalar(f.texto, voz)).join(SEPARADOR)}`, voz);
+}
+
+/**
+ * Como a reserva recebe a emoção (ADR-0185): `atual` (uma instrução geral), `direcao` (cena e
+ * energia descritas antes do texto) ou `marcas` (a direção mais uma marca de voz em cada fala).
+ */
+export type EmocaoDaReserva = 'atual' | 'direcao' | 'marcas';
+const MARCA: Record<Tom, string> = { normal: '[excited]', animado: '[very excited, loud]', grito: '[shouting, euphoric]' };
+
+function textoComEmocao(falas: { texto: string; tom: Tom }[], voz: string, emocao: EmocaoDaReserva, jeito?: string): string {
+  const direcao = [
+    'Cena: final de campeonato de várzea, arquibancada lotada, narração ao vivo no rádio.',
+    `Narrador: ${jeito ?? `${BASE}.`} Vive o jogo com paixão, nunca lê em tom neutro.`,
+    'Energia: voz alta e projetada, ritmo rápido. A tensão sobe na jogada, o tom explode na defesa e no lance perigoso.',
+    'Gol: grito a plenos pulmões, eufórico, esticando bem a vogal de "gol".',
+    `Leia em português do Brasil só as falas depois de TEXTO, na ordem, com uma pausa longa entre elas.${emocao === 'marcas' ? ' O que está entre colchetes é direção de voz: não leia.' : ''}`,
+  ].join('\n');
+  const linhas = falas.map((f) => `${emocao === 'marcas' ? `${MARCA[f.tom]} ` : ''}${paraFalar(f.texto, voz)}`);
+  return `${direcao}\n\nTEXTO:\n${linhas.join(SEPARADOR)}`;
+}
+
+function corpoAntigo(texto: string, voz: string): unknown {
   return {
     contents: [{ parts: [{ text: texto }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozReservaDe(voz) } } } },
@@ -366,12 +396,13 @@ export async function falarVariasGemini(
   modelo: string,
   diagnostico?: (wav: Uint8Array, motivo: string) => Promise<void>,
   jeito?: string,
+  emocao?: EmocaoDaReserva,
 ): Promise<Uint8Array[] | null> {
   const descricao = `um lote de ${falas.length} falas`;
   let wav: Uint8Array;
   try {
-    wav = modelo === MODELO_RESERVA
-      ? await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)
+    wav = ehDeReserva(modelo)
+      ? await pedir(pedidoAntigo(falas, voz, jeito, emocao), chave, descricao, modelo)
       : await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, descricao);
   } catch (e) {
     if (!(e instanceof SemAudio)) throw e;

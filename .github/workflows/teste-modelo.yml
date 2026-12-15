@@ -9,6 +9,12 @@ on:
       voz:
         description: 'Voz'
         default: 'pt-br-storyteller-10'
+      amostra_modelo:
+        description: 'Com modelos=amostras: qual modelo de reserva gravar (vazio = o primeiro)'
+        default: ''
+      emocao:
+        description: 'Com modelos=amostras: atual, direcao ou marcas (ADR-0185)'
+        default: 'atual'
 permissions:
   contents: write
 jobs:
@@ -23,12 +29,16 @@ jobs:
       - env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOZ: ${{ inputs.voz }}
+          MODELO: ${{ inputs.amostra_modelo }}
+          EMOCAO: ${{ inputs.emocao }}
         run: |
           if [ "${{ inputs.modelos }}" = "amostras" ]; then pnpm --filter @liga/renderer exec tsx scripts/amostras-reserva.ts "$RUNNER_TEMP/amostras"; exit 0; fi
           if [ "${{ inputs.modelos }}" = "variacoes" ]; then pnpm --filter @liga/renderer exec tsx scripts/teste-modelo.ts; exit 0; fi
           for m in ${{ inputs.modelos }}; do echo "== $m"; MODELO=$m pnpm --filter @liga/renderer exec tsx scripts/cota.ts | head -c 600; echo; done
       # Amostras vão para o branch previa-reserva (o artefato do Actions não abre de fora).
       - if: inputs.modelos == 'amostras'
+        env:
+          RAMO: ${{ inputs.amostra_modelo && format('previa-reserva-{0}-{1}', inputs.amostra_modelo, inputs.emocao) || 'previa-reserva' }}
         run: |
           cd "$RUNNER_TEMP/amostras"
           for n in BETO DITO TURBO ZE RITA; do
@@ -38,7 +48,7 @@ jobs:
             ffmpeg -loglevel error -y $args -filter_complex "concat=n=$k:v=0:a=1" -b:a 128k $n.mp3 || true
           done
           git config --global user.name "Bruno Cardoso"; git config --global user.email brunocdesa.dev@gmail.com
-          mkdir -p "$RUNNER_TEMP/previa" && cd "$RUNNER_TEMP/previa" && git init -q -b previa-reserva
+          mkdir -p "$RUNNER_TEMP/previa" && cd "$RUNNER_TEMP/previa" && git init -q -b "$RAMO"
           cp "$RUNNER_TEMP"/amostras/*.mp3 . 2>/dev/null; cp "$RUNNER_TEMP"/amostras/*falhou.wav . 2>/dev/null || true
           git add -A && git commit -qm "Amostras da voz reserva (ADR-0133)"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" previa-reserva
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$RAMO"

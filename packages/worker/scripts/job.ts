@@ -115,7 +115,7 @@ try {
   else if (qual === 'coletar') await jobColetar(ctx);
   else if (qual === 'escalar') await jobEscalar(ctx, { esperarCorte: !flags.includes('--sem-esperar') });
   else if (qual === 'partida') await jobPartida(ctx, { esperarCorte: !flags.includes('--sem-esperar') });
-  else if (qual === 'regravar-partida') await regravarPartida(ctx, Number(process.env.PARTIDA));
+  else if (qual === 'regravar-partida') await regravarPartida(ctx, Number(process.env.PARTIDA), { soReels: process.env.SO_REELS === 'sim' });
   else if (qual === 'regravar-resumo') await regravarResumo(ctx, process.env.RODADA ? Number(process.env.RODADA) : undefined);
   else await jobResumo(ctx);
 } finally {

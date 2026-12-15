@@ -469,12 +469,12 @@ export async function jobEscalar(c: ContextoDoJob, o: { janelaMin?: number; espe
 
 /**
  * Grava e sobe a narração do Ao Vivo de uma Partida que ainda não tem (Ao Vivo e Replay usam o
- * mesmo áudio). Devolve se a Partida ficou com narração; uma falha só vai para o log.
+ * mesmo áudio). Uma falha só vai para o log; SEM_COTA avisa que a voz do dia acabou (ADR-0183).
  */
-async function gravarNarracao(c: ContextoDoJob, partidaId: number, apito: Date, dados: DadosDoVideo, pasta: string): Promise<boolean> {
-  if (!c.gravarAoVivo) return false;
+async function gravarNarracao(c: ContextoDoJob, partidaId: number, apito: Date, dados: DadosDoVideo, pasta: string): Promise<'OK' | 'FALHOU' | 'SEM_COTA'> {
+  if (!c.gravarAoVivo) return 'FALHOU';
   const ja = (await c.banco.query<{ narracao_url: string | null }>(`SELECT narracao_url FROM partida WHERE id = $1`, [partidaId])).rows[0]?.narracao_url;
-  if (ja) return true;
+  if (ja) return 'OK';
   try {
     const arquivo = join(pasta, 'aovivo.m4a');
     await c.gravarAoVivo(dados, arquivo);
@@ -483,10 +483,11 @@ async function gravarNarracao(c: ContextoDoJob, partidaId: number, apito: Date, 
     await c.banco.query(`UPDATE partida SET narracao_url = $2 WHERE id = $1`, [partidaId, c.armazenamento.urlPublica(chave)]);
     // A cópia que a borda entrega no Ao Vivo foi guardada antes da narração: guarda de novo, agora com ela.
     await guardarPartidaPrivada(c, partidaId, apito);
-    return true;
+    return 'OK';
   } catch (e) {
-    logDe(c)(`Partida ${partidaId}: sem narração do Ao Vivo (${(e as Error).message}).`);
-    return false;
+    const mensagem = (e as Error).message;
+    logDe(c)(`Partida ${partidaId}: sem narração do Ao Vivo (${mensagem}).`);
+    return /^sem voz/.test(mensagem) ? 'SEM_COTA' : 'FALHOU'; // SemVoz do Locutor
   }
 }
 
@@ -517,7 +518,9 @@ export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
     const pasta = await mkdtemp(join(tmpdir(), 'varzea-narracao-'));
     try {
       const r = await rodarPartida(c.banco, p.id, { craque: null });
-      if (await gravarNarracao(c, p.id, apito, r.dados, pasta)) {
+      const narracao = await gravarNarracao(c, p.id, apito, r.dados, pasta);
+      if (narracao === 'SEM_COTA') break; // as outras também falhariam: ficam para quando a cota voltar
+      if (narracao === 'OK') {
         logDe(c)(`Partida ${p.id}: narração do Ao Vivo refeita para o Replay.`);
         feitas.push(p.id);
       }
@@ -533,7 +536,7 @@ export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
  * saíram sem voz. O resultado não muda: a Partida não é simulada de novo. O Reels novo é
  * agendado para agora; o antigo sai da agenda (apagar o post antigo no Instagram é com o dono).
  */
-export async function regravarPartida(c: ContextoDoJob, partidaId: number): Promise<void> {
+export async function regravarPartida(c: ContextoDoJob, partidaId: number, o: { soReels?: boolean } = {}): Promise<void> {
   const log = logDe(c);
   const p = (
     await c.banco.query<LinhaJob>(
@@ -547,7 +550,8 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
   if (!c.gravarReels) throw new Error('regravar precisa do gravador');
   const apito = new Date(p.apito_inicial);
   if (agoraDe(c).getTime() < apito.getTime() + duracaoAoVivoMs(p.fase, p.temporada)) throw new Error(`Partida ${partidaId}: o Ao Vivo ainda não acabou`);
-  await c.banco.query(`UPDATE partida SET narracao_url = NULL, ig_container_id = NULL WHERE id = $1`, [partidaId]);
+  // `soReels`: guarda a cota para o Reels; a narração que falta sai sozinha no job partida (ADR-0097).
+  await c.banco.query(`UPDATE partida SET ${o.soReels ? '' : 'narracao_url = NULL, '}ig_container_id = NULL WHERE id = $1`, [partidaId]);
   const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-'));
   try {
     const saida = join(pasta, 'reels.mp4');
@@ -566,7 +570,7 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
       await c.armazenamento.enviar('publico', `${nome}-capa.jpg`, new Uint8Array(await readFile(capa)), { tipo: 'image/jpeg', cache: 'public, max-age=31536000, immutable' });
       capaUrl = c.armazenamento.urlPublica(`${nome}-capa.jpg`);
     }
-    if (!(await gravarNarracao(c, p.id, apito, r.dados, pasta))) log(`Partida ${p.id}: a narração do Ao Vivo fica para a próxima rodada do job partida.`);
+    if (!o.soReels && (await gravarNarracao(c, p.id, apito, r.dados, pasta)) !== 'OK') log(`Partida ${p.id}: a narração do Ao Vivo fica para a próxima rodada do job partida.`);
     // O item antigo sai da agenda: senão a sincronização marcaria a Partida com o post antigo.
     for (const chave of await c.agenda.listar('agenda/')) {
       const item = await c.agenda.ler<ItemDaAgenda>(chave);
@@ -594,6 +598,7 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
 export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; esperarCorte?: boolean } = {}): Promise<number[]> {
   const log = logDe(c);
   const feitas: number[] = [];
+  let semCota = false;
   const pendentes = await partidasPendentes(c.banco, agoraDe(c), o.janelaMin ?? 60);
   if (!pendentes.length) log('partida: nada a fazer agora.');
   for (const p of pendentes) {
@@ -635,7 +640,7 @@ export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; espe
         }
       }
       // Narração do Ao Vivo: falha aqui não atrapalha o Reels; a próxima rodada do job refaz (ADR-0097).
-      await gravarNarracao(c, p.id, apito, r.dados, pasta);
+      if ((await gravarNarracao(c, p.id, apito, r.dados, pasta)) === 'SEM_COTA') semCota = true;
       if (!videoUrl) {
         log(`Partida ${p.id}: simulada, sem vídeo (gravador não configurado).`);
         feitas.push(p.id);
@@ -664,7 +669,8 @@ export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; espe
     }
   }
   if (pendentes.length) await publicarSite(c); // as Escalações aparecem no site
-  await refazerNarracoes(c);
+  // Sem cota de voz, refazer as antigas só gastaria os pedidos que faltam ao próximo jogo (ADR-0183).
+  if (!semCota) await refazerNarracoes(c);
   return feitas;
 }
 

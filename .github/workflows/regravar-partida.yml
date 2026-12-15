@@ -7,6 +7,9 @@ on:
       partida:
         description: 'Número da Partida (ex.: 98)'
         required: true
+      so_reels:
+        description: 'sim = só o Reels (a narração do Ao Vivo que falta sai sozinha no job partida)'
+        default: 'nao'
 concurrency: partida
 jobs:
   partida:
@@ -43,3 +46,5 @@ jobs:
       - run: pnpm job regravar-partida
         env:
           PARTIDA: ${{ inputs.partida }}
+          SO_REELS: ${{ inputs.so_reels }}
+          LOCUTOR_EXIGIR_VOZ: 'sim'
