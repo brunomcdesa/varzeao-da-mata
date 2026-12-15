@@ -24,7 +24,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Tom } from '../src/narracao.js';
-import { CotaDiariaEsgotada, MODELO_PADRAO, VOZ_PADRAO, ehDeReserva, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
+import { CotaDiariaEsgotada, DIRECAO_DA_RESERVA, MODELO_PADRAO, VOZ_PADRAO, ehDeReserva, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
 
 export interface Locutor {
   /** WAV PCM 16 bits 48 kHz mono. */
@@ -138,7 +138,7 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
     // O jeito entra na chave só quando existe, para o cache antigo continuar valendo.
     // `CORTE_SEGURO` invalida o cache gravado antes da conferência do corte (ADR-0049): parte
     // dele pode ter o áudio de outra fala guardado com o texto errado.
-    const chaveDe = (texto: string, tom: Tom) => `gemini|${CORTE_SEGURO}|${modelo}|${voz}|${tom}|${jeito ? `${jeito}|` : ''}${paraFalar(texto, voz)}`;
+    const chaveDe = (texto: string, tom: Tom) => `gemini|${CORTE_SEGURO}|${modelo}|${ehDeReserva(modelo) ? `${DIRECAO_DA_RESERVA}|` : ''}${voz}|${tom}|${jeito ? `${jeito}|` : ''}${paraFalar(texto, voz)}`;
     const falar = (texto: string, tom: Tom) => comCache(chaveDe(texto, tom), () => falarGemini(texto, tom, chaveGemini!, voz, modelo, jeito));
     // Fora da pasta do cache (ADR-0183): dentro dela, os áudios que falharam iam para o cache do
     // Actions a cada jogo (8,5 GB em 15/12/2026, perto do limite de 10 GB do repositório).

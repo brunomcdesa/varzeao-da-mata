@@ -32,6 +32,8 @@ export const MODELO_RESERVA = 'gemini-3.1-flash-tts-preview';
  * vozes prontas. São versões preview, que o Google pode desligar: um modelo que recusa passa a vez.
  */
 export const MODELOS_DE_RESERVA: readonly string[] = [MODELO_RESERVA, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+/** Versão da direção da reserva, na chave do cache: as falas gravadas sem emoção não voltam (ADR-0185). */
+export const DIRECAO_DA_RESERVA = 'direcao1';
 export const ehDeReserva = (modelo: string) => MODELOS_DE_RESERVA.includes(modelo);
 export const VOZ_RESERVA: Record<string, string> = {
   'pt-br-storyteller-10': 'Charon',
@@ -248,33 +250,19 @@ export class SemAudio extends Error {
 }
 
 /**
- * Pedido da reserva (ADR-0133): a API antiga não tem o estilo por trecho, então a instrução
- * vai no começo do texto e as falas seguem separadas por pausas longas, para o corte.
+ * Pedido da reserva (ADR-0133): a API antiga não tem o estilo por trecho, então a direção (cena,
+ * Narrador e energia, ADR-0185) vai antes do texto, e as falas seguem separadas por pausas longas,
+ * para o corte.
  */
-export function pedidoAntigo(falas: { texto: string; tom: Tom }[], voz: string, jeito?: string, emocao: EmocaoDaReserva = 'atual'): unknown {
-  if (emocao !== 'atual') return corpoAntigo(textoComEmocao(falas, voz, emocao, jeito), voz);
-  const grito = falas.some((f) => f.tom === 'grito') ? ' Nos gols, grite com emoção, esticando o "gol".' : '';
-  const instrucao = `Narre em português do Brasil, como ${jeito ?? BASE.toLowerCase()}.${grito} Leia só as falas a seguir, na ordem, com uma pausa longa entre elas:`;
-  return corpoAntigo(`${instrucao}\n\n${falas.map((f) => paraFalar(f.texto, voz)).join(SEPARADOR)}`, voz);
-}
-
-/**
- * Como a reserva recebe a emoção (ADR-0185): `atual` (uma instrução geral), `direcao` (cena e
- * energia descritas antes do texto) ou `marcas` (a direção mais uma marca de voz em cada fala).
- */
-export type EmocaoDaReserva = 'atual' | 'direcao' | 'marcas';
-const MARCA: Record<Tom, string> = { normal: '[excited]', animado: '[very excited, loud]', grito: '[shouting, euphoric]' };
-
-function textoComEmocao(falas: { texto: string; tom: Tom }[], voz: string, emocao: EmocaoDaReserva, jeito?: string): string {
+export function pedidoAntigo(falas: { texto: string; tom: Tom }[], voz: string, jeito?: string): unknown {
   const direcao = [
     'Cena: final de campeonato de várzea, arquibancada lotada, narração ao vivo no rádio.',
     `Narrador: ${jeito ?? `${BASE}.`} Vive o jogo com paixão, nunca lê em tom neutro.`,
     'Energia: voz alta e projetada, ritmo rápido. A tensão sobe na jogada, o tom explode na defesa e no lance perigoso.',
     'Gol: grito a plenos pulmões, eufórico, esticando bem a vogal de "gol".',
-    `Leia em português do Brasil só as falas depois de TEXTO, na ordem, com uma pausa longa entre elas.${emocao === 'marcas' ? ' O que está entre colchetes é direção de voz: não leia.' : ''}`,
+    'Leia em português do Brasil só as falas depois de TEXTO, na ordem, com uma pausa longa entre elas.',
   ].join('\n');
-  const linhas = falas.map((f) => `${emocao === 'marcas' ? `${MARCA[f.tom]} ` : ''}${paraFalar(f.texto, voz)}`);
-  return `${direcao}\n\nTEXTO:\n${linhas.join(SEPARADOR)}`;
+  return corpoAntigo(`${direcao}\n\nTEXTO:\n${falas.map((f) => paraFalar(f.texto, voz)).join(SEPARADOR)}`, voz);
 }
 
 function corpoAntigo(texto: string, voz: string): unknown {
@@ -399,13 +387,12 @@ export async function falarVariasGemini(
   modelo: string,
   diagnostico?: (wav: Uint8Array, motivo: string) => Promise<void>,
   jeito?: string,
-  emocao?: EmocaoDaReserva,
 ): Promise<Uint8Array[] | null> {
   const descricao = `um lote de ${falas.length} falas`;
   let wav: Uint8Array;
   try {
     wav = ehDeReserva(modelo)
-      ? await pedir(pedidoAntigo(falas, voz, jeito, emocao), chave, descricao, modelo)
+      ? await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)
       : await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, descricao);
   } catch (e) {
     if (!(e instanceof SemAudio)) throw e;
@@ -426,7 +413,7 @@ export async function falarVariasGemini(
     for (let k = 0; ehDeReserva(modelo) && unica!.length / 48000 > duracaoMaxima(falas[0]!.texto); k++) {
       if (k === 2) throw new Error(`Gemini TTS recusou ${descricao}: áudio longo demais para "${falas[0]!.texto.slice(0, 60)}"`);
       console.log('  … áudio longo demais para a fala; pedindo de novo');
-      [unica] = dividirPorSilencio(lerWavMono(await pedir(pedidoAntigo(falas, voz, jeito, emocao), chave, descricao, modelo)).amostras, 1)!;
+      [unica] = dividirPorSilencio(lerWavMono(await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)).amostras, 1)!;
     }
     return [codificarWav(unica!, unica!)];
   }

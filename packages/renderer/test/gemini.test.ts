@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // Nos testes não há limite real de pedidos por minuto.
 process.env.GEMINI_TTS_RPM = '10000';
 import { codificarWav, lerWavMono } from '../src/audio.js';
-import { CotaDiariaEsgotada, ESTILO, ESTILO_CURTO, estiloDe, dividirPorSilencio, falarLoteGemini, falarVariasGemini, pedidoGeminiVarias, esperaPedida, extrairAudio, para48k, pedidoGemini, paraFalar, pedidoAntigo } from '../scripts/gemini.js';
+import { CotaDiariaEsgotada, ESTILO, ESTILO_CURTO, estiloDe, dividirPorSilencio, falarLoteGemini, falarVariasGemini, pedidoGeminiVarias, esperaPedida, extrairAudio, para48k, pedidoGemini, paraFalar, pedidoAntigo, SEPARADOR } from '../scripts/gemini.js';
 
 describe('Gemini TTS', () => {
   it('monta o pedido com voz, estilo do tom e texto separados', () => {
@@ -216,22 +216,16 @@ describe('Voz reserva com o filtro de segurança (ADR-0133)', () => {
 });
 
 describe('Emoção na voz reserva (ADR-0185)', () => {
-  const falas = [
-    { texto: 'O meia vai pela ponta...', tom: 'normal' as const },
-    { texto: 'Gooool da Onça!', tom: 'grito' as const },
-  ];
-  const textoDe = (emocao?: 'atual' | 'direcao' | 'marcas') => (pedidoAntigo(falas, 'pt-br-techagent-4', 'Narrador jovem.', emocao) as any).contents[0].parts[0].text as string;
-
-  it('sem escolha, o pedido continua o de hoje', () => {
-    expect(textoDe()).toBe(textoDe('atual'));
-    expect(textoDe()).not.toContain('Cena:');
-  });
-
-  it('direcao descreve a cena; marcas põe uma direção por fala, com o grito no gol', () => {
-    expect(textoDe('direcao')).toContain('Cena:');
-    expect(textoDe('direcao')).not.toContain('[');
-    expect(textoDe('marcas')).toContain('[excited] O meia vai pela ponta...');
-    expect(textoDe('marcas')).toContain('[shouting, euphoric] Gooool da Onça!');
+  it('a direção (cena, jeito do Narrador, grito de gol) vem antes do texto, e as falas ficam intactas', () => {
+    const falas = [
+      { texto: 'O meia vai pela ponta...', tom: 'normal' as const },
+      { texto: 'Gooool da Onça!', tom: 'grito' as const },
+    ];
+    const texto = (pedidoAntigo(falas, 'pt-br-techagent-4', 'Narrador jovem.') as any).contents[0].parts[0].text as string;
+    const [direcao, lido] = texto.split('TEXTO:\n');
+    expect(direcao).toContain('arquibancada lotada');
+    expect(direcao).toContain('Narrador jovem.');
+    expect(lido).toBe(`O meia vai pela ponta...${SEPARADOR}Gooool da Onça!`);
   });
 });
 

@@ -12,9 +12,9 @@ on:
       amostra_modelo:
         description: 'Com modelos=amostras: qual modelo de reserva gravar (vazio = o primeiro)'
         default: ''
-      emocao:
-        description: 'Com modelos=amostras: atual, direcao ou marcas (ADR-0185)'
-        default: 'atual'
+      narrador:
+        description: 'Com modelos=amostras: BETO, DITO, TURBO, ZE ou RITA'
+        default: 'TURBO'
 permissions:
   contents: write
 jobs:
@@ -30,7 +30,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOZ: ${{ inputs.voz }}
           MODELO: ${{ inputs.amostra_modelo }}
-          EMOCAO: ${{ inputs.emocao }}
+          NARRADOR: ${{ inputs.narrador }}
         run: |
           if [ "${{ inputs.modelos }}" = "amostras" ]; then pnpm --filter @liga/renderer exec tsx scripts/amostras-reserva.ts "$RUNNER_TEMP/amostras"; exit 0; fi
           if [ "${{ inputs.modelos }}" = "variacoes" ]; then pnpm --filter @liga/renderer exec tsx scripts/teste-modelo.ts; exit 0; fi
@@ -38,16 +38,15 @@ jobs:
       # Amostras vão para o branch previa-reserva (o artefato do Actions não abre de fora).
       - if: inputs.modelos == 'amostras'
         env:
-          RAMO: ${{ inputs.amostra_modelo && format('previa-reserva-{0}-{1}', inputs.amostra_modelo, inputs.emocao) || 'previa-reserva' }}
+          RAMO: ${{ inputs.amostra_modelo && format('previa-reserva-{0}', inputs.amostra_modelo) || 'previa-reserva' }}
         run: |
           cd "$RUNNER_TEMP/amostras"
           for n in BETO DITO TURBO ZE RITA; do
             ls $n-*.wav >/dev/null 2>&1 || continue
-            args=""; for f in $n-[0-9].wav; do args="$args -i $f"; done
-            k=$(ls $n-[0-9].wav | wc -l)
+            args=""; for f in $n-[0-9][0-9].wav; do args="$args -i $f"; done
+            k=$(ls $n-[0-9][0-9].wav | wc -l)
             ffmpeg -loglevel error -y $args -filter_complex "concat=n=$k:v=0:a=1" -b:a 128k $n.mp3 || true
           done
-          for f in *-falhou.wav; do [ -e "$f" ] && ffmpeg -loglevel error -y -t 40 -i "$f" -b:a 128k "${f%.wav}.mp3"; done
           git config --global user.name "Bruno Cardoso"; git config --global user.email brunocdesa.dev@gmail.com
           mkdir -p "$RUNNER_TEMP/previa" && cd "$RUNNER_TEMP/previa" && git init -q -b "$RAMO"
           cp "$RUNNER_TEMP"/amostras/*.mp3 . 2>/dev/null; true
