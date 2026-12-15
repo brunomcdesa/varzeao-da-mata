@@ -222,6 +222,23 @@ describe('jobs', () => {
     expect(narracoes).toBe(2);
   });
 
+  it('regravar só o Reels: agenda o vídeo novo e não gasta voz com a narração do Ao Vivo', async () => {
+    await jobColetar(ctx);
+    let narracoes = 0;
+    ctx.gravarAoVivo = async () => {
+      narracoes++;
+      throw new Error('sem voz: a cota diária do Gemini TTS acabou');
+    };
+    agora = new Date('2026-11-07T14:25:00Z');
+    const [id] = await jobPartida(ctx);
+    const antes = (await banco.query<{ video_url: string }>(`SELECT video_url FROM partida WHERE id = $1`, [id])).rows[0]!.video_url;
+    agora = new Date('2026-11-07T15:25:00Z');
+    await regravarPartida(ctx, id!, { soReels: true });
+    expect(narracoes).toBe(1);
+    expect((await banco.query<{ video_url: string }>(`SELECT video_url FROM partida WHERE id = $1`, [id])).rows[0]!.video_url).not.toBe(antes);
+    expect(await agenda.listar('agenda/')).toHaveLength(1);
+  });
+
   it('partida: sem cota de voz, não tenta refazer as narrações antigas; quando a cota volta, refaz (ADR-0183)', async () => {
     await jobColetar(ctx);
     let tentativas = 0;

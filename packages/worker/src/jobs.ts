@@ -536,7 +536,7 @@ export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
  * saíram sem voz. O resultado não muda: a Partida não é simulada de novo. O Reels novo é
  * agendado para agora; o antigo sai da agenda (apagar o post antigo no Instagram é com o dono).
  */
-export async function regravarPartida(c: ContextoDoJob, partidaId: number): Promise<void> {
+export async function regravarPartida(c: ContextoDoJob, partidaId: number, o: { soReels?: boolean } = {}): Promise<void> {
   const log = logDe(c);
   const p = (
     await c.banco.query<LinhaJob>(
@@ -550,7 +550,8 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
   if (!c.gravarReels) throw new Error('regravar precisa do gravador');
   const apito = new Date(p.apito_inicial);
   if (agoraDe(c).getTime() < apito.getTime() + duracaoAoVivoMs(p.fase, p.temporada)) throw new Error(`Partida ${partidaId}: o Ao Vivo ainda não acabou`);
-  await c.banco.query(`UPDATE partida SET narracao_url = NULL, ig_container_id = NULL WHERE id = $1`, [partidaId]);
+  // `soReels`: guarda a cota para o Reels; a narração que falta sai sozinha no job partida (ADR-0097).
+  await c.banco.query(`UPDATE partida SET ${o.soReels ? '' : 'narracao_url = NULL, '}ig_container_id = NULL WHERE id = $1`, [partidaId]);
   const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-'));
   try {
     const saida = join(pasta, 'reels.mp4');
@@ -569,7 +570,7 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number): Prom
       await c.armazenamento.enviar('publico', `${nome}-capa.jpg`, new Uint8Array(await readFile(capa)), { tipo: 'image/jpeg', cache: 'public, max-age=31536000, immutable' });
       capaUrl = c.armazenamento.urlPublica(`${nome}-capa.jpg`);
     }
-    if ((await gravarNarracao(c, p.id, apito, r.dados, pasta)) !== 'OK') log(`Partida ${p.id}: a narração do Ao Vivo fica para a próxima rodada do job partida.`);
+    if (!o.soReels && (await gravarNarracao(c, p.id, apito, r.dados, pasta)) !== 'OK') log(`Partida ${p.id}: a narração do Ao Vivo fica para a próxima rodada do job partida.`);
     // O item antigo sai da agenda: senão a sincronização marcaria a Partida com o post antigo.
     for (const chave of await c.agenda.listar('agenda/')) {
       const item = await c.agenda.ler<ItemDaAgenda>(chave);

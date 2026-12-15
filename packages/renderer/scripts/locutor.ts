@@ -205,7 +205,9 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
           }
           // Sem cota hoje: o vídeo inteiro sai com a voz reserva (não mistura vozes no mesmo vídeo).
           const reserva = criarLocutor(pastaCache, process.env.LOCUTOR_RESERVA ?? (chave && regiao ? 'azure' : temEspeak ? 'espeak' : 'mudo'));
-          if (reserva.modo === 'mudo' && opcoes?.exigirVoz) throw new SemVoz(`sem voz: ${(e as Error).message}`);
+          // LOCUTOR_EXIGIR_VOZ (regravar): falha em vez de publicar outro Reels mudo.
+          const exigirVoz = opcoes?.exigirVoz || process.env.LOCUTOR_EXIGIR_VOZ === 'sim';
+          if (reserva.modo === 'mudo' && exigirVoz) throw new SemVoz(`sem voz: ${(e as Error).message}`);
           console.warn(`\n  ⚠ ${(e as Error).message}. Este vídeo vai com a voz reserva (${reserva.modo}).`);
           return reserva.falarTodas(falas, progresso);
         }

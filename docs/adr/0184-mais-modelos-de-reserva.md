@@ -24,3 +24,8 @@ vozes prontas da reserva atual, com cota própria. A página do Google indica de
 - Os modelos preview podem sumir sem aviso: a garantia contra isso seria outro fornecedor. O Azure
   Speech já está no código (ADR-0008) e entra antes da voz muda se houver chave e região.
 - `gemini.ts`: `MODELOS_DE_RESERVA`, `ehDeReserva`, `proximoModelo`.
+
+## Regravar sem repetir o erro
+
+O `regravar-partida` exige voz (`LOCUTOR_EXIGIR_VOZ`): sem cota, falha em vez de publicar outro Reels mudo. Com
+`so_reels=sim`, a cota fica para o Reels, e a narração do Ao Vivo que falta sai no job partida (ADR-0097).

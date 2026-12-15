@@ -136,6 +136,12 @@ describe('Mais modelos de reserva (ADR-0184)', () => {
     expect(usados.at(-1)).toBe('gemini-2.5-flash-preview-tts');
   });
 
+  it('regravar (LOCUTOR_EXIGIR_VOZ): sem voz nenhuma, o Reels falha em vez de sair mudo de novo', async () => {
+    comReservas(semCota);
+    vi.stubEnv('LOCUTOR_EXIGIR_VOZ', 'sim');
+    await expect(criarLocutor(mkdtempSync(join(tmpdir(), 'locutor-')), 'gemini').falarTodas([{ texto: 'Bola rolando!', tom: 'normal' }])).rejects.toBeInstanceOf(SemVoz);
+  });
+
   it('todos sem cota ou desligados: quem exige voz recebe SemVoz', async () => {
     comReservas((m) => (m.includes('2.5') ? desligado() : semCota()));
     await expect(falar()).rejects.toBeInstanceOf(SemVoz);
