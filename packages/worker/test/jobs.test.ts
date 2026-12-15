@@ -222,6 +222,32 @@ describe('jobs', () => {
     expect(narracoes).toBe(2);
   });
 
+  it('partida: sem cota de voz, não tenta refazer as narrações antigas; quando a cota volta, refaz (ADR-0183)', async () => {
+    await jobColetar(ctx);
+    let tentativas = 0;
+    let cota = false;
+    ctx.gravarAoVivo = async (_d, saida) => {
+      tentativas++;
+      if (!cota) throw new Error('sem voz: a cota diária do Gemini TTS acabou');
+      await writeFile(saida, 'm4a de mentira');
+    };
+    agora = new Date('2026-11-07T14:25:00Z');
+    const [primeira] = await jobPartida(ctx);
+    expect(tentativas).toBe(1);
+    // O jogo seguinte também fica sem voz: a narração que falta do primeiro espera.
+    const proxima = (await banco.query<{ apito_inicial: Date | string }>(`SELECT apito_inicial FROM partida WHERE status = 'PENDENTE' ORDER BY apito_inicial LIMIT 1`)).rows[0]!;
+    const apito = new Date(proxima.apito_inicial).getTime();
+    agora = new Date(apito - 35 * 60_000);
+    const [segunda] = await jobPartida(ctx);
+    expect(segunda).toBeDefined();
+    expect(segunda).not.toBe(primeira);
+    expect(tentativas).toBe(2);
+    // A cota volta: as duas são refeitas, na ordem.
+    cota = true;
+    agora = new Date(apito + 25 * 60_000);
+    expect(await refazerNarracoes(ctx)).toEqual([primeira, segunda]);
+  });
+
   it('regravar: Reels e narração novos para agora, sem mudar o resultado, e o post novo vale na sincronização (ADR-0133)', async () => {
     await jobColetar(ctx);
     ctx.gravarAoVivo = async (_d, saida) => writeFile(saida, 'm4a de mentira');

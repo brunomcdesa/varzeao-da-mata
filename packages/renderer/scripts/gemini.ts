@@ -27,6 +27,12 @@ export const VOZ_PADRAO = 'Lumi';
  * com uma voz pronta do modelo, e o estilo vai como instrução no texto.
  */
 export const MODELO_RESERVA = 'gemini-3.1-flash-tts-preview';
+/**
+ * Todos os modelos da API antiga, na ordem de uso (ADR-0184): cada um tem cota própria e as mesmas
+ * vozes prontas. São versões preview, que o Google pode desligar: um modelo que recusa passa a vez.
+ */
+export const MODELOS_DE_RESERVA: readonly string[] = [MODELO_RESERVA, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+export const ehDeReserva = (modelo: string) => MODELOS_DE_RESERVA.includes(modelo);
 export const VOZ_RESERVA: Record<string, string> = {
   'pt-br-storyteller-10': 'Charon',
   'pt-br-assistant-9': 'Sadachbia',
@@ -35,8 +41,9 @@ export const VOZ_RESERVA: Record<string, string> = {
   Lumi: 'Achird',
 };
 export const vozReservaDe = (voz: string) => VOZ_RESERVA[voz] ?? 'Charon';
-/** O próximo modelo quando a cota do dia acaba: principal → lite → reserva → nenhum. */
-export const proximoModelo = (modelo: string): string | null => (modelo === MODELO_RESERVA ? null : modelo === MODELO_LITE ? MODELO_RESERVA : MODELO_LITE);
+/** O próximo modelo quando a cota do dia acaba: principal → lite → os de reserva, na ordem → nenhum. */
+export const proximoModelo = (modelo: string): string | null =>
+  ehDeReserva(modelo) ? (MODELOS_DE_RESERVA[MODELOS_DE_RESERVA.indexOf(modelo) + 1] ?? null) : modelo === MODELO_LITE ? MODELO_RESERVA : MODELO_LITE;
 
 const BASE = 'Narrador de futebol de várzea brasileiro, voz de rádio, sotaque brasileiro';
 export const ESTILO: Record<Tom, string> = {
@@ -209,7 +216,7 @@ async function pedir(corpo: unknown, chave: string, descricao: string, modeloAnt
 }
 
 export function falarGemini(texto: string, tom: Tom, chave: string, voz: string, modelo: string, jeito?: string): Promise<Uint8Array> {
-  if (modelo === MODELO_RESERVA) return pedir(pedidoAntigo([{ texto, tom }], voz, jeito), chave, `a fala "${texto}"`, modelo);
+  if (ehDeReserva(modelo)) return pedir(pedidoAntigo([{ texto, tom }], voz, jeito), chave, `a fala "${texto}"`, modelo);
   return pedir(pedidoGemini(texto, tom, voz, modelo, jeito), chave, `a fala "${texto}"`);
 }
 
@@ -370,7 +377,7 @@ export async function falarVariasGemini(
   const descricao = `um lote de ${falas.length} falas`;
   let wav: Uint8Array;
   try {
-    wav = modelo === MODELO_RESERVA
+    wav = ehDeReserva(modelo)
       ? await pedir(pedidoAntigo(falas, voz, jeito), chave, descricao, modelo)
       : await pedir(pedidoGeminiVarias(falas, voz, modelo, jeito), chave, descricao);
   } catch (e) {
