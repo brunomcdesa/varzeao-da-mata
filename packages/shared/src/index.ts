@@ -527,6 +527,7 @@ import type { PosicaoNovaT4 } from './onze.js';
 export * from './aparencia.js';
 export * from './itens.js';
 export * from './natal.js';
+export * from './pacoteDoReplay.js';
 export * from './apelido.js';
 export * from './forca.js';
 export * from './pendencias.js';

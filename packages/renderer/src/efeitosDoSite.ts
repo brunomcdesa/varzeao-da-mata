@@ -114,7 +114,9 @@ export function desenharQuadroDoSite(ctx: CanvasRenderingContext2D, tl: Timeline
   const { cartao, ...efeitos } = efeitosDoSite(tl, t, { semMovimento: o.semMovimento ?? false });
   const disputa = t > tl.duracaoDoJogo;
   if (o.visao === 'TATICA' && !disputa) {
-    desenharVisaoTatica(ctx, tl.estado(t), { ...o, ...(efeitos.semLetreiro ? { semLetreiro: true } : {}) });
+    const b = tl.bolaNoToque(t);
+    const passe = b?.tipo === 'PASSE' && b.de && b.para ? { de: b.de.slot, para: b.para.slot } : null;
+    desenharVisaoTatica(ctx, tl.estado(t), { ...o, passe, ...(efeitos.semLetreiro ? { semLetreiro: true } : {}) });
   } else {
     // Seguir um Jogador: a câmera é dele enquanto está em campo; fora dele, a de sempre.
     const slot = o.seguindo ? lugarDoSeguido(tl, t, o.seguindo) : null;

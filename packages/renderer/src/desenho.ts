@@ -477,7 +477,7 @@ function desenharRedeBalancando(pin: Pincel, e: EstadoQuadro): void {
 
 const BOLA = [' WW ', 'WKWW', 'WWKW', ' WW '];
 
-function desenharBola(pin: Pincel, chao: Ponto, altura: number): void {
+export function desenharBola(pin: Pincel, chao: Ponto, altura: number): void {
   const s = 1.5 * (1 + altura * 0.6);
   const x0 = chao.x - 2 * s;
   const y0 = chao.y - 3 * s - altura * 34;

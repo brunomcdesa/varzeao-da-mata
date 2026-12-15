@@ -77,9 +77,10 @@ export function transmitir(
   const chamados = { mandante: nomes.mandante.map((_, k) => comoChama('mandante', k) ?? null), visitante: nomes.visitante.map((_, k) => comoChama('visitante', k) ?? null) };
   let legendaNaTela = '';
   const escrever = () => {
+    if (!elLegenda) return;
     const x = legendaDoLance(timeline, t, chamados);
     const chave = `${x.lado}|${x.texto}`;
-    if (!elLegenda || chave === legendaNaTela) return;
+    if (chave === legendaNaTela) return;
     legendaNaTela = chave;
     elLegenda.dataset.tipo = x.tipo;
     elLegenda.innerHTML = String(html`${x.lado ? escudoImg(timeline.resultado.times[x.lado], 1) : ''}<span>${x.texto}</span>`);

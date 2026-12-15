@@ -4,6 +4,7 @@
  * nunca antes. Sai do tempo de jogo, então é igual no Ao Vivo, no Replay e depois de pular.
  */
 import { VELOCIDADE_AO_VIVO, lugarDoSeguido, type Timeline } from '@liga/renderer';
+import { FALA_DO_TIME } from '@liga/shared';
 import type { Lado, Lance, SlotRef } from '@liga/sim';
 import { textoDoLance } from './textoDoLance.js';
 
@@ -15,8 +16,8 @@ export interface LegendaDoLance {
   tipo: 'TOQUE' | 'JOGADA' | 'GOL' | 'DESFECHO';
 }
 
-/** Tempo mínimo de uma frase do toque de bola (s de jogo): dá para ler antes de trocar. */
-const PASSO_DO_TOQUE = 1.6 * VELOCIDADE_AO_VIVO;
+/** De quanto em quanto tempo a frase do toque de bola pode trocar (s de jogo). */
+const PASSO_DO_TOQUE = 2 * VELOCIDADE_AO_VIVO;
 /** Quanto o desfecho fica na tela (s de jogo), mesmo que a bola já ande de novo. */
 const DESFECHO_NA_TELA = 4 * VELOCIDADE_AO_VIVO;
 
@@ -38,20 +39,30 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
     // O passe já chegou (a bola está no pé de quem finaliza, como na tela).
     const f = j.lance.finalizador;
     if (f && !j.lance.bolaParada && j.lance.criador && f.indice !== j.lance.criador.indice) {
-      const [b, p] = [tl.bolaNoInstante(t).pos, tl.posicaoNoInstante(f, t)];
-      if (Math.hypot(b.x - p.x, b.y - p.y) < 0.05) return { lado: j.lance.ataque, texto: `${quem(f)} recebe de ${quem(j.lance.criador)}`, tipo: 'JOGADA' };
+      // Depois de receber, continua valendo até o lance se resolver (a bola sai do pé no chute).
+      for (let q = t; q > j.inicio; q -= 4) {
+        const [b, p] = [tl.bolaNoInstante(q).pos, tl.posicaoNoInstante(f, q)];
+        if (Math.hypot(b.x - p.x, b.y - p.y) < 0.05) return { lado: j.lance.ataque, texto: `${quem(f)} recebe de ${quem(j.lance.criador)}`, tipo: 'JOGADA' };
+      }
     }
     return { lado: j.lance.ataque, texto: emAndamento(j.lance, quem), tipo: 'JOGADA' };
   }
   const troca = tl.trocaEm(t);
   if (troca) return { lado: troca.lado, texto: `Sai ${nomes[troca.lado][troca.saiu] ?? 'Jogador da Base'}, entra ${nomes[troca.lado][troca.ocupante] ?? 'Jogador da Base'}`, tipo: 'TOQUE' };
-  // Toque de bola: a frase anda em passos, para não trocar rápido demais.
+  // Toque de bola: os passes saem a cada 0,75 s, rápido demais para ler nome por nome. A frase diz
+  // que Time está com a bola e em que parte do campo, e só troca de 2 em 2 segundos.
   const passo = Math.floor(t / PASSO_DO_TOQUE) * PASSO_DO_TOQUE;
-  const b = tl.bolaNoToque(passo) ?? tl.bolaNoToque(t);
-  if (b?.tipo === 'POSSE') return { lado: b.lado, texto: `${quem(b.com.slot, passo)} com a bola`, tipo: 'TOQUE' };
-  if (b?.tipo === 'PASSE' && b.de && b.para) return { lado: b.lado, texto: `${quem(b.de.slot, passo)} toca para ${quem(b.para.slot, passo)}`, tipo: 'TOQUE' };
-  if (b?.tipo === 'PASSE' && b.para) return { lado: b.lado, texto: `A bola chega em ${quem(b.para.slot, passo)}`, tipo: 'TOQUE' };
-  return { lado: null, texto: t < 60 ? 'Começa o jogo' : 'Bola parada', tipo: 'TOQUE' };
+  const agora = tl.bolaNoToque(t);
+  const antes = tl.bolaNoToque(passo);
+  const b = antes && antes.tipo !== 'PARADA' && antes.lado === agora?.lado ? antes : agora;
+  if (b && b.tipo !== 'PARADA') {
+    const time = FALA_DO_TIME[r.times[b.lado]].curto;
+    // O mandante ataca para cima (y = 0); `avanco` vai de 0 (o próprio gol) a 1 (o gol do rival).
+    const avanco = b.lado === 'mandante' ? 1 - b.bola.y : b.bola.y;
+    const onde = avanco < 0.36 ? 'na defesa' : avanco < 0.64 ? 'no meio de campo' : 'no ataque';
+    return { lado: b.lado, texto: `${time.charAt(0).toUpperCase()}${time.slice(1)} troca passes ${onde}`, tipo: 'TOQUE' };
+  }
+  return { lado: null, texto: t < 60 ? 'Começa o jogo' : b ? 'Bola parada' : 'Segue o jogo', tipo: 'TOQUE' };
 }
 
 /** De quem é o desfecho: do ataque no gol e no chute para fora; da defesa no desarme, no bloqueio, na defesa e na falta. */
