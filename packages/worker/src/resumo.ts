@@ -3,6 +3,7 @@
  * do Resumo da Rodada mostra: placares, tabela, Novos Contratados e Candidatos.
  */
 import { type EtapaDaCopa, CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { destinosDoResumo } from './copa.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import type { DadosDoResumo } from '@liga/renderer';
@@ -239,6 +240,8 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
       : [];
   const etapaSeguinte = proximosDaCopa.length && proximosDaCopa.every((p) => p.copa_etapa === proximosDaCopa[0]!.copa_etapa) ? proximosDaCopa[0]!.copa_etapa : null;
   if (etapaSeguinte) jogosDaFinal.push(...proximosDaCopa.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaBrasilia(new Date(p.apito_inicial)) })));
+  // Fase do Clássico (ADR-0182): quem vai direto às Quartas e os jogos da Repescagem.
+  const destinosDaCopa = placares.some((p) => p.etapa === 'CLASSICO') ? await destinosDoResumo(banco, r.temporada_id) : null;
   const tabelaA = await tabela(banco, r.temporada_id, 'A');
   // Com Grupos (T2, ADR-0064): uma tabela por Grupo, com os 4 últimos de cada na zona de queda.
   const grupos = await gruposDaTemporada(banco, r.temporada_id);
@@ -256,6 +259,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     ...(campeaoSupercopa ? { campeaoSupercopa } : {}),
     ...(jogosDaFinal.length ? { final: jogosDaFinal } : {}),
     ...(etapaSeguinte ? { proximaEtapa: etapaSeguinte } : {}),
+    ...(destinosDaCopa ? { destinosDaCopa } : {}),
     ...(amistosos.length ? { amistosos } : {}),
     temporada: r.temporada,
     rodada: r.numero,

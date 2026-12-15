@@ -12,6 +12,7 @@ import { ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, eh
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { chanceDeVitoria, chanceDeVitoriaT4, simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
+import { destinosNaCopa } from './copa.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
@@ -224,7 +225,10 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
 async function mataMataDe(banco: Banco, p: LinhaPartida): Promise<MataMataDaPartida | null> {
   if (p.fase !== 'MATA_MATA' || p.amistoso) return null;
   const comSeries = (await seriesDaTemporada(banco, p.temporada_id)).B.length > 0;
-  return mataMataDaPartida({ fase: p.fase, rodada: p.rodada, temporada: p.temporada, serie: p.serie, comSeries, copa: p.copa_etapa });
+  const mm = mataMataDaPartida({ fase: p.fase, rodada: p.rodada, temporada: p.temporada, serie: p.serie, comSeries, copa: p.copa_etapa });
+  // Copa de 20 (ADR-0182): o fim do jogo diz se o vencedor vai direto às Quartas ou à Repescagem.
+  const destino = mm?.copa ? (await destinosNaCopa(banco, p.temporada_id)).get(p.id) : undefined;
+  return mm && destino ? { ...mm, destino } : mm;
 }
 
 /** "Rodada 3, jogo das 14h" (ou "Semifinal…" no Mata-mata). `ultima`: última Rodada da Liga da Série. */

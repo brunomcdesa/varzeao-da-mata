@@ -182,9 +182,15 @@ const vinteCopa: DadosDoResumo = {
   }),
   candidatos: candidatosDaT4(VINTE_A, 0),
   destaques: selecaoDaT4(VINTE_A),
+  // Ranking da Copa (ADR-0182): quem vai direto às Quartas e a Repescagem.
+  destinosDaCopa: {
+    direto: ['COR', 'PRE', 'ONC', 'BOT', 'JAC', 'CAP'],
+    repescagem: [{ mandante: 'SAG', visitante: 'ESC', hora: 17 }, { mandante: 'TAM', visitante: 'RAT', hora: 18 }],
+  },
 };
 const vinteLiga: DadosDoResumo = {
   ...vinteCopa,
+  destinosDaCopa: undefined as never,
   rodada: 6,
   fase: 'LIGA',
   caem: 2,

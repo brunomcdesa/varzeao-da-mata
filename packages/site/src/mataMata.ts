@@ -1,5 +1,5 @@
 /** Placa do Mata-mata no apito final (ADR-0048): quem foi pra Final, ou o campeão. */
-import { FALA_DO_TIME, etapaDa, type LigaPublica, type PartidaPublica, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, destinoDoVencedor, etapaDa, type LigaPublica, type PartidaPublica, type TimeId } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 
 /** "Onça está na Final!" ou "🏆 Capivara campeão da Temporada 1"; null fora do Mata-mata. */
@@ -8,6 +8,9 @@ export function desfechoDoMataMata(p: Pick<PartidaPublica, 'mataMata'>, r: { ven
   if (!m || !r.vencedor) return null;
   const quem = FALA_DO_TIME[r.times[r.vencedor]].curto;
   const serie = m.serie ? ` da Série ${m.serie}` : '';
+  // Copa de 20 (ADR-0182): direto às Quartas, Repescagem ou ainda depende.
+  const destino = destinoDoVencedor(m, r.vencedor);
+  if (destino) return m.copa === 'REPESCAGEM' ? `${quem} está nas Quartas da Copa!` : destino === 'QUARTAS' ? `${quem} vai direto às Quartas da Copa!` : destino === 'REPESCAGEM' ? `${quem} avança e vai à Repescagem da Copa!` : `${quem} avança na Copa: Quartas ou Repescagem, depende dos outros Clássicos`;
   if (m.copa) return m.copa === 'FINAL' ? `🏆 ${quem} campeão da Copa da Temporada ${m.temporada}` : m.copa === 'SEMIFINAL' ? `${quem} está na Final da Copa!` : `${quem} avança na Copa!`;
   return m.etapa === 'SEMIFINAL' ? `${quem} está na Final${serie}!` : `🏆 ${quem} campeão${serie} da Temporada ${m.temporada}`;
 }

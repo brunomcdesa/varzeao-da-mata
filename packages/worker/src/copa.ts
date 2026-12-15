@@ -18,7 +18,9 @@ import {
   mandanteDaCopa,
   proximaEtapa,
   quartasComRepescagem,
+  rankingDaCopa,
   repescagemDaCopa,
+  type DestinoNaCopa,
   type EtapaDaCopa,
   type TimeId,
 } from '@liga/shared';
@@ -141,6 +143,48 @@ export async function avancarCopa(banco: Banco, temporadaId: number): Promise<Pa
     for (const [k, par] of pares.entries()) await inserir(b, rodadaId, proxima, k, dia, mandanteDaCopa(par[0], par[1], serieDe), serieDe, HORARIOS[formato]);
     return proxima === 'REPESCAGEM' ? 'REPESCAGEM_CRIADA' : proxima === 'QUARTAS' ? 'QUARTAS_CRIADAS' : proxima === 'SEMIFINAL' ? 'SEMIFINAIS_CRIADAS' : 'FINAL_CRIADA';
   });
+}
+
+/**
+ * Destino do vencedor em cada jogo da Copa de 20 (ADR-0182), pela Partida. Na Fase do Clássico vale
+ * o que já se sabe quando o jogo acaba: só contam os Clássicos de antes dele, então o Reels e o Ao
+ * Vivo não mudam com os seguintes nem entregam o que ainda não passou. Na Repescagem, as Quartas.
+ */
+export async function destinosNaCopa(b: Banco, temporadaId: number): Promise<Map<number, { mandante: DestinoNaCopa; visitante: DestinoNaCopa }>> {
+  const jogos = (
+    await b.query<{ id: number; etapa: EtapaDaCopa; mandante: TimeId; visitante: TimeId; vencedor: 'mandante' | 'visitante' | null }>(
+      `SELECT p.id, p.copa_etapa AS etapa, p.mandante_id AS mandante, p.visitante_id AS visitante, p.resultado->>'vencedor' AS vencedor
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa IN ('CLASSICO', 'REPESCAGEM') ORDER BY p.apito_inicial`,
+      [temporadaId],
+    )
+  ).rows;
+  const destinos = new Map<number, { mandante: DestinoNaCopa; visitante: DestinoNaCopa }>();
+  const classicos = jogos.filter((j) => j.etapa === 'CLASSICO');
+  if (!classicos.length) return destinos;
+  const ordem = await ordemDaTemporadaAnterior(b, temporadaId, classicos.flatMap((j) => [j.mandante, j.visitante]));
+  classicos.forEach((j, k) => {
+    const ranking = rankingDaCopa(ordem, classicos.map((x, i) => ({ times: [x.mandante, x.visitante] as const, vencedor: i < k && x.vencedor ? x[x.vencedor] : null })));
+    const de = (t: TimeId) => ranking.find((x) => x.time === t)!.destino!;
+    destinos.set(j.id, { mandante: de(j.mandante), visitante: de(j.visitante) });
+  });
+  for (const j of jogos) if (j.etapa === 'REPESCAGEM') destinos.set(j.id, { mandante: 'QUARTAS', visitante: 'QUARTAS' });
+  return destinos;
+}
+
+/** Para o Resumo da Fase do Clássico (ADR-0182): os 6 que vão direto, na ordem do Ranking, e a Repescagem marcada. */
+export async function destinosDoResumo(b: Banco, temporadaId: number): Promise<{ direto: TimeId[]; repescagem: { mandante: TimeId; visitante: TimeId; hora: number }[] } | null> {
+  const jogos = (
+    await b.query<{ etapa: EtapaDaCopa; mandante: TimeId; visitante: TimeId; vencedor: 'mandante' | 'visitante' | null; hora: number }>(
+      `SELECT p.copa_etapa AS etapa, p.mandante_id AS mandante, p.visitante_id AS visitante, p.resultado->>'vencedor' AS vencedor,
+              extract(hour from p.apito_inicial AT TIME ZONE 'America/Sao_Paulo')::int AS hora
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa IN ('CLASSICO', 'REPESCAGEM') ORDER BY p.apito_inicial`,
+      [temporadaId],
+    )
+  ).rows;
+  const repescagem = jogos.filter((j) => j.etapa === 'REPESCAGEM').map(({ mandante, visitante, hora }) => ({ mandante, visitante, hora }));
+  if (!repescagem.length) return null;
+  const vencedores = jogos.flatMap((j) => (j.etapa === 'CLASSICO' && j.vencedor ? [j[j.vencedor]] : []));
+  return { direto: (await ordemDaTemporadaAnterior(b, temporadaId, vencedores)).slice(0, 6), repescagem };
 }
 
 /**

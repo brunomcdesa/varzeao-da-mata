@@ -229,6 +229,9 @@ export interface LinhaDoRankingDaCopa {
   destino: 'QUARTAS' | 'REPESCAGEM' | 'DEPENDE' | null;
 }
 
+/** Para onde vai o vencedor de um jogo da Copa de 20 (ADR-0182), pelo que já se sabe quando ele acaba. */
+export type DestinoNaCopa = NonNullable<LinhaDoRankingDaCopa['destino']>;
+
 /** Quantos vencedores da Fase do Clássico vão direto às Quartas. */
 export const DIRETO_AS_QUARTAS = 6;
 

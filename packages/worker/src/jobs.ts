@@ -710,6 +710,14 @@ export function legendaDoResumo(d: DadosDoResumo): string {
     `📋 ${etapa === 'LIGA' ? `Resumo da Rodada ${d.rodada}` : supercopa ? 'Resumo da Supercopa' : copa ? `Resumo da Copa (${diaDaCopa(d.rodada, d.copaDeVinte)})` : etapa === 'SEMIFINAL' ? 'Resumo das Semifinais' : 'Resumo da Final'} da Temporada ${d.temporada}`,
     ...placares,
     '',
+    ...(d.destinosDaCopa
+      ? [
+          `✅ Direto às Quartas: ${d.destinosDaCopa.direto.map((t) => FALA_DO_TIME[t].curto).join(', ')}`,
+          `🔁 Repescagem amanhã: ${d.destinosDaCopa.repescagem.map((j) => `${FALA_DO_TIME[j.mandante].curto} × ${FALA_DO_TIME[j.visitante].curto} (${j.hora}h)`).join(', ')}`,
+          `A ordem é a da Fase de Liga da Temporada ${d.temporada - 1}.`,
+          '',
+        ]
+      : []),
     ...(campeaoDaCopa ? [`🏆 ${IDENTIDADE[campeaoDaCopa].nome} é campeão da Copa da Temporada ${d.temporada}!`, ''] : []),
     ...(campeaoDaSupercopa ? [`🏆 ${IDENTIDADE[campeaoDaSupercopa].nome} é campeão da Supercopa da Temporada ${d.temporada}! A Janela de Transferências está aberta.`, ''] : []),
     // Anúncio do Craque da Rodada anterior: aqui o @ marca o eleito (é parabéns, não voto).

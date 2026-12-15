@@ -17,6 +17,7 @@ import { ajustesDeOvr } from './aMao.js';
 import { TEMPORADA_DOS_DESTAQUES, desempenhosDasPartidas } from './destaques.js';
 import type { ResultadoPartida } from '@liga/sim';
 import { quemDecide, semTime, tecnicosAtivos } from './tecnico.js';
+import { destinosNaCopa } from './copa.js';
 import type { Banco } from './banco.js';
 import { gruposDaTemporada, seriesAtivas, seriesDaTemporada, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
 import { classificar } from './tabela.js';
@@ -871,6 +872,9 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   const beiras = await beirasDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   const uniformesDe = await uniformesDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas)
+  // Copa de 20 (ADR-0182): para onde vai o vencedor de cada jogo.
+  const destinos: Awaited<ReturnType<typeof destinosNaCopa>> = new Map();
+  for (const id of new Set(todas.filter((p) => p.copa_etapa === 'CLASSICO').map((p) => p.temporada_id))) for (const [k, v] of await destinosNaCopa(banco, id)) destinos.set(k, v);
   for (const p of todas) {
     const linhas = escalacoesDe.get(p.id);
     // Cartões (ADR-0116): só nas Temporadas com Cartões (T2 em diante).
@@ -929,7 +933,9 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ...(() => {
         if (p.amistoso) return { amistoso: true as const };
         const mm = mataMataDaPartida({ fase: p.fase, rodada: p.rodada, temporada: temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0, serie: p.serie, comSeries: comSeries(p.temporada_id), copa: p.copa_etapa });
-        return mm ? { mataMata: mm } : {};
+        // Destino na Copa de 20 (ADR-0182): só depois do Apito, junto com o Ao Vivo.
+        const destino = mm?.copa && revelada(p) ? destinos.get(p.id) : undefined;
+        return mm ? { mataMata: destino ? { ...mm, destino } : mm } : {};
       })(),
       // Última Rodada (ADR-0053): só depois do Apito, junto com o Ao Vivo.
       ...(() => {
