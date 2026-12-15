@@ -2,11 +2,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NARRADORES } from '../src/narradores.js';
-import { MODELO_RESERVA, falarVariasGemini, vozReservaDe } from './gemini.js';
+import { MODELO_RESERVA, falarVariasGemini, vozReservaDe, type EmocaoDaReserva } from './gemini.js';
 
 const pasta = process.argv[2] ?? 'amostras';
 /** MODELO escolhe qual dos modelos de reserva gravar (ADR-0184). */
 const modelo = process.env.MODELO || MODELO_RESERVA;
+const emocao = (process.env.EMOCAO || 'atual') as EmocaoDaReserva;
 mkdirSync(pasta, { recursive: true });
 for (const n of NARRADORES) {
   const falas = [
@@ -19,7 +20,7 @@ for (const n of NARRADORES) {
     r = await falarVariasGemini(falas, process.env.GEMINI_API_KEY!, n.voz, modelo, async (wav, motivo) => {
     writeFileSync(join(pasta, `${n.id}-falhou.wav`), wav);
     console.log(`${n.nome}: corte falhou (${motivo})`);
-  }, n.jeito);
+  }, n.jeito, emocao);
   } catch (e) {
     console.log(`${n.nome}: ${(e as Error).message}`);
   }

@@ -12,6 +12,9 @@ on:
       amostra_modelo:
         description: 'Com modelos=amostras: qual modelo de reserva gravar (vazio = o primeiro)'
         default: ''
+      emocao:
+        description: 'Com modelos=amostras: atual, direcao ou marcas (ADR-0185)'
+        default: 'atual'
 permissions:
   contents: write
 jobs:
@@ -27,6 +30,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOZ: ${{ inputs.voz }}
           MODELO: ${{ inputs.amostra_modelo }}
+          EMOCAO: ${{ inputs.emocao }}
         run: |
           if [ "${{ inputs.modelos }}" = "amostras" ]; then pnpm --filter @liga/renderer exec tsx scripts/amostras-reserva.ts "$RUNNER_TEMP/amostras"; exit 0; fi
           if [ "${{ inputs.modelos }}" = "variacoes" ]; then pnpm --filter @liga/renderer exec tsx scripts/teste-modelo.ts; exit 0; fi
@@ -34,7 +38,7 @@ jobs:
       # Amostras vão para o branch previa-reserva (o artefato do Actions não abre de fora).
       - if: inputs.modelos == 'amostras'
         env:
-          RAMO: ${{ inputs.amostra_modelo && format('previa-reserva-{0}', inputs.amostra_modelo) || 'previa-reserva' }}
+          RAMO: ${{ inputs.amostra_modelo && format('previa-reserva-{0}-{1}', inputs.amostra_modelo, inputs.emocao) || 'previa-reserva' }}
         run: |
           cd "$RUNNER_TEMP/amostras"
           for n in BETO DITO TURBO ZE RITA; do
