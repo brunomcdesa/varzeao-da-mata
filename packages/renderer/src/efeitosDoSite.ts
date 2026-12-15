@@ -11,7 +11,9 @@
  * tempo que a pessoa vê na velocidade normal.
  */
 import { COLUNAS, LINHAS, Pincel } from './pixel.js';
-import { desenharQuadro, type Camera, type OpcoesDesenho } from './desenho.js';
+import type { Lado, SlotRef } from '@liga/sim';
+import { ESCALA_BONECO, desenharQuadro, noCampo, type Camera, type OpcoesDesenho } from './desenho.js';
+import { desenharVisaoTatica, type OpcoesDaTatica } from './visaoTatica.js';
 import { DURACAO_DO_CARTAO, cameraDoOnze, desenharCartaoGigante, ehOnze, type MomentoDoCartao } from './video.js';
 import { VELOCIDADE_AO_VIVO, type Timeline } from './timeline.js';
 
@@ -21,6 +23,9 @@ export const TREMOR_DO_GOL = 0.5;
 export const CLARAO_DO_GOL = 0.3;
 /** Quanto dura o rastro da bola (s de Ao Vivo). */
 const RASTRO = 0.2;
+
+/** Como o site mostra a Partida: a transmissão de sempre ou a Visão tática. */
+export type VisaoDoSite = 'TV' | 'TATICA';
 
 export interface EfeitosDoSite extends Pick<OpcoesDesenho, 'camera' | 'rastro' | 'semLetreiro'> {
   /** Cartão gigante na tela agora, com o quanto dele já passou (0 a 1). */
@@ -61,6 +66,38 @@ export function efeitosDoSite(tl: Timeline, t: number, o: { semMovimento?: boole
   return efeitos;
 }
 
+/** Zoom da câmera que segue um Jogador (a de sempre, com onze, é 1,2×). */
+export const ZOOM_DE_SEGUIR = 1.9;
+
+/** O lugar que o Jogador ocupa em campo em `t`, ou null (no Banco, já saiu ou foi expulso). */
+export function lugarDoSeguido(tl: Timeline, t: number, s: { lado: Lado; ocupante: number }): SlotRef | null {
+  if (t > tl.duracaoDoJogo) return null;
+  for (let indice = 0; indice < tl.escalacoes[s.lado].jogadores.length; indice++) {
+    const slot = { lado: s.lado, indice };
+    if (tl.ocupanteEm(slot, t) === s.ocupante) return tl.emCampo(slot, t) ? slot : null;
+  }
+  return null;
+}
+
+/** Câmera que segue um Jogador: média da posição dele em ±0,6 s de Ao Vivo, sem sair do cenário. */
+export function cameraDoSeguido(tl: Timeline, t: number, slot: SlotRef): Camera {
+  let [sx, sy, peso] = [0, 0, 0];
+  for (let k = -6; k <= 6; k++) {
+    const w = 7 - Math.abs(k);
+    const p = noCampo(tl.posicaoNoInstante(slot, t + k * 0.1 * VELOCIDADE_AO_VIVO));
+    sx += p.x * w;
+    sy += p.y * w;
+    peso += w;
+  }
+  const [meiaL, meiaA] = [COLUNAS / 2 / ZOOM_DE_SEGUIR, LINHAS / 2 / ZOOM_DE_SEGUIR];
+  return {
+    cx: Math.min(COLUNAS - meiaL, Math.max(meiaL, sx / peso)),
+    cy: Math.min(LINHAS - meiaA, Math.max(meiaA, sy / peso - 14)),
+    zoom: ZOOM_DE_SEGUIR,
+    escalaBoneco: ESCALA_BONECO / 1.2,
+  };
+}
+
 /** O cartão gigante no instante `t` (s de jogo): aparece quando o juiz levanta o cartão. */
 export function cartaoGiganteEm(tl: Timeline, t: number): { momento: MomentoDoCartao; f: number } | null {
   for (const c of tl.cartoes) {
@@ -73,8 +110,16 @@ export function cartaoGiganteEm(tl: Timeline, t: number): { momento: MomentoDoCa
 }
 
 /** Desenha um quadro do Ao Vivo ou do Replay com os efeitos de momento. */
-export function desenharQuadroDoSite(ctx: CanvasRenderingContext2D, tl: Timeline, t: number, o: OpcoesDesenho & { semMovimento?: boolean }): void {
+export function desenharQuadroDoSite(ctx: CanvasRenderingContext2D, tl: Timeline, t: number, o: OpcoesDaTatica & { semMovimento?: boolean; visao?: VisaoDoSite }): void {
   const { cartao, ...efeitos } = efeitosDoSite(tl, t, { semMovimento: o.semMovimento ?? false });
-  desenharQuadro(ctx, tl.estado(t), { ...o, ...efeitos });
+  const disputa = t > tl.duracaoDoJogo;
+  if (o.visao === 'TATICA' && !disputa) {
+    desenharVisaoTatica(ctx, tl.estado(t), { ...o, ...(efeitos.semLetreiro ? { semLetreiro: true } : {}) });
+  } else {
+    // Seguir um Jogador: a câmera é dele enquanto está em campo; fora dele, a de sempre.
+    const slot = o.seguindo ? lugarDoSeguido(tl, t, o.seguindo) : null;
+    if (slot) efeitos.camera = { ...efeitos.camera, ...cameraDoSeguido(tl, t, slot) };
+    desenharQuadro(ctx, tl.estado(t), { ...o, ...efeitos });
+  }
   if (cartao) desenharCartaoGigante(new Pincel(ctx), cartao.momento, cartao.f, o);
 }

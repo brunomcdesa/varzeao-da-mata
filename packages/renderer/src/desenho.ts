@@ -56,6 +56,8 @@ export interface OpcoesDesenho {
   suspensao?: SuspensaoNaPartida | null;
   /** Arquibancada natalina: gorros e pisca-pisca (ADR-0177, jogos de 18 a 25/12). */
   natal?: boolean;
+  /** Seguir um Jogador: quem a câmera acompanha (ocupante), com a marca no chão e a seta em cima. */
+  seguindo?: { lado: Lado; ocupante: number } | null;
 }
 
 /**
@@ -124,6 +126,8 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   for (const p of [...ordem.map((j) => noCampo(j.pos)), ...(juiz ? [noCampo(juiz.pos)] : [])]) {
     pin.r(p.x - 6 * k, p.y - k, 12 * k, 3 * k, 'rgba(0,0,0,0.28)');
   }
+  const seguido = o.seguindo ? ordem.find((j) => ehOSeguido(j, o)) : undefined;
+  if (seguido) desenharMarcaDoSeguido(pin, noCampo(seguido.pos), k);
   const bolaChao = noCampo(estado.bola);
   pin.r(bolaChao.x - 3, bolaChao.y, 6, 2, 'rgba(0,0,0,0.35)');
   if (cam) for (const j of ordem) if (j.acao === 'CARRINHO') desenharPoeira(pin, j, estado.t);
@@ -154,6 +158,10 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   ctx.restore();
   // Reels (ADR-0073): o @ de todos, no tamanho de sempre, logo abaixo do boneco já com zoom.
   if (cam) for (const j of comNome) desenharNome(pin, j, o, texto, naTela(noCampo(j.pos)), 4 + 2 * cam.zoom * k, estado.cartoes);
+  if (cam && seguido) {
+    desenharSetaDoSeguido(pin, naTela(noCampo(seguido.pos)), ALTURA_SPRITE * escalaAtual * cam.zoom, estado.t);
+    if (!estado.destaque) desenharSetaDaBola(pin, naTela(bolaChao));
+  }
   escalaAtual = ESCALA_BONECO;
   if (estado.t2) desenharClimaNoAr(pin, estado);
   if (cam?.flash) pin.r(0, 0, COLUNAS, LINHAS, `rgba(255,250,235,${(0.45 * cam.flash).toFixed(3)})`);
@@ -165,7 +173,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   if (estado.t2) desenharCloseDaTorcida(pin, estado, o.times, texto, o.gritos, o.natal);
 }
 
-function visualDe(j: JogadorNoQuadro, o: OpcoesDesenho, e?: EstadoQuadro): Visual {
+export function visualDe(j: JogadorNoQuadro, o: OpcoesDesenho, e?: EstadoQuadro): Visual {
   const quem = j.ocupante ?? j.slot.indice;
   const nome = o.nomes[j.slot.lado][quem] ?? `base-${j.slot.lado}-${quem}`;
   const v = {
@@ -215,6 +223,41 @@ export function visualDoJogador(time: TimeId, posicao: PosicaoT4, nome: string, 
         ? { camisa: uniforme.goleiro, detalhe: uniforme.uniforme1.camisa, calcao: '#2B2B2B', meiao: uniforme.goleiro, modelo: 'LISA' as const }
         : { camisa: id.secundaria, detalhe: id.primaria, calcao: '#2B2B2B', meiao: id.secundaria };
   return { ...pecas, ...aparencia(nome), ...itensDe(nome, goleiro) };
+}
+
+const ehOSeguido = (j: JogadorNoQuadro, o: OpcoesDesenho): boolean => !!o.seguindo && !j.saindo && j.slot.lado === o.seguindo.lado && (j.ocupante ?? j.slot.indice) === o.seguindo.ocupante;
+
+/** Anel amarelo no chão, embaixo de quem a câmera segue. */
+function desenharMarcaDoSeguido(pin: Pincel, p: Ponto, k: number): void {
+  const [w, h] = [20 * k, 8 * k];
+  const e = Math.max(1, 1.5 * k);
+  const [x, y] = [p.x - w / 2, p.y - h / 2 + k];
+  pin.r(x + 3 * k, y, w - 6 * k, e, COR.amarelo);
+  pin.r(x + 3 * k, y + h - e, w - 6 * k, e, COR.amarelo);
+  pin.r(x, y + 2 * k, e, h - 4 * k, COR.amarelo);
+  pin.r(x + w - e, y + 2 * k, e, h - 4 * k, COR.amarelo);
+  pin.r(x + e, y + e, 2 * k, e, COR.amarelo);
+  pin.r(x + w - e - 2 * k, y + e, 2 * k, e, COR.amarelo);
+  pin.r(x + e, y + h - 2 * e, 2 * k, e, COR.amarelo);
+  pin.r(x + w - e - 2 * k, y + h - 2 * e, 2 * k, e, COR.amarelo);
+}
+
+/** Seta em cima da cabeça de quem a câmera segue (grade da tela). */
+function desenharSetaDoSeguido(pin: Pincel, p: Ponto, altura: number, t: number): void {
+  const y = p.y - altura - 11 + (Math.floor(t / 10) % 2);
+  for (const [dx, dy, w] of [[-5, 0, 11], [-4, 2, 9], [-3, 4, 7], [-2, 6, 5]] as const) pin.r(p.x + dx, y + dy, w, 3, COR.contorno);
+  for (const [dx, dy, w] of [[-4, 1, 9], [-3, 2, 7], [-2, 4, 5], [-1, 6, 3]] as const) pin.r(p.x + dx, y + dy, w, 2, COR.amarelo);
+}
+
+/** Bola fora da tela (a câmera está no Jogador): uma bolinha na beira mostra para que lado ela está. */
+function desenharSetaDaBola(pin: Pincel, p: Ponto): void {
+  if (p.x >= 0 && p.x <= COLUNAS && p.y >= 62 && p.y <= LINHAS) return;
+  const x = Math.min(COLUNAS - 13, Math.max(13, p.x));
+  const y = Math.min(LINHAS - 13, Math.max(76, p.y));
+  pin.r(x - 10, y - 8, 20, 16, COR.contorno);
+  pin.r(x - 8, y - 10, 16, 20, COR.contorno);
+  pin.r(x - 8, y - 8, 16, 16, COR.amarelo);
+  desenharBola(pin, { x, y: y + 5 }, 0);
 }
 
 function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase: number, e?: EstadoQuadro): void {
@@ -526,7 +569,7 @@ export function desenharTabuaDoPlacar(
   pin.texto('x', cx, y + 18 * escala, 12 * escala, display, COR.placa);
 }
 
-function desenharPlacar(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, display: string, texto: string): void {
+export function desenharPlacar(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, display: string, texto: string): void {
   desenharTabuaDoPlacar(pin, COLUNAS / 2, 8, 1, o.times, e.placar, display);
   desenharCartoesNoPlacar(pin, e);
   if (e.penaltis) {
@@ -765,7 +808,7 @@ const FALA_CURTA = (t: TimeId) => FALA_DO_TIME[t].curto;
  * Letreiro da Substituição (ADR-0061): placa de madeira com o escudo, "Substituição" e, para
  * cada troca, quem sai (▼ vermelho) e quem entra (▲ verde), pelo nome escrito do jogo.
  */
-function desenharLetreiroDaTroca(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, display: string, texto: string): void {
+export function desenharLetreiroDaTroca(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, display: string, texto: string): void {
   const { lista, progresso: p } = e.trocas!;
   const entra = Math.min(1, p / 0.12);
   const sai = p > 0.88 ? (p - 0.88) / 0.12 : 0;
@@ -788,7 +831,7 @@ function desenharLetreiroDaTroca(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho,
   });
 }
 
-function desenharDestaque(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, display: string, texto: string): void {
+export function desenharDestaque(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, display: string, texto: string): void {
   const d = e.destaque!;
   const id = IDENTIDADE[o.times[d.lado]];
   const nome = rotulo(o, d.protagonista.lado, d.ocupante ?? d.protagonista.indice) ?? 'Jogador da Base';
