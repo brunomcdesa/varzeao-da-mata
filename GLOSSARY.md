@@ -238,8 +238,12 @@ A entrada de 4 Times novos na Série B quando 90% das vagas da Liga estão ocupa
 _Avoid_: ampliação, inchaço
 
 **Fase do Clássico**:
-O primeiro dia da Copa com 20 Times: os 10 primeiros Clássicos, um por Time (ADR-0093). Com 16 Times, são as Oitavas de Clássico.
+O primeiro dia da Copa com 20 Times: 10 Clássicos, um por Time (ADR-0093). Com 16 Times, são as Oitavas de Clássico. Da T5 em diante, os jogos seguem o Rodízio do Clássico (ADR-0176).
 _Avoid_: primeira fase, preliminar
+
+**Rodízio do Clássico**:
+Da T5 em diante, a Fase do Clássico alterna a cada Copa: Temporada ímpar joga os Clássicos originais (Capivara × Onça…), par joga os segundos (Onça × Leão…). Até a T4, sempre os segundos (ADR-0176).
+_Avoid_: sorteio dos clássicos, troca de rivais
 
 **Repescagem**:
 Na Copa com 20 Times, os 2 jogos entre os 4 vencedores da Fase do Clássico com pior campanha na Temporada anterior; os 2 vencedores vão às Quartas (ADR-0093).

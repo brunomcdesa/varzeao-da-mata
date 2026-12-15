@@ -2,7 +2,7 @@
  * Chaveamento do Mata-mata: Semifinais (1º × 4º, 2º × 3º) levando à Final e ao campeão.
  * Antes das Semifinais existirem, mostra quem estaria lá se a Fase de Liga acabasse hoje.
  */
-import { NOME_DA_ETAPA_DA_COPA, FASE_DO_CLASSICO, OITAVAS_DE_CLASSICO, etapaDa, nomeDoClassico, semifinaisProjetadas, type EtapaDaCopa, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { NOME_DA_ETAPA_DA_COPA, faseDoClassico, OITAVAS_DE_CLASSICO, etapaDa, nomeDoClassico, semifinaisProjetadas, type EtapaDaCopa, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
 import { dia, hora, serieDaPartida, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
 import { curto, escudoImg, html, taca, type Html } from '../ui.js';
 
@@ -140,9 +140,11 @@ export function chaveDaCopa(l: LigaPublica): Html {
   };
   const vinte = da('CLASSICO').length > 0;
   const primeira = vinte ? 'CLASSICO' : 'OITAVAS';
-  const oitavas = (vinte ? FASE_DO_CLASSICO : OITAVAS_DE_CLASSICO).map(([a, b], k) => {
+  // Rodízio do Clássico (ADR-0176): a chave vem da Temporada; com o jogo criado, vale o jogo.
+  const numero = l.temporada?.numero ?? 0;
+  const oitavas = (vinte ? faseDoClassico(numero) : OITAVAS_DE_CLASSICO).map(([a, b], k) => {
     const p = da(primeira)[k];
-    const nome = nomeDoClassico(a, b);
+    const nome = p ? nomeDoClassico(p.mandante, p.visitante) ?? nomeDoClassico(a, b) : nomeDoClassico(a, b);
     return { p, html: jogo({ titulo: nome ?? `Oitavas ${k + 1}`, ...(p ? { p } : {}), a: vaga(p, p?.mandante ?? a, 'mandante', ''), b: vaga(p, p?.visitante ?? b, 'visitante', ''), ...(encerrou(p) ? {} : { nota: 'empate vai para os pênaltis' }) }) };
   });
   // Copa de 20: os 10 que passam do Clássico em ordem de campanha na Temporada anterior.

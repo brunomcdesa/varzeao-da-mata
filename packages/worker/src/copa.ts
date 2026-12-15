@@ -7,6 +7,7 @@ import {
   ETAPAS_DA_COPA_DE_16,
   ETAPAS_DA_COPA_DE_20,
   FASE_DO_CLASSICO,
+  faseDoClassico,
   HORARIOS_DA_COPA,
   HORARIOS_DA_COPA_DE_20,
   MESMO_DIA_DA_ANTERIOR,
@@ -40,7 +41,7 @@ export function formatoDaCopa(times: readonly TimeId[]): 16 | 20 | null {
 export const cabeACopa = (times: readonly TimeId[]): boolean => formatoDaCopa(times) !== null;
 
 const PRIMEIRA: Record<16 | 20, EtapaDaCopa> = { 16: 'OITAVAS', 20: 'CLASSICO' };
-const JOGOS_DA_PRIMEIRA = { 16: OITAVAS_DE_CLASSICO, 20: FASE_DO_CLASSICO };
+const JOGOS_DA_PRIMEIRA = (formato: 16 | 20, numeroDaTemporada: number) => (formato === 16 ? OITAVAS_DE_CLASSICO : faseDoClassico(numeroDaTemporada));
 const HORARIOS = { 16: HORARIOS_DA_COPA, 20: HORARIOS_DA_COPA_DE_20 };
 const RODADAS = { 16: RODADA_DA_ETAPA, 20: RODADA_DA_ETAPA_DE_20 };
 const ETAPAS = { 16: ETAPAS_DA_COPA_DE_16, 20: ETAPAS_DA_COPA_DE_20 };
@@ -48,7 +49,8 @@ const ETAPAS = { 16: ETAPAS_DA_COPA_DE_16, 20: ETAPAS_DA_COPA_DE_20 };
 /** Cria a primeira etapa da Copa (dia `dia`) dentro da transação da criação da Temporada. */
 export async function criarOitavas(b: Banco, temporadaId: number, dia: string, serieDe: (t: TimeId) => 'A' | 'B', formato: 16 | 20 = 16): Promise<void> {
   const rodadaId = await rodadaDaCopa(b, temporadaId, RODADA_DA_COPA.OITAVAS, dia);
-  for (const [k, [a, c]] of JOGOS_DA_PRIMEIRA[formato].entries()) await inserir(b, rodadaId, PRIMEIRA[formato], k, dia, mandanteDaCopa(a, c, serieDe), serieDe, HORARIOS[formato]);
+  const numero = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporadaId])).rows[0]!.numero;
+  for (const [k, [a, c]] of JOGOS_DA_PRIMEIRA(formato, numero).entries()) await inserir(b, rodadaId, PRIMEIRA[formato], k, dia, mandanteDaCopa(a, c, serieDe), serieDe, HORARIOS[formato]);
 }
 
 /**

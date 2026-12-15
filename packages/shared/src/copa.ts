@@ -76,6 +76,34 @@ export const FASE_DO_CLASSICO: ReadonlyArray<readonly [TimeId, TimeId]> = [
 ];
 
 /**
+ * Os Clássicos originais dos mesmos 20 Times (ADR-0176), na ordem dos horários: os 8 primeiros de
+ * CLASSICOS e Gato × Escorpião e Rato × Aranha.
+ */
+export const FASE_DO_CLASSICO_ORIGINAL: ReadonlyArray<readonly [TimeId, TimeId]> = [
+  ['CAP', 'ONC'],
+  ['TAT', 'TAM'],
+  ['PRE', 'SAG'],
+  ['TUC', 'ARA'],
+  ['JAC', 'SUC'],
+  ['LOB', 'LEA'],
+  ['BOT', 'TAR'],
+  ['COR', 'BES'],
+  ['GAT', 'ESC'],
+  ['RAT', 'ARN'],
+];
+
+/** A primeira Temporada com Rodízio do Clássico (ADR-0176): a Copa da T4 fica como está. */
+export const PRIMEIRA_TEMPORADA_COM_RODIZIO_DO_CLASSICO = 5;
+
+/**
+ * Rodízio do Clássico (ADR-0176): da T5 em diante, a Copa alterna os Clássicos. Temporada ímpar
+ * joga os originais (Capivara × Onça…); par, os segundos (Onça × Leão…). Até a T4, sempre os segundos.
+ */
+export function faseDoClassico(numeroDaTemporada: number): ReadonlyArray<readonly [TimeId, TimeId]> {
+  return numeroDaTemporada >= PRIMEIRA_TEMPORADA_COM_RODIZIO_DO_CLASSICO && numeroDaTemporada % 2 === 1 ? FASE_DO_CLASSICO_ORIGINAL : FASE_DO_CLASSICO;
+}
+
+/**
  * Da Fase do Clássico às Quartas (ADR-0093). `vencedores` vem ordenado da melhor para a pior
  * campanha na Temporada anterior (Time novo conta como o pior). Os 4 piores fazem a Repescagem
  * (7º × 10º e 8º × 9º); as Quartas cruzam 1º × vencedor de 7º×10º, 4º × 5º, 2º × vencedor de
