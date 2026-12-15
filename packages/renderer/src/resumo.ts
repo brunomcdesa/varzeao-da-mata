@@ -4,7 +4,7 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
+import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import { aPosicao, apelidoFalavel, nomeDaPosicao, type Fala } from './narracao.js';
@@ -863,7 +863,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         pin.texto(`${j.hora}h`, COLUNAS / 2, y + 36, 9, texto, COR.amarelo, { peso: 700 });
         pin.ctx.restore();
       });
-      pin.texto(`Ordem: Fase de Liga da Temporada ${d.temporada - 1}`, COLUNAS / 2, 444, 9, texto, COR.placa, { peso: 600 });
+      pin.texto(rankingPorSaldoNaCopa(d.temporada) ? 'Ordem: saldo de gols no Clássico' : `Ordem: Fase de Liga da Temporada ${d.temporada - 1}`, COLUNAS / 2, 444, 9, texto, COR.placa, { peso: 600 });
       break;
     }
     case 'FINALISTAS': {

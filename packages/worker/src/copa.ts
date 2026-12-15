@@ -19,6 +19,9 @@ import {
   proximaEtapa,
   quartasComRepescagem,
   rankingDaCopa,
+  rankingDaCopaPorSaldo,
+  rankingPorSaldoNaCopa,
+  type ClassicoDoRanking,
   repescagemDaCopa,
   type DestinoNaCopa,
   type EtapaDaCopa,
@@ -67,6 +70,30 @@ export async function ordemDaTemporadaAnterior(b: Banco, temporadaId: number, ti
   if (ant) for (const serie of ['A', 'B'] as const) ordem.push(...(await tabela(b, ant.id, serie)).map((l) => l.time));
   const pos = (t: TimeId) => (ordem.includes(t) ? ordem.indexOf(t) : ordem.length + times.indexOf(t));
   return [...times].sort((x, y) => pos(x) - pos(y));
+}
+
+/** Os Clássicos da Copa de 20, na ordem dos horários, com o placar do tempo normal. */
+async function classicosDaCopa(b: Banco, temporadaId: number): Promise<(ClassicoDoRanking & { id: number })[]> {
+  return (
+    await b.query<{ id: number; mandante: TimeId; visitante: TimeId; resultado: ResultadoPartida | null }>(
+      `SELECT p.id, p.mandante_id AS mandante, p.visitante_id AS visitante, p.resultado
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa = 'CLASSICO' ORDER BY p.apito_inicial`,
+      [temporadaId],
+    )
+  ).rows.map((j) => {
+    const v = j.resultado?.vencedor ?? null;
+    return { id: j.id, times: [j.mandante, j.visitante] as const, vencedor: v ? j[v] : null, gols: v ? ([j.resultado!.gols.mandante, j.resultado!.gols.visitante] as const) : null };
+  });
+}
+
+const temRankingPorSaldo = async (b: Banco, temporadaId: number): Promise<boolean> =>
+  rankingPorSaldoNaCopa((await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporadaId])).rows[0]!.numero);
+
+/** Os vencedores da Fase do Clássico na ordem do Ranking: pelo saldo (ADR-0186) ou, até a T4, pela Temporada anterior. */
+async function vencedoresEmOrdem(b: Banco, temporadaId: number): Promise<TimeId[]> {
+  const jogos = await classicosDaCopa(b, temporadaId);
+  if (await temRankingPorSaldo(b, temporadaId)) return rankingDaCopaPorSaldo(jogos).filter((x) => x.situacao === 'VENCEU').map((x) => x.time);
+  return ordemDaTemporadaAnterior(b, temporadaId, jogos.flatMap((j) => (j.vencedor ? [j.vencedor] : [])));
 }
 
 async function rodadaDaCopa(b: Banco, temporadaId: number, numero: number, dia: string): Promise<number> {
@@ -132,9 +159,9 @@ export async function avancarCopa(banco: Banco, temporadaId: number): Promise<Pa
     const dia = MESMO_DIA_DA_ANTERIOR[formato].has(proxima) ? diaDaAtual : somarDias(diaDaAtual, 1);
     let pares: (readonly [TimeId, TimeId])[];
     if (proxima === 'REPESCAGEM') {
-      pares = repescagemDaCopa(await ordemDaTemporadaAnterior(b, temporadaId, vencedores));
+      pares = repescagemDaCopa(await vencedoresEmOrdem(b, temporadaId));
     } else if (atual === 'REPESCAGEM') {
-      const doClassico = await ordemDaTemporadaAnterior(b, temporadaId, da('CLASSICO').map(venc));
+      const doClassico = await vencedoresEmOrdem(b, temporadaId);
       pares = quartasComRepescagem(doClassico.slice(0, 6), [vencedores[0]!, vencedores[1]!]);
     } else {
       pares = proximaEtapa(vencedores);
@@ -161,12 +188,22 @@ export async function destinosNaCopa(b: Banco, temporadaId: number): Promise<Map
   const destinos = new Map<number, { mandante: DestinoNaCopa; visitante: DestinoNaCopa }>();
   const classicos = jogos.filter((j) => j.etapa === 'CLASSICO');
   if (!classicos.length) return destinos;
-  const ordem = await ordemDaTemporadaAnterior(b, temporadaId, classicos.flatMap((j) => [j.mandante, j.visitante]));
-  classicos.forEach((j, k) => {
-    const ranking = rankingDaCopa(ordem, classicos.map((x, i) => ({ times: [x.mandante, x.visitante] as const, vencedor: i < k && x.vencedor ? x[x.vencedor] : null })));
-    const de = (t: TimeId) => ranking.find((x) => x.time === t)!.destino!;
-    destinos.set(j.id, { mandante: de(j.mandante), visitante: de(j.visitante) });
-  });
+  if (await temRankingPorSaldo(b, temporadaId)) {
+    // Por saldo (ADR-0186): conta o placar do próprio jogo, que acaba de ser mostrado, e os de antes.
+    const comPlacar = await classicosDaCopa(b, temporadaId);
+    comPlacar.forEach((j, k) => {
+      const ate = comPlacar.map((x, i) => (i <= k ? x : { ...x, vencedor: null, gols: null }));
+      const destino = (j.vencedor && rankingDaCopaPorSaldo(ate).find((x) => x.time === j.vencedor)?.destino) || 'DEPENDE';
+      destinos.set(j.id, { mandante: destino, visitante: destino });
+    });
+  } else {
+    const ordem = await ordemDaTemporadaAnterior(b, temporadaId, classicos.flatMap((j) => [j.mandante, j.visitante]));
+    classicos.forEach((j, k) => {
+      const ranking = rankingDaCopa(ordem, classicos.map((x, i) => ({ times: [x.mandante, x.visitante] as const, vencedor: i < k && x.vencedor ? x[x.vencedor] : null })));
+      const de = (t: TimeId) => ranking.find((x) => x.time === t)!.destino!;
+      destinos.set(j.id, { mandante: de(j.mandante), visitante: de(j.visitante) });
+    });
+  }
   for (const j of jogos) if (j.etapa === 'REPESCAGEM') destinos.set(j.id, { mandante: 'QUARTAS', visitante: 'QUARTAS' });
   return destinos;
 }
@@ -183,8 +220,7 @@ export async function destinosDoResumo(b: Banco, temporadaId: number): Promise<{
   ).rows;
   const repescagem = jogos.filter((j) => j.etapa === 'REPESCAGEM').map(({ mandante, visitante, hora }) => ({ mandante, visitante, hora }));
   if (!repescagem.length) return null;
-  const vencedores = jogos.flatMap((j) => (j.etapa === 'CLASSICO' && j.vencedor ? [j[j.vencedor]] : []));
-  return { direto: (await ordemDaTemporadaAnterior(b, temporadaId, vencedores)).slice(0, 6), repescagem };
+  return { direto: (await vencedoresEmOrdem(b, temporadaId)).slice(0, 6), repescagem };
 }
 
 /**

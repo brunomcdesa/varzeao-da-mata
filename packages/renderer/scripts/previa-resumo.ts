@@ -188,6 +188,8 @@ const vinteCopa: DadosDoResumo = {
     repescagem: [{ mandante: 'SAG', visitante: 'ESC', hora: 17 }, { mandante: 'TAM', visitante: 'RAT', hora: 18 }],
   },
 };
+// Com --vinte --t5 (ADR-0186): a ordem é a do saldo de gols no Clássico.
+const vinteCopaT5: DadosDoResumo = { ...vinteCopa, temporada: 5, destinosDaCopa: { direto: ['JAC', 'BES', 'RAT', 'CAP', 'BOT', 'TAM'], repescagem: [{ mandante: 'PRE', visitante: 'ESC', hora: 17 }, { mandante: 'ONC', visitante: 'TUC', hora: 18 }] } };
 const vinteLiga: DadosDoResumo = {
   ...vinteCopa,
   destinosDaCopa: undefined as never,
@@ -202,7 +204,7 @@ const vinteLiga: DadosDoResumo = {
   destaques: [...selecaoDaT4(VINTE_A, 'A'), ...selecaoDaT4(VINTE_B, 'B')],
 };
 const vinteFim: DadosDoResumo = { ...fim, temporada: 4, campeaoB: 'GAT', craqueDaTemporadaB: craque('bia_mata', 'GAT', 'LAT'), aparencias: aparenciasDaT4!, destaques: [...selecaoDaT4(VINTE_A, 'A'), ...selecaoDaT4(VINTE_B, 'B')] };
-const vinte = process.argv.includes('--fim') ? vinteFim : process.argv.includes('--liga') ? vinteLiga : vinteCopa;
+const vinte = process.argv.includes('--fim') ? vinteFim : process.argv.includes('--liga') ? vinteLiga : process.argv.includes('--t5') ? vinteCopaT5 : vinteCopa;
 const escolhidos = process.argv.includes('--vinte') ? vinte : process.argv.includes('--copa') ? copa : process.argv.includes('--fim') ? fim : process.argv.includes('--amistosos') ? comAmistosos : process.argv.includes('--semis') ? semis : dados;
 // Um quadro no fim de cada cartela (as do Resumo têm todas o mesmo tipo de segmento).
 const fimDasCartelas = new RoteiroResumo(escolhidos).segmentos.map((s) => Math.round((s.inicio + (s.fim - s.inicio) * 0.85) * 10) / 10);

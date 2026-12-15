@@ -3175,6 +3175,55 @@ a.jogo:hover {
 }
 
 /* Ranking da Copa (ADR-0180): quem vai direto às Quartas e quem joga a Repescagem. */
+.copa-etapa-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ver-ranking {
+  min-height: 44px;
+  padding: 0 4px;
+  font: 600 0.875rem/1 var(--texto);
+  color: var(--amarelo);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.ver-ranking:focus-visible {
+  outline: 2px solid var(--amarelo);
+  outline-offset: -2px;
+}
+.subabas:has(> .subaba-painel > .ranking-copa) {
+  scroll-margin-top: var(--altura-topo, 60px);
+}
+.ranking-copa {
+  scroll-margin-top: 76px;
+}
+@media (min-width: 720px) {
+  .copa-etapa-topo {
+    justify-content: flex-start;
+  }
+}
+.ranking-copa .placa {
+  margin-top: 0;
+}
+.ranking-copa .ranking-criterio {
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+  font-size: 0.875rem;
+}
+.ranking-copa .ranking-criterio > summary {
+  min-height: 44px;
+  align-items: center;
+  font: 600 0.875rem/1 var(--texto);
+}
+.ranking-copa .ranking-criterio p {
+  margin: 4px 0 8px;
+}
 .ranking-copa .ranking-regra {
   margin: 0 0 8px;
   font-size: 0.875rem;

@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { momentosDoAoVivo } from '@liga/renderer';
@@ -720,7 +720,7 @@ export function legendaDoResumo(d: DadosDoResumo): string {
       ? [
           `✅ Direto às Quartas: ${d.destinosDaCopa.direto.map((t) => FALA_DO_TIME[t].curto).join(', ')}`,
           `🔁 Repescagem amanhã: ${d.destinosDaCopa.repescagem.map((j) => `${FALA_DO_TIME[j.mandante].curto} × ${FALA_DO_TIME[j.visitante].curto} (${j.hora}h)`).join(', ')}`,
-          `A ordem é a da Fase de Liga da Temporada ${d.temporada - 1}.`,
+          rankingPorSaldoNaCopa(d.temporada) ? 'A ordem é a do saldo de gols no Clássico.' : `A ordem é a da Fase de Liga da Temporada ${d.temporada - 1}.`,
           '',
         ]
       : []),

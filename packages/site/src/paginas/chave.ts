@@ -2,7 +2,8 @@
  * Chaveamento do Mata-mata: Semifinais (1º × 4º, 2º × 3º) levando à Final e ao campeão.
  * Antes das Semifinais existirem, mostra quem estaria lá se a Fase de Liga acabasse hoje.
  */
-import { NOME_DA_ETAPA_DA_COPA, faseDoClassico, OITAVAS_DE_CLASSICO, etapaDa, nomeDoClassico, rankingDaCopa, semifinaisProjetadas, type EtapaDaCopa, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { abas } from '../abas.js';
+import { NOME_DA_ETAPA_DA_COPA, faseDoClassico, OITAVAS_DE_CLASSICO, etapaDa, nomeDoClassico, rankingDaCopa, rankingDaCopaPorSaldo, rankingPorSaldoNaCopa, semifinaisProjetadas, type EtapaDaCopa, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
 import { dia, hora, serieDaPartida, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
 import { curto, escudoImg, html, taca, type Html } from '../ui.js';
 
@@ -106,11 +107,45 @@ export function chaveamento(l: LigaPublica, o: { titulo?: boolean; serie?: Serie
   </section>`;
 }
 
+/** A regra curta sempre à vista; o critério da ordem, a um toque. */
+const regraDoRanking = (criterio: string): Html => html`<p class="ranking-regra">Do <strong>1º ao 6º</strong>, direto às Quartas. Do <strong>7º ao 10º</strong>, Repescagem.</p>
+      <details class="dobra ranking-criterio"><summary>Como sai a ordem?</summary><p>${criterio}</p></details>`;
+
+const comoJogo = (p: PartidaNoCalendario) => {
+  const acabou = situacaoAgora(p) === 'ENCERRADA' && !!p.placar && !!p.classificado;
+  return { p, times: [p.mandante, p.visitante] as const, vencedor: acabou ? p.classificado! : null, gols: acabou ? ([p.placar!.mandante, p.placar!.visitante] as const) : null };
+};
+
+/** Ranking da Copa por saldo de gols no Clássico, da T5 em diante (ADR-0186). */
+function rankingPorSaldo(classicos: PartidaNoCalendario[]): Html {
+  const jogos = classicos.map(comoJogo);
+  const acabou = jogos.every((j) => j.vencedor);
+  const linhas = rankingDaCopaPorSaldo(jogos).filter((x) => !acabou || x.situacao === 'VENCEU');
+  const DESTINO = { QUARTAS: 'Direto às Quartas', REPESCAGEM: 'Repescagem', DEPENDE: 'Quartas ou Repescagem' } as const;
+  return html`<section class="ranking-copa" id="ranking-da-copa" aria-labelledby="titulo-ranking">
+    <h2 id="titulo-ranking" class="secao">Ranking da Copa <small>os vencedores dos Clássicos</small></h2>
+    <div class="placa">
+      ${regraDoRanking('Quem teve o maior saldo de gols no Clássico fica na frente. Empatou no saldo, vale quem fez mais gols e, depois, sorteio. Vitória nos pênaltis conta saldo zero.')}
+      <ol class="com-lugar">${linhas.map((x, i) => {
+        const j = jogos.find((y) => y.times.includes(x.time))!;
+        const venceu = x.situacao === 'VENCEU';
+        return html`<li class="${x.situacao === 'CAIU' ? 'caiu' : ''} ${acabou && i === 6 ? 'ranking-corte' : ''}">
+          <span class="ranking-lugar">${venceu ? i + 1 : ''}</span>
+          ${escudoImg(x.time, 1)}
+          <span class="ranking-time">${curto(x.time)}${venceu ? html`<small>Saldo ${x.saldo! > 0 ? `+${x.saldo}` : '0'} · ${x.gols} ${x.gols === 1 ? 'gol' : 'gols'}${x.sorteio ? ' · sorteio' : ''}</small>` : ''}</span>
+          <span class="ranking-destino ${venceu ? `vai-${x.destino!.toLowerCase()}` : ''}">${venceu ? DESTINO[x.destino!] : x.situacao === 'CAIU' ? 'Caiu' : `Joga às ${hora(j.p.apito)}`}</span>
+        </li>`;
+      })}</ol>
+    </div>
+  </section>`;
+}
+
 /**
- * Ranking da Copa (ADR-0180): a ordem que decide quem vai direto às Quartas e quem joga a
+ * Ranking da Copa até a T4 (ADR-0180): a ordem que decide quem vai direto às Quartas e quem joga a
  * Repescagem. Durante a Fase do Clássico, os 20 Times; depois dela, só os 10 que passaram.
  */
 function rankingNaCopa(l: LigaPublica, classicos: PartidaNoCalendario[]): Html {
+  if (classicos.length === 10 && rankingPorSaldoNaCopa(l.temporada?.numero ?? 0)) return rankingPorSaldo(classicos);
   const anterior = l.temporadas.find((t) => t.numero === (l.temporada?.numero ?? 0) - 1);
   if (!anterior || classicos.length !== 10) return html``;
   const tabelas = { A: anterior.tabela.map((x) => x.time), B: (anterior.serieB?.tabela ?? []).map((x) => x.time) };
@@ -122,14 +157,14 @@ function rankingNaCopa(l: LigaPublica, classicos: PartidaNoCalendario[]): Html {
     return 'Time novo';
   };
   const DESTINO = { QUARTAS: 'Direto às Quartas', REPESCAGEM: 'Repescagem', DEPENDE: 'Quartas ou Repescagem' } as const;
-  return html`<div class="copa-etapa ranking-copa" id="ranking-da-copa">
-    <h3>Ranking da Copa</h3>
+  return html`<section class="ranking-copa" id="ranking-da-copa" aria-labelledby="titulo-ranking">
+    <h2 id="titulo-ranking" class="secao">Ranking da Copa <small>os vencedores dos Clássicos</small></h2>
     <div class="placa">
-      <p class="ranking-regra">Os 10 vencedores dos Clássicos são ordenados pela <strong>Fase de Liga da T${anterior.numero}</strong>: Série A, depois Série B e, no fim, os Times novos. O placar do Clássico não muda a ordem. Os <strong>6 primeiros</strong> vão direto às Quartas; os <strong>outros 4</strong> jogam a Repescagem.</p>
+      ${regraDoRanking(`Vale a Fase de Liga da T${anterior.numero}: primeiro a Série A, depois a Série B e, no fim, os Times novos. O placar do Clássico não muda a ordem.`)}
       <ol class="${acabou ? 'com-lugar' : ''}">${linhas.map((x, i) => {
         const j = jogos.find((y) => y.times.includes(x.time))!;
         return html`<li class="${x.situacao === 'CAIU' ? 'caiu' : ''} ${acabou && i === 6 ? 'ranking-corte' : ''}">
-          ${acabou ? html`<span class="ranking-lugar">${i + 1}º</span>` : ''}
+          ${acabou ? html`<span class="ranking-lugar">${i + 1}</span>` : ''}
           ${escudoImg(x.time, 1)}
           <span class="ranking-time">${curto(x.time)}<small>${campanha(x.time)}</small></span>
           <span class="ranking-destino ${x.destino ? `vai-${x.destino.toLowerCase()}` : ''}">${
@@ -138,7 +173,7 @@ function rankingNaCopa(l: LigaPublica, classicos: PartidaNoCalendario[]): Html {
         </li>`;
       })}</ol>
     </div>
-  </div>`;
+  </section>`;
 }
 
 /**
@@ -191,12 +226,13 @@ export function chaveDaCopa(l: LigaPublica): Html {
   const semis = etapa('SEMIFINAL', 2, quartas.map((x) => x.p), 'Quartas');
   const final = etapa('FINAL', 1, semis.map((x) => x.p), 'Semi');
   const campeao = encerrou(final[0]!.p) ? final[0]!.p!.classificado! : null;
-  const coluna = (titulo: string, jogos: { html: Html }[]) => html`<div class="copa-etapa"><h3>${titulo}</h3><div class="copa-jogos">${jogos.map((j) => j.html)}</div></div>`;
-  return html`<section class="chave-bloco chave-copa" aria-labelledby="titulo-copa">
+  const coluna = (titulo: string, jogos: { html: Html }[], extra: Html | string = '') => html`<div class="copa-etapa"><div class="copa-etapa-topo"><h3>${titulo}</h3>${extra}</div><div class="copa-jogos">${jogos.map((j) => j.html)}</div></div>`;
+  // O Ranking (Copa de 20) tem aba própria, para não ficar no meio dos jogos.
+  const ranking = vinte ? String(rankingNaCopa(l, da('CLASSICO'))).trim() : '';
+  const chave = html`<section class="chave-bloco chave-copa" aria-labelledby="titulo-copa">
     <h2 id="titulo-copa" class="secao">Copa do Varzeão <small>as duas Séries, jogo único</small></h2>
     ${coluna(vinte ? 'Fase do Clássico' : 'Oitavas de Clássico', oitavas)}
-    ${vinte ? rankingNaCopa(l, da('CLASSICO')) : ''}
-    ${vinte ? coluna('Repescagem', repescagem) : ''}
+    ${vinte ? coluna('Repescagem', repescagem, ranking ? html`<button type="button" class="ver-ranking" data-abre-aba="ranking">Ver o Ranking</button>` : '') : ''}
     ${coluna('Quartas de final', quartas)}
     ${coluna('Semifinais', semis)}
     ${coluna('Final', final)}
@@ -206,4 +242,5 @@ export function chaveDaCopa(l: LigaPublica): Html {
       <span class="trofeu-espera">Campeão da Copa</span>
     </div>
   </section>`;
+  return abas('copa', [{ id: 'chave', rotulo: 'Chave', conteudo: chave }, { id: 'ranking', rotulo: 'Ranking', conteudo: ranking ? rankingNaCopa(l, da('CLASSICO')) : '' }], 'chave');
 }
