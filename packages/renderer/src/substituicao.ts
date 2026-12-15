@@ -63,3 +63,11 @@ export function ocupanteDoDesempenho(r: Pick<ResultadoPartida, 'substituicoes'>,
   const x = r.substituicoes?.find((s) => s.lado === d.slot.lado && s.lugar === d.slot.indice);
   return x ? titulares + x.banco : d.slot.indice;
 }
+
+/**
+ * Quantos começam a Partida de cada lado: 7 até a T3, 11 a partir da T4 (ADR-0148). Sai dos
+ * desempenhos, que têm todos os lugares em campo, então vale para qualquer Partida já jogada.
+ */
+export function titularesDoResultado(r: Pick<ResultadoPartida, 'desempenhos'>, lado: Lado): number {
+  return r.desempenhos.reduce((n, d) => (d.slot.lado === lado ? Math.max(n, d.slot.indice + 1) : n), 0);
+}

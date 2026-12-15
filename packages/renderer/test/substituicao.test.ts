@@ -5,7 +5,7 @@ import { Timeline } from '../src/timeline.js';
 import { Roteiro } from '../src/roteiro.js';
 import { falaDaTroca, montarNarracao } from '../src/narracao.js';
 import { roteiroAoVivo } from '../src/aoVivo.js';
-import { DURACAO_TROCA, ocupanteDoDesempenho, ocupanteNoLance } from '../src/substituicao.js';
+import { DURACAO_TROCA, ocupanteDoDesempenho, ocupanteNoLance, titularesDoResultado } from '../src/substituicao.js';
 
 const ORDEM: Posicao[] = ['GOL', 'ZAG', 'ZAG', 'MEI', 'MEI', 'ATA', 'ATA'];
 const jogador = (id: string, posicao: Posicao, ovr: number) => ({ jogadorId: id, posicao, ovr, habilidades: habilidadesDoPerfil(posicao, ovr) });
@@ -94,5 +94,15 @@ describe('Substituição no vídeo (ADR-0061)', () => {
     const e = { mandante: esc('TAT', 60, true), visitante: esc('ONC', 60) };
     const texto = falaDaTroca([{ lado: 'mandante', lugar: 3, ocupante: 8, saiu: 3, antesDoLance: 10, t: 2700, foraDePosicao: true }], e, (l) => e[l].time);
     expect(texto).toBe('Mexida no Tatu! Sai o meia, entra o atacante, pra jogar de meia.');
+  });
+});
+
+describe('titularesDoResultado', () => {
+  it('conta 7 até a T3 e 11 na T4, sem contar o reserva que entrou', () => {
+    for (const n of [7, 11]) {
+      const r = { desempenhos: [...Array.from({ length: n }, (_, indice) => ({ slot: { lado: 'mandante', indice } })), { slot: { lado: 'mandante', indice: 2 }, substituicao: 'ENTROU' }], substituicoes: [{ lado: 'mandante', lugar: 2, banco: 1 }] } as unknown as ResultadoPartida;
+      expect(titularesDoResultado(r, 'mandante')).toBe(n);
+      expect(ocupanteDoDesempenho(r, titularesDoResultado(r, 'mandante'), { slot: { lado: 'mandante', indice: 2 }, substituicao: 'ENTROU' })).toBe(n + 1);
+    }
   });
 });

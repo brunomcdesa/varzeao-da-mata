@@ -2,9 +2,9 @@
  * Desenho de um quadro do Reels: o campo da Timeline no instante que o Roteiro manda,
  * mais as cartelas de abertura e de fim e o escurecimento dos cortes.
  */
-import { ocupanteDoDesempenho } from './substituicao.js';
+import { ocupanteDoDesempenho, titularesDoResultado } from './substituicao.js';
 import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, TAMANHO_ESCALACAO, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
 import { ESCALA_BONECO, FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
@@ -649,7 +649,7 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
     pin.texto('Melhor em campo', COLUNAS / 2, y + 16, 20, display, COR.amarelo, { contorno: COR.contorno });
     const id = IDENTIDADE[r.times[melhor.slot.lado]];
     // Substituição (ADR-0061): o reserva que entrou tem o nome dele, não o do titular do lugar.
-    const quem = ocupanteDoDesempenho(r, TAMANHO_ESCALACAO, melhor);
+    const quem = ocupanteDoDesempenho(r, titularesDoResultado(r, melhor.slot.lado), melhor);
     const arroba = o.nomes[melhor.slot.lado][quem] ?? 'Jogador da Base';
     const nome = rotulo(o, melhor.slot.lado, quem) ?? 'Jogador da Base';
     const goleiro = melhor.posicao === 'GOL';
