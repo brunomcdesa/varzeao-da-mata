@@ -60,6 +60,7 @@ export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: '
   const defensiva = posicao === 'ZAG' || posicao === 'LAT' || posicao === 'VOL';
   const contribuicao =
     c.gols * N.gol +
+    Math.max(0, c.gols - 2) * N.golDoTerceiroEmDiante +
     c.assistencias * N.assistencia +
     c.desarmes * N.desarme * (defensiva ? P.pesoDoDesarme : 1) +
     c.defesas * N.defesa +

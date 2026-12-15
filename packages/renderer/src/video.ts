@@ -639,8 +639,8 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
     pin.texto(mm.supercopa ? `Campeão da Supercopa da Temporada ${mm.temporada}` : mm.copa ? `Campeão da Copa da Temporada ${mm.temporada}` : `Campeão${mm.serie ? ` da Série ${mm.serie}` : ''} da Temporada ${mm.temporada}`, COLUNAS / 2, 260, 10, texto, COR.amarelo, { peso: 700 });
   }
 
-  // Melhor em campo: maior Nota da Partida, com o boneco grande.
-  const melhor = mm?.etapa === 'FINAL' ? undefined : [...r.desempenhos].sort((a, b) => b.nota - a.nota)[0];
+  // Melhor em campo: maior Nota da Partida (empate: mais gols, ADR-0188), com o boneco grande.
+  const melhor = mm?.etapa === 'FINAL' ? undefined : [...r.desempenhos].sort((a, b) => b.nota - a.nota || (r.versaoSim >= 27 ? b.gols - a.gols : 0))[0];
   if (melhor) {
     pin.ctx.globalAlpha = entre(p, 0.15, 0.32);
     const x = 30;

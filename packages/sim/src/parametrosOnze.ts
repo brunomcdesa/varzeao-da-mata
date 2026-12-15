@@ -153,12 +153,14 @@ export type AcaoOnze = keyof typeof ACOES_ONZE;
 export const PESOS_NOTA_ONZE = {
   base: 6,
   gol: 1.2,
+  /** Bônus por gol do 3º em diante, para quem faz muitos gols ficar na frente (ADR-0188). */
+  golDoTerceiroEmDiante: 0.5,
   assistencia: 0.8,
   desarme: 0.35,
   defesa: 0.45,
   bloqueio: 0.4,
   drible: 0.3,
-  corrida: 0.25,
+  corrida: 0.15,
   cruzamento: 0.25,
   posse: 0.1,
   golSofridoGoleiro: -0.5,
@@ -171,9 +173,9 @@ export const PESOS_NOTA_ONZE = {
 export const EXPECTATIVA_ONZE: Readonly<Record<PosicaoT4, { intercepto: number; inclinacao: number }>> = {
   GOL: { intercepto: 0.057, inclinacao: 0.0519 },
   ZAG: { intercepto: 0.274, inclinacao: 0.0391 },
-  LAT: { intercepto: 0.410, inclinacao: 0.0506 },
+  LAT: { intercepto: 0.244, inclinacao: 0.0506 },
   VOL: { intercepto: 1.601, inclinacao: 0.0439 },
   MEI: { intercepto: 0.585, inclinacao: 0.0562 },
-  PON: { intercepto: 0.754, inclinacao: 0.0538 },
-  ATA: { intercepto: 1.094, inclinacao: 0.0798 },
+  PON: { intercepto: 0.601, inclinacao: 0.0538 },
+  ATA: { intercepto: 1.129, inclinacao: 0.0798 },
 };

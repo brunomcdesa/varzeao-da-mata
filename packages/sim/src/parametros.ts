@@ -107,9 +107,10 @@ export const VERSAO_SIM_T3 = 24;
 
 /**
  * Temporada 4 (ADR-0161): Partida longa. Só com `entrada.t4` (junto com `t3`).
- * 25 com o OVR pesando as 8 Habilidades (ADR-0173).
+ * 25 com o OVR pesando as 8 Habilidades (ADR-0173). 27 com o bônus de muitos gols na Nota
+ * (ADR-0188); a 26 ficou para a T5.
  */
-export const VERSAO_SIM_T4 = 25;
+export const VERSAO_SIM_T4 = 27;
 
 /**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque

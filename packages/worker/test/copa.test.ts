@@ -104,6 +104,16 @@ describe('Copa A+B na Pré-temporada (ADR-0088)', () => {
     const cands = (await banco.query<{ serie: string; numero: number }>(`SELECT serie, numero FROM candidato WHERE rodada_id = $1 ORDER BY numero`, [r101])).rows;
     expect(cands.map((c) => c.numero)).toEqual([1, 2, 3, 4, 5]);
     expect(cands.every((c) => c.serie === 'A')).toBe(true);
+    // Nota igual: quem fez mais gols na Rodada fica na frente (ADR-0188).
+    await banco.query(`DELETE FROM candidato WHERE rodada_id = $1`, [r101]);
+    await banco.query(`UPDATE escalacao SET nota = 10 WHERE nota IS NOT NULL AND partida_id IN (SELECT id FROM partida WHERE rodada_id = $1)`, [r101]);
+    const artilheiro = (await banco.query<{ id: string }>(`SELECT max(jogador_id)::text AS id FROM escalacao WHERE partida_id IN (SELECT id FROM partida WHERE rodada_id = $1)`, [r101])).rows[0]!.id;
+    await banco.query(
+      `UPDATE partida SET resultado = jsonb_set(resultado, '{desempenhos}', (SELECT jsonb_agg(CASE WHEN d->>'jogadorId' = $2 THEN jsonb_set(d, '{gols}', '9') ELSE d END) FROM jsonb_array_elements(resultado->'desempenhos') d)) WHERE rodada_id = $1`,
+      [r101, artilheiro],
+    );
+    await fecharRodada(banco, r101);
+    expect((await banco.query<{ id: string }>(`SELECT jogador_id::text AS id FROM candidato WHERE rodada_id = $1 AND numero = 1`, [r101])).rows[0]!.id).toBe(artilheiro);
     const d = await dadosDoResumo(banco, r101);
     expect(d.tabelaB).toBeUndefined();
     expect(d.candidatos.map((c) => c.rotulo)).toEqual(['1', '2', '3', '4', '5']);
