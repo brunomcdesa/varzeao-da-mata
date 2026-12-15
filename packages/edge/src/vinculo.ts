@@ -18,7 +18,7 @@
  * A sessão é um segredo aleatório que só o navegador guarda; no KV fica só o hash dela.
  * Só a própria conta consegue mandar DM com o próprio @, então o código prova o dono.
  */
-import { FORMATO_DO_CODIGO_DO_UNIFORME, POSICOES_T4, TIMES } from '@liga/shared';
+import { FIXADOS_T4, FORMATO_DO_CODIGO_DO_UNIFORME, POSICOES_T4, TIMES } from '@liga/shared';
 import { marcarPendencia } from './pendencias.js';
 
 export interface EnvVinculo {
@@ -61,8 +61,8 @@ const TIPOS_DE_ESCOLHA = [
   'ESPECIALIZACAO', 'TREINO', 'CANTO', 'PRESENCA', 'POSTURA', 'FORMACAO', 'BATEDORES', 'PALPITE', 'COMPRA', 'EQUIPAR', 'TIRAR',
   'FIXADOS', 'ESCANTEIO', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'CONVITE_ORIGEM', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'MARCACAO', 'GRITO', 'SAIR_DO_CARGO', 'CHAMADA', 'UNIFORME',
 ] as const;
-/** Escolhas que são listas de ids (até quantos) e escolhas sem valor. */
-const LISTAS: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], number>> = { BATEDORES: 5, FIXADOS: 3, ESCANTEIO: 2 };
+/** Escolhas que são listas de ids (até quantos) e escolhas sem valor. O máximo de fixados da Temporada (3 até a T3) é do worker. */
+const LISTAS: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], number>> = { BATEDORES: 5, FIXADOS: FIXADOS_T4, ESCANTEIO: 2 };
 const SEM_VALOR = new Set(['PRESENCA', 'SAIR_DO_CARGO', 'CHAMADA']);
 /**
  * Escolhas que, aceitas na hora, mudam alguém de Time ou de cargo (Pedido, Convite, Troca casada,

@@ -338,7 +338,7 @@ O Jogador com mais Partidas por um Time, que escolhe a Postura e a Formação an
 _Avoid_: líder, dono do time
 
 **Técnico**:
-O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados, os Pedidos de Transferência, os Convites, a Fila e, a partir da T4, o Uniforme. A partir da T4 só ele decide (ADR-0158), e só ele ganha o Bônus tático; na T3 o Capitão ainda decide sem Técnico. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
+O seguidor que não joga e cuida de um Time a partir da T3: decide a Postura, a Formação, até 3 titulares fixados (5 a partir da T4), os Pedidos de Transferência, os Convites, a Fila e, a partir da T4, o Uniforme. A partir da T4 só ele decide (ADR-0158), e só ele ganha o Bônus tático; na T3 o Capitão ainda decide sem Técnico. Precisa da aprovação do dono e de um Vínculo de Técnico. Um Jogador vira Técnico pendurando as chuteiras (ADR-0111). Ao deixar o cargo, quem já jogou volta ao Time e à Posição de antes, se tiver vaga; sem vaga, fica Sem Time (ADR-0140).
 _Avoid_: treinador, professor, comandante
 
 **Sem Time**:
