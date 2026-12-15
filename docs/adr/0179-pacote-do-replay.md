@@ -16,8 +16,9 @@ jogo sem som, ver a Formação funcionando (com onze ela pesa mais) e achar o pr
   saem a cada 0,75 s e nome por nome não dá para ler. Não usa o Gemini. No Ao Vivo do celular fica
   por cima do pé do campo; no Replay, embaixo.
 - **Visão tática:** prancheta com o campo inteiro. Ficha com o número da camisa (aro branco no
-  visitante), linhas por setor da Formação, seta de corrida e de passe, e quem tem a bola aceso.
-  Quem sai do setor solta da linha. Na disputa de pênaltis volta a visão de sempre.
+  visitante), seta de corrida e de passe, e quem tem a bola aceso. A Formação fica escrita embaixo do
+  placar. As linhas ligando cada setor saíram depois da 2ª prévia: não dava para entender o que
+  eram sem explicar. Na disputa de pênaltis volta a visão de sempre.
 - **Seguir um Jogador:** câmera de 1,9× na pessoa, e não no lugar: na troca, o titular sai de cena
   e o reserva pode ser seguido. Fora de campo, volta a câmera de sempre. Bola fora da tela ganha
   uma seta na beira. O cartão soma só o que já aconteceu.

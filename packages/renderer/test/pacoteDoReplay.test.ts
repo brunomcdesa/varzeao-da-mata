@@ -3,7 +3,6 @@ import { temPacoteDoReplay } from '@liga/shared';
 import { partidaDeTeste } from '../scripts/gravacao.js';
 import { Timeline, VELOCIDADE_AO_VIVO } from '../src/timeline.js';
 import { ZOOM_DE_SEGUIR, cameraDoSeguido, lugarDoSeguido } from '../src/efeitosDoSite.js';
-import { linhaDaPosicao } from '../src/visaoTatica.js';
 import { COLUNAS, LINHAS } from '../src/pixel.js';
 
 const casos = [3, 8, 42, 77].map((seed) => {
@@ -45,14 +44,5 @@ describe('Pacote do Replay (ADR-0179)', () => {
         expect(lugarDoSeguido(tl, x.t + 1, reserva)).toEqual({ lado: x.lado, indice: x.lugar });
       }
     expect(trocas).toBeGreaterThan(0);
-  });
-
-  it('na Visão tática, os pontas atacam no 4-3-3 e fecham o meio nas outras', () => {
-    expect(linhaDaPosicao('PON', '4-3-3')).toBe('ATAQUE');
-    expect(linhaDaPosicao('PON', '4-4-2')).toBe('MEIO');
-    expect(linhaDaPosicao('VOL', '4-2-3-1')).toBe('VOLANTES');
-    expect(linhaDaPosicao('VOL', '3-5-2')).toBe('MEIO');
-    expect(linhaDaPosicao('LAT')).toBe('DEFESA');
-    expect(linhaDaPosicao('GOL')).toBe('GOL');
   });
 });

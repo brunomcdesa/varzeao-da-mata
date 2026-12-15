@@ -127,7 +127,7 @@ A frase curta no Ao Vivo e no Replay que diz o que está na tela, para ver sem s
 _Avoid_: narração escrita, closed caption
 
 **Visão tática**:
-O campo inteiro visto de cima, com uma ficha numerada por Jogador e as linhas da Formação. A visão de sempre se chama TV (ADR-0179).
+O campo inteiro visto de cima, com uma ficha numerada por Jogador. A visão de sempre se chama TV (ADR-0179).
 _Avoid_: modo 2D, mapa, radar
 
 **Seguir um Jogador**:

@@ -1,9 +1,8 @@
 /**
  * Visão tática do Ao Vivo e do Replay: uma prancheta com o campo inteiro de cima. Cada Jogador é
- * uma ficha com o número da camisa, as linhas ligam cada setor da Formação, quem está com a bola
+ * uma ficha com o número da camisa, quem está com a bola
  * fica aceso e a seta mostra o passe e a corrida. Mesmo relógio, placar e letreiros de sempre.
  */
-import type { PosicaoT4 } from '@liga/shared';
 import type { Lado, SlotRef } from '@liga/sim';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharBola, desenharDestaque, desenharLetreiroDaTroca, desenharPlacar, rotulo, visualDe, type OpcoesDesenho } from './desenho.js';
 import { COLUNAS, COR, LINHAS, Pincel, contraste } from './pixel.js';
@@ -14,7 +13,6 @@ const AREA = { x: 14, y: 76, w: COLUNAS - 28, h: LINHAS - 92 } as const;
 const RAIO = 9;
 const TAMANHO_DO_NOME = 7;
 const CAL = 'rgba(243,230,201,0.5)';
-const LADOS = ['mandante', 'visitante'] as const;
 const noQuadro = (p: Ponto): Ponto => ({ x: AREA.x + p.x * AREA.w, y: AREA.y + p.y * AREA.h });
 
 export interface OpcoesDaTatica extends OpcoesDesenho {
@@ -24,19 +22,6 @@ export interface OpcoesDaTatica extends OpcoesDesenho {
   passe?: { de: SlotRef; para: SlotRef } | null;
 }
 
-export type LinhaDaFormacao = 'GOL' | 'DEFESA' | 'VOLANTES' | 'MEIO' | 'ATAQUE';
-/**
- * Em que linha da Formação cada Posição joga. No 4-3-3 os pontas são atacantes; nas outras,
- * fecham a linha do meio. No 4-2-3-1 os volantes têm linha própria.
- */
-export function linhaDaPosicao(p: PosicaoT4, formacao?: string): LinhaDaFormacao {
-  if (p === 'GOL') return 'GOL';
-  if (p === 'ZAG' || p === 'LAT') return 'DEFESA';
-  if (p === 'VOL') return formacao === '4-2-3-1' ? 'VOLANTES' : 'MEIO';
-  if (p === 'PON') return formacao === '4-3-3' ? 'ATAQUE' : 'MEIO';
-  return p === 'ATA' ? 'ATAQUE' : 'MEIO';
-}
-
 export function desenharVisaoTatica(ctx: CanvasRenderingContext2D, e: EstadoQuadro, o: OpcoesDaTatica): void {
   const pin = new Pincel(ctx);
   const display = o.fonteDisplay ?? FONTE_DISPLAY;
@@ -44,8 +29,6 @@ export function desenharVisaoTatica(ctx: CanvasRenderingContext2D, e: EstadoQuad
   ctx.imageSmoothingEnabled = false;
   desenharPrancheta(pin);
   const ordem = e.jogadores.filter((j) => !j.saindo).sort((a, b) => a.pos.y - b.pos.y);
-  for (const lado of LADOS) desenharLinhas(pin, ordem.filter((j) => j.slot.lado === lado), o, e, o.formacoes?.[lado]);
-
   const bola = noQuadro(e.bola);
   const dono = donoDaBola(ordem, bola);
   for (const j of ordem) desenharCorrida(pin, j);
@@ -109,41 +92,6 @@ function desenharPrancheta(pin: Pincel): void {
   c.beginPath();
   c.arc(meio * pin.px, (y + h / 2) * pin.px, 34 * pin.px, 0, Math.PI * 2);
   c.stroke();
-}
-
-/** A cor das linhas: branca no visitante, como o aro da ficha; no mandante, a do uniforme que aparece no verde. */
-function corDasLinhas(j: JogadorNoQuadro, o: OpcoesDesenho, e: EstadoQuadro): string {
-  if (j.slot.lado === 'visitante') return '#FFFFFF';
-  const v = visualDe(j, o, e);
-  return contraste(v.camisa) === '#FFFFFF' && contraste(v.detalhe) !== '#FFFFFF' ? v.detalhe : v.camisa;
-}
-
-/** Quem saiu do setor (subiu ao ataque, voltou para marcar) solta da linha: diferença máxima na altura do campo. */
-const FORA_DA_LINHA = 0.14;
-
-/** Liga, da esquerda para a direita, quem joga na mesma linha da Formação. */
-function desenharLinhas(pin: Pincel, jogadores: JogadorNoQuadro[], o: OpcoesDesenho, e: EstadoQuadro, formacao?: string): void {
-  const c = pin.ctx;
-  for (const linha of ['DEFESA', 'VOLANTES', 'MEIO', 'ATAQUE'] as const) {
-    const dela = jogadores.filter((j) => linhaDaPosicao(j.posicao, formacao) === linha).sort((a, b) => a.pos.x - b.pos.x);
-    if (dela.length < 2) continue;
-    c.save();
-    c.lineJoin = 'round';
-    c.lineCap = 'round';
-    for (const [largura, cor, alfa] of [[5, COR.contorno, 0.35], [2.5, corDasLinhas(dela[0]!, o, e), 0.6]] as const) {
-      c.globalAlpha = alfa;
-      c.strokeStyle = cor;
-      c.lineWidth = largura * pin.px;
-      c.beginPath();
-      dela.forEach((j, i) => {
-        const p = noQuadro(j.pos);
-        if (i && Math.abs(j.pos.y - dela[i - 1]!.pos.y) < FORA_DA_LINHA) c.lineTo(p.x * pin.px, p.y * pin.px);
-        else c.moveTo(p.x * pin.px, p.y * pin.px);
-      });
-      c.stroke();
-    }
-    c.restore();
-  }
 }
 
 /** Ponta de seta em (x, y), virada para o ângulo `a`. */
