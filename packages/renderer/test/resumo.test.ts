@@ -207,7 +207,8 @@ describe('Resumo com 20 Times e as 7 Posições (ADR-0093, ADR-0148)', () => {
 
   it('a Copa de 20 tem os nomes dela', () => {
     expect(nomeDaRodada('MATA_MATA', 101, true)).toBe('Copa: Fase do Clássico');
-    expect(nomeDaRodada('MATA_MATA', 102, true)).toBe('Copa: Repescagem e Quartas');
+    expect([104, 105, 106, 107].map((n) => nomeDaRodada('MATA_MATA', n, true))).toEqual(['Copa: Repescagem', 'Copa: Quartas de final', 'Copa: Semifinais', 'Copa: Final']);
+    expect([102, 103].map((n) => nomeDaRodada('MATA_MATA', n))).toEqual(['Copa: Quartas e Semifinais', 'Copa: Final']);
     expect(nomeDaRodada('MATA_MATA', 101)).toBe('Copa: Oitavas de Clássico');
   });
 });

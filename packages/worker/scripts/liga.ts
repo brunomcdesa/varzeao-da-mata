@@ -29,6 +29,7 @@
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
  *   pnpm liga refazer-amistosos [--dia AAAA-MM-DD] [--gravar]  refaz os Amistosos do dia com o rodízio (ADR-0138)
  *   pnpm liga stories-do-dia [--dia AAAA-MM-DD] [--video] --previa pasta   artes de Stories: jogos do dia e Vagas (ADR-0126)
+ *   pnpm liga mudar-inicio-da-liga --inicio 2026-12-20 [--gravar]  muda o 1º dia da Fase de Liga (ADR-0178); sem --gravar só mostra
  *   pnpm liga mudar-inicio --inicio 2026-11-08      antecipa/adia a Temporada (antes do 1º jogo)
  *   pnpm liga inscricoes-de-teste [--quantidade 40]  "comentários" ENTRO de seguidores fictícios
  *   pnpm liga comentar --de rafa "ENTRO CAPIVARA ATA"
@@ -50,6 +51,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FALA_DO_TIME, IDENTIDADE, lerValorEmReais, TIMES, type Posicao, type TimeId } from '@liga/shared';
 import { trocasFechadasAgora } from '../src/coletar.js';
+import { mudarInicioDaLiga } from '../src/calendario.js';
 import { recuperarFila } from '../src/recuperarFila.js';
 import { criarRng } from '@liga/sim';
 import {
@@ -172,6 +174,27 @@ async function main(): Promise<void> {
         });
         console.log(`Temporada ${t.numero}: início de ${t.inicio} para ${args.inicio} (${dias > 0 ? '+' : ''}${dias} dias).`);
         await mostrarCalendario(banco);
+        break;
+      }
+
+      case 'mudar-inicio-da-liga': {
+        // Fase de Liga em outro dia (ADR-0178), sem mexer na Copa. Sem --gravar, desfaz e só mostra.
+        const t = await temporadaAtual(banco);
+        if (!args.inicio || !/^\d{4}-\d{2}-\d{2}$/.test(args.inicio)) throw new Error('Use: pnpm liga mudar-inicio-da-liga --inicio AAAA-MM-DD [--gravar]');
+        const inicio = args.inicio;
+        const SIMULACAO = new Error('simulação');
+        await banco
+          .transacao(async (b) => {
+            const r = await mudarInicioDaLiga(b, t.id, inicio);
+            console.log(`Temporada ${t.numero}: Fase de Liga de ${r.antes} para ${inicio} (${r.dias > 0 ? '+' : ''}${r.dias} dias).`);
+            const dias = (await b.query<{ numero: number; dia: string; jogos: number }>(
+              `SELECT r.numero, to_char(r.data, 'DD/MM') AS dia, count(p.id)::int AS jogos FROM rodada r JOIN partida p ON p.rodada_id = r.id WHERE r.temporada_id = $1 GROUP BY r.id ORDER BY r.data`, [t.id],
+            )).rows;
+            for (const d of dias) console.log(`  ${d.dia}  Rodada ${d.numero}, ${d.jogos} jogo(s)`);
+            if (!args.gravar) throw SIMULACAO;
+          })
+          .catch((e) => { if (e !== SIMULACAO) throw e; });
+        console.log(args.gravar ? 'Gravado.' : 'SIMULAÇÃO: nada foi gravado.');
         break;
       }
 

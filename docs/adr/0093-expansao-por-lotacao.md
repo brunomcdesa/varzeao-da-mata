@@ -14,7 +14,7 @@ Com o Limite por Posição (2 goleiros e 4 por posição, ADR-0080), cada Time t
 - **Clássicos dos novos:** dois para cada Time, em quadrado entre eles (Novo1×Novo2 e Novo3×Novo4 como primeiros; Novo1×Novo3 e Novo2×Novo4 como segundos). Nenhum Time antigo ganha Clássico novo.
 - **Elencos:** as novas Inscrições vão primeiro para os Times novos, respeitando o Limite por Posição. Veteranos podem trocar de graça para um Time novo na Janela, e quem começa num Time novo ganha o título de Fundador. Ninguém é remanejado à força.
 - **Calendário:** turno único de 9 Rodadas por Série, 10 jogos por dia, um por hora das 9h às 18h.
-- **Copa com 20 Times** (continua em 3 dias):
+- **Copa com 20 Times** (em 3 dias; desde o ADR-0178, em 5, uma etapa por dia):
   - dia 1, Fase do Clássico: os 10 primeiros Clássicos (os 8 segundos Clássicos do ADR-0066 e os 2 primeiros pares dos novos);
   - dia 2, Repescagem e Quartas: os 4 vencedores com pior campanha na Temporada anterior (Time novo conta como o pior) fazem 2 jogos, e os 2 vencedores se juntam aos outros 6 nas Quartas, no mesmo dia;
   - dia 3, Semifinais e Final.

@@ -125,8 +125,7 @@ export async function avancarCopa(banco: Banco, temporadaId: number): Promise<Pa
       return 'COPA_ENCERRADA';
     }
     // Com 16: Quartas no dia seguinte às Oitavas, Semifinais no mesmo dia, Final no outro.
-    // Com 20: Repescagem no dia seguinte à Fase do Clássico, Quartas no mesmo dia, Semifinais no
-    // outro e a Final no mesmo dia delas.
+    // Com 20: uma etapa por dia (ADR-0178).
     const diaDaAtual = diaTexto(desta[0]!.data);
     const dia = MESMO_DIA_DA_ANTERIOR[formato].has(proxima) ? diaDaAtual : somarDias(diaDaAtual, 1);
     let pares: (readonly [TimeId, TimeId])[];
