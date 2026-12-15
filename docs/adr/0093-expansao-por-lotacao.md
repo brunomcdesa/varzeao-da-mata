@@ -44,3 +44,4 @@ Com o Limite por Posição (2 goleiros e 4 por posição, ADR-0080), cada Time t
 - **Troca de graça:** no mesmo período, a troca para um Time novo fica marcada como `gratis` e não gasta a troca da Janela nem a da Temporada.
 - **Anúncio:** a legenda do Resumo da Temporada que marcou a Expansão diz quais Times entram e como ficam as Séries.
 - **Séries de 10:** a Inscrição usa a regra das duas Séries (Limite por Posição em todos os Times); a regra da Série A de 16 vale só sem Série B (T2).
+- **Disparo automático (corrigido em 15/12/2026):** o relógio da borda, os Avisos do App e os crons de reserva usam `HORAS_DE_JOGO` (9h às 18h, no shared). No primeiro dia da Copa da T4 eles ainda eram das 11h às 18h, e os jogos das 9h e das 10h não foram disparados. Um teste garante que todo horário do calendário está na lista.

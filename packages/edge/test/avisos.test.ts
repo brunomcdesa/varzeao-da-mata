@@ -99,9 +99,13 @@ describe('pertoDeUmJogo', () => {
       expect(pertoDeUmJogo(new Date(`2026-11-21T${String(h - 1)}:40:00.000Z`))).toBe(true);
       expect(pertoDeUmJogo(new Date(`2026-11-21T${h}:05:00.000Z`))).toBe(true);
     }
-    // Antes das 10h30 e depois das 18h10 de Brasília, nada.
-    expect(pertoDeUmJogo(new Date('2026-11-21T13:00:00.000Z'))).toBe(false);
+    // Antes das 8h30 e depois das 18h15 de Brasília, nada.
+    expect(pertoDeUmJogo(new Date('2026-11-21T11:00:00.000Z'))).toBe(false);
     expect(pertoDeUmJogo(new Date('2026-11-21T21:30:00.000Z'))).toBe(false);
+  });
+
+  it('com 20 Times (ADR-0093), os jogos das 9h e das 10h também têm Avisos', () => {
+    for (const hora of ['11:40', '12:05', '12:40', '13:05']) expect(pertoDeUmJogo(new Date(`2026-12-15T${hora}:00.000Z`))).toBe(true);
   });
 });
 

@@ -168,10 +168,13 @@ describe('relógio dos jobs', () => {
     expect(jobsDoMinuto(new Date('2026-11-08T22:25:00Z'))).toEqual([]); // 19h25: não tem jogo
   });
 
-  it('com um jogo por hora (ADR-0050): escalar e partida às :25 das 10h às 17h, coletar às :05 das 11h às 18h', () => {
+  it('com um jogo por hora (ADR-0050): escalar e partida às :25 das 8h às 17h, coletar às :05 das 9h às 18h', () => {
     expect(jobsDoMinuto(new Date('2026-11-19T13:25:00Z'))).toEqual(['escalar', 'partida']); // 10h25, para o jogo das 11h
     expect(jobsDoMinuto(new Date('2026-11-19T20:25:00Z'))).toEqual(['escalar', 'partida']); // 17h25
-    expect(jobsDoMinuto(new Date('2026-11-19T12:25:00Z'))).toEqual([]); // 9h25
+    expect(jobsDoMinuto(new Date('2026-12-15T11:25:00Z'))).toEqual(['escalar', 'partida']); // 8h25, para o jogo das 9h (20 Times, ADR-0093)
+    expect(jobsDoMinuto(new Date('2026-12-15T12:25:00Z'))).toEqual(['escalar', 'partida']); // 9h25, para o jogo das 10h
+    expect(jobsDoMinuto(new Date('2026-12-15T12:05:00Z'))).toEqual(['coletar']); // 9h05
+    expect(jobsDoMinuto(new Date('2026-11-19T10:25:00Z'))).toEqual([]); // 7h25
     expect(jobsDoMinuto(new Date('2026-11-19T14:05:00Z'))).toEqual(['coletar']); // 11h05
     expect(jobsDoMinuto(new Date('2026-11-19T21:05:00Z'))).toEqual(['coletar']); // 18h05
     expect(jobsDoMinuto(new Date('2026-11-19T22:05:00Z'))).toEqual([]); // 19h05
