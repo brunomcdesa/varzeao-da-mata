@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RoteiroResumo, dadosDaSerie, narracaoDoResumo, type DadosDoResumo } from '../src/resumo.js';
+import { nomeDaRodada } from '@liga/shared';
+import { RODAPE, RoteiroResumo, dadosDaSerie, gradeDaSelecao, gradeDosPlacares, narracaoDoResumo, passoDasChances, posicaoNaCartela, type DadosDoResumo } from '../src/resumo.js';
 import { exigenciasDaNarracao } from '../src/narracao.js';
 
 const base: DadosDoResumo = {
@@ -174,5 +175,39 @@ describe('Amistosos antes dos placares da disputa (ADR-0139)', () => {
     };
     const c = new RoteiroResumo(d).segmentos.map((s) => s.cartela);
     expect(c.slice(0, 4)).toEqual(['ABERTURA', 'AMISTOSOS', 'PLACARES', 'CAMPEAO']);
+  });
+});
+
+describe('Resumo com 20 Times e as 7 Posições (ADR-0093, ADR-0148)', () => {
+  const selecao: NonNullable<DadosDoResumo['destaques']> = (['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'] as const).map((posicao, k) => ({
+    posicao, username: `j${k}`, time: 'ONC', nota: 8, numero: { valor: 1, legenda: 'gol' },
+  }));
+
+  it('os 10 placares, as 7 Posições da Seleção e as Séries de 10 nas Chances cabem na tela', () => {
+    for (const n of [5, 6, 7, 8, 9, 10]) {
+      const g = gradeDosPlacares(n);
+      expect(g.topo + n * g.alto).toBeLessThanOrEqual(RODAPE);
+    }
+    for (const n of [1, 4, 5, 6, 7]) {
+      const g = gradeDaSelecao(n);
+      expect(g.topo + n * g.alto).toBeLessThanOrEqual(RODAPE);
+    }
+    // Cada bloco começa 176 abaixo do outro, com 22 de cabeçalho.
+    expect(22 + 10 * passoDasChances(2, 10)).toBeLessThanOrEqual(176);
+    expect(passoDasChances(2, 8)).toBe(19);
+  });
+
+  it('o Narrador fala a Seleção das 7 Posições em uma frase, e as mulheres no feminino (ADR-0156)', () => {
+    const aparencias = { j0: { pele: '#8D5524', cabelo: '#2B1B12', boneco: 'FEMININO' as const } };
+    const dados = { ...base, destaques: selecao, aparencias };
+    const fala = narracaoDoResumo(new RoteiroResumo(dados)).map((f) => f.texto).join(' ');
+    expect(fala).toContain('A Seleção da Rodada! Goleira da Onça, zagueiro da Onça, lateral da Onça, volante da Onça, meia da Onça, ponta da Onça e atacante da Onça.');
+    expect(posicaoNaCartela({ posicao: 'LAT', posicaoDeOrigem: 'ZAG' }, true)).toBe('lateral (é zagueira)');
+  });
+
+  it('a Copa de 20 tem os nomes dela', () => {
+    expect(nomeDaRodada('MATA_MATA', 101, true)).toBe('Copa: Fase do Clássico');
+    expect(nomeDaRodada('MATA_MATA', 102, true)).toBe('Copa: Repescagem e Quartas');
+    expect(nomeDaRodada('MATA_MATA', 101)).toBe('Copa: Oitavas de Clássico');
   });
 });

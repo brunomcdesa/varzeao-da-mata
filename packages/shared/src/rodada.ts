@@ -42,9 +42,9 @@ export function etapaDa(fase: 'LIGA' | 'MATA_MATA', numero: number): Etapa {
 }
 
 /** "Rodada 3", "Semifinais", "Final", "Copa: Oitavas de Clássico" (o dia inteiro). */
-export function nomeDaRodada(fase: 'LIGA' | 'MATA_MATA', numero: number): string {
+export function nomeDaRodada(fase: 'LIGA' | 'MATA_MATA', numero: number, copaDeVinte = false): string {
   const e = etapaDa(fase, numero);
-  if (e === 'COPA') return nomeDaRodadaDaCopa(numero);
+  if (e === 'COPA') return nomeDaRodadaDaCopa(numero, copaDeVinte);
   if (e === 'SUPERCOPA') return 'Supercopa';
   return e === 'LIGA' ? `Rodada ${numero}` : e === 'SEMIFINAL' ? 'Semifinais' : 'Final';
 }

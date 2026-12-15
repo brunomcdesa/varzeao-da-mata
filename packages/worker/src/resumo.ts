@@ -154,7 +154,10 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   const supercopa = etapaDa(r.fase, r.numero) === 'SUPERCOPA';
   const copa = etapaDa(r.fase, r.numero) === 'COPA' || supercopa;
   if (copa) for (const p of placares) delete (p as { serie?: Serie }).serie;
-  const comSeries = !copa && (await seriesDaTemporada(banco, r.temporada_id)).B.length > 0;
+  const series = await seriesDaTemporada(banco, r.temporada_id);
+  const comSeries = !copa && series.B.length > 0;
+  // Copa de 20 Times (ADR-0093): os dias têm outros nomes ("Fase do Clássico" no lugar de "Oitavas de Clássico").
+  const copaDeVinte = series.A.length + series.B.length >= 20;
 
   // Novos Contratados: inscritos desde o Resumo anterior (19h do dia anterior) até este.
   const dia = typeof r.data === 'string' ? r.data.slice(0, 10) : r.data.toISOString().slice(0, 10);
@@ -257,6 +260,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     temporada: r.temporada,
     rodada: r.numero,
     fase: r.fase,
+    ...(copaDeVinte ? { copaDeVinte } : {}),
     placares,
     tabela: tabelaA,
     ...(caem ? { caem } : {}),

@@ -4,10 +4,10 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
+import { CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
-import { apelidoFalavel, type Fala } from './narracao.js';
+import { aPosicao, apelidoFalavel, nomeDaPosicao, type Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel, contraste } from './pixel.js';
 import type { Segmento } from './roteiro.js';
 import { aparencia, itensDe, sprite } from './sprites.js';
@@ -91,6 +91,8 @@ export interface DadosDoResumo {
   chances?: { grupo?: Grupo; serie?: Serie; classificam: number; caem: number; times: ChancesDoTime[] }[];
   /** Resumo da última Rodada da Fase de Liga: a cartela das Chances vira "Fim da Fase de Liga", só com selos. */
   fimDaFaseDeLiga?: boolean;
+  /** Copa de 20 Times (ADR-0093): os dias são Fase do Clássico, Repescagem e Quartas, Semifinais e Final. */
+  copaDeVinte?: boolean;
   /** Aparências escolhidas pelos donos (ADR-0013), pelo @. */
   aparencias?: Record<string, Aparencia>;
   /** Itens equipados agora pelos donos (ADR-0101), pelo @. */
@@ -131,12 +133,31 @@ export function dadosDaSerie(d: DadosDoResumo, serie: Serie | undefined, etapa?:
  * A Posição escrita na cartela: a vaga em que jogou (a Nota é pela vaga), com a do cadastro
  * entre parênteses quando foi fora dela: "meia (é atacante)" (ADR-0134).
  */
-export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posicao }): string {
-  return j.posicaoDeOrigem && j.posicaoDeOrigem !== j.posicao ? `${POSICAO_FALADA[j.posicao]} (é ${POSICAO_FALADA[j.posicaoDeOrigem]})` : POSICAO_FALADA[j.posicao];
+export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posicao }, feminina = false): string {
+  const nome = nomeDaPosicao(j.posicao, feminina);
+  return j.posicaoDeOrigem && j.posicaoDeOrigem !== j.posicao ? `${nome} (é ${nomeDaPosicao(j.posicaoDeOrigem, feminina)})` : nome;
 }
+
+/** Boneco feminino do Jogador (ADR-0156), pelo @: o Resumo diz "a goleira", "a lateral". */
+const ehFeminina = (d: Pick<DadosDoResumo, 'aparencias'>, username: string): boolean => ehFeminino(d.aparencias?.[username.toLowerCase()]);
 
 const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
 const CORTE = 0.3;
+/** Até onde as listas das cartelas podem ir, em pixels da grade (a tela tem 480). */
+export const RODAPE = 462;
+
+/** Onde começam e que passo têm os placares de uma cartela: placa grande até 4, compacta até 8, e menor com 10. */
+export function gradeDosPlacares(n: number): { topo: number; alto: number } {
+  if (n <= 4) return { topo: 92, alto: 86 };
+  const topo = n > 8 ? 80 : 90;
+  return { topo, alto: Math.min(44, Math.floor((RODAPE - topo) / n)) };
+}
+
+/** A Seleção: cartão grande até 4 Posições; com as 7 da T4 (ADR-0148), cartões baixos que cabem na tela. */
+export const gradeDaSelecao = (n: number): { topo: number; alto: number } => ({ topo: 88, alto: n > 4 ? Math.min(60, Math.floor((RODAPE - 88) / n)) : 86 });
+
+/** Passo das linhas das Chances: com 2 blocos, cada um tem 176 de altura (19 por linha com 8 Times, 15 com 10). */
+export const passoDasChances = (blocos: number, linhas: number): number => (blocos > 1 ? Math.min(19, Math.floor(154 / linhas)) : Math.min(36, Math.floor(320 / linhas)));
 
 export class RoteiroResumo {
   readonly segmentos: SegmentoResumo[];
@@ -220,7 +241,6 @@ export class RoteiroResumo {
 
 // ---------------------------------------------------------------- narração
 
-const POSICAO_FALADA: Record<Posicao, string> = { GOL: 'goleiro', ZAG: 'zagueiro', LAT: 'lateral', VOL: 'volante', MEI: 'meia', PON: 'ponta', ATA: 'atacante' };
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 /** "Nas Quartas de final", "Na Semifinal" → falado como "Nas Semifinais" (ADR-0137). */
 const naEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Na Supercopa' : e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
@@ -228,8 +248,8 @@ const dasEtapas = (e: EtapaDoPlacar) => naEtapa(e).replace(/^Nas /, 'das ').repl
 /** Título da cartela de placares de uma etapa da Copa ou da Supercopa. */
 const tituloDaEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Supercopa' : e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
 /** "da Rodada 3", "das Semifinais". */
-const daRodada = (r: { fase: 'LIGA' | 'MATA_MATA'; rodada: number }) => {
-  const n = nomeDaRodada(r.fase, r.rodada);
+const daRodada = (r: { fase: 'LIGA' | 'MATA_MATA'; rodada: number }, copaDeVinte = false) => {
+  const n = nomeDaRodada(r.fase, r.rodada, copaDeVinte);
   return n.startsWith('Rodada') ? `da ${n}` : n === 'Semifinais' ? 'das Semifinais' : `da ${n}`;
 };
 
@@ -290,27 +310,37 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         const naSerieDoCraque = s.serie ? `Na Série ${s.serie}: ` : '';
         if (!t) {
           const c = (s.serie === 'B' ? d.craqueDaRodadaB : d.craqueDaRodada)!;
-          const quem = apelidoFalavel(c.apelido) ? `${apelidoFalavel(c.apelido)}, ${POSICAO_FALADA[c.posicao]} ${doTime(c.time)}` : `o ${POSICAO_FALADA[c.posicao]} ${doTime(c.time)}`;
+          const quem = apelidoFalavel(c.apelido) ? `${apelidoFalavel(c.apelido)}, ${nomeDaPosicao(c.posicao, ehFeminina(d, c.username))} ${doTime(c.time)}` : `${aPosicao(c.posicao, ehFeminina(d, c.username))} ${doTime(c.time)}`;
           texto = naSerieDoCraque + (c.votos > 0
-            ? `O Craque ${daRodada(c)}, eleito pela torcida com ${c.votos} ${c.votos === 1 ? 'voto' : 'votos'}, é ${quem}!`
-            : `Ninguém votou, então o Craque ${daRodada(c)} ficou com a maior nota: ${quem}!`);
+            ? `O Craque ${daRodada(c, d.copaDeVinte)}, eleito pela torcida com ${c.votos} ${c.votos === 1 ? 'voto' : 'votos'}, é ${quem}!`
+            : `Ninguém votou, então o Craque ${daRodada(c, d.copaDeVinte)} ficou com a maior nota: ${quem}!`);
           break;
         }
-        texto = `${naSerieDoCraque}Com ${t.votos} ${t.votos === 1 ? 'voto' : 'votos'} da torcida, o Craque da Temporada é ${apelidoFalavel(t.apelido) ? `${apelidoFalavel(t.apelido)}, ${POSICAO_FALADA[t.posicao]} ${doTime(t.time)}` : `o ${POSICAO_FALADA[t.posicao]} ${doTime(t.time)}`}! Nota média ${t.notaMedia.toFixed(1).replace('.', ',')}.`;
+        texto = `${naSerieDoCraque}Com ${t.votos} ${t.votos === 1 ? 'voto' : 'votos'} da torcida, o Craque da Temporada é ${apelidoFalavel(t.apelido) ? `${apelidoFalavel(t.apelido)}, ${nomeDaPosicao(t.posicao, ehFeminina(d, t.username))} ${doTime(t.time)}` : `${aPosicao(t.posicao, ehFeminina(d, t.username))} ${doTime(t.time)}`}! Nota média ${t.notaMedia.toFixed(1).replace('.', ',')}.`;
         break;
       }
       case 'DESTAQUES': {
         const f = d.fimDaTemporada!;
         const partes: string[] = [];
-        if (f.artilheiro) partes.push(`O artilheiro foi ${apelidoFalavel(f.artilheiro.apelido) ?? `o ${POSICAO_FALADA[f.artilheiro.posicao]} ${doTime(f.artilheiro.time)}`}, com ${f.artilheiro.gols} ${f.artilheiro.gols === 1 ? 'gol' : 'gols'}.`);
+        if (f.artilheiro) partes.push(`O artilheiro foi ${apelidoFalavel(f.artilheiro.apelido) ?? `${aPosicao(f.artilheiro.posicao, ehFeminina(d, f.artilheiro.username))} ${doTime(f.artilheiro.time)}`}, com ${f.artilheiro.gols} ${f.artilheiro.gols === 1 ? 'gol' : 'gols'}.`);
         if (f.goleiro) partes.push(`E o melhor goleiro foi o ${doTime(f.goleiro.time)}, nota média ${f.goleiro.notaMedia.toFixed(1).replace('.', ',')}.`);
         texto = partes.join(' ');
         break;
       }
       case 'POSICOES': {
         // Pela Posição e pelo Time, nunca pelo @ (o apelido fica para gols e Craque).
-        const quem = (x.destaques ?? []).map((j) => `${DESTAQUE_DA_POSICAO[j.posicao]}: o ${POSICAO_FALADA[j.posicao]} ${doTime(j.time)}`);
-        texto = `${s.serie ? `Na Série ${s.serie}, a` : 'A'} Seleção ${d.fimDaTemporada ? 'da Temporada' : 'da Rodada'}, a maior nota de cada posição! ${quem.join('. ')}.`;
+        const lista = x.destaques ?? [];
+        const selecao = `${s.serie ? `Na Série ${s.serie}, a` : 'A'} Seleção ${d.fimDaTemporada ? 'da Temporada' : 'da Rodada'}`;
+        const pos = (j: (typeof lista)[number]) => ehFeminina(d, j.username);
+        // Com as 7 Posições (T4), só a Posição e o Time: os nomes dos Destaques estão na tela, e com
+        // duas Séries a fala comprida levava o Resumo para perto dos 3 min do Instagram.
+        if (lista.length > 4) {
+          const quem = lista.map((j) => `${nomeDaPosicao(j.posicao, pos(j))} ${doTime(j.time)}`);
+          texto = `${selecao}! ${quem[0]!.replace(/^./, (c) => c.toUpperCase())}, ${quem.slice(1, -1).join(', ')} e ${quem.at(-1)}.`;
+          break;
+        }
+        const quem = lista.map((j) => `${DESTAQUE_DA_POSICAO[j.posicao]}: ${aPosicao(j.posicao, pos(j))} ${doTime(j.time)}`);
+        texto = `${selecao}, a maior nota de cada posição! ${quem.join('. ')}.`;
         break;
       }
       case 'APOIADORES': {
@@ -366,7 +396,7 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         break;
       case 'CANDIDATOS': {
         const [melhor] = x.candidatos;
-        texto = `${s.serie ? `Na Série ${s.serie}, esses` : 'Esses'} são os candidatos a Craque ${d.votacao === 'TEMPORADA' ? 'da Temporada, os melhores do campeonato' : 'da Rodada'}.${melhor ? ` A maior nota foi ${apelidoFalavel(melhor.apelido) ? `de ${apelidoFalavel(melhor.apelido)}` : `do ${POSICAO_FALADA[melhor.posicao]} ${doTime(melhor.time)}`}.` : ''}`;
+        texto = `${s.serie ? `Na Série ${s.serie}, esses` : 'Esses'} são os candidatos a Craque ${d.votacao === 'TEMPORADA' ? 'da Temporada, os melhores do campeonato' : 'da Rodada'}.${melhor ? ` A maior nota foi ${apelidoFalavel(melhor.apelido) ? `de ${apelidoFalavel(melhor.apelido)}` : `d${aPosicao(melhor.posicao, ehFeminina(d, melhor.username))} ${doTime(melhor.time)}`}.` : ''}`;
         break;
       }
       case 'CHAMADA':
@@ -522,7 +552,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'ABERTURA': {
       if (o.escudo) desenharEscudoDaLiga(pin, o.escudo, COLUNAS / 2, 150 - (1 - entre(q.tempo, 0, 0.6)) * 12, 120);
       pin.ctx.globalAlpha = entre(q.tempo, 0.3, 0.8);
-      const [linha1, linha2] = d.fimDaTemporada ? ['Resumo da', `Temporada ${d.temporada}`] : d.craqueDaTemporada ? ['O Craque da', 'Temporada'] : ['Resumo da', nomeDaRodada(d.fase, d.rodada)];
+      const [linha1, linha2] = d.fimDaTemporada ? ['Resumo da', `Temporada ${d.temporada}`] : d.craqueDaTemporada ? ['O Craque da', 'Temporada'] : ['Resumo da', nomeDaRodada(d.fase, d.rodada, d.copaDeVinte)];
       pin.texto(linha1, COLUNAS / 2, 245, 26, display, COR.placa, { contorno: COR.mata });
       pin.texto(linha2, COLUNAS / 2, 280, pin.caber(linha2, 230, 48, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
       if (!d.fimDaTemporada) pin.texto(`Temporada ${d.temporada}`, COLUNAS / 2, 314, 10, texto, COR.placa, { peso: 600 });
@@ -536,26 +566,30 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       const lista = amistosos ? (d.amistosos ?? []) : ds.placares;
       // Até 4 jogos, um por placa grande; com 8 (a Série A com 16 Times, ADR-0058), placas compactas.
       const compacto = lista.length > 4;
-      const alto = compacto ? 44 : 86;
+      // Com 10 (a Fase do Clássico com 20 Times, ADR-0093), elas encolhem para caber até o rodapé.
+      const { topo, alto } = gradeDosPlacares(lista.length);
+      const sobe = compacto ? Math.ceil((44 - alto) / 2) : 0;
       lista.forEach((p, k) => {
         const a = aparece(k, compacto ? 0.22 : 0.35);
         if (a <= 0) return;
-        const y = (compacto ? 90 : 92) + k * alto;
+        const y = topo + k * alto;
         const dx = (1 - a) * -COLUNAS;
         pin.ctx.save();
         pin.ctx.translate(dx * pin.px, 0);
         if (compacto) {
           pin.tabua(14, y, 242, alto - 4);
+          pin.ctx.translate(0, -sobe * pin.px);
           pin.texto(`${p.hora}h`, 30, y + 20, 8, texto, COR.placaSombra, { peso: 600 });
           desenharEscudo(pin, p.mandante, 44, y + 7, 1.1);
           desenharEscudo(pin, p.visitante, 204, y + 7, 1.1);
           pin.texto(IDENTIDADE[p.mandante].sigla, 92, y + 21, 15, display, COR.placa);
           pin.texto(IDENTIDADE[p.visitante].sigla, 178, y + 21, 15, display, COR.placa);
           // Placas do placar simétricas em torno do centro, com o "x" no meio delas.
-          plaquinha(pin, COLUNAS / 2 - 18, y + 8, 18, 24, String(p.golsMandante), display);
-          plaquinha(pin, COLUNAS / 2 + 18, y + 8, 18, 24, String(p.golsVisitante), display);
+          const altoDoPlacar = sobe && p.penaltis ? 20 : 24; // nas placas menores, abre espaço para os pênaltis
+          plaquinha(pin, COLUNAS / 2 - 18, y + 8, 18, altoDoPlacar, String(p.golsMandante), display);
+          plaquinha(pin, COLUNAS / 2 + 18, y + 8, 18, altoDoPlacar, String(p.golsVisitante), display);
           pin.texto('x', COLUNAS / 2, y + 20, 10, display, COR.placa);
-          if (p.penaltis) pin.texto(`pên. ${p.penaltis.mandante} x ${p.penaltis.visitante}`, COLUNAS / 2, y + 36, 6, texto, COR.amarelo, { peso: 600 });
+          if (p.penaltis) pin.texto(`pên. ${p.penaltis.mandante} x ${p.penaltis.visitante}`, COLUNAS / 2, y + (sobe ? 33 : 36), 6, texto, COR.amarelo, { peso: 600 });
           pin.ctx.restore();
           return;
         }
@@ -614,10 +648,13 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       const cab = 100;
       for (const [rotulo, cx] of [['P', 180], ['J', 204], ['V', 224], ['SG', 244]] as const) pin.texto(rotulo, cx, cab, 9, texto, COR.placaSombra, { peso: 700 });
       // Até 8 Times, uma placa de 40 por linha; com 16 (Série A, ADR-0058), linhas de 21.
-      const compacta = ds.tabela.length > 8;
+      const compacta = ds.tabela.length > 10;
+      // Séries de 10 (ADR-0093): a placa encolhe um pouco, e as 10 linhas enchem a tábua.
+      const deDez = ds.tabela.length > 8;
       // Zona de queda: os 2 últimos da A com Série B (ADR-0017).
       const caem = serie === 'B' ? 0 : (d.caem ?? (serie === 'A' ? TIMES_QUE_TROCAM_DE_SERIE : 0));
-      const linha = compacta ? 21 : 40;
+      const linha = compacta ? 21 : deDez ? 33 : 40;
+      const meio = deDez ? 15 : 18;
       ds.tabela.forEach((l, k) => {
         const a = aparece(k, compacta ? 0.09 : 0.18, 0.4);
         if (a <= 0) return;
@@ -642,15 +679,16 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         pin.ctx.globalAlpha = a;
         const lider = k === 0;
         const caindo = caem > 0 && k >= ds.tabela.length - caem;
-        pin.placa(x + 6, y, w - 12, 34, { fundo: lider ? COR.amarelo : caindo ? '#7A2A22' : COR.madeiraEscura, sombra: lider ? '#C99500' : COR.contorno, degrau: 2 });
+        const classifica = deDez && k < 4;
+        pin.placa(x + 6, y, w - 12, linha - 6 + (deDez ? 2 : 0), { fundo: lider ? COR.amarelo : caindo ? '#7A2A22' : classifica ? '#3E5A2E' : COR.madeiraEscura, sombra: lider ? '#C99500' : COR.contorno, degrau: 2 });
         const cor = lider ? COR.tinta : COR.placa;
-        pin.texto(`${k + 1}`, x + 18, y + 18, 16, display, cor);
-        desenharEscudo(pin, l.time, x + 30, y + 5, 1);
-        pin.texto(curto(l.time), x + 56, y + 18, pin.caber(curto(l.time), 100, 16, display), display, cor, { alinhar: 'left' });
-        pin.texto(String(l.pontos), 180, y + 18, 18, display, cor);
-        pin.texto(String(l.jogos), 204, y + 18, 14, display, cor);
-        pin.texto(String(l.vitorias), 224, y + 18, 14, display, cor);
-        pin.texto(l.saldo > 0 ? `+${l.saldo}` : String(l.saldo), 244, y + 18, 14, display, cor);
+        pin.texto(`${k + 1}`, x + 18, y + meio, 16, display, cor);
+        desenharEscudo(pin, l.time, x + 30, y + meio - 13, 1);
+        pin.texto(curto(l.time), x + 56, y + meio, pin.caber(curto(l.time), 100, 16, display), display, cor, { alinhar: 'left' });
+        pin.texto(String(l.pontos), 180, y + meio, 18, display, cor);
+        pin.texto(String(l.jogos), 204, y + meio, 14, display, cor);
+        pin.texto(String(l.vitorias), 224, y + meio, 14, display, cor);
+        pin.texto(l.saldo > 0 ? `+${l.saldo}` : String(l.saldo), 242, y + meio, 12, display, cor);
         pin.ctx.globalAlpha = 1;
       });
       if (serie) {
@@ -668,8 +706,9 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       const w = 242;
       pin.tabua(x, 84, w, 360);
       const linhasPorBloco = Math.max(...blocos.map((b) => b.times.length), 1);
-      // Até 2 blocos de 8 (os Grupos da T2, ou A e B): 19 por linha; um bloco só, linhas maiores.
-      const passo = blocos.length > 1 ? 19 : Math.min(36, Math.floor(320 / linhasPorBloco));
+      // 2 blocos de 8 (os Grupos da T2, ou A e B): 19 por linha; de 10 (ADR-0093), 15; um bloco só, linhas maiores.
+      const apertado = linhasPorBloco > 8 && blocos.length > 1;
+      const passo = passoDasChances(blocos.length, linhasPorBloco);
       const temQueda = blocos.some((b) => b.caem > 0);
       const colSemi = temQueda ? 184 : 222;
       const colQueda = 226;
@@ -685,12 +724,12 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
           if (a <= 0) return;
           const y = topo + 26 + k * passo;
           pin.ctx.globalAlpha = a;
-          pin.placa(x + 6, y - 6, w - 12, passo - 2, { fundo: COR.madeiraEscura, sombra: COR.contorno, degrau: 1 });
+          pin.placa(x + 6, y - (apertado ? 4 : 6), w - 12, passo - (apertado ? 1 : 2), { fundo: COR.madeiraEscura, sombra: COR.contorno, degrau: 1 });
           pin.texto(`${k + 1}`, x + 17, y + 3, 10, display, COR.placa);
-          desenharEscudo(pin, c.time, x + 28, y - 4, 0.56);
+          desenharEscudo(pin, c.time, x + 28, y - (apertado ? 3 : 4), apertado ? 0.5 : 0.56);
           pin.texto(curto(c.time), x + 46, y + 3, pin.caber(curto(c.time), 100, 10, display), display, COR.placa, { alinhar: 'left' });
-          celulaDaChance(pin, colSemi, y, textoDaSemifinal(c), c.semifinal, c.certezaSemifinal === 'GARANTIDO' ? 'bom' : c.certezaSemifinal === 'ELIMINADO' ? 'apagado' : null, '#4E8A3A', display);
-          if (b.caem > 0) celulaDaChance(pin, colQueda, y, textoDaQueda(c), c.queda, c.certezaQueda === 'CAIU' ? 'ruim' : c.certezaQueda === 'SALVO' ? 'bom' : null, '#A33A2C', display);
+          celulaDaChance(pin, colSemi, y, textoDaSemifinal(c), c.semifinal, c.certezaSemifinal === 'GARANTIDO' ? 'bom' : c.certezaSemifinal === 'ELIMINADO' ? 'apagado' : null, '#4E8A3A', display, apertado ? 11 : 13);
+          if (b.caem > 0) celulaDaChance(pin, colQueda, y, textoDaQueda(c), c.queda, c.certezaQueda === 'CAIU' ? 'ruim' : c.certezaQueda === 'SALVO' ? 'bom' : null, '#A33A2C', display, apertado ? 11 : 13);
           pin.ctx.globalAlpha = 1;
         });
       });
@@ -719,7 +758,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, n.time, x + 5, y + 7, 1);
         const nome = `@${n.username}`;
         pin.texto(nome, x + 30, y + 14, pin.caber(nome, 84, 8, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        pin.texto(`${POSICAO_FALADA[n.posicao]}, ${curto(n.time)}`, x + 30, y + 27, 6.5, texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
+        pin.texto(`${nomeDaPosicao(n.posicao, ehFeminina(d, n.username))}, ${curto(n.time)}`, x + 30, y + 27, 6.5, texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         pin.ctx.globalAlpha = 1;
       });
       if (d.totalNovos > d.novosContratados.length) {
@@ -756,7 +795,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, c.time, 50, y + 4, 0.7);
         const nome = c.apelido || `@${c.username}`;
         pin.texto(nome, 72, y + 20, pin.caber(nome, 128, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        const info = `${posicaoNaCartela(c)}, ${curto(c.time)}${c.gols ? `, ${c.gols} gol${c.gols > 1 ? 's' : ''}` : ''}`;
+        const info = `${posicaoNaCartela(c, ehFeminina(d, c.username))}, ${curto(c.time)}${c.gols ? `, ${c.gols} gol${c.gols > 1 ? 's' : ''}` : ''}`;
         pin.texto(info, 72, y + 38, pin.caber(info, 128, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         plaquinha(pin, 228, y + 14, 34, 30, c.nota.toFixed(1), display);
         // Número do voto, grande, no canto da figurinha: é o que se comenta ("3", ou "A3"/"B3").
@@ -848,11 +887,11 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       pin.ctx.drawImage(sprite(pose, visual), 105 * pin.px, (100 - (1 - a) * 10) * pin.px, 60 * pin.px, 80 * pin.px);
       desenharEscudo(pin, c.time, 182, 74, 1);
       const cor = contraste(id.primaria);
-      pin.texto(t ? 'Craque da Temporada' : `Craque ${daRodada(r!)}`, COLUNAS / 2, 82, 9, texto, cor, { peso: 700 });
+      pin.texto(t ? 'Craque da Temporada' : `Craque ${daRodada(r!, d.copaDeVinte)}`, COLUNAS / 2, 82, 9, texto, cor, { peso: 700 });
       if (serie) pin.texto(`Série ${serie}`, COLUNAS / 2, 58, 16, display, COR.placa, { contorno: COR.contorno });
       const nome = c.apelido || `@${c.username}`;
       pin.texto(nome, COLUNAS / 2, 232, pin.caber(nome, 150, 18, display), display, cor);
-      pin.texto(`${posicaoNaCartela(c)}, ${curto(c.time)}`, COLUNAS / 2, 252, 8, texto, cor, { peso: 600 });
+      pin.texto(`${posicaoNaCartela(c, ehFeminina(d, c.username))}, ${curto(c.time)}`, COLUNAS / 2, 252, 8, texto, cor, { peso: 600 });
       pin.ctx.globalAlpha = entre(q.tempo, 1.4, 2.0);
       const numeros: [string, string][] = t
         ? [
@@ -905,7 +944,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, j.time, 98, y + 32, 0.8);
         const nome = `@${j.username}`;
         pin.texto(nome, 186, y + 58, pin.caber(nome, 124, 14, display), display, '#FFFFFF', { contorno: COR.contorno });
-        pin.texto(`${POSICAO_FALADA[j.posicao]}, ${curto(j.time)}`, 186, y + 76, 8, texto, COR.placaSombra, { peso: 600 });
+        pin.texto(`${nomeDaPosicao(j.posicao, ehFeminina(d, j.username))}, ${curto(j.time)}`, 186, y + 76, 8, texto, COR.placaSombra, { peso: 600 });
         pin.texto(valor, 186, y + 108, 34, display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
         pin.texto(legenda, 186, y + 132, 8, texto, COR.placa, { peso: 600 });
         pin.ctx.restore();
@@ -945,20 +984,16 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'POSICOES': {
       titulo(d.fimDaTemporada ? 'Seleção da Temporada' : 'Seleção da Rodada');
       const fase = Math.floor(tVideo * 3);
+      const baixo = (ds.destaques?.length ?? 0) > 4;
+      const grade = gradeDaSelecao(ds.destaques?.length ?? 0);
       (ds.destaques ?? []).forEach((j, k) => {
-        const a = aparece(k, 0.5, 0.5);
+        const a = aparece(k, baixo ? 0.35 : 0.5, 0.5);
         if (a <= 0) return;
-        const y = 88 + k * 86;
+        const y = grade.topo + k * grade.alto;
         const dx = (1 - a) * COLUNAS;
         const id = IDENTIDADE[j.time];
         pin.ctx.save();
         pin.ctx.translate(dx * pin.px, 0);
-        pin.tabua(12, y, 246, 78);
-        // Nome do Destaque em cima, como uma faixa.
-        pin.placa(18, y - 6, 92, 20, { fundo: COR.amarelo, luz: '#FFE07A', sombra: '#B88600' });
-        pin.texto(DESTAQUE_DA_POSICAO[j.posicao], 64, y + 4, pin.caber(DESTAQUE_DA_POSICAO[j.posicao], 84, 15, display), display, COR.tinta);
-        pin.placa(18, y + 16, 46, 56, { fundo: COR.placa, luz: '#FFF8E6', sombra: COR.placaSombra });
-        pin.r(21, y + 56, 40, 13, '#7FB069');
         const goleiro = j.posicao === 'GOL';
         const visual = {
           camisa: goleiro ? id.secundaria : id.primaria,
@@ -969,11 +1004,39 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
           ...itensDe(`@${j.username}`, goleiro),
         };
         const pose = (fase + k) % 2 === 0 ? 'FRENTE_COMEMORA' : 'FRENTE_PARADO';
+        if (baixo) {
+          pin.tabua(12, y, 246, 50);
+          pin.placa(17, y + 4, 34, 42, { fundo: COR.placa, luz: '#FFF8E6', sombra: COR.placaSombra });
+          pin.r(20, y + 34, 28, 9, '#7FB069');
+          pin.ctx.drawImage(sprite(pose, visual), 20.5 * pin.px, (y + 6) * pin.px, 27 * pin.px, 36 * pin.px);
+          desenharEscudo(pin, j.time, 40, y + 3, 0.55);
+          pin.placa(58, y + 4, 84, 14, { fundo: COR.amarelo, luz: '#FFE07A', sombra: '#B88600', degrau: 1 });
+          pin.texto(DESTAQUE_DA_POSICAO[j.posicao], 100, y + 11, pin.caber(DESTAQUE_DA_POSICAO[j.posicao], 78, 12, display), display, COR.tinta);
+          const arroba = `@${j.username}`;
+          pin.texto(arroba, 58, y + 27, pin.caber(arroba, 128, 10.5, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
+          const linha = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}`;
+          pin.texto(linha, 58, y + 39, pin.caber(linha, 128, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
+          const valor = j.nota.toFixed(1).replace('.', ',');
+          pin.texto(`nota ${valor}${d.fimDaTemporada ? ' média' : ''}`, 148, y + 11, 7.5, texto, COR.placa, { alinhar: 'left', peso: 600 });
+          pin.texto(String(j.numero.valor), 222, y + 20, 24, display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
+          // "participações em gol" (o ponta) não cabe em uma linha legível: vai em duas.
+          const [l1, l2] = j.numero.legenda.length > 14 ? [j.numero.legenda.replace(/ em gol$/, ''), 'em gol'] : [j.numero.legenda, ''];
+          pin.texto(l1!, 222, y + (l2 ? 35 : 38), pin.caber(l1!, 62, 7.5, texto, 600), texto, COR.placa, { peso: 600 });
+          if (l2) pin.texto(l2, 222, y + 43, 7.5, texto, COR.placa, { peso: 600 });
+          pin.ctx.restore();
+          return;
+        }
+        pin.tabua(12, y, 246, 78);
+        // Nome do Destaque em cima, como uma faixa.
+        pin.placa(18, y - 6, 92, 20, { fundo: COR.amarelo, luz: '#FFE07A', sombra: '#B88600' });
+        pin.texto(DESTAQUE_DA_POSICAO[j.posicao], 64, y + 4, pin.caber(DESTAQUE_DA_POSICAO[j.posicao], 84, 15, display), display, COR.tinta);
+        pin.placa(18, y + 16, 46, 56, { fundo: COR.placa, luz: '#FFF8E6', sombra: COR.placaSombra });
+        pin.r(21, y + 56, 40, 13, '#7FB069');
         pin.ctx.drawImage(sprite(pose, visual), 23 * pin.px, (y + 19) * pin.px, 36 * pin.px, 48 * pin.px);
         desenharEscudo(pin, j.time, 50, y + 14, 0.7);
         const nome = `@${j.username}`;
         pin.texto(nome, 72, y + 31, pin.caber(nome, 112, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        const info = `${posicaoNaCartela(j)}, ${curto(j.time)}`;
+        const info = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}`;
         pin.texto(info, 72, y + 46, pin.caber(info, 112, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         const nota = `nota ${j.nota.toFixed(1).replace('.', ',')}${d.fimDaTemporada ? ' média' : ''}`;
         pin.texto(nota, 72, y + 61, 7.5, texto, COR.placa, { alinhar: 'left', peso: 600 });
@@ -1051,16 +1114,17 @@ const SELO: Record<'bom' | 'ruim' | 'apagado', { fundo: string; tinta: string }>
  * Uma célula da cartela das Chances: o selo, quando é certo, ou a porcentagem sobre uma
  * barrinha da cor da coluna (verde na Semifinal, vermelha na Queda), do tamanho da chance.
  */
-function celulaDaChance(pin: Pincel, cx: number, y: number, rotulo: string, p: number, selo: 'bom' | 'ruim' | 'apagado' | null, cor: string, display: string): void {
+function celulaDaChance(pin: Pincel, cx: number, y: number, rotulo: string, p: number, selo: 'bom' | 'ruim' | 'apagado' | null, cor: string, display: string, altura = 13): void {
   const largura = 38;
+  const topo = y + 3 - Math.ceil(altura / 2);
   if (selo) {
-    pin.placa(cx - largura / 2, y - 4, largura, 13, { fundo: SELO[selo].fundo, sombra: COR.contorno, degrau: 1 });
+    pin.placa(cx - largura / 2, topo, largura, altura, { fundo: SELO[selo].fundo, sombra: COR.contorno, degrau: 1 });
     pin.texto(rotulo, cx, y + 3, pin.caber(rotulo, largura - 4, 9, display), display, SELO[selo].tinta);
     return;
   }
   pin.ctx.fillStyle = COR.contorno;
-  pin.ctx.fillRect((cx - largura / 2) * pin.px, (y - 4) * pin.px, largura * pin.px, 13 * pin.px);
+  pin.ctx.fillRect((cx - largura / 2) * pin.px, topo * pin.px, largura * pin.px, altura * pin.px);
   pin.ctx.fillStyle = cor;
-  pin.ctx.fillRect((cx - largura / 2) * pin.px, (y - 4) * pin.px, Math.max(1, Math.round(largura * p)) * pin.px, 13 * pin.px);
+  pin.ctx.fillRect((cx - largura / 2) * pin.px, topo * pin.px, Math.max(1, Math.round(largura * p)) * pin.px, altura * pin.px);
   pin.texto(rotulo, cx, y + 3, 10, display, COR.placa, { contorno: COR.contorno });
 }

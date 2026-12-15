@@ -671,12 +671,12 @@ export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; espe
 // ------------------------------------------------------------------ resumo
 
 /** O nome do dia da Copa sem o prefixo: "Oitavas de Clássico", "Quartas e Semifinais", "Final". */
-const diaDaCopa = (rodada: number) => nomeDaRodadaDaCopa(rodada).replace(/^Copa: /, '');
+const diaDaCopa = (rodada: number, copaDeVinte = false) => nomeDaRodadaDaCopa(rodada, copaDeVinte).replace(/^Copa: /, '');
 
 /** "da Rodada 3", "da Copa (Oitavas de Clássico)", "das Semifinais", "da Final". */
-function doDia(fase: 'LIGA' | 'MATA_MATA', rodada: number): string {
+function doDia(fase: 'LIGA' | 'MATA_MATA', rodada: number, copaDeVinte = false): string {
   const e = etapaDa(fase, rodada);
-  return e === 'LIGA' ? `da Rodada ${rodada}` : e === 'COPA' ? `da Copa (${diaDaCopa(rodada)})` : e === 'SUPERCOPA' ? 'da Supercopa' : e === 'SEMIFINAL' ? 'das Semifinais' : 'da Final';
+  return e === 'LIGA' ? `da Rodada ${rodada}` : e === 'COPA' ? `da Copa (${diaDaCopa(rodada, copaDeVinte)})` : e === 'SUPERCOPA' ? 'da Supercopa' : e === 'SEMIFINAL' ? 'das Semifinais' : 'da Final';
 }
 
 export function legendaDoResumo(d: DadosDoResumo): string {
@@ -707,7 +707,7 @@ export function legendaDoResumo(d: DadosDoResumo): string {
       })
     : d.candidatos.map(candidato);
   const linhas = [
-    `📋 ${etapa === 'LIGA' ? `Resumo da Rodada ${d.rodada}` : supercopa ? 'Resumo da Supercopa' : copa ? `Resumo da Copa (${diaDaCopa(d.rodada)})` : etapa === 'SEMIFINAL' ? 'Resumo das Semifinais' : 'Resumo da Final'} da Temporada ${d.temporada}`,
+    `📋 ${etapa === 'LIGA' ? `Resumo da Rodada ${d.rodada}` : supercopa ? 'Resumo da Supercopa' : copa ? `Resumo da Copa (${diaDaCopa(d.rodada, d.copaDeVinte)})` : etapa === 'SEMIFINAL' ? 'Resumo das Semifinais' : 'Resumo da Final'} da Temporada ${d.temporada}`,
     ...placares,
     '',
     ...(campeaoDaCopa ? [`🏆 ${IDENTIDADE[campeaoDaCopa].nome} é campeão da Copa da Temporada ${d.temporada}!`, ''] : []),
@@ -717,7 +717,7 @@ export function legendaDoResumo(d: DadosDoResumo): string {
       if (!x) return [];
       const [serie, c] = x as [Serie, NonNullable<DadosDoResumo['craqueDaRodada']>];
       return [
-        `⭐ Craque ${doDia(c.fase, c.rodada)}${comSeries && etapaDa(c.fase, c.rodada) !== 'COPA' && etapaDa(c.fase, c.rodada) !== 'SUPERCOPA' ? ` da Série ${serie}` : ''}: ${c.apelido ? `${c.apelido} (@${c.username})` : `@${c.username}`}, ${FALA_DO_TIME[c.time].curto}${c.votos ? `, com ${c.votos} ${c.votos === 1 ? 'voto' : 'votos'}` : ''}. Parabéns!`,
+        `⭐ Craque ${doDia(c.fase, c.rodada, d.copaDeVinte)}${comSeries && etapaDa(c.fase, c.rodada) !== 'COPA' && etapaDa(c.fase, c.rodada) !== 'SUPERCOPA' ? ` da Série ${serie}` : ''}: ${c.apelido ? `${c.apelido} (@${c.username})` : `@${c.username}`}, ${FALA_DO_TIME[c.time].curto}${c.votos ? `, com ${c.votos} ${c.votos === 1 ? 'voto' : 'votos'}` : ''}. Parabéns!`,
       ];
     }),
     ...(d.craqueDaRodada || d.craqueDaRodadaB ? [''] : []),
@@ -1035,7 +1035,7 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
       salvarContainer: async () => {},
     });
     if (item) await c.banco.query(`UPDATE rodada SET resumo_status = 'AGENDADO' WHERE id = $1`, [r.id]);
-    log(`Resumo ${nomeDaRodada(dados.fase, r.numero)}${item ? ` agendado para ${item.publicarEm}` : ' gravado'}.`);
+    log(`Resumo ${nomeDaRodada(dados.fase, r.numero, dados.copaDeVinte)}${item ? ` agendado para ${item.publicarEm}` : ' gravado'}.`);
   } finally {
     await rm(pasta, { recursive: true, force: true });
   }
@@ -1084,7 +1084,7 @@ export async function regravarResumo(c: ContextoDoJob, rodadaId?: number): Promi
     });
     // AGENDADO de novo: quando o post novo sair, a votação do Craque passa a ler os comentários dele.
     if (item) await c.banco.query(`UPDATE rodada SET resumo_status = 'AGENDADO' WHERE id = $1`, [r.id]);
-    log(`Resumo ${nomeDaRodada(dados.fase, r.numero)}: regravado${item ? `, Reels novo agendado para ${item.publicarEm}` : ''}.`);
+    log(`Resumo ${nomeDaRodada(dados.fase, r.numero, dados.copaDeVinte)}: regravado${item ? `, Reels novo agendado para ${item.publicarEm}` : ''}.`);
   } finally {
     await rm(pasta, { recursive: true, force: true });
   }

@@ -8,7 +8,8 @@ import { avancarMataMata, estruturaDaTemporada } from '../src/mataMata.js';
 import { rodarPartida } from '../src/partida.js';
 import { finalistas, seriesDaTemporada } from '../src/series.js';
 import { processarComentario } from '../src/coletar.js';
-import { legendaDoFimDaTemporada } from '../src/jobs.js';
+import { legendaDoFimDaTemporada, legendaDoResumo } from '../src/jobs.js';
+import { dadosDoResumo } from '../src/resumo.js';
 import { tabela } from '../src/tabela.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -120,6 +121,12 @@ describe('Expansão por lotação (ADR-0093)', () => {
     expect(classico.map((j) => j.hora)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
     expect(classico.every((j) => j.dia === '2026-12-14')).toBe(true);
     for (const j of classico) await rodarPartida(banco, j.id, { seed: j.id });
+    // O Resumo do dia traz os 10 jogos e o nome da Copa de 20 (não "Oitavas de Clássico").
+    const dia1 = (await banco.query<{ id: number }>(`SELECT id FROM rodada WHERE temporada_id = $1 AND numero = 101`, [t4])).rows[0]!.id;
+    const resumo = await dadosDoResumo(banco, dia1);
+    expect(resumo.copaDeVinte).toBe(true);
+    expect(resumo.placares).toHaveLength(10);
+    expect(legendaDoResumo(resumo).split('\n')[0]).toBe('📋 Resumo da Copa (Fase do Clássico) da Temporada 4');
     expect(await avancarCopa(banco, t4)).toBe('REPESCAGEM_CRIADA');
     const rep = await jogosDaCopa(t4, 'REPESCAGEM');
     expect(rep.map((j) => [j.dia, j.hora])).toEqual([['2026-12-15', 11], ['2026-12-15', 12]]);
