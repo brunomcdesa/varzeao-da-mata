@@ -3174,6 +3174,59 @@ a.jogo:hover {
   max-width: 220px;
 }
 
+/* Ranking da Copa (ADR-0180): quem vai direto às Quartas e quem joga a Repescagem. */
+.ranking-copa .ranking-regra {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+}
+.ranking-copa ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ranking-copa li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  border-top: 2px solid rgb(0 0 0 / 0.12);
+}
+.ranking-copa .com-lugar li {
+  grid-template-columns: 2.1rem 20px minmax(0, 1fr) auto;
+}
+.ranking-copa li.ranking-corte {
+  border-top: 3px dashed var(--madeira-escura);
+}
+.ranking-copa li.caiu {
+  opacity: 0.45;
+}
+.ranking-lugar {
+  font: 400 1.3rem/1 var(--display);
+}
+.ranking-time {
+  font-weight: 600;
+}
+.ranking-time small,
+.ranking-destino small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+.ranking-destino {
+  font-size: 0.8125rem;
+  text-align: right;
+}
+.ranking-destino.vai-quartas {
+  font-weight: 700;
+  color: #2c5e1a;
+}
+.ranking-destino.vai-repescagem {
+  font-weight: 700;
+  color: #8a3b12;
+}
+
 /* Moedas (T3, ADR-0087): Carteira no painel do dono, Conquistas e Palpite. */
 .saldo-moedas {
   display: flex;

@@ -216,3 +216,37 @@ export function proximaEtapa(vencedores: readonly TimeId[]): (readonly [TimeId, 
 }
 
 export const ETAPA_SEGUINTE: Partial<Record<EtapaDaCopa, EtapaDaCopa>> = { OITAVAS: 'QUARTAS', QUARTAS: 'SEMIFINAL', SEMIFINAL: 'FINAL', CLASSICO: 'REPESCAGEM', REPESCAGEM: 'QUARTAS' };
+
+/** Um Time no Ranking da Copa (ADR-0180). */
+export interface LinhaDoRankingDaCopa {
+  time: TimeId;
+  /** VENCEU ou CAIU na Fase do Clássico; JOGA enquanto o jogo dele não acabou. */
+  situacao: 'VENCEU' | 'CAIU' | 'JOGA';
+  /** Melhor e pior lugar possível entre os 10 vencedores (se vencer). null para quem caiu. */
+  melhor: number | null;
+  pior: number | null;
+  /** Para onde vai quem vencer: certo só quando nenhum resultado muda isso. null para quem caiu. */
+  destino: 'QUARTAS' | 'REPESCAGEM' | 'DEPENDE' | null;
+}
+
+/** Quantos vencedores da Fase do Clássico vão direto às Quartas. */
+export const DIRETO_AS_QUARTAS = 6;
+
+/**
+ * Ranking da Copa (ADR-0180): os 20 Times na ordem que decide quem vai direto às Quartas. A ordem é
+ * a da campanha na Temporada anterior: a tabela da Série A, depois a da B, e os Times que não
+ * jogaram por último, na ordem dos jogos. A mesma conta de `ordemDaTemporadaAnterior`, no worker.
+ */
+export function rankingDaCopa(tabelaAnterior: readonly TimeId[], jogos: readonly { times: readonly [TimeId, TimeId]; vencedor: TimeId | null }[]): LinhaDoRankingDaCopa[] {
+  const daCopa = jogos.flatMap((j) => [...j.times]);
+  const ordem = [...tabelaAnterior.filter((t) => daCopa.includes(t)), ...daCopa.filter((t) => !tabelaAnterior.includes(t))];
+  const pos = (t: TimeId) => ordem.indexOf(t);
+  return ordem.map((time) => {
+    const meu = jogos.find((j) => j.times.includes(time))!;
+    if (meu.vencedor && meu.vencedor !== time) return { time, situacao: 'CAIU', melhor: null, pior: null, destino: null };
+    const naFrente = jogos.filter((j) => j !== meu).map((j) => (j.vencedor ? [j.vencedor] : j.times).map((t) => pos(t) < pos(time)));
+    const melhor = 1 + naFrente.filter((f) => f.every(Boolean)).length;
+    const pior = 1 + naFrente.filter((f) => f.some(Boolean)).length;
+    return { time, situacao: meu.vencedor ? 'VENCEU' : 'JOGA', melhor, pior, destino: pior <= DIRETO_AS_QUARTAS ? 'QUARTAS' : melhor > DIRETO_AS_QUARTAS ? 'REPESCAGEM' : 'DEPENDE' };
+  });
+}

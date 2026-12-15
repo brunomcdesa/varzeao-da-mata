@@ -2,7 +2,7 @@
  * Chaveamento do Mata-mata: Semifinais (1º × 4º, 2º × 3º) levando à Final e ao campeão.
  * Antes das Semifinais existirem, mostra quem estaria lá se a Fase de Liga acabasse hoje.
  */
-import { NOME_DA_ETAPA_DA_COPA, faseDoClassico, OITAVAS_DE_CLASSICO, etapaDa, nomeDoClassico, semifinaisProjetadas, type EtapaDaCopa, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { NOME_DA_ETAPA_DA_COPA, faseDoClassico, OITAVAS_DE_CLASSICO, etapaDa, nomeDoClassico, rankingDaCopa, semifinaisProjetadas, type EtapaDaCopa, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
 import { dia, hora, serieDaPartida, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
 import { curto, escudoImg, html, taca, type Html } from '../ui.js';
 
@@ -107,6 +107,41 @@ export function chaveamento(l: LigaPublica, o: { titulo?: boolean; serie?: Serie
 }
 
 /**
+ * Ranking da Copa (ADR-0180): a ordem que decide quem vai direto às Quartas e quem joga a
+ * Repescagem. Durante a Fase do Clássico, os 20 Times; depois dela, só os 10 que passaram.
+ */
+function rankingNaCopa(l: LigaPublica, classicos: PartidaNoCalendario[]): Html {
+  const anterior = l.temporadas.find((t) => t.numero === (l.temporada?.numero ?? 0) - 1);
+  if (!anterior || classicos.length !== 10) return html``;
+  const tabelas = { A: anterior.tabela.map((x) => x.time), B: (anterior.serieB?.tabela ?? []).map((x) => x.time) };
+  const jogos = classicos.map((p) => ({ p, times: [p.mandante, p.visitante] as const, vencedor: situacaoAgora(p) === 'ENCERRADA' && p.placar ? p.classificado ?? null : null }));
+  const acabou = jogos.every((j) => j.vencedor);
+  const linhas = rankingDaCopa([...tabelas.A, ...tabelas.B], jogos).filter((x) => !acabou || x.situacao === 'VENCEU');
+  const campanha = (t: TimeId) => {
+    for (const s of ['A', 'B'] as const) if (tabelas[s].includes(t)) return `${tabelas[s].indexOf(t) + 1}º da Série ${s}`;
+    return 'Time novo';
+  };
+  const DESTINO = { QUARTAS: 'Direto às Quartas', REPESCAGEM: 'Repescagem', DEPENDE: 'Quartas ou Repescagem' } as const;
+  return html`<div class="copa-etapa ranking-copa" id="ranking-da-copa">
+    <h3>Ranking da Copa</h3>
+    <div class="placa">
+      <p class="ranking-regra">Os 10 vencedores dos Clássicos são ordenados pela <strong>Fase de Liga da T${anterior.numero}</strong>: Série A, depois Série B e, no fim, os Times novos. O placar do Clássico não muda a ordem. Os <strong>6 primeiros</strong> vão direto às Quartas; os <strong>outros 4</strong> jogam a Repescagem.</p>
+      <ol class="${acabou ? 'com-lugar' : ''}">${linhas.map((x, i) => {
+        const j = jogos.find((y) => y.times.includes(x.time))!;
+        return html`<li class="${x.situacao === 'CAIU' ? 'caiu' : ''} ${acabou && i === 6 ? 'ranking-corte' : ''}">
+          ${acabou ? html`<span class="ranking-lugar">${i + 1}º</span>` : ''}
+          ${escudoImg(x.time, 1)}
+          <span class="ranking-time">${curto(x.time)}<small>${campanha(x.time)}</small></span>
+          <span class="ranking-destino ${x.destino ? `vai-${x.destino.toLowerCase()}` : ''}">${
+            x.situacao === 'CAIU' ? 'Caiu' : html`${x.situacao === 'JOGA' ? html`<small>${hora(j.p.apito)}, se vencer:</small>` : ''}${DESTINO[x.destino!]}`
+          }</span>
+        </li>`;
+      })}</ol>
+    </div>
+  </div>`;
+}
+
+/**
  * Chave da Copa A+B (ADR-0088): Oitavas de Clássico, Quartas, Semifinais e Final, com a chave
  * fixa desde o começo (as vagas seguintes esperam o vencedor do jogo anterior). Só aparece na
  * Temporada que tem Copa.
@@ -148,7 +183,7 @@ export function chaveDaCopa(l: LigaPublica): Html {
     return { p, html: jogo({ titulo: nome ?? `Oitavas ${k + 1}`, ...(p ? { p } : {}), a: vaga(p, p?.mandante ?? a, 'mandante', ''), b: vaga(p, p?.visitante ?? b, 'visitante', ''), ...(encerrou(p) ? {} : { nota: 'empate vai para os pênaltis' }) }) };
   });
   // Copa de 20: os 10 que passam do Clássico em ordem de campanha na Temporada anterior.
-  const doClassico = (n: number) => `${n}º do Clássico`;
+  const doClassico = (n: number) => `${n}º do ranking`;
   const repescagem = vinte ? etapa('REPESCAGEM', 2, [], '', [[doClassico(7), doClassico(10)], [doClassico(8), doClassico(9)]]) : [];
   const quartas = vinte
     ? etapa('QUARTAS', 4, [], '', [[doClassico(1), 'Vencedor Rep. 1'], [doClassico(4), doClassico(5)], [doClassico(2), 'Vencedor Rep. 2'], [doClassico(3), doClassico(6)]])
@@ -160,6 +195,7 @@ export function chaveDaCopa(l: LigaPublica): Html {
   return html`<section class="chave-bloco chave-copa" aria-labelledby="titulo-copa">
     <h2 id="titulo-copa" class="secao">Copa do Varzeão <small>as duas Séries, jogo único</small></h2>
     ${coluna(vinte ? 'Fase do Clássico' : 'Oitavas de Clássico', oitavas)}
+    ${vinte ? rankingNaCopa(l, da('CLASSICO')) : ''}
     ${vinte ? coluna('Repescagem', repescagem) : ''}
     ${coluna('Quartas de final', quartas)}
     ${coluna('Semifinais', semis)}
