@@ -11,7 +11,7 @@ on:
         description: 'Time de destino (ex.: onca)'
         required: true
       posicao:
-        description: 'Posição (ex.: zagueiro); vazio mantém a atual'
+        description: 'Posição (goleiro, zagueiro, lateral, volante, meia, ponta ou atacante); vazio mantém a atual'
         required: false
       id:
         description: 'Opcional: id do Jogador, quando há dois com o mesmo @'

@@ -710,6 +710,16 @@ export async function jogadorPeloUsername(b: Banco, username: string): Promise<{
 }
 
 /**
+ * O Time e a Posição escritos pelo dono no mover-jogador. Com 11 em campo (T4, ADR-0148), lateral,
+ * volante e ponta são Posições próprias, como no comentário; antes, caem em zagueiro, meia e atacante.
+ */
+export async function destinoAMao(b: Banco, time: string, posicao: string): Promise<{ time: TimeId; posicao?: Posicao } | null> {
+  const texto = `ENTRO ${time} ${posicao}`.trim();
+  const pedido: Comando = (await onzeAgora(b)) ? interpretarNaT4(texto) : interpretar(texto);
+  return pedido.tipo === 'INSCRICAO' ? { time: pedido.time, ...(pedido.posicao ? { posicao: pedido.posicao } : {}) } : null;
+}
+
+/**
  * Mudança de Time feita à mão pelo dono (ADR-0029): ignora o Limite por Posição e não gasta
  * a Transferência do Jogador. Leva as Habilidades; o OVR é o delas na posição nova. A camisa vai
  * junto, a não ser que o número já tenha dono no Time novo. Vale a partir do próximo Corte.

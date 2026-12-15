@@ -3,7 +3,7 @@ import { HABILIDADES_T4, TIMES_FUNDADORES, TIMES_NOVOS, LIMITE_POR_POSICAO_T4, t
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { forcarOvr } from '../src/aMao.js';
-import { corrigirTrocasDePosicao, processarComentario } from '../src/coletar.js';
+import { corrigirTrocasDePosicao, destinoAMao, moverJogador, processarComentario } from '../src/coletar.js';
 import { planejarCorrecao } from '../src/limitePorPosicao.js';
 import { vagasLivres } from '../src/storiesDoDia.js';
 import { posicaoCheia } from '../src/tecnico.js';
@@ -85,6 +85,29 @@ describe('Inscrição com onze em campo (T4, ADR-0148)', () => {
     const plano = planejarCorrecao(elenco, () => [['ONC', 'PRE'] as TimeId[]], true);
     expect(plano).toHaveLength(1);
     expect(planejarCorrecao(elenco, () => [['ONC', 'PRE'] as TimeId[]], false)).toHaveLength(0);
+  });
+});
+
+describe('mover-jogador com onze em campo (T4, ADR-0029 e ADR-0148)', () => {
+  it('lateral, volante e ponta vão para as Posições próprias, com o mesmo OVR', async () => {
+    await abrirT4();
+    const { quem } = await comentar('ENTRO PRE ATACANTE');
+    const { ovr } = await jogador(quem);
+    for (const [escrita, posicao] of [['lateral', 'LAT'], ['volante', 'VOL'], ['ponta', 'PON'], ['ponta direita', 'PON'], ['zagueiro', 'ZAG'], ['meia', 'MEI'], ['atacante', 'ATA']] as const) {
+      const destino = await destinoAMao(banco, 'onca', escrita);
+      expect(destino, escrita).toEqual({ time: 'ONC', posicao });
+      await moverJogador(banco, quem, destino!.time, destino!.posicao);
+      expect(await jogador(quem)).toMatchObject({ time_id: 'ONC', posicao, ovr });
+    }
+    expect(await destinoAMao(banco, 'onca', '')).toEqual({ time: 'ONC' });
+    expect(await destinoAMao(banco, '', 'lateral')).toBeNull();
+  });
+
+  it('antes da T4, lateral, volante e ponta seguem como zagueiro, meia e atacante', async () => {
+    await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-12-14', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    for (const [escrita, posicao] of [['lateral', 'ZAG'], ['volante', 'MEI'], ['ponta', 'ATA']] as const) {
+      expect(await destinoAMao(banco, 'onca', escrita)).toEqual({ time: 'ONC', posicao });
+    }
   });
 });
 

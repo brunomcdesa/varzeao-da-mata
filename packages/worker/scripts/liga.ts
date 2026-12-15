@@ -62,6 +62,7 @@ import {
   craqueDaRodada,
   fecharRodada,
   processarComentario,
+  destinoAMao,
   moverJogador,
   rebalancear,
   recompensarT1,
@@ -428,8 +429,8 @@ async function main(): Promise<void> {
       case 'mover': {
         // Muda o Time (e a posição, se vier) à mão, sem gastar a Transferência (ADR-0029).
         const usuario = (process.env.USUARIO ?? '').replace(/^@/, '').trim();
-        const pedido = interpretar(`ENTRO ${process.env.TIME ?? ''} ${process.env.POSICAO ?? ''}`.trim());
-        if (!usuario || pedido.tipo !== 'INSCRICAO') throw new Error('Use: USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover');
+        const pedido = await destinoAMao(banco, process.env.TIME ?? '', process.env.POSICAO ?? '');
+        if (!usuario || !pedido) throw new Error('Use: USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover');
         // Ferramenta do dono: vale mesmo durante a Copa (ADR-0088), mas avisa.
         const fechadas = await trocasFechadasAgora(banco, new Date());
         if (fechadas) console.log(`Atenção: ${fechadas === 'COPA' ? 'a Copa está em andamento' : 'a Supercopa ainda não acabou'}, e para os Jogadores as trocas de Time estão fechadas. A mudança à mão vale mesmo assim.`);
