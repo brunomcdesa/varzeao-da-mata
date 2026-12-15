@@ -236,6 +236,21 @@ describe('Fala sozinha longa demais na reserva (ADR-0184)', () => {
   };
   const falar = () => falarVariasGemini([{ texto: 'Pra fora!', tom: 'normal' }], 'k', 'Lumi', 'gemini-2.5-flash-preview-tts');
 
+  it('num lote, um grito de gol de 15 s também é recusado, e o lote é dividido', async () => {
+    vi.stubEnv('GEMINI_TTS_RPM', '1000000');
+    const trechos = [5, 15, 5].flatMap((seg, k) => [...Array.from({ length: seg * 24000 }, (_, i) => Math.round(8000 * Math.sin(i / 5))), ...(k < 2 ? new Array<number>(24000).fill(0) : [])]);
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from(Int16Array.from(trechos).buffer).toString('base64') } }] } }] })));
+    const motivos: string[] = [];
+    try {
+      const falas = ['Parou na zaga do Gato, que lance!', 'Gooooool do Gato! Acelera, torcida!', 'É dele! Gustavo Jr, o ponta!'].map((texto) => ({ texto, tom: 'animado' as const }));
+      expect(await falarVariasGemini(falas, 'k', 'Lumi', 'gemini-2.5-flash-preview-tts', async (_w, m) => void motivos.push(m))).toBeNull();
+      expect(motivos).toEqual(['fala longa demais']);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('pede de novo e usa o áudio bom; se insistir, recusa (e o próximo modelo assume)', async () => {
     vi.stubEnv('GEMINI_TTS_RPM', '1000000');
     let n = 0;

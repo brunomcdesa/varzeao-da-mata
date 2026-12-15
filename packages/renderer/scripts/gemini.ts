@@ -431,6 +431,10 @@ export async function falarVariasGemini(
     await diagnostico?.(wav, 'durações incoerentes');
     return null;
   }
+  if (ehDeReserva(modelo) && pedacos.some((p, i) => p.length / 48000 > duracaoMaxima(textos[i]!))) {
+    await diagnostico?.(wav, 'fala longa demais');
+    return null;
+  }
   return pedacos.map((p) => codificarWav(p, p));
 }
 

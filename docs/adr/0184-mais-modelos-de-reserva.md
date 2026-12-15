@@ -35,3 +35,4 @@ O `regravar-partida` exige voz (`LOCUTOR_EXIGIR_VOZ`): sem cota, falha em vez de
 Nas amostras de 15/12/2026, o 2.5 flash às vezes devolveu 60 a 170 s para três falas curtas. Uma fala
 sozinha não passa pela conferência do corte, então a reserva confere a duração (8 s + 1 s a cada 10
 letras): passou disso, pede de novo até duas vezes e depois passa para o próximo modelo.
+A mesma conferência vale para cada fala de um lote: se uma passar do limite, o lote é dividido.
