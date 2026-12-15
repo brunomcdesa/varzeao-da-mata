@@ -223,7 +223,19 @@ _Avoid_: herói do clássico, decisivo
 
 **Fase de Liga**:
 A primeira parte da Temporada. Na Temporada 1, turno único entre os 8 Times em 7 Rodadas. Da T2 em diante, a Série A (16 Times) faz turno único em 15 Rodadas e a Série B (8 Times) faz turno e returno em 14, para as duas terminarem juntas; o Mata-mata vem nas Rodadas 16 e 17 (ADR-0058).
-_Avoid_: fase de grupos, classificatória, pontos corridos
+_Avoid_: fase de grupos, classificatória
+
+**Pontos corridos**:
+O formato da Liga da T5 em diante: cada Série joga turno e returno, 18 Rodadas, sem Semifinais nem Final, e o 1º da tabela é o campeão. Sobem 3 e caem 3 (ADR-0187).
+_Avoid_: campeonato corrido, liga sem final
+
+**Turno**:
+Cada metade da Liga nos pontos corridos: o primeiro vai até a Rodada 9 e o segundo, da 10 à 18, repete os jogos com o mando trocado. Cada Jogador tem uma Transferência por turno (ADR-0187).
+_Avoid_: fase, etapa, returno como nome da segunda metade inteira
+
+**Título garantido**:
+Quando nenhum resultado que falta tira o 1º lugar de um Time. Ele já é chamado de campeão; a taça é na última Rodada (ADR-0187).
+_Avoid_: campeão antecipado, campeão matemático
 
 **Mata-mata**:
 A parte final da Temporada, disputada em cada Série, com semifinais (1º × 4º e 2º × 3º) e final entre os 4 melhores da Fase de Liga. Na Série B, os dois finalistas ganham o Acesso. Empate vai para a Disputa de pênaltis. Só joga o Mata-mata quem já podia jogar o último jogo do Time na Fase de Liga; quem se inscreve depois entra no Elenco e estreia na próxima Temporada. ADR-0057.

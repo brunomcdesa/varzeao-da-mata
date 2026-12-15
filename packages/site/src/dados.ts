@@ -4,7 +4,7 @@
  * porque os arquivos estáticos só são regerados de hora em hora.
  */
 import { definirAparencias, definirEstrelas, definirItens, definirUniformes } from '@liga/renderer';
-import { gruposDaLiga, tabelaDaPreTemporada, timesDaLiga, type Grupo, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type PartidaPublica, type Serie, type SituacaoPartida, type TecnicoPublico, type TimeId } from '@liga/shared';
+import { ordenarPontosCorridos, gruposDaLiga, tabelaDaPreTemporada, timesDaLiga, type Grupo, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type PartidaPublica, type Serie, type SituacaoPartida, type TecnicoPublico, type TimeId } from '@liga/shared';
 
 const meta = (nome: string) => document.querySelector<HTMLMetaElement>(`meta[name="${nome}"]`)?.content.trim() ?? '';
 const comBarra = (s: string) => (s && !s.endsWith('/') ? `${s}/` : s);
@@ -90,7 +90,16 @@ async function completarLiga(l: LigaPublica): Promise<LigaPublica> {
   });
   // Mesmo critério do worker: pontos, vitórias, saldo, gols pró, sigla.
   const ordem = (a: LinhaTabelaPublica, b: LinhaTabelaPublica) => b.pontos - a.pontos || b.vitorias - a.vitorias || b.saldo - a.saldo || b.golsPro - a.golsPro || a.time.localeCompare(b.time);
-  const refazer = (linhas: LinhaTabelaPublica[]) => linhas.map((x) => tabela.get(x.time)!).sort(ordem);
+  // Pontos corridos (ADR-0187): confronto direto e sorteio, com todos os placares da Liga.
+  const jogados = l.pontosCorridos
+    ? calendario.filter((p) => p.fase === 'LIGA' && !p.amistoso && p.placar).map((p) => ({ mandante: p.mandante, visitante: p.visitante, gm: p.placar!.mandante, gv: p.placar!.visitante }))
+    : null;
+  const refazer = (linhas: LinhaTabelaPublica[]) => {
+    const novas = linhas.map((x) => tabela.get(x.time)!);
+    if (!jogados) return novas.sort(ordem);
+    const times = new Set(novas.map((x) => x.time));
+    return ordenarPontosCorridos(novas, jogados.filter((j) => times.has(j.mandante)));
+  };
   return {
     ...l,
     calendario,

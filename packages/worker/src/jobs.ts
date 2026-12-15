@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { momentosDoAoVivo } from '@liga/renderer';
@@ -29,14 +29,14 @@ import { interpretar } from './comandos.js';
 import { CORTE_MINUTOS } from './escalacao.js';
 import { Instagram, ErroInstagram } from './instagram.js';
 import { CHAVE_TOKEN, gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
-import { avancarMataMata, estrelasNoBanco, estruturaDaTemporada } from './mataMata.js';
+import { ajustarUltimaRodada, avancarMataMata, estrelasNoBanco, estruturaDaTemporada } from './mataMata.js';
 import { avancarCopaPendente } from './copa.js';
 import { criarAmistososPendentes } from './amistosos.js';
 import { fecharSupercopaPendente, haveraSupercopa, supercopaDaTemporada } from './supercopa.js';
 import { pagarRodada, pagarTitulos } from './moedas.js';
 import { rebalancear } from './rebalanceamento.js';
 import { destaquesDaTemporadaNoBanco } from './destaques.js';
-import { SQL_RODADA_DA_FINAL, seriesDaTemporada } from './series.js';
+import { SQL_RODADA_DECISIVA, seriesDaTemporada } from './series.js';
 import { rodarPartida, type DadosDoVideo } from './partida.js';
 import { craqueDaRodada, dadosDoResumo, fecharRodada, HORA_DO_RESUMO, type DadosDoResumo } from './resumo.js';
 import { exportarSite } from './site.js';
@@ -766,7 +766,7 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
   const t = (
     await c.banco.query<{ id: number; numero: number; final_id: number; data: string | Date; craque_jogador_id: string | null }>(
       `SELECT t.id, t.numero, r.id AS final_id, r.data, t.craque_jogador_id::text AS craque_jogador_id
-       FROM temporada t JOIN rodada r ON r.temporada_id = t.id AND r.fase = 'MATA_MATA' AND r.numero = ${SQL_RODADA_DA_FINAL()}
+       FROM temporada t JOIN rodada r ON r.temporada_id = t.id AND ${SQL_RODADA_DECISIVA()}
        WHERE t.status = 'ENCERRADA' AND t.craque_status = 'PENDENTE'
        ORDER BY t.numero LIMIT 1`,
     )
@@ -813,8 +813,9 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
   const historia = ((await exportarSite(c.banco, agora)).arquivos.get('liga.json') as LigaPublica).temporadas.find((x) => x.numero === t.numero);
   const dados: DadosDoResumo = {
     temporada: t.numero,
-    rodada: (await estruturaDaTemporada(c.banco, t.id)).rodadaDaFinal,
-    fase: 'MATA_MATA',
+    ...(temPontosCorridos(t.numero)
+      ? { rodada: (await estruturaDaTemporada(c.banco, t.id)).rodadasDaLiga, fase: 'LIGA' as const }
+      : { rodada: (await estruturaDaTemporada(c.banco, t.id)).rodadaDaFinal, fase: 'MATA_MATA' as const }),
     placares: [],
     tabela: [],
     novosContratados: [],
@@ -1018,6 +1019,8 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   // Depois da 7ª Rodada cria as Semifinais; depois delas, a Final; depois dela, encerra.
   const passo = await avancarMataMata(c.banco, r.temporada_id);
   if (passo !== 'NADA') log(`Mata-mata: ${passo}.`);
+  // Pontos corridos (ADR-0187): na véspera, o jogo do título vai para o último horário.
+  if (await ajustarUltimaRodada(c.banco, r.temporada_id, agora)) log('Última Rodada: horários ajustados.');
   // Amistosos (ADR-0129): depois de a Copa e o Mata-mata criarem o dia seguinte.
   const amistosos = await criarAmistososPendentes(c.banco, agora);
   if (amistosos) log(`Amistosos: ${amistosos} criados.`);

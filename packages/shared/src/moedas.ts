@@ -13,6 +13,8 @@ export function temMoedas(numeroDaTemporada: number): boolean {
 /** Os valores aprovados (ADR-0087). Revistos só entre Temporadas. */
 export const MOEDAS = {
   SALARIO: 10,
+  /** Pontos corridos (ADR-0187): 18 Rodadas em vez de 9, para somar as mesmas 90. */
+  SALARIO_NOS_PONTOS_CORRIDOS: 5,
   GOL: 3,
   ASSISTENCIA: 2,
   SELECAO_RODADA: 5,

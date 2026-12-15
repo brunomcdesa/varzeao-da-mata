@@ -8,7 +8,7 @@
  * cada Série (ADR-0062 e ADR-0064).
  */
 import { temExpansao } from './expansao.js';
-import { CAEM_POR_GRUPO, GRUPOS, GRUPOS_DA_A_DE_16, SERIES, sqlRodadaDaFinal, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, TIMES_POR_SERIE, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, type Serie, type TimeId } from '@liga/shared';
+import { timesQueTrocamDeSerie, temPontosCorridos, PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, CAEM_POR_GRUPO, GRUPOS, GRUPOS_DA_A_DE_16, SERIES, sqlRodadaDaFinal, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, TIMES_POR_SERIE, type Grupo, type Serie, type TimeId } from '@liga/shared';
 import type { ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 
@@ -21,6 +21,21 @@ export type GruposDaTemporada = Readonly<Record<Grupo, readonly TimeId[]>>;
  */
 export const SQL_RODADA_DA_FINAL = (r = 'r') =>
   `(SELECT ${sqlRodadaDaFinal('max(x.numero)')} FROM rodada x WHERE x.temporada_id = ${r}.temporada_id AND x.fase = 'LIGA')`;
+
+/**
+ * A Rodada `r` (alias) é a que decide a Liga da Temporada? Até a T4, a Final (Mata-mata); nos
+ * pontos corridos (ADR-0187), a última Rodada da Fase de Liga. Expressão booleana em SQL.
+ */
+export const SQL_RODADA_DECISIVA = (r = 'r') =>
+  `(CASE WHEN (SELECT tx.numero FROM temporada tx WHERE tx.id = ${r}.temporada_id) >= ${PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS}
+         THEN ${r}.fase = 'LIGA' AND ${r}.numero = (SELECT max(x.numero) FROM rodada x WHERE x.temporada_id = ${r}.temporada_id AND x.fase = 'LIGA')
+         ELSE ${r}.fase = 'MATA_MATA' AND ${r}.numero = ${SQL_RODADA_DA_FINAL(r)} END)`;
+
+/** A Temporada (id) é de pontos corridos? */
+export async function ehDePontosCorridos(b: Banco, temporadaId: number): Promise<boolean> {
+  const n = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporadaId])).rows[0]?.numero;
+  return n !== undefined && temPontosCorridos(n);
+}
 
 /**
  * Time Primo na Série B de cada Time da A (ADR-0058): para onde vai o novato que pede um Time
@@ -118,7 +133,8 @@ export async function gravarSeries(banco: Banco, temporadaId: number, s: SeriesD
  * - depois de uma Temporada com a A de 16 em Grupos (a T2, ADR-0064), os 4 últimos de cada
  *   Grupo caem e formam a Série B; os 4 primeiros de cada Grupo ficam na A;
  * - depois de uma Temporada com as duas Séries, os 2 últimos da Fase de Liga da A descem e os 2
- *   finalistas do Mata-mata da B sobem (precisa da Final da B já disputada).
+ *   finalistas do Mata-mata da B sobem (precisa da Final da B já disputada);
+ * - nos pontos corridos (T5 em diante, ADR-0187), caem os 3 últimos da A e sobem os 3 primeiros da B.
  */
 export async function seriesDaProximaTemporada(
   banco: Banco,
@@ -135,8 +151,13 @@ export async function seriesDaProximaTemporada(
   }
 
   const ordemA = await classificacaoDaLiga('A');
-  const finalistasDaB = await finalistas(banco, anteriorId, 'B');
-  if (finalistasDaB.length !== TIMES_QUE_TROCAM_DE_SERIE) throw new Error(`A Final da Série B da Temporada ${anteriorId} ainda não existe`);
+  const anterior = (await banco.query<{ numero: number; status: string }>(`SELECT numero, status FROM temporada WHERE id = $1`, [anteriorId])).rows[0]!;
+  const corridos = temPontosCorridos(anterior.numero);
+  const trocam = timesQueTrocamDeSerie(anterior.numero);
+  // Pontos corridos (ADR-0187): sobem os primeiros da tabela da B, com a Liga encerrada.
+  if (corridos && anterior.status !== 'ENCERRADA') throw new Error(`A Liga da Temporada ${anteriorId} ainda não terminou`);
+  const finalistasDaB = corridos ? (await classificacaoDaLiga('B')).slice(0, trocam) : await finalistas(banco, anteriorId, 'B');
+  if (finalistasDaB.length !== trocam) throw new Error(`A Final da Série B da Temporada ${anteriorId} ainda não existe`);
   // Expansão (ADR-0093): ninguém cai da A, os 2 finalistas da B sobem e os 4 Times novos
   // entram na B. As duas Séries ficam com 10.
   if (await temExpansao(banco, anteriorId)) {
@@ -146,7 +167,7 @@ export async function seriesDaProximaTemporada(
     return { A: A.sort(), B: B.sort() };
   }
 
-  const rebaixados = ordemA.slice(-TIMES_QUE_TROCAM_DE_SERIE);
+  const rebaixados = ordemA.slice(-trocam);
   const finalistasB = finalistasDaB;
 
   const A = [...s.A.filter((t) => !rebaixados.includes(t)), ...finalistasB];

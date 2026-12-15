@@ -8,7 +8,7 @@
  * (8 Times) faz turno e returno em 14 Rodadas, para as duas terminarem juntas.
  * O Mata-mata é criado depois, quando a Fase de Liga termina.
  */
-import { diasDaCopa, DIAS_DA_SUPERCOPA_ANTES_DA_COPA, GRUPOS, HORA_DA_SUPERCOPA, RODADA_DA_SUPERCOPA, TIMES_FUNDADORES, temCopa, temMoedas, type Serie, type TimeId } from '@liga/shared';
+import { temPontosCorridos, diasDaCopa, DIAS_DA_SUPERCOPA_ANTES_DA_COPA, GRUPOS, HORA_DA_SUPERCOPA, RODADA_DA_SUPERCOPA, TIMES_FUNDADORES, temCopa, temMoedas, type Serie, type TimeId } from '@liga/shared';
 import { criarRng } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { gravarSeries, gruposPara, seriesDaProximaTemporada, seriesComTimes, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
@@ -87,12 +87,13 @@ export function faseDeGrupos(seed: number, grupos: GruposDaTemporada): Confronto
  * dela cabe duas vezes no turno da maior (a B, com 8 Times, ao lado da A com 16, ADR-0058). Com
  * Grupos (T2, ADR-0064), a A joga turno único dentro de cada Grupo.
  */
-export function calendariosDasSeries(seed: number, quais: readonly Serie[], timesDe: (s: Serie) => readonly TimeId[], grupos: GruposDaTemporada | null = null): { serie: Serie; rodadas: Confronto[][] }[] {
+export function calendariosDasSeries(seed: number, quais: readonly Serie[], timesDe: (s: Serie) => readonly TimeId[], grupos: GruposDaTemporada | null = null, pontosCorridos = false): { serie: Serie; rodadas: Confronto[][] }[] {
   const maior = Math.max(...quais.map((s) => timesDe(s).length - 1));
   return quais.map((serie) => {
     if (grupos && serie === 'A') return { serie, rodadas: faseDeGrupos(seed, grupos) };
     const times = timesDe(serie);
-    const duasVezes = 2 * (times.length - 1) <= maior;
+    // Pontos corridos (ADR-0187): turno e returno nas duas Séries.
+    const duasVezes = pontosCorridos || 2 * (times.length - 1) <= maior;
     return { serie, rodadas: duasVezes ? turnoEReturno(seedDaSerie(seed, serie), times) : faseDeLiga(seedDaSerie(seed, serie), times) };
   });
 }
@@ -174,7 +175,7 @@ export async function criarTemporada(banco: Banco, o: { numero: number; primeira
     if (series) await gravarSeries(b, temporadaId, series, grupos);
     const quais = series ? seriesComTimes(series) : (['A'] as Serie[]);
     const comSeries = quais.includes('B');
-    const calendarios = calendariosDasSeries(o.seed, quais, (serie) => (series ? series[serie] : TIMES_FUNDADORES), grupos);
+    const calendarios = calendariosDasSeries(o.seed, quais, (serie) => (series ? series[serie] : TIMES_FUNDADORES), grupos, temPontosCorridos(o.numero));
     const totalDeRodadas = Math.max(...calendarios.map((c) => c.rodadas.length));
     // Copa A+B (ADR-0088): da T3 em diante, os primeiros dias são dela (3 com 16 Times, 5 com 20); a Fase de Liga vem depois.
     const comCopa = temCopa(o.numero) && !!series && comSeries && cabeACopa([...series.A, ...series.B]);

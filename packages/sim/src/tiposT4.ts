@@ -37,6 +37,8 @@ export interface EntradaPartidaT4 {
   juiz: PerfilDoJuiz;
   /** Amistoso (ADR-0129): metade do ganho; o Clássico não dobra. */
   amistoso?: boolean;
+  /** Pontos corridos (T5, ADR-0187): multiplica o ganho de Habilidade (0,5 nas Partidas da Liga). */
+  escalaDoGanho?: number;
 }
 
 export type RotaT4 = 'MEIO' | 'LADO' | 'LANCAMENTO';

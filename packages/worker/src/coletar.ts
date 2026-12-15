@@ -12,7 +12,7 @@ import { antesDoFimDaSupercopa } from './supercopa.js';
 import { soltarFaixa } from './aMao.js';
 import { CONTA_DA_LIGA, citacoes, interpretar, interpretarNaT4, type Comando } from './comandos.js';
 import { PREFIXO_SEM_ID } from './instagram.js';
-import { PRIMO_NA_B, seriesAtivas, timesAtivos, type SeriesDaTemporada } from './series.js';
+import { PRIMO_NA_B, ehDePontosCorridos, seriesAtivas, timesAtivos, type SeriesDaTemporada } from './series.js';
 import { aplicarEscolha } from './temporada2.js';
 import { FORMACAO, OVR_INICIAL, OVR_INICIAL_DEPOIS_DA_T1, habilidadesDe, habilidadesT4De, perfilNaPosicao, perfilNaPosicaoT4, sortearHabilidadesIniciais, sortearHabilidadesIniciaisT4, type FaixaDoOvr } from './regras.js';
 import { normalizar } from './vocabulario.js';
@@ -496,6 +496,22 @@ async function transferir(b: Banco, c: Comentario, jogadorId: string, pedido: { 
 }
 
 /**
+ * Pontos corridos (ADR-0187): quando começa o segundo turno para as Transferências: o Corte do
+ * último jogo da última Rodada do primeiro (a 9 de 18). null fora dos pontos corridos.
+ */
+export async function viradaDoTurno(b: Banco, temporadaId: number): Promise<Date | null> {
+  if (!(await ehDePontosCorridos(b, temporadaId))) return null;
+  const r = (
+    await b.query<{ apito: Date | string | null }>(
+      `SELECT max(p.apito_inicial) AS apito FROM partida p JOIN rodada r ON r.id = p.rodada_id
+       WHERE r.temporada_id = $1 AND r.fase = 'LIGA' AND r.numero <= (SELECT max(x.numero) FROM rodada x WHERE x.temporada_id = $1 AND x.fase = 'LIGA') / 2`,
+      [temporadaId],
+    )
+  ).rows[0];
+  return r?.apito ? new Date(new Date(r.apito).getTime() - CORTE_MS) : null;
+}
+
+/**
  * Núcleo da Transferência (ADR-0012), usado pelo comentário e pelo site. Devolve o
  * resultado e a mensagem para o Jogador (em "você"), ou sem mensagem quando não deve
  * responder. `ref`: o comentário ou o pedido do site que originou.
@@ -539,7 +555,7 @@ export async function transferirJogador(
   }
   // Pedido, Convite ou Troca casada que só sairia depois do Corte do último jogo da Liga cai (ADR-0166).
   if (o.efetivaEm && (await temporadaDaTransferencia(b, o.efetivaEm)) === null) {
-    return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_NO_MATA_MATA };
+    return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: (await ehDePontosCorridos(b, temporada)) ? FECHADO_NO_FIM_DA_LIGA : FECHADO_NO_MATA_MATA };
   }
   if (await copaEmAndamento(b, temporada, o.efetivaEm ?? o.quando)) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_NA_COPA };
@@ -553,11 +569,17 @@ export async function transferirJogador(
   // Para um Time da Expansão antes do primeiro jogo dele (ADR-0093): de graça e vira Fundador.
   const fundacao = destino !== j.time_id ? await temporadaDeFundacao(b, destino, o.quando, CORTE_MS) : null;
   const gratis = fundacao !== null;
-  const usada = (await b.query(`SELECT 1 FROM transferencia WHERE jogador_id = $1 AND temporada_id = $2 AND janela = $3 AND NOT gratis`, [jogadorId, temporada, janela])).rows[0];
+  // Pontos corridos (ADR-0187): uma por turno, pela hora do pedido.
+  const virada = janela ? null : await viradaDoTurno(b, temporada);
+  const noSegundoTurno = virada !== null && o.quando.getTime() >= virada.getTime();
+  const turno = noSegundoTurno ? 2 : 1;
+  const usada = (await b.query(`SELECT 1 FROM transferencia WHERE jogador_id = $1 AND temporada_id = $2 AND janela = $3 AND turno = $4 AND NOT gratis`, [jogadorId, temporada, janela, turno])).rows[0];
   if (usada && !gratis) {
     return janela
       ? { resultado: 'TRANSFERENCIA_USADA', mensagem: 'você já trocou de time nesta Janela. Durante a temporada ainda vale uma transferência. ⚽' }
-      : { resultado: 'TRANSFERENCIA_USADA', mensagem: 'você já usou a transferência desta temporada. Dá para transferir de novo na próxima. ⚽' };
+      : virada
+        ? { resultado: 'TRANSFERENCIA_USADA', mensagem: noSegundoTurno ? 'você já usou a transferência deste turno. Dá para transferir de novo na próxima temporada. ⚽' : 'você já usou a transferência deste turno. No segundo turno você ganha outra. ⚽' }
+        : { resultado: 'TRANSFERENCIA_USADA', mensagem: 'você já usou a transferência desta temporada. Dá para transferir de novo na próxima. ⚽' };
   }
 
   if (destino !== j.time_id) {
@@ -619,7 +641,7 @@ export async function transferirJogador(
   await b.query(`UPDATE jogador SET time_id = $2, posicao = $3, ovr = $4, habilidades = $5${perdeCamisa ? ', numero = NULL' : ''} WHERE id = $1`, [jogadorId, destino, posicao, ovr, JSON.stringify(habilidades)]);
   if (destino !== j.time_id) await soltarFaixa(b, jogadorId);
   await b.query(
-    `INSERT INTO transferencia (jogador_id, temporada_id, de_time, para_time, de_posicao, para_posicao, ig_comment_id, feita_em, janela, gratis) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ${janela ? 'true' : 'false'}, $9)`,
+    `INSERT INTO transferencia (jogador_id, temporada_id, de_time, para_time, de_posicao, para_posicao, ig_comment_id, feita_em, janela, gratis, turno) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ${janela ? 'true' : 'false'}, $9, ${turno})`,
     [jogadorId, temporada, j.time_id, destino, j.posicao, posicao, o.ref, o.quando.toISOString(), gratis],
   );
   if (fundacao) await marcarFundador(b, jogadorId, destino, fundacao);
@@ -873,6 +895,8 @@ export async function trocasFechadasPelaCopa(b: Banco, agora: Date): Promise<boo
 /** A mensagem de quando a troca não vale porque a Copa está em andamento. */
 export const FECHADO_NA_COPA = 'durante a Copa ninguém troca de time. As transferências reabrem depois da Final da Copa, antes da Fase de Liga. ⚽';
 /** A mensagem de quando a resposta só veio com o Mata-mata já valendo (ADR-0166). */
+/** Nos pontos corridos (ADR-0187) não há Mata-mata da Liga: as trocas fecham no Corte do último jogo. */
+export const FECHADO_NO_FIM_DA_LIGA = 'a Liga chegou ao fim: não dá mais para trocar de time nesta temporada. ⚽';
 export const FECHADO_NO_MATA_MATA = 'o Mata-mata começou: não dá mais para trocar de time nesta temporada. ⚽';
 /** A mensagem de quando a troca não vale porque a Supercopa ainda não acabou (ADR-0118). */
 export const FECHADO_ATE_A_SUPERCOPA = 'a Janela abre depois da Supercopa (domingo, 18h). Até lá ninguém troca de time. ⚽';

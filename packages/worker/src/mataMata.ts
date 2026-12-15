@@ -3,16 +3,18 @@
  * seguinte (1º × 4º às 14h, 2º × 3º às 16h) e a Final no
  * outro dia, às 18h. Empate em qualquer jogo do Mata-mata vai para os pênaltis. O melhor colocado é o mandante.
  * Com duas Séries, cada uma tem o seu Mata-mata, e a B joga antes da A (ADR-0050).
+ * Nos pontos corridos (T5 em diante, ADR-0187) não há Semifinais nem Final: com a última Rodada
+ * jogada, a Temporada encerra e o 1º de cada tabela é o campeão.
  *
  * `avancarMataMata` é idempotente: o job `resumo` chama todo dia e ela só faz o próximo passo
  * quando ele está pronto.
  */
 import { conferirExpansao } from './expansao.js';
-import { estrelasDosTimes, estruturaDaLiga, type Estrelas, type EstruturaDaTemporada, type Serie, type TimeId } from '@liga/shared';
+import { ordemDaUltimaRodada, estrelasDosTimes, estruturaDaLiga, type Estrelas, type EstruturaDaTemporada, type Serie, type TimeId } from '@liga/shared';
 import type { ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { apitoInicial } from './calendario.js';
-import { SQL_RODADA_DA_FINAL, gruposDaTemporada, seriesComTimes, seriesDaTemporada } from './series.js';
+import { SQL_RODADA_DA_FINAL, ehDePontosCorridos, gruposDaTemporada, seriesComTimes, seriesDaTemporada } from './series.js';
 import { tabela } from './tabela.js';
 
 export const HORARIOS_DAS_SEMIFINAIS = [14, 16] as const;
@@ -59,6 +61,17 @@ export async function estrelasNoBanco(banco: Banco): Promise<Partial<Record<Time
 
 /** Campeão de uma Série na Temporada (null enquanto a Final não foi simulada). */
 export async function campeao(banco: Banco, temporadaId: number, serie: Serie = 'A'): Promise<TimeId | null> {
+  // Pontos corridos (ADR-0187): o 1º da tabela, com todas as Partidas da Liga da Série jogadas.
+  if (await ehDePontosCorridos(banco, temporadaId)) {
+    const l = (
+      await banco.query<{ jogos: number; prontos: number }>(
+        `SELECT count(*)::int AS jogos, count(p.resultado)::int AS prontos FROM partida p JOIN rodada r ON r.id = p.rodada_id
+         WHERE r.temporada_id = $1 AND r.fase = 'LIGA' AND p.serie = $2 AND NOT p.amistoso`,
+        [temporadaId, serie],
+      )
+    ).rows[0]!;
+    return l.jogos > 0 && l.jogos === l.prontos ? (await tabela(banco, temporadaId, serie))[0]!.time : null;
+  }
   const r = (
     await banco.query<{ resultado: ResultadoPartida | null }>(
       `SELECT p.resultado FROM partida p JOIN rodada r ON r.id = p.rodada_id
@@ -68,6 +81,18 @@ export async function campeao(banco: Banco, temporadaId: number, serie: Serie = 
   ).rows[0];
   const res = r?.resultado;
   return res?.vencedor ? res.times[res.vencedor] : null;
+}
+
+/** Fecha a Temporada com o campeão de cada Série. Idempotente: já encerrada, não faz nada. */
+async function encerrar(b: Banco, temporadaId: number, series: readonly Serie[]): Promise<PassoDoMataMata> {
+  const campeaoId = await campeao(b, temporadaId, 'A');
+  const campeaoB = series.includes('B') ? await campeao(b, temporadaId, 'B') : null;
+  const r = await b.query(`UPDATE temporada SET status = 'ENCERRADA', campeao_id = $2, campeao_b_id = $3 WHERE id = $1 AND status <> 'ENCERRADA' RETURNING id`, [
+    temporadaId,
+    campeaoId,
+    campeaoB,
+  ]);
+  return r.rows.length ? 'TEMPORADA_ENCERRADA' : 'NADA';
 }
 
 export async function avancarMataMata(banco: Banco, temporadaId: number): Promise<PassoDoMataMata> {
@@ -86,6 +111,7 @@ export async function avancarMataMata(banco: Banco, temporadaId: number): Promis
 
     const series = seriesComTimes(await seriesDaTemporada(b, temporadaId));
     const e = await estruturaDaTemporada(b, temporadaId);
+    const corridos = await ehDePontosCorridos(b, temporadaId);
     const liga = rodadas.filter((r) => r.numero <= e.rodadasDaLiga);
     const semis = da(e.rodadaDasSemifinais);
     const final = da(e.rodadaDaFinal);
@@ -94,6 +120,8 @@ export async function avancarMataMata(banco: Banco, temporadaId: number): Promis
       if (!e.rodadasDaLiga || liga.length < e.rodadasDaLiga || !liga.every(completa)) return 'NADA';
       // Fim da Fase de Liga: confere o gatilho da Expansão (ADR-0093).
       await conferirExpansao(b, temporadaId);
+      // Pontos corridos (ADR-0187): sem Semifinais nem Final, a Temporada acaba aqui.
+      if (corridos) return encerrar(b, temporadaId, series);
       const dia = diaSeguinte(diaTexto(da(e.rodadasDaLiga)!.data));
       const id = (
         await b.query<{ id: number }>(`INSERT INTO rodada (temporada_id, numero, fase, data) VALUES ($1, $2, 'MATA_MATA', $3) RETURNING id`, [temporadaId, e.rodadaDasSemifinais, dia])
@@ -149,13 +177,40 @@ export async function avancarMataMata(banco: Banco, temporadaId: number): Promis
     }
 
     if (!completa(final)) return 'NADA';
-    const campeaoId = await campeao(b, temporadaId, 'A');
-    const campeaoB = series.includes('B') ? await campeao(b, temporadaId, 'B') : null;
-    const r = await b.query(`UPDATE temporada SET status = 'ENCERRADA', campeao_id = $2, campeao_b_id = $3 WHERE id = $1 AND status <> 'ENCERRADA' RETURNING id`, [
-      temporadaId,
-      campeaoId,
-      campeaoB,
-    ]);
-    return r.rows.length ? 'TEMPORADA_ENCERRADA' : 'NADA';
+    return encerrar(b, temporadaId, series);
+  });
+}
+
+/**
+ * Pontos corridos (ADR-0187): com a penúltima Rodada jogada, põe os jogos da última nos horários
+ * pela importância de cada um; o do líder fecha o dia da Série. Só mexe enquanto nenhum jogo dela
+ * foi escalado e falta mais de uma hora para o primeiro. Devolve se algum horário mudou.
+ */
+export async function ajustarUltimaRodada(banco: Banco, temporadaId: number, agora: Date): Promise<boolean> {
+  if (!(await ehDePontosCorridos(banco, temporadaId))) return false;
+  return banco.transacao(async (b) => {
+    const ultima = (await estruturaDaTemporada(b, temporadaId)).rodadasDaLiga;
+    const jogos = (
+      await b.query<{ id: number; rodada: number; serie: Serie; mandante: TimeId; visitante: TimeId; apito: string | Date; status: string; pronto: boolean }>(
+        `SELECT p.id, r.numero AS rodada, p.serie, p.mandante_id AS mandante, p.visitante_id AS visitante, p.apito_inicial AS apito, p.status, p.resultado IS NOT NULL AS pronto
+         FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND r.fase = 'LIGA' AND NOT p.amistoso ORDER BY p.apito_inicial, p.id`,
+        [temporadaId],
+      )
+    ).rows;
+    const daUltima = jogos.filter((j) => j.rodada === ultima);
+    if (!daUltima.length || jogos.some((j) => j.rodada < ultima && !j.pronto) || daUltima.some((j) => j.status !== 'PENDENTE')) return false;
+    if (Math.min(...daUltima.map((j) => new Date(j.apito).getTime())) - agora.getTime() < 3_600_000) return false;
+    let mudou = false;
+    for (const serie of ['A', 'B'] as const) {
+      const daSerie = daUltima.filter((j) => j.serie === serie);
+      if (!daSerie.length) continue;
+      const apitos = daSerie.map((j) => new Date(j.apito).toISOString());
+      for (const [k, j] of ordemDaUltimaRodada(await tabela(b, temporadaId, serie), daSerie, serie).entries()) {
+        if (new Date(j.apito).toISOString() === apitos[k]) continue;
+        await b.query(`UPDATE partida SET apito_inicial = $2 WHERE id = $1`, [j.id, apitos[k]]);
+        mudou = true;
+      }
+    }
+    return mudou;
   });
 }

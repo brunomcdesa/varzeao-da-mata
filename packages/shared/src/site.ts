@@ -115,6 +115,11 @@ export interface LigaPublica {
   tabela: LinhaTabelaPublica[];
   /** Tabela da Série B, quando a Temporada tem Séries (ADR-0017). */
   tabelaB?: LinhaTabelaPublica[];
+  /**
+   * Pontos corridos (ADR-0187): quantas Rodadas, quantos sobem da B e o campeão de cada Série
+   * assim que o título é certo, mesmo com jogos por jogar (null enquanto está em aberto).
+   */
+  pontosCorridos?: { rodadas: number; sobem: number; campeao: TimeId | null; campeaoB: TimeId | null };
   /** Quantos Times caem no fim da Temporada atual: na T2, os 4 últimos de cada Grupo (ADR-0064). */
   caem?: number;
   /** Na T2, a tabela de cada Grupo da Série A (ADR-0064). */

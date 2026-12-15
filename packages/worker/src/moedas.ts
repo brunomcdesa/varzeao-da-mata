@@ -3,7 +3,7 @@
  * (`lancamento_moedas`). Cada pagamento tem referência única, então qualquer função aqui pode
  * rodar de novo sem pagar duas vezes. O que sai de uma Partida só aparece no fim do Ao Vivo.
  */
-import {
+import { temPontosCorridos,
   CONQUISTAS,
   MOEDAS,
   MOEDAS_DO_NIVEL,
@@ -22,6 +22,7 @@ import type { Banco } from './banco.js';
 import { desempenhosDasPartidas } from './destaques.js';
 import { craqueDaRodada } from './resumo.js';
 import { lancar } from './carteira.js';
+import { SQL_RODADA_DECISIVA } from './series.js';
 export { carteiraDoJogador, lancar, registrarPalpite, saldo } from './carteira.js';
 
 const diaTexto = (d: string | Date) => (typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10));
@@ -102,6 +103,8 @@ export async function pagarRodada(b: Banco, rodadaId: number): Promise<void> {
   if (!r?.ultimo || !temMoedas(r.temporada)) return;
   const visivelEm = new Date(new Date(r.ultimo).getTime() + duracaoAoVivoMs(r.fase, r.temporada));
   const ref = `r${rodadaId}`;
+  // Pontos corridos (ADR-0187): 5 por Rodada da Liga; nos dias da Copa e da Supercopa segue 10.
+  const salario = r.fase === 'LIGA' && temPontosCorridos(r.temporada) ? MOEDAS.SALARIO_NOS_PONTOS_CORRIDOS : MOEDAS.SALARIO;
   // Salário (ADR-0087): todo o Elenco dos Times da Temporada, jogando ou não, igual na A e na B.
   const elenco = (
     await b.query<{ id: string }>(
@@ -109,12 +112,12 @@ export async function pagarRodada(b: Banco, rodadaId: number): Promise<void> {
       [r.temporada_id, new Date(r.ultimo).toISOString()],
     )
   ).rows;
-  for (const j of elenco) await lancar(b, { jogadorId: j.id, tipo: 'SALARIO', referencia: ref, valor: MOEDAS.SALARIO, descricao: 'Salário do dia', visivelEm });
+  for (const j of elenco) await lancar(b, { jogadorId: j.id, tipo: 'SALARIO', referencia: ref, valor: salario, descricao: 'Salário do dia', visivelEm });
   // Técnico (ADR-0111): o mesmo Salário, pelos Times da Temporada.
   const tecnicos = (
     await b.query<{ id: string }>(`SELECT t.jogador_id::text AS id FROM tecnico t JOIN serie_do_time s ON s.time_id = t.time_id AND s.temporada_id = $1 WHERE t.status = 'ATIVO'`, [r.temporada_id])
   ).rows;
-  for (const t of tecnicos) await lancar(b, { jogadorId: t.id, tipo: 'SALARIO', referencia: ref, valor: MOEDAS.SALARIO, descricao: 'Salário de Técnico', visivelEm });
+  for (const t of tecnicos) await lancar(b, { jogadorId: t.id, tipo: 'SALARIO', referencia: ref, valor: salario, descricao: 'Salário de Técnico', visivelEm });
   // Seleção da Rodada: a mesma conta do Resumo (por Série).
   const partidas = (await b.query<{ resultado: ResultadoPartida; serie: Serie; copa: boolean }>(`SELECT resultado, serie, copa_etapa IS NOT NULL AS copa FROM partida WHERE rodada_id = $1 AND resultado IS NOT NULL AND NOT amistoso`, [rodadaId])).rows;
   // Dia da Copa (ADR-0088): uma Seleção só, das duas Séries juntas (igual ao Resumo do dia).
@@ -221,7 +224,7 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
   const partidas = (
     await b.query<LinhaDaConquista>(
       `SELECT p.id, p.apito_inicial AS apito, r.fase, r.temporada_id, t.numero AS temporada, p.copa_etapa, p.serie,
-              (r.fase = 'MATA_MATA' AND p.copa_etapa IS NULL AND r.numero = (SELECT max(x.numero) FROM rodada x WHERE x.temporada_id = r.temporada_id AND x.numero < 100)) AS etapa_final,
+              (p.copa_etapa IS NULL AND ${SQL_RODADA_DECISIVA()}) AS etapa_final,
               jsonb_build_object('times', p.resultado->'times', 'gols', p.resultado->'gols', 'vencedor', p.resultado->'vencedor', 'desempenhos', p.resultado->'desempenhos',
                 'lances', coalesce((SELECT jsonb_agg(l) FROM jsonb_array_elements(p.resultado->'lances') l WHERE l ? 'golDePlaca'), '[]'::jsonb)) AS resultado
        FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
@@ -277,7 +280,9 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
     // Títulos: na Final de uma Série (quem jogou pelo campeão na Temporada), na Final da Copa e na
     // Supercopa (quem entrou em campo nela pelo campeão).
     const c = campeaoDa.get(p.temporada_id);
-    const campeaoDaPartida = vencedor ? r.times[vencedor] : null;
+    // Nos pontos corridos (ADR-0187) o campeão pode nem vencer na última Rodada: vale ele ter jogado.
+    const campeaoNaRodada = c && p.etapa_final && temPontosCorridos(p.temporada) ? [r.times.mandante, r.times.visitante].find((t) => t === c.a || t === c.b) : undefined;
+    const campeaoDaPartida = campeaoNaRodada ?? (vencedor ? r.times[vencedor] : null);
     if (c && campeaoDaPartida && p.copa_etapa === 'SUPERCOPA' && c.supercopa === campeaoDaPartida) {
       for (const d of r.desempenhos) if (d.jogadorId && r.times[d.slot.lado] === campeaoDaPartida) de(d.jogadorId).titulos++;
     } else if (c && campeaoDaPartida && (p.copa_etapa === 'FINAL' ? c.copa === campeaoDaPartida : p.etapa_final && (c.a === campeaoDaPartida || c.b === campeaoDaPartida))) {

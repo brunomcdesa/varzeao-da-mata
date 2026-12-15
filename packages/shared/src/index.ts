@@ -64,12 +64,15 @@ export function grupoDoTime(grupos: Readonly<Record<Grupo, readonly TimeId[]>> |
   return grupos ? (GRUPOS.find((g) => grupos[g].includes(time)) ?? null) : null;
 }
 
+/** Quantos sobem e descem na virada da Temporada: 2 até a T4, 3 nos pontos corridos (ADR-0187). */
+export const timesQueTrocamDeSerie = (temporada: number): number => (temPontosCorridos(temporada) ? TIMES_QUE_TROCAM_NOS_PONTOS_CORRIDOS : TIMES_QUE_TROCAM_DE_SERIE);
+
 /**
  * Quantos Times de uma tabela da Série A caem no fim da Temporada: 2 com Série B (ADR-0017), 4
  * por Grupo na T2 (ADR-0064), nenhum com uma Série só de 8 (T1).
  */
-export function timesQueCaem(o: { temSerieB: boolean; porGrupo: boolean }): number {
-  if (o.temSerieB) return TIMES_QUE_TROCAM_DE_SERIE;
+export function timesQueCaem(o: { temSerieB: boolean; porGrupo: boolean; temporada?: number }): number {
+  if (o.temSerieB) return timesQueTrocamDeSerie(o.temporada ?? 0);
   return o.porGrupo ? CAEM_POR_GRUPO : 0;
 }
 
@@ -522,12 +525,14 @@ export * from './site.js';
 export * from './rodada.js';
 export * from './habilidades.js';
 export * from './reacoes.js';
+import { TIMES_QUE_TROCAM_NOS_PONTOS_CORRIDOS, temPontosCorridos } from './pontosCorridos.js';
 import type { HabilidadeId, Habilidades } from './habilidades.js';
 import type { PosicaoNovaT4 } from './onze.js';
 export * from './aparencia.js';
 export * from './itens.js';
 export * from './natal.js';
 export * from './pacoteDoReplay.js';
+export * from './pontosCorridos.js';
 export * from './apelido.js';
 export * from './forca.js';
 export * from './pendencias.js';

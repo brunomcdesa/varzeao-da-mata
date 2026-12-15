@@ -111,6 +111,9 @@ export const VERSAO_SIM_T3 = 24;
  */
 export const VERSAO_SIM_T4 = 25;
 
+/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. */
+export const VERSAO_SIM_T5 = 26;
+
 /**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
  * na mesma proporção. Para a média de gols ficar perto de 4, a criação fica mais difícil (os

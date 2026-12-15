@@ -5,10 +5,11 @@
  * quem estava no Elenco na Final da Série A da Temporada anterior. Empate vai para os pênaltis;
  * Cartões não valem nada fora dela. O campeão leva o Título da Supercopa e 20 Moedas.
  */
-import { CORTE_MINUTOS, MOEDAS, duracaoAoVivoMs, temMoedas, temSupercopa, type TimeId } from '@liga/shared';
+import { PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, temPontosCorridos, CORTE_MINUTOS, MOEDAS, duracaoAoVivoMs, temMoedas, temSupercopa, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { lancar } from './carteira.js';
 import { SQL_RODADA_DA_FINAL } from './series.js';
+import { tabela } from './tabela.js';
 
 /** Os dois Times da Supercopa da Temporada `numero`: [campeão da Série A, campeão da Copa (ou o vice da A)]. */
 export async function timesDaSupercopa(b: Banco, numero: number): Promise<readonly [TimeId, TimeId] | null> {
@@ -18,6 +19,11 @@ export async function timesDaSupercopa(b: Banco, numero: number): Promise<readon
   ).rows[0];
   if (!ant?.liga || !ant.copa) return null;
   if (ant.liga !== ant.copa) return [ant.liga, ant.copa];
+  // Pontos corridos (ADR-0187): o vice é o 2º da tabela.
+  if (temPontosCorridos(numero - 1)) {
+    const vice = (await tabela(b, ant.id, 'A')).map((l) => l.time).find((t) => t !== ant.liga);
+    return vice ? [ant.liga, vice] : null;
+  }
   // O mesmo Time ganhou a Série A e a Copa: entra o vice da Série A (quem perdeu a Final dela).
   const final = (
     await b.query<{ mandante_id: TimeId; visitante_id: TimeId }>(
@@ -49,13 +55,13 @@ export async function antesDoFimDaSupercopa(b: Banco, temporadaId: number, quand
   return !!p && quando.getTime() < new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA', p.numero);
 }
 
-/** Até quando a inscrição vale para a Supercopa: o Corte da Final da Série A da Temporada anterior (o Elenco campeão). */
+/** Até quando a inscrição vale para a Supercopa: o Corte da Final da Série A da Temporada anterior (o Elenco campeão); nos pontos corridos, o do último jogo da A. */
 export async function fimDaInscricaoNaSupercopa(b: Banco, temporadaId: number): Promise<Date | null> {
   const r = (
     await b.query<{ apito: Date | string | null }>(
       `SELECT max(p.apito_inicial) AS apito FROM partida p JOIN rodada r ON r.id = p.rodada_id
        JOIN temporada ant ON ant.id = r.temporada_id JOIN temporada t ON t.numero = ant.numero + 1
-       WHERE t.id = $1 AND r.fase = 'MATA_MATA' AND p.copa_etapa IS NULL AND p.serie = 'A'`,
+       WHERE t.id = $1 AND (r.fase = 'MATA_MATA' OR ant.numero >= ${PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS}) AND p.copa_etapa IS NULL AND p.serie = 'A'`,
       [temporadaId],
     )
   ).rows[0];

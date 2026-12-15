@@ -15,7 +15,7 @@ const doTimeCurto = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t]
 import { avisarPessoas, avisoDaTransferencia } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { tecnicoObrigatorioNaPartida } from './planoDoTime.js';
-import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
+import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NO_FIM_DA_LIGA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
@@ -572,6 +572,7 @@ async function efetivarPedido(b: Banco, p: PedidoAberto, agora: Date, comoAceito
 function motivoDaQueda(r: Resultado, mensagem?: string): string {
   if (mensagem === FECHADO_NA_COPA) return 'a Copa começou: durante a Copa ninguém troca de time, dá para pedir de novo depois da Final da Copa';
   if (mensagem === FECHADO_NO_MATA_MATA) return 'o Mata-mata começou';
+  if (mensagem === FECHADO_NO_FIM_DA_LIGA) return 'a Liga chegou ao fim';
   if (mensagem === FECHADO_ATE_A_SUPERCOPA) return 'a Janela só abre depois da Supercopa';
   if (r === 'DESTINO_CHEIO') return 'a vaga acabou enquanto esperava';
   if (r === 'TRANSFERENCIA_USADA') return 'você já tinha usado a troca';

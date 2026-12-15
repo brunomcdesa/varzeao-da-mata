@@ -1,10 +1,11 @@
 /**
  * Classificação da Fase de Liga: 3 pontos por vitória, 1 por empate. Desempate por
- * vitórias, saldo de gols, gols marcados e, por fim, sigla (para a ordem ser estável).
+ * vitórias, saldo de gols, gols marcados e, por fim, sigla (para a ordem ser estável). Nos pontos
+ * corridos (T5 em diante, ADR-0187), o fim é confronto direto e sorteio.
  */
-import { TIMES_FUNDADORES, type Grupo, type Serie, type TimeId } from '@liga/shared';
+import { ordenarPontosCorridos, TIMES_FUNDADORES, type Grupo, type Serie, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
-import { gruposDaTemporada, seriesDaTemporada } from './series.js';
+import { ehDePontosCorridos, gruposDaTemporada, seriesDaTemporada } from './series.js';
 
 export interface LinhaDaTabela {
   time: TimeId;
@@ -19,7 +20,7 @@ export interface LinhaDaTabela {
 }
 
 /** Classificação entre `times` (os de uma Série). Sem `times`: os 8 fundadores (Temporada 1). */
-export function classificar(partidas: { mandante: TimeId; visitante: TimeId; gm: number; gv: number }[], times: readonly TimeId[] = TIMES_FUNDADORES): LinhaDaTabela[] {
+export function classificar(partidas: { mandante: TimeId; visitante: TimeId; gm: number; gv: number }[], times: readonly TimeId[] = TIMES_FUNDADORES, o: { pontosCorridos?: boolean } = {}): LinhaDaTabela[] {
   const linhas = new Map<TimeId, LinhaDaTabela>(
     times.map((t) => [t, { time: t, jogos: 0, pontos: 0, vitorias: 0, empates: 0, derrotas: 0, golsPro: 0, golsContra: 0, saldo: 0 }]),
   );
@@ -43,6 +44,8 @@ export function classificar(partidas: { mandante: TimeId; visitante: TimeId; gm:
       } else l.derrotas++;
     }
   }
+  // Pontos corridos (ADR-0187): confronto direto e sorteio no lugar da sigla.
+  if (o.pontosCorridos) return ordenarPontosCorridos([...linhas.values()], partidas);
   return [...linhas.values()].sort(
     (a, b) => b.pontos - a.pontos || b.vitorias - a.vitorias || b.saldo - a.saldo || b.golsPro - a.golsPro || a.time.localeCompare(b.time),
   );
@@ -65,5 +68,5 @@ export async function tabela(banco: Banco, temporadaId: number, serie: Serie = '
     const times = (await gruposDaTemporada(banco, temporadaId))?.[grupo] ?? [];
     return classificar(partidas.filter((p) => times.includes(p.mandante) && times.includes(p.visitante)), times);
   }
-  return classificar(partidas, (await seriesDaTemporada(banco, temporadaId))[serie]);
+  return classificar(partidas, (await seriesDaTemporada(banco, temporadaId))[serie], { pontosCorridos: await ehDePontosCorridos(banco, temporadaId) });
 }

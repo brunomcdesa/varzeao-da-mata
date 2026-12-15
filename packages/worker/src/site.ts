@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
+import { timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -19,6 +19,7 @@ import type { ResultadoPartida } from '@liga/sim';
 import { quemDecide, semTime, tecnicosAtivos } from './tecnico.js';
 import { destinosNaCopa } from './copa.js';
 import type { Banco } from './banco.js';
+import { viradaDoTurno } from './coletar.js';
 import { gruposDaTemporada, seriesAtivas, seriesDaTemporada, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
 import { classificar } from './tabela.js';
 import { horaDeBrasilia } from './briga.js';
@@ -287,10 +288,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
     };
   });
+  /** Pontos corridos (ADR-0187): T5 em diante. */
+  const corridosNa = (temporadaId: number) => temPontosCorridos(numeroDa.get(temporadaId) ?? 0);
+  /** A última Rodada da Liga de cada Temporada: nos pontos corridos, é ela que decide. */
+  const ultimaDaLiga = new Map<number, number>();
+  for (const p of todas) if (p.fase === 'LIGA') ultimaDaLiga.set(p.temporada_id, Math.max(ultimaDaLiga.get(p.temporada_id) ?? 0, p.rodada));
   const tabelaDa = (ps: LinhaPartida[], temporadaId: number, serie: Serie = 'A') =>
     classificar(
       ps.filter((p) => p.fase === 'LIGA' && p.serie === serie && encerrada(p)).map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, gm: p.resultado!.gols.mandante, gv: p.resultado!.gols.visitante })),
       seriesDe.get(temporadaId)?.[serie],
+      { pontosCorridos: corridosNa(temporadaId) },
     );
 
   // ---- rodadas de todas as Temporadas (para os troféus); o site mostra só as da atual.
@@ -301,7 +308,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   for (const base of bases) {
     const doDia = todas.filter((p) => p.rodada_id === base.rodada_id);
     const daTemporada = todas.filter((p) => p.temporada_id === base.temporada_id);
-    const ehAFinal = etapaDa(base.fase, base.rodada) === 'FINAL';
+    const ehAFinal = corridosNa(base.temporada_id) ? base.fase === 'LIGA' && base.rodada === ultimaDaLiga.get(base.temporada_id) : etapaDa(base.fase, base.rodada) === 'FINAL';
     // A Rodada seguinte pela data (a Copa numera 101 a 103 e vem antes da Rodada 1).
     const proximaRodada = daTemporada.find((p) => diaTexto(p.data) > diaTexto(base.data));
     const votacaoFechada = !ehAFinal && (proximaRodada ? apito(proximaRodada).getTime() <= agora.getTime() : false);
@@ -358,10 +365,15 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     )
   ).rows;
   // Só a Transferência da Temporada conta: a troca da Janela não gasta (ADR-0022, ADR-0096).
+  const virada = temporada ? await viradaDoTurno(banco, temporada.id) : null;
+  const turnoAtual = virada && agora.getTime() >= virada.getTime() ? 2 : 1;
   const transferiram = new Set(
     (
       await banco.query<{ jogador_id: string }>(
-        `SELECT t.jogador_id::text AS jogador_id FROM transferencia t JOIN temporada tp ON tp.id = t.temporada_id WHERE tp.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') AND NOT t.janela`,
+        // Pontos corridos (ADR-0187): só as do turno de agora.
+        `SELECT t.jogador_id::text AS jogador_id FROM transferencia t JOIN temporada tp ON tp.id = t.temporada_id WHERE tp.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') AND NOT t.janela
+           AND t.turno = $1`,
+        [turnoAtual],
       )
     ).rows.map((r) => r.jogador_id),
   );
@@ -617,10 +629,14 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const ps = todas.filter((p) => p.temporada_id === t.id && !p.amistoso);
     // A Final de cada Série (com duas Séries, as duas no mesmo dia: B às 16h, A às 18h).
     const desfecho = (serie: Serie) => {
-      const final = ps.find((p) => etapaDa(p.fase, p.rodada) === 'FINAL' && p.serie === serie);
+      const corridos = corridosNa(t.id);
+      const daLiga = ps.filter((p) => p.fase === 'LIGA' && p.serie === serie);
+      const acabou = corridos && daLiga.length > 0 && daLiga.every(encerrada);
+      const ordem = acabou ? tabelaDa(ps, t.id, serie).map((l) => l.time) : [];
+      const final = corridos ? undefined : ps.find((p) => etapaDa(p.fase, p.rodada) === 'FINAL' && p.serie === serie);
       const rf = final && encerrada(final) ? final.resultado : null;
-      const campeao = rf?.vencedor ? rf.times[rf.vencedor] : null;
-      const vice = rf?.vencedor ? rf.times[rf.vencedor === 'mandante' ? 'visitante' : 'mandante'] : null;
+      const campeao = ordem[0] ?? (rf?.vencedor ? rf.times[rf.vencedor] : null);
+      const vice = ordem[1] ?? (rf?.vencedor ? rf.times[rf.vencedor === 'mandante' ? 'visitante' : 'mandante'] : null);
       if (campeao) {
         for (const j of porJogador.values()) {
           if (jogouPor.has(`${t.id}:${campeao}:${j.id}`)) {
@@ -771,11 +787,28 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   for (const j of porJogador.values()) j.trofeus.sort((a, b) => b.temporada - a.temporada || (b.rodada ?? 99) - (a.rodada ?? 99));
 
   const atual = historia.find((h) => h.numero === temporada?.numero);
+  /** Pontos corridos (ADR-0187): quantos caem e sobem, e quem já garantiu o título antes do fim. */
+  const pontosCorridosDaLiga = (): Pick<LigaPublica, 'caem' | 'pontosCorridos'> => {
+    if (!temporada || !temPontosCorridos(temporada.numero)) return {};
+    const garantidoNa = (serie: Serie): TimeId | null => {
+      const daSerie = todas.filter((p) => p.temporada_id === temporada.id && p.fase === 'LIGA' && p.serie === serie && !p.amistoso);
+      if (!daSerie.length) return null;
+      const faltam = daSerie.filter((p) => !encerrada(p)).map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id }));
+      const linhas = tabelaDa(daSerie, temporada.id, serie);
+      return faltam.length ? tituloGarantido(linhas, faltam) : (linhas[0]?.time ?? null);
+    };
+    const n = timesQueTrocamDeSerie(temporada.numero);
+    return {
+      caem: comSeries(temporada.id) ? n : 0,
+      pontosCorridos: { rodadas: ultimaDaLiga.get(temporada.id) ?? 0, sobem: n, campeao: garantidoNa('A'), campeaoB: comSeries(temporada.id) ? garantidoNa('B') : null },
+    };
+  };
   const liga: LigaPublica = {
     atualizadoEm: agora.toISOString(),
     temporada: temporada ? { numero: temporada.numero, status: temporada.status } : null,
     times,
     tabela: atual?.tabela ?? [],
+    ...pontosCorridosDaLiga(),
     // Grupos da T2 (ADR-0064): uma tabela por Grupo; caem os 4 últimos de cada.
     ...(temporada && gruposDe.get(temporada.id)
       ? {
@@ -939,7 +972,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       })(),
       // Última Rodada (ADR-0053): só depois do Apito, junto com o Ao Vivo.
       ...(() => {
-        if (!revelada(p)) return {};
+        // Pontos corridos (ADR-0187): a Briga de título, acesso e queda vem com as telas novas.
+        if (!revelada(p) || corridosNa(p.temporada_id)) return {};
         const daSerie = todas.filter((x) => x.temporada_id === p.temporada_id && x.serie === p.serie).map(linhaParaBriga);
         // Com Grupos (T2, ADR-0064): a Briga é dentro do Grupo, com 2 vagas.
         const grupos = gruposDe.get(p.temporada_id) ?? null;
@@ -949,7 +983,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
             ? brigaDaPartida(linhaParaBriga(p), daSerie.filter((x) => grupos[grupo].includes(x.mandante) && grupos[grupo].includes(x.visitante)), grupos[grupo], null, { grupo, vagas: CLASSIFICAM_POR_GRUPO, caem: timesQueCaem({ temSerieB: false, porGrupo: true }) })
             : brigaDaPartida(linhaParaBriga(p), daSerie, timesDaSerie(p.temporada_id, p.serie), comSeries(p.temporada_id) ? p.serie : null, {
                 // Rebaixamento (ADR-0115): só a Série A tem quem cai.
-                caem: p.serie === 'A' ? timesQueCaem({ temSerieB: comSeries(p.temporada_id), porGrupo: false }) : 0,
+                caem: p.serie === 'A' ? timesQueCaem({ temSerieB: comSeries(p.temporada_id), porGrupo: false, temporada: numeroDa.get(p.temporada_id) ?? 0 }) : 0,
               });
         return b ? { briga: b } : {};
       })(),

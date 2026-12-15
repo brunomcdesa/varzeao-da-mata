@@ -1,6 +1,6 @@
 # ADR-0187: Liga em pontos corridos, turno e returno, a partir da T5
 
-- **Situação:** aceita (15/12/2026), ainda sem código. Vale da T5 em diante; as Temporadas
+- **Situação:** aceita (15/12/2026). Regras prontas; faltam as telas, o Resumo e o Narrador. Vale da T5 em diante; as Temporadas
   anteriores não mudam.
 
 ## Contexto
@@ -41,3 +41,18 @@ campeão seja o Time de melhor campanha. A Copa continua sendo a disputa de mata
 - A Briga, a cartela Chances e a Reta final passam a falar de título, acesso e queda.
 - Mudam com prévia antes: tabela, páginas da Temporada e da História, cartelas do Resumo, Reels e
   falas do Narrador.
+
+## Implementação
+
+- Regras puras em `shared/src/pontosCorridos.ts` (`temPontosCorridos`). No banco,
+  `SQL_RODADA_DECISIVA` diz qual Rodada decide a Liga: a Final até a T4, a última da Liga depois.
+- O sorteio é uma conta feita com os placares da Série: ninguém sabe antes do último jogo, e o site
+  e o worker chegam ao mesmo resultado.
+- Na última Rodada, o jogo do líder fecha o dia da Série (A às 18h, B às 13h). O ajuste sai no job
+  `resumo` da véspera e só mexe se nenhum jogo dela foi escalado.
+- A votação da última Rodada é a do Craque da Temporada; ela não elege Craque da Rodada.
+- O Salário dos dias da Copa e da Supercopa continua 10.
+- Transferência: coluna `turno` (migração 052). O segundo turno começa no Corte do último jogo da
+  Rodada 9.
+- Evolução: VERSAO_SIM_T5 (26), só nas Partidas da Liga.
+- Até as telas novas, a Briga e a cartela Chances ficam desligadas na T5, para não falar de Semifinal.

@@ -23,7 +23,7 @@ import {
 } from '@liga/shared';
 import { duelo } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
-import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4 } from './parametros.js';
+import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4, VERSAO_SIM_T5 } from './parametros.js';
 import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
 import { chanceDeDriblar, chanceDeFora, chanceDePenalti, ritmoDaPartida } from './partida.js';
 import { criarRng, type Rng } from './rng.js';
@@ -684,12 +684,14 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const teto = classico ? LIMITE_DELTA_HABILIDADE_CLASSICO : LIMITE_DELTA_HABILIDADE;
       const ganhos = PARAMETROS_T2.multiplicadorGanho + (j.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0);
       const escala = P.escalaDosPontos[posicao] * (entrada.amistoso ? PARAMETROS_T3.escalaDoGanhoNoAmistoso : 1);
+      // Pontos corridos (ADR-0187): reduz o ganho já limitado, para o teto da Partida também cair.
+      const daLiga = entrada.escalaDoGanho ?? 1;
       if (!daBase) {
         for (const h of HABILIDADES_T4) {
           const p = pontos[lado][i]![h] * mult;
           if (p <= 0) continue;
           const bruto = p * ganhos * escala * fatorDeGanho(antes[h], PARAMETROS_T2.referenciaGanho);
-          const d = umaCasa(limitar(bruto, 0, teto));
+          const d = umaCasa(limitar(bruto, 0, teto) * daLiga);
           depois[h] = umaCasa(limitar(antes[h] + d, HABILIDADE_MIN, HABILIDADE_MAX));
           delta[h] = umaCasa(depois[h] - antes[h]);
         }
@@ -739,7 +741,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   }
 
   return {
-    versaoSim: VERSAO_SIM_T4,
+    versaoSim: entrada.escalaDoGanho === undefined ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
     seed: entrada.seed,
     times,
     classico,

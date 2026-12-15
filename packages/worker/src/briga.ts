@@ -5,7 +5,7 @@
 import { CAEM_POR_GRUPO, CLASSIFICAM_POR_GRUPO, brigaDaPartida, timesQueCaem, grupoDoTime, type BrigaPeloMataMata, type PartidaParaBriga, type Serie, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
-import { gruposDaTemporada, seriesDaTemporada } from './series.js';
+import { ehDePontosCorridos, gruposDaTemporada, seriesDaTemporada } from './series.js';
 
 export const horaDeBrasilia = (apito: Date) => (apito.getUTCHours() + FUSO_BRASILIA + 24) % 24;
 
@@ -46,6 +46,8 @@ export async function brigaDe(banco: Banco, partidaId: number): Promise<BrigaPel
   if (!alvo) return null;
   const doAlvo = paraBriga(alvo);
   if (doAlvo.fase !== 'LIGA') return null;
+  // Pontos corridos (ADR-0187): a Briga de título, acesso e queda vem com as telas novas.
+  if (await ehDePontosCorridos(banco, alvo.temporada_id)) return null;
   const partidas = (
     await banco.query<Linha>(
       `SELECT p.id, r.fase, r.numero AS rodada, p.mandante_id, p.visitante_id, p.apito_inicial, p.gols_mandante, p.gols_visitante

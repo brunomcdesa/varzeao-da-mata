@@ -8,7 +8,7 @@ import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import type { DadosDoResumo } from '@liga/renderer';
 import { destaquesDaRodadaNoBanco } from './destaques.js';
-import { SQL_RODADA_DA_FINAL, gruposDaTemporada, seriesDaTemporada } from './series.js';
+import { SQL_RODADA_DA_FINAL, SQL_RODADA_DECISIVA, ehDePontosCorridos, gruposDaTemporada, seriesDaTemporada } from './series.js';
 import { tabela } from './tabela.js';
 
 /** Candidatos a Craque por Série em cada Rodada. */
@@ -36,10 +36,11 @@ function vagaDoCandidato(cadastro: Posicao, vaga: Posicao | null): { posicao: Po
 export const MIN_JOGOS_CRAQUE_DA_TEMPORADA = 3;
 
 async function ehFinal(banco: Banco, rodadaId: number): Promise<{ final: boolean; copa: boolean; temporadaId: number }> {
-  const r = (await banco.query<{ fase: 'LIGA' | 'MATA_MATA'; numero: number; temporada_id: number }>(`SELECT fase, numero, temporada_id FROM rodada WHERE id = $1`, [rodadaId])).rows[0]!;
+  const r = (await banco.query<{ fase: 'LIGA' | 'MATA_MATA'; numero: number; temporada_id: number; decisiva: boolean }>(`SELECT r.fase, r.numero, r.temporada_id, ${SQL_RODADA_DECISIVA()} AS decisiva FROM rodada r WHERE r.id = $1`, [rodadaId])).rows[0]!;
   const etapa = etapaDa(r.fase, r.numero);
   // A Supercopa (ADR-0118) segue a Copa: uma lista só de Candidatos, das duas Séries.
-  return { final: etapa === 'FINAL', copa: etapa === 'COPA' || etapa === 'SUPERCOPA', temporadaId: r.temporada_id };
+  // Nos pontos corridos (ADR-0187), a que decide é a última Rodada da Liga.
+  return { final: r.decisiva, copa: etapa === 'COPA' || etapa === 'SUPERCOPA', temporadaId: r.temporada_id };
 }
 
 /** As Séries que jogaram na Rodada (A, ou A e B). */
@@ -129,6 +130,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   ).rows[0];
   if (!r) throw new Error(`Rodada ${rodadaId} não existe`);
 
+  const { final } = await ehFinal(banco, rodadaId);
   const todosOsPlacares = (
     await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; gols_mandante: number; gols_visitante: number; penaltis: { placar: { mandante: number; visitante: number } } | null; apito_inicial: string | Date; serie: Serie; amistoso: boolean; copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null }>(
       `SELECT mandante_id, visitante_id, gols_mandante, gols_visitante, penaltis, apito_inicial, serie, amistoso, copa_etapa
@@ -191,12 +193,11 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
                   AND NOT p.amistoso AND d->>'jogadorId' = j.id::text) AS gols
        FROM candidato c JOIN jogador_todos j ON j.id = c.jogador_id
        WHERE c.rodada_id = $1 ORDER BY c.numero NULLS LAST, c.nota DESC, j.id`,
-      [rodadaId, etapaDa(r.fase, r.numero) === 'FINAL', r.temporada_id],
+      [rodadaId, final, r.temporada_id],
     )
   ).rows.map((c, i) => ({ numero: c.numero ?? i + 1, rotulo: rotuloDoCandidato(c.numero ?? i + 1, comSeries), ...(comSeries ? { serie: c.serie } : {}), username: c.username, apelido: c.apelido ?? null, time: c.time_id, ...vagaDoCandidato(c.posicao, c.vaga), nota: Number(c.nota), gols: Number(c.gols) }));
 
   const max = o.maxNovos ?? 12;
-  const final = etapaDa(r.fase, r.numero) === 'FINAL';
   const campeoes = final
     ? (await banco.query<{ campeao_id: TimeId | null; campeao_b_id: TimeId | null }>(`SELECT campeao_id, campeao_b_id FROM temporada WHERE id = $1`, [r.temporada_id])).rows[0]
     : undefined;
@@ -246,7 +247,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   // Com Grupos (T2, ADR-0064): uma tabela por Grupo, com os 4 últimos de cada na zona de queda.
   const grupos = await gruposDaTemporada(banco, r.temporada_id);
   const tabelasDosGrupos = grupos ? await Promise.all(GRUPOS.map(async (grupo) => ({ grupo, tabela: await tabela(banco, r.temporada_id, 'A', grupo) }))) : null;
-  const caem = timesQueCaem({ temSerieB: comSeries, porGrupo: !!grupos });
+  const caem = timesQueCaem({ temSerieB: comSeries, porGrupo: !!grupos, temporada: r.temporada });
   // Seleção da Rodada (ADR-0041), a partir da T2.
   const destaques = await destaquesDaRodadaNoBanco(banco, rodadaId, r.temporada, comSeries);
   // Chances da reta final (ADR-0099): da metade da Fase de Liga até a última Rodada ("Fim da Fase de Liga").
@@ -293,6 +294,8 @@ export async function chancesDoResumo(
   rodada: number,
   o: { comSeries: boolean; caemNaA: number },
 ): Promise<{ chances: NonNullable<DadosDoResumo['chances']>; fim: boolean }> {
+  // Pontos corridos (ADR-0187): a cartela de título, acesso e queda vem com as telas novas.
+  if (await ehDePontosCorridos(banco, temporadaId)) return { chances: [], fim: false };
   const ultima = Number((await banco.query<{ n: number | null }>(`SELECT max(numero) AS n FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA'`, [temporadaId])).rows[0]?.n ?? 0);
   if (!resumoMostraChances(fase, rodada, ultima)) return { chances: [], fim: false };
   const fim = rodada === ultima;
@@ -368,7 +371,7 @@ export async function rodadaEmVotacao(b: Banco): Promise<number | null> {
                          WHERE s.temporada_id = r.temporada_id AND p.status <> 'PENDENTE'
                            AND s.data = (SELECT min(x.data) FROM rodada x WHERE x.temporada_id = r.temporada_id AND x.data > r.data))
          -- a votação da Final (Craque da Temporada) fecha quando o Craque é decidido
-         AND NOT (r.fase = 'MATA_MATA' AND r.numero = ${SQL_RODADA_DA_FINAL()} AND t.craque_jogador_id IS NOT NULL)
+         AND NOT (${SQL_RODADA_DECISIVA()} AND t.craque_jogador_id IS NOT NULL)
          -- e nenhuma votação passa para a Temporada seguinte
          AND NOT EXISTS (SELECT 1 FROM temporada n JOIN rodada nr ON nr.temporada_id = n.id JOIN partida np ON np.rodada_id = nr.id
                          WHERE n.numero > t.numero AND np.status <> 'PENDENTE')
