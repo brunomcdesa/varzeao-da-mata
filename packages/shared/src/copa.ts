@@ -238,7 +238,7 @@ export const DIRETO_AS_QUARTAS = 6;
 /**
  * Ranking da Copa (ADR-0180): os 20 Times na ordem que decide quem vai direto às Quartas. A ordem é
  * a da campanha na Temporada anterior: a tabela da Série A, depois a da B, e os Times que não
- * jogaram por último, na ordem dos jogos. A mesma conta de `ordemDaTemporadaAnterior`, no worker.
+ * jogaram por último, na ordem dos jogos. Só até a T4 (ADR-0186). A mesma conta de `ordemDaTemporadaAnterior`, no worker.
  */
 export function rankingDaCopa(tabelaAnterior: readonly TimeId[], jogos: readonly { times: readonly [TimeId, TimeId]; vencedor: TimeId | null }[]): LinhaDoRankingDaCopa[] {
   const daCopa = jogos.flatMap((j) => [...j.times]);
@@ -252,4 +252,61 @@ export function rankingDaCopa(tabelaAnterior: readonly TimeId[], jogos: readonly
     const pior = 1 + naFrente.filter((f) => f.some(Boolean)).length;
     return { time, situacao: meu.vencedor ? 'VENCEU' : 'JOGA', melhor, pior, destino: pior <= DIRETO_AS_QUARTAS ? 'QUARTAS' : melhor > DIRETO_AS_QUARTAS ? 'REPESCAGEM' : 'DEPENDE' };
   });
+}
+
+/** Da T5 em diante (ADR-0186), o Ranking da Copa sai do saldo de gols no Clássico, não da Temporada anterior. */
+export const PRIMEIRA_TEMPORADA_COM_RANKING_POR_SALDO = 5;
+export const rankingPorSaldoNaCopa = (numeroDaTemporada: number): boolean => numeroDaTemporada >= PRIMEIRA_TEMPORADA_COM_RANKING_POR_SALDO;
+
+/** Um Clássico para o Ranking por saldo: gols do tempo normal (vitória nos pênaltis = saldo zero). */
+export interface ClassicoDoRanking {
+  times: readonly [TimeId, TimeId];
+  vencedor: TimeId | null;
+  gols: readonly [number, number] | null;
+}
+
+export interface LinhaDoRankingPorSaldo extends LinhaDoRankingDaCopa {
+  saldo: number | null;
+  gols: number | null;
+  /** O lugar saiu do sorteio: empate em saldo e em gols com outro vencedor. */
+  sorteio: boolean;
+}
+
+/**
+ * O sorteio do Ranking por saldo: um número por Time, tirado dos placares dos 10 Clássicos. Ninguém sabe
+ * antes do último jogo, e o site e o worker chegam ao mesmo resultado sem guardar nada.
+ */
+function numeroDoSorteio(jogos: readonly ClassicoDoRanking[], time: TimeId): number {
+  const placares = jogos.flatMap((j) => j.times.map((t, k) => `${t}${j.gols?.[k] ?? '-'}`)).sort().join('|');
+  let h = 2166136261;
+  for (const c of `${time}#${placares}#${time}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/**
+ * Ranking da Copa por saldo (ADR-0186): vencedores por saldo no Clássico, depois gols marcados e
+ * sorteio; em seguida quem ainda joga e, no fim, quem caiu. Com Clássico por jogar, o destino só é
+ * certo quando nenhum placar muda isso.
+ */
+export function rankingDaCopaPorSaldo(jogos: readonly ClassicoDoRanking[]): LinhaDoRankingPorSaldo[] {
+  const faltam = jogos.filter((j) => !j.vencedor).length;
+  const vencedores = jogos
+    .flatMap((j) => {
+      if (!j.vencedor || !j.gols) return [];
+      const k = j.times.indexOf(j.vencedor);
+      return [{ time: j.vencedor, saldo: j.gols[k]! - j.gols[1 - k]!, gols: j.gols[k]!, numero: numeroDoSorteio(jogos, j.vencedor) }];
+    })
+    .sort((a, b) => b.saldo - a.saldo || b.gols - a.gols || a.numero - b.numero);
+  const linhas: LinhaDoRankingPorSaldo[] = vencedores.map((v, i) => {
+    const iguais = vencedores.filter((x) => x.saldo === v.saldo && x.gols === v.gols).length;
+    const naFrente = vencedores.filter((x) => x.saldo > v.saldo || (x.saldo === v.saldo && x.gols > v.gols)).length;
+    const melhor = faltam ? naFrente + 1 : i + 1;
+    const pior = faltam ? naFrente + iguais + faltam : i + 1;
+    return { time: v.time, situacao: 'VENCEU', melhor, pior, destino: pior <= DIRETO_AS_QUARTAS ? 'QUARTAS' : melhor > DIRETO_AS_QUARTAS ? 'REPESCAGEM' : 'DEPENDE', saldo: v.saldo, gols: v.gols, sorteio: !faltam && iguais > 1 };
+  });
+  const sem = { saldo: null, gols: null, sorteio: false };
+  const jogam = jogos.filter((j) => !j.vencedor).flatMap((j) => j.times.map((time): LinhaDoRankingPorSaldo => ({ time, situacao: 'JOGA', melhor: 1, pior: jogos.length, destino: 'DEPENDE', ...sem })));
+  const cairam = jogos.filter((j) => j.vencedor).map((j): LinhaDoRankingPorSaldo => ({ time: j.times.find((t) => t !== j.vencedor)!, situacao: 'CAIU', melhor: null, pior: null, destino: null, ...sem }));
+  return [...linhas, ...jogam, ...cairam];
 }

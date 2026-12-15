@@ -258,11 +258,11 @@ Da T5 em diante, a Fase do Clássico alterna a cada Copa: Temporada ímpar joga 
 _Avoid_: sorteio dos clássicos, troca de rivais
 
 **Ranking da Copa**:
-A ordem dos Times na Copa com 20: a campanha na Fase de Liga da Temporada anterior (Série A, depois Série B, Times novos no fim). Dos 10 que vencem na Fase do Clássico, os 6 primeiros vão direto às Quartas e os outros 4 jogam a Repescagem (ADR-0180).
+A ordem dos vencedores da Fase do Clássico na Copa com 20. Da T5 em diante, pelo saldo de gols no Clássico, depois gols marcados e sorteio (ADR-0186); na T4, pela Fase de Liga da Temporada anterior. Dos 10 que vencem na Fase do Clássico, os 6 primeiros vão direto às Quartas e os outros 4 jogam a Repescagem (ADR-0180).
 _Avoid_: cabeça de chave, classificação da Copa
 
 **Repescagem**:
-Na Copa com 20 Times, os 2 jogos entre os 4 vencedores da Fase do Clássico com pior campanha na Temporada anterior; os 2 vencedores vão às Quartas, no dia seguinte (ADR-0093, ADR-0178).
+Na Copa com 20 Times, os 2 jogos entre os 4 últimos do Ranking da Copa; os 2 vencedores vão às Quartas, no dia seguinte (ADR-0093, ADR-0178).
 _Avoid_: playoff, preliminar
 
 **Supercopa**:

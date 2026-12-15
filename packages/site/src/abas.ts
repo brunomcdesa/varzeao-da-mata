@@ -71,6 +71,17 @@ export function mostrarAba(grupo: Element, id: string, foco = false): void {
 /** Liga os cliques e as setas do teclado uma vez só, para todas as telas. */
 export function ligarAbas(raiz: HTMLElement): void {
   raiz.addEventListener('click', (e) => {
+    // Um botão de dentro da página também abre uma aba (`data-abre-aba`); no computador, desce até ela.
+    const atalho = (e.target as Element).closest<HTMLElement>('[data-abre-aba]');
+    const doAtalho = atalho?.closest('.subabas');
+    if (atalho && doAtalho) {
+      const id = atalho.dataset.abreAba!;
+      mostrarAba(doAtalho, id, true);
+      const painel = doAtalho.querySelector<HTMLElement>(`:scope > [data-painel="${id}"]`);
+      const noCelular = getComputedStyle(doAtalho).display !== 'contents';
+      (noCelular ? doAtalho : painel?.firstElementChild)?.scrollIntoView({ block: 'start' });
+      return;
+    }
     const b = (e.target as Element).closest<HTMLButtonElement>('.subabas-barra [data-aba]');
     const grupo = b?.closest('.subabas');
     if (!b || !grupo) return;
