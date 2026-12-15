@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { blocoDoPlanoT3, type PainelDoTime } from '../src/painelDoTime.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blocoDoPlanoT3, valorDoPainel, type PainelDoTime } from '../src/painelDoTime.js';
 
 const painel = (papel: PainelDoTime['papel'], tecnico: PainelDoTime['tecnico'], obrigatorio = true): PainelDoTime =>
   ({
@@ -53,5 +53,37 @@ describe('Plano do Time sem poderes do Capitão (ADR-0158)', () => {
     expect(sem).not.toContain('O Time joga no padrão');
     const com = desenho(painel('CAPITAO', { username: 'seu.tonho', apelido: null }, false));
     expect(com).toContain('Sugerir');
+  });
+});
+
+describe('Titulares fixados com 11 em campo (ADR-0148)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const tecnico = { username: 'seu.tonho', apelido: null };
+  const SETE = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'];
+  const com = (posicoes: string[], obrigatorio: boolean) =>
+    ({
+      ...painel('TECNICO', tecnico, obrigatorio),
+      vagas: Object.fromEntries(posicoes.map((p) => [p, { ocupadas: 1, limite: 2, fila: 0 }])),
+      elenco: posicoes.map((posicao, i) => ({ id: String(i + 1), nome: `Nome ${posicao}`, posicao, ovr: 65 })),
+    }) as unknown as PainelDoTime;
+
+  it('na T4 o Técnico vê as 7 Posições para fixar, até 5', () => {
+    const form = desenho(com(SETE, true)).split('data-tipo="FIXADOS"')[1]!.split('</form>')[0]!;
+    for (const p of SETE) expect(form).toContain(`Nome ${p}`);
+    expect(form).toContain('data-maximo="5"');
+    expect(form).toContain('até 5 que entram');
+  });
+
+  it('até a T3 seguem 4 Posições e até 3', () => {
+    const form = desenho(com(['GOL', 'ZAG', 'MEI', 'ATA'], false)).split('data-tipo="FIXADOS"')[1]!.split('</form>')[0]!;
+    expect(form.match(/type="checkbox"/g)).toHaveLength(4);
+    expect(form).toContain('até 3 que entram');
+  });
+
+  it('o formulário manda os 5 marcados (3 até a T3)', () => {
+    vi.stubGlobal('FormData', class { getAll = () => ['1', '2', '3', '4', '5']; });
+    const form = (maximo: string) => ({ dataset: { tipo: 'FIXADOS', maximo } }) as unknown as HTMLFormElement;
+    expect(valorDoPainel(form('5'))).toEqual(['1', '2', '3', '4', '5']);
+    expect(valorDoPainel(form('3'))).toEqual(['1', '2', '3']);
   });
 });

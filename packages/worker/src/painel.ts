@@ -185,7 +185,7 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
       const j = elenco.find((e) => e.id === x.jogador_id);
       return j ? [{ id: Number(x.id), jogador: j, para: x.time_id, expira: new Date(x.expira_em).toISOString() }] : [];
     });
-    painel.fila = (['GOL', 'ZAG', 'MEI', 'ATA'] as const)
+    painel.fila = posicoesDoPainel
       .map((pos) => ({ posicao: pos, lista: filas.filter((f) => f.posicao === pos).map((f) => ({ username: f.username, time: f.time_id, ovr: f.ovr })) }))
       .filter((f) => f.lista.length);
   }

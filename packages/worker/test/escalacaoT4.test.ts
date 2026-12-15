@@ -89,6 +89,12 @@ describe('Plano do Time na T4 (ADR-0148)', () => {
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-3-3' as never }, agora, vinc)).ok).toBe(true);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FIXADOS', valor: seis }, agora, vinc)).ok).toBe(false);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FIXADOS', valor: seis.slice(0, 5) }, agora, vinc)).ok).toBe(true);
+    // O painel do Técnico traz os 5 fixados e a Fila das Posições novas.
+    const { painelDoTime } = await import('../src/painel.js');
+    await banco.query(`INSERT INTO fila_espera (time_id, posicao, ig_user_id, username, ref, entrou_em, temporada_id, status) VALUES ('ONC', 'PON', 'ig-fila', 'da.fila', 'f-1', $1, $2, 'ESPERANDO')`, [agora.toISOString(), t4]);
+    const painel = (await painelDoTime(banco, tec.jogadorId, agora, await vinc()))!;
+    expect(painel.plano?.fixados).toEqual(seis.slice(0, 5));
+    expect(painel.fila?.map((f) => f.posicao)).toEqual(['PON']);
     const { proximaPartidaDoTime } = await import('../src/temporada2.js');
     const prox = (await proximaPartidaDoTime(banco, 'ONC', agora))!;
     const p = (await banco.query<{ id: number; mandante_id: TimeId }>(`SELECT id, mandante_id FROM partida WHERE id = $1`, [prox.id])).rows[0]!;

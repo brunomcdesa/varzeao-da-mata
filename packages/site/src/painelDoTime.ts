@@ -7,7 +7,7 @@
  * Os dados vêm da borda (`escolha/estado`) só para quem tem Vínculo; cada botão manda uma
  * escolha (`/escolha`) e a regra fica no worker.
  */
-import { FALA_DO_TIME, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { NOME_DA_POSTURA, descricaoDaFormacao, formacoesDaTemporada } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
@@ -64,9 +64,10 @@ export interface MercadoDoJogador {
   serTecnico: TimeId | null;
 }
 
-const ORDEM: Posicao[] = ['GOL', 'ZAG', 'MEI', 'ATA'];
 /** As Posições do painel: as que o Time tem vaga (4 até a T3, 7 com 11 em campo). */
 const ordemDe = (vagas: Partial<Record<Posicao, unknown>>): Posicao[] => POSICOES_DO_ONZE_EM_ORDEM.filter((p) => vagas[p] !== undefined && (typeof vagas[p] !== 'number' || (vagas[p] as number) > 0));
+/** Quantos titulares dá para fixar: 5 com 11 em campo (ADR-0148), 3 até a T3. */
+const maximoDeFixados = (p: PainelDoTime): number => (p.vagas.LAT !== undefined ? FIXADOS_T4 : 3);
 /** "o Tatu" / "a Onça" e "no Tatu" / "na Onça". */
 const oTime = (t: TimeId) => `${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t].curto}`;
 const noTime = (t: TimeId) => `${FALA_DO_TIME[t].artigo === 'a' ? 'na' : 'no'} ${FALA_DO_TIME[t].curto}`;
@@ -171,8 +172,8 @@ function formulariosLegado(p: PainelDoTime, sugere: boolean): Html {
       <fieldset class="opcoes-t2">${POSTURAS.map((x) => html`<label class="opcao-t2"><input type="radio" name="valor" value="${x}" ${x === postura ? 'checked' : ''} /><span><strong>${NOME_DA_POSTURA[x]}</strong></span></label>`)}</fieldset>
       <p><button type="submit" class="botao">${eu} a Postura</button></p>${estado()}
     </form>
-    <form class="escolha-t2" data-tipo="FIXADOS">
-      <p><strong>Titulares fixados</strong>: até 3 que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.${sugere ? ' O Capitão não sugere a si mesmo.' : ''}</p>
+    <form class="escolha-t2" data-tipo="FIXADOS" data-maximo="${maximoDeFixados(p)}">
+      <p><strong>Titulares fixados</strong>: até ${maximoDeFixados(p)} que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.${sugere ? ' O Capitão não sugere a si mesmo.' : ''}</p>
       <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
           const descansa = pl.descanso?.includes(x.id) ?? false;
@@ -212,9 +213,9 @@ function formulariosDoPlano(p: PainelDoTime): Html {
       <fieldset class="opcoes-t2">${POSTURAS.map((x) => html`<label class="opcao-t2"><input type="radio" name="valor" value="${x}" ${x === postura ? 'checked' : ''} /><span><strong>${NOME_DA_POSTURA[x]}</strong></span></label>`)}</fieldset>
       <p><button type="submit" class="botao">${eu} a Postura</button></p>${estado()}
     </form>
-    <form class="escolha-t2" data-tipo="FIXADOS">
-      <p><strong>Titulares fixados</strong>: até 3 que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.</p>
-      <fieldset class="opcoes-t2">${ORDEM.flatMap((pos) =>
+    <form class="escolha-t2" data-tipo="FIXADOS" data-maximo="${maximoDeFixados(p)}">
+      <p><strong>Titulares fixados</strong>: até ${maximoDeFixados(p)} que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.</p>
+      <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
           const descansa = pl.descanso?.includes(x.id) ?? false;
           return html`<label class="opcao-t2${descansa ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !descansa ? 'checked' : ''} ${descansa ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${descansa ? ' · fixado no jogo anterior' : ''}</small></span></label>`;
@@ -462,7 +463,7 @@ export function blocoSerTecnico(time: TimeId): Html {
 export function valorDoPainel(form: HTMLFormElement): string | string[] | null {
   const dados = new FormData(form);
   const tipo = form.dataset.tipo;
-  if (tipo === 'FIXADOS') return dados.getAll('valor').map(String).slice(0, 3);
+  if (tipo === 'FIXADOS') return dados.getAll('valor').map(String).slice(0, Number(form.dataset.maximo) || 3);
   if (tipo === 'ESCANTEIO') return [...new Set(dados.getAll('valor').map(String).filter(Boolean))];
   if (tipo === 'MARCACAO') {
     const m = String(dados.get('marcador') ?? '');
