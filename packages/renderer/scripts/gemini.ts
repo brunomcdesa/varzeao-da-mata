@@ -384,6 +384,9 @@ function aparar(a: Float32Array, taxa: number): Float32Array {
   return a.slice(Math.max(0, i - folga), Math.min(a.length, f + folga));
 }
 
+/** Segundos que uma fala pode durar: folga para o grito esticado mais 10 letras por segundo. */
+export const duracaoMaxima = (texto: string) => 8 + texto.length / 10;
+
 /**
  * Sintetiza várias falas num pedido só (cada uma com o estilo do seu tom) e devolve uma
  * por fala (WAV 48 kHz). Confere se a duração de cada pedaço é coerente com o tamanho do
@@ -417,8 +420,14 @@ export async function falarVariasGemini(
     return [codificarWav(silencio, silencio)];
   }
   if (falas.length === 1) {
-    const { amostras } = lerWavMono(wav);
-    const [unica] = dividirPorSilencio(amostras, 1)!;
+    let [unica] = dividirPorSilencio(lerWavMono(wav).amostras, 1)!;
+    // Os modelos de reserva às vezes disparam: a fala vem com minutos de áudio a mais (ADR-0184).
+    // Uma fala sozinha não passa pela conferência do corte, então a duração é conferida aqui.
+    for (let k = 0; ehDeReserva(modelo) && unica!.length / 48000 > duracaoMaxima(falas[0]!.texto); k++) {
+      if (k === 2) throw new Error(`Gemini TTS recusou ${descricao}: áudio longo demais para "${falas[0]!.texto.slice(0, 60)}"`);
+      console.log('  … áudio longo demais para a fala; pedindo de novo');
+      [unica] = dividirPorSilencio(lerWavMono(await pedir(pedidoAntigo(falas, voz, jeito, emocao), chave, descricao, modelo)).amostras, 1)!;
+    }
     return [codificarWav(unica!, unica!)];
   }
   const { amostras } = lerWavMono(wav);

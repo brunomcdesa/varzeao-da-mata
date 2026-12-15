@@ -234,3 +234,27 @@ describe('Emoção na voz reserva (ADR-0185)', () => {
     expect(textoDe('marcas')).toContain('[shouting, euphoric] Gooool da Onça!');
   });
 });
+
+describe('Fala sozinha longa demais na reserva (ADR-0184)', () => {
+  const pcm = (seg: number) => {
+    const a = new Int16Array(24000 * seg).map((_, i) => Math.round(8000 * Math.sin(i / 5)));
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from(a.buffer).toString('base64') } }] } }] }));
+  };
+  const falar = () => falarVariasGemini([{ texto: 'Pra fora!', tom: 'normal' }], 'k', 'Lumi', 'gemini-2.5-flash-preview-tts');
+
+  it('pede de novo e usa o áudio bom; se insistir, recusa (e o próximo modelo assume)', async () => {
+    vi.stubEnv('GEMINI_TTS_RPM', '1000000');
+    let n = 0;
+    vi.stubGlobal('fetch', async () => pcm(++n === 1 ? 60 : 1));
+    try {
+      const [wav] = (await falar())!;
+      expect(n).toBe(2);
+      expect(lerWavMono(wav!).amostras.length / 48000).toBeLessThan(2);
+      vi.stubGlobal('fetch', async () => pcm(60));
+      await expect(falar()).rejects.toThrow('recusou');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+});
