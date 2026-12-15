@@ -22,7 +22,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { Tom } from '../src/narracao.js';
 import { CotaDiariaEsgotada, MODELO_PADRAO, VOZ_PADRAO, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
 
@@ -50,6 +50,29 @@ async function umaPorUma(l: Pick<Locutor, 'falar'>, falas: { texto: string; tom:
 
 /** Versão do cache de falas do Gemini (ADR-0049). */
 export const CORTE_SEGURO = 'corte2';
+
+/** No máximo quantas falas curtas vão num pedido só (ADR-0183). */
+export const FALAS_POR_PEDIDO = 20;
+/** A partir deste tamanho (letras), a fala tem respiros no meio que se confundem com a separação do lote. */
+const LETRAS_DA_FALA_LONGA = 90;
+
+/**
+ * Fala longa (ADR-0183): várias frases (abertura, fim de jogo, trocas) ou muito texto. A pausa entre
+ * as frases dela é tão longa quanto a pausa entre as falas, e o corte do lote falha. Ela vai sozinha:
+ * um pedido sem corte, em vez de uma sequência de divisões ao meio.
+ */
+export function falaLonga(texto: string): boolean {
+  const pausasInternas = texto.match(/[.!?…]+\s+\S/g)?.length ?? 0;
+  return pausasInternas >= 2 || texto.length >= LETRAS_DA_FALA_LONGA;
+}
+
+/** Monta os pedidos: as falas longas sozinhas e as curtas juntas, de `porPedido` em `porPedido`. */
+export function montarLotes<T extends { texto: string }>(falas: T[], porPedido = FALAS_POR_PEDIDO): T[][] {
+  const lotes = falas.filter((f) => falaLonga(f.texto)).map((f) => [f]);
+  const curtas = falas.filter((f) => !falaLonga(f.texto));
+  for (let k = 0; k < curtas.length; k += porPedido) lotes.push(curtas.slice(k, k + porPedido));
+  return lotes;
+}
 
 const PROSODIA: Record<Tom, { rate: string; pitch: string; grau: string }> = {
   normal: { rate: '+8%', pitch: '+0%', grau: '1' },
@@ -117,41 +140,45 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
     // dele pode ter o áudio de outra fala guardado com o texto errado.
     const chaveDe = (texto: string, tom: Tom) => `gemini|${CORTE_SEGURO}|${modelo}|${voz}|${tom}|${jeito ? `${jeito}|` : ''}${paraFalar(texto, voz)}`;
     const falar = (texto: string, tom: Tom) => comCache(chaveDe(texto, tom), () => falarGemini(texto, tom, chaveGemini!, voz, modelo, jeito));
+    // Fora da pasta do cache (ADR-0183): dentro dela, os áudios que falharam iam para o cache do
+    // Actions a cada jogo (8,5 GB em 15/12/2026, perto do limite de 10 GB do repositório).
     const diagnostico = async (wav: Uint8Array, motivo: string) => {
-      const pasta = join(pastaCache, 'falhas');
+      const pasta = join(dirname(pastaCache), 'locutor-falhas');
       await mkdir(pasta, { recursive: true });
       const arquivo = join(pasta, `${new Date().toISOString().replace(/[:.]/g, '-')}.wav`);
       await writeFile(arquivo, wav);
-      console.log(`\n  … corte do lote falhou (${motivo}); áudio salvo em ${arquivo}`);
+      console.log(`\n  … corte do lote falhou (${motivo}); áudio em ${arquivo}`);
     };
-    /** Um pedido para o lote inteiro; se o corte falhar, divide ao meio (sem cair para fala por fala). */
-    const sintetizarLote = async (lote: { texto: string; tom: Tom }[]): Promise<Uint8Array[]> => {
+    /**
+     * Um pedido para o lote inteiro; se o corte falhar, divide ao meio. Cada parte pronta vai para o
+     * cache na hora: se a cota acabar no meio, a próxima tentativa não paga de novo por ela.
+     */
+    const sintetizarLote = async (lote: { texto: string; tom: Tom }[]): Promise<void> => {
       const r = await falarVariasGemini(lote, chaveGemini!, voz, modelo, diagnostico, jeito);
-      if (r) return r;
+      if (r) {
+        for (const [i, f] of lote.entries()) await gravarCache(chaveDe(f.texto, f.tom), r[i]!);
+        return;
+      }
       if (lote.length === 1) throw new Error(`não consegui recortar a fala "${lote[0]!.texto}"`);
       const meio = Math.ceil(lote.length / 2);
-      return [...(await sintetizarLote(lote.slice(0, meio))), ...(await sintetizarLote(lote.slice(meio)))];
+      await sintetizarLote(lote.slice(0, meio));
+      await sintetizarLote(lote.slice(meio));
     };
     return {
       modo: 'gemini',
       falar,
-      async falarTodas(falas, progresso, porPedido = Infinity, opcoes) {
+      async falarTodas(falas, progresso, porPedido = FALAS_POR_PEDIDO, opcoes) {
+        await rm(join(pastaCache, 'falhas'), { recursive: true, force: true }); // sobra de antes da ADR-0183
         const out: (Uint8Array | null)[] = await Promise.all(falas.map((f) => lerCache(chaveDe(f.texto, f.tom))));
         const faltam = out.flatMap((w, i) => (w ? [] : [i]));
         progresso?.(falas.length - faltam.length);
         if (!faltam.length) return out as Uint8Array[];
         try {
-          // Só as falas que faltam, juntas (cada uma com o estilo do seu tom): no Reels, um pedido
-          // só; no Ao Vivo, de `porPedido` em `porPedido`, para o recorte dar certo. Como só vão as
-          // novas, as falas com apelido (ADR-0059) não abrem um pedido por trecho do jogo.
-          for (let k0 = 0; k0 < faltam.length; k0 += porPedido) {
-            const parte = faltam.slice(k0, k0 + porPedido);
-            const wavs = await sintetizarLote(parte.map((i) => falas[i]!));
-            for (const [k, i] of parte.entries()) {
-              out[i] = wavs[k]!;
-              await gravarCache(chaveDe(falas[i]!.texto, falas[i]!.tom), wavs[k]!);
-            }
-          }
+          // Só as falas que faltam, cada uma com o estilo do seu tom, e a mesma fala uma vez só. As
+          // longas vão sozinhas e as curtas juntas, para o recorte dar certo (ADR-0183).
+          const novas = new Map(faltam.map((i) => [chaveDe(falas[i]!.texto, falas[i]!.tom), falas[i]!]));
+          for (const lote of montarLotes([...novas.values()], porPedido)) await sintetizarLote(lote);
+          for (const i of faltam) out[i] = await lerCache(chaveDe(falas[i]!.texto, falas[i]!.tom));
           progresso?.(falas.length);
           return out as Uint8Array[];
         } catch (e) {
