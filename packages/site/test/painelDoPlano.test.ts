@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blocoDoPlanoT3, valorDoPainel, type PainelDoTime } from '../src/painelDoTime.js';
+import { blocoDoPlanoT3, formacaoDoPainel, valorDoPainel, type PainelDoTime } from '../src/painelDoTime.js';
+import { definirOnzeNoSite } from '../src/planoDoTime.js';
 
 const painel = (papel: PainelDoTime['papel'], tecnico: PainelDoTime['tecnico'], obrigatorio = true): PainelDoTime =>
   ({
@@ -85,5 +86,26 @@ describe('Titulares fixados com 11 em campo (ADR-0148)', () => {
     const form = (maximo: string) => ({ dataset: { tipo: 'FIXADOS', maximo } }) as unknown as HTMLFormElement;
     expect(valorDoPainel(form('5'))).toEqual(['1', '2', '3', '4', '5']);
     expect(valorDoPainel(form('3'))).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('Formação padrão no Plano do Time (ADR-0148)', () => {
+  afterEach(() => definirOnzeNoSite(false));
+  // Sem escolha do Técnico, a borda manda 2-2-2, que não existe com 11 em campo.
+  const p = painel('TECNICO', { username: 'seu.tonho', apelido: null });
+
+  it('na T4, Time sem Formação escolhida aparece na 4-4-2, já marcada no formulário', () => {
+    definirOnzeNoSite(true);
+    const s = desenho(p);
+    expect(s).not.toContain('2-2-2');
+    expect(s).toContain('Formação <strong>4-4-2</strong>');
+    expect(s).toMatch(/value="4-4-2" checked/);
+    expect(formacaoDoPainel(p)).toBe('4-4-2');
+  });
+
+  it('a Formação escolhida continua, e até a T3 o padrão segue 2-2-2', () => {
+    expect(desenho(p)).toContain('Formação <strong>2-2-2</strong>');
+    definirOnzeNoSite(true);
+    expect(desenho({ ...p, plano: { ...p.plano!, formacao: '4-3-3' } })).toContain('Formação <strong>4-3-3</strong>');
   });
 });

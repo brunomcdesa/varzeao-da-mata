@@ -9,7 +9,7 @@
  */
 import { FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
-import { NOME_DA_POSTURA, descricaoDaFormacao, formacoesDaTemporada } from './planoDoTime.js';
+import { NOME_DA_POSTURA, descricaoDaFormacao, formacaoValendo, formacoesDaTemporada } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
 import { curto, escudoImg, html, NOME_DA_POSICAO, POSICOES_DO_ONZE_EM_ORDEM, pluralDaPosicao, type Html } from './ui.js';
 
@@ -97,13 +97,13 @@ export function blocoDoPlanoT3(p: PainelDoTime, agora = new Date()): Html {
     return html`<section class="plano-do-capitao placa"><h2 class="secao">Plano do Time <small>só quem é do Time vê</small></h2>
       <div class="quem-decide enxuto">${quemDecide}</div><p class="legenda">Sem jogo do Time aberto para escolher agora.</p></section>`;
   }
-  const d = descricaoDaFormacao(pl.formacao);
+  const d = descricaoDaFormacao(formacaoValendo(pl.formacao));
   const decide = p.papel === 'TECNICO';
   return html`<section class="plano-do-capitao placa" aria-labelledby="titulo-plano">
     <h2 id="titulo-plano" class="secao">Plano do Time <small>só quem é do Time vê</small></h2>
     <div class="quem-decide enxuto">${quemDecide}</div>
     <div class="plano-corpo">
-      ${desenhoDaFormacao(pl.formacao)}
+      ${desenhoDaFormacao(formacaoValendo(pl.formacao))}
       <div><p class="plano-escolha"><span>Formação <strong>${d.nome}</strong>${d.jogada ? html` <em class="jogada-formacao">${d.jogada}</em>` : ''}</span><span>Postura <strong>${NOME_DA_POSTURA[pl.postura]}</strong></span></p></div>
     </div>
     <div class="fixados-do-plano"><span>Titulares fixados</span>${
@@ -129,7 +129,7 @@ function blocoDoPlanoLegado(p: PainelDoTime, agora = new Date()): Html {
     return html`<section class="plano-do-capitao placa"><h2 class="secao">Plano do Time <small>só quem é do Time vê</small></h2>
       <div class="quem-decide enxuto">${quemDecide}</div><p class="legenda">Sem jogo do Time aberto para escolher agora.</p></section>`;
   }
-  const d = descricaoDaFormacao(pl.formacao);
+  const d = descricaoDaFormacao(formacaoValendo(pl.formacao));
   const sug = pl.sugestao;
   const temSugestao = sug && (sug.postura || sug.formacao || sug.fixados?.length);
   const decide = p.papel === 'TECNICO' || (p.papel === 'CAPITAO' && !p.tecnico);
@@ -138,7 +138,7 @@ function blocoDoPlanoLegado(p: PainelDoTime, agora = new Date()): Html {
     <h2 id="titulo-plano" class="secao">Plano do Time <small>só quem é do Time vê</small></h2>
     <div class="quem-decide enxuto">${quemDecide}</div>
     <div class="plano-corpo">
-      ${desenhoDaFormacao(pl.formacao)}
+      ${desenhoDaFormacao(formacaoValendo(pl.formacao))}
       <div><p class="plano-escolha"><span>Formação <strong>${d.nome}</strong>${d.jogada ? html` <em class="jogada-formacao">${d.jogada}</em>` : ''}</span><span>Postura <strong>${NOME_DA_POSTURA[pl.postura]}</strong></span></p></div>
     </div>
     <div class="fixados-do-plano"><span>Titulares fixados</span>${
@@ -156,7 +156,7 @@ function blocoDoPlanoLegado(p: PainelDoTime, agora = new Date()): Html {
 function formulariosLegado(p: PainelDoTime, sugere: boolean): Html {
   const pl = p.plano!;
   const base = sugere ? pl.sugestao ?? {} : pl;
-  const formacao = base.formacao ?? pl.formacao;
+  const formacao = formacaoValendo(base.formacao ?? pl.formacao);
   const postura = base.postura ?? pl.postura;
   const fixados = new Set(base.fixados ?? (sugere ? [] : pl.fixados));
   const eu = sugere ? 'Sugerir' : 'Salvar';
@@ -197,7 +197,7 @@ function bonusTatico(): Html {
 /** Formação, Postura e titulares fixados: só o Técnico decide (ADR-0158). */
 function formulariosDoPlano(p: PainelDoTime): Html {
   const pl = p.plano!;
-  const formacao = pl.formacao;
+  const formacao = formacaoValendo(pl.formacao);
   const postura = pl.postura;
   const fixados = new Set(pl.fixados);
   const eu = 'Salvar';
@@ -477,5 +477,5 @@ export function valorDoPainel(form: HTMLFormElement): string | string[] | null {
 }
 
 /** Postura e Formação da Sugestão (ou do Plano) para a escalação provável. */
-export const formacaoDoPainel = (p: PainelDoTime | null): Formacao | FormacaoT4 | null => p?.plano?.formacao ?? null;
+export const formacaoDoPainel = (p: PainelDoTime | null): Formacao | FormacaoT4 | null => (p?.plano ? formacaoValendo(p.plano.formacao) : null);
 export type { Postura };
