@@ -49,6 +49,8 @@ export interface DadosDoResumo {
    * de 20 Times, marcadas para o dia seguinte.
    */
   proximaEtapa?: EtapaDaCopa;
+  /** Fase do Clássico da Copa de 20 (ADR-0182): quem vai direto às Quartas, na ordem do Ranking, e a Repescagem de amanhã. */
+  destinosDaCopa?: { direto: TimeId[]; repescagem: { mandante: TimeId; visitante: TimeId; hora: number }[] };
   /** Resumo da Final: o Time campeão ganha uma cartela própria. */
   campeao?: TimeId;
   /** Campeão da Série B, quando existe. */
@@ -101,7 +103,7 @@ export interface DadosDoResumo {
   estrelas?: Partial<Record<TimeId, Estrelas>>;
 }
 
-export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'FINALISTAS' | 'CAMPEAO' | 'TABELA' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
+export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'DESTINOS' | 'FINALISTAS' | 'CAMPEAO' | 'TABELA' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
 
 /**
  * Segmento do Roteiro com a cartela que ele mostra (tipo 'ABERTURA' = trilha cheia na mixagem).
@@ -141,7 +143,7 @@ export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posica
 /** Boneco feminino do Jogador (ADR-0156), pelo @: o Resumo diz "a goleira", "a lateral". */
 const ehFeminina = (d: Pick<DadosDoResumo, 'aparencias'>, username: string): boolean => ehFeminino(d.aparencias?.[username.toLowerCase()]);
 
-const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
+const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, DESTINOS: 8, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
 const CORTE = 0.3;
 /** Até onde as listas das cartelas podem ir, em pixels da grade (a tela tem 480). */
 export const RODAPE = 462;
@@ -181,6 +183,7 @@ export class RoteiroResumo {
       // Amistosos (ADR-0129): uma cartela só, antes dos placares da disputa, para o jogo que vale fechar o dia (ADR-0139).
       if (dados.amistosos?.length) cartelas.push('AMISTOSOS');
       if (dados.placares.length) cartelas.push('PLACARES');
+      if (dados.destinosDaCopa) cartelas.push('DESTINOS');
       if (dados.final?.length) cartelas.push('FINALISTAS');
       if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa) cartelas.push('CAMPEAO');
       if (dados.fase === 'LIGA') cartelas.push('TABELA');
@@ -281,6 +284,12 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
               ? `Fim da Rodada ${d.rodada} no Varzeão da Mata! Bora pro resumo!`
               : 'Fim do dia de mata-mata no Varzeão da Mata!';
         break;
+      case 'DESTINOS': {
+        const { direto, repescagem } = d.destinosDaCopa!;
+        const nomes = direto.map(curto);
+        texto = `Direto nas Quartas: ${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}! Na Repescagem de amanhã, ${repescagem.map((j) => `${curto(j.mandante)} contra ${curto(j.visitante)}`).join(', e ')}!`;
+        break;
+      }
       case 'FINALISTAS': {
         const jogos = d.final ?? [];
         const confronto = (j: (typeof jogos)[number]) => `${curto(j.mandante)} contra ${curto(j.visitante)}`;
@@ -808,6 +817,53 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         // a cor do Time numa faixinha embaixo do card
         pin.r(12 + dx + 4, y + 61, 238, 2, contraste(id.primaria) === '#FFFFFF' ? id.primaria : id.secundaria);
       });
+      break;
+    }
+    case 'DESTINOS': {
+      // Ranking da Copa (ADR-0182): os 6 que vão direto às Quartas e os jogos da Repescagem.
+      titulo('Quem vai pra onde');
+      const { direto, repescagem } = d.destinosDaCopa!;
+      const faixa = (y: number, t: string, fundo: string) => {
+        pin.placa(COLUNAS / 2 - 72, y, 144, 22, { fundo, sombra: COR.contorno, degrau: 2 });
+        pin.texto(t, COLUNAS / 2, y + 11, pin.caber(t, 132, 15, display), display, COR.tinta);
+      };
+      pin.tabua(14, 92, 242, 178);
+      faixa(84, 'Direto às Quartas', COR.amarelo);
+      direto.forEach((t, k) => {
+        const a = aparece(k, 0.3);
+        if (a <= 0) return;
+        const x = 24 + (k % 2) * 116;
+        const y = 114 + Math.floor(k / 2) * 50;
+        pin.ctx.save();
+        pin.ctx.globalAlpha = a;
+        pin.texto(`${k + 1}º`, x + 8, y + 22, 13, texto, COR.amarelo, { peso: 700 });
+        desenharEscudo(pin, t, x + 20, y + 4 - (1 - a) * 8, 1.5);
+        pin.texto(curto(t), x + 54, y + 22, pin.caber(curto(t), 52, 14, display), display, COR.placa, { alinhar: 'left' });
+        pin.ctx.restore();
+      });
+      const aR = aparece(direto.length, 0.3);
+      if (aR > 0) {
+        pin.ctx.save();
+        pin.ctx.globalAlpha = aR;
+        pin.tabua(14, 294, 242, 132);
+        faixa(286, 'Repescagem amanhã', COR.placa);
+        pin.ctx.restore();
+      }
+      repescagem.forEach((j, k) => {
+        const a = aparece(direto.length + 1 + k, 0.3);
+        if (a <= 0) return;
+        const y = 314 + k * 54;
+        pin.ctx.save();
+        pin.ctx.globalAlpha = a;
+        desenharEscudo(pin, j.mandante, 24, y + 6, 1.5);
+        desenharEscudo(pin, j.visitante, 216, y + 6, 1.5);
+        pin.texto(curto(j.mandante), 58, y + 24, pin.caber(curto(j.mandante), 54, 14, display), display, COR.placa, { alinhar: 'left' });
+        pin.texto(curto(j.visitante), 212, y + 24, pin.caber(curto(j.visitante), 54, 14, display), display, COR.placa, { alinhar: 'right' });
+        pin.texto('x', COLUNAS / 2, y + 20, 14, display, COR.amarelo);
+        pin.texto(`${j.hora}h`, COLUNAS / 2, y + 36, 9, texto, COR.amarelo, { peso: 700 });
+        pin.ctx.restore();
+      });
+      pin.texto(`Ordem: Fase de Liga da Temporada ${d.temporada - 1}`, COLUNAS / 2, 444, 9, texto, COR.placa, { peso: 600 });
       break;
     }
     case 'FINALISTAS': {

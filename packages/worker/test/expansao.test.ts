@@ -3,7 +3,7 @@ import { FASE_DO_CLASSICO, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, ehC
 import type { Banco } from '../src/banco.js';
 import { criarTemporada, mudarInicioDaLiga, horariosDaLiga } from '../src/calendario.js';
 import { criarAmistososPendentes } from '../src/amistosos.js';
-import { avancarCopa, cabeACopa, formatoDaCopa } from '../src/copa.js';
+import { avancarCopa, destinosNaCopa, cabeACopa, formatoDaCopa } from '../src/copa.js';
 import { conferirExpansao, lotacao } from '../src/expansao.js';
 import { avancarMataMata, estruturaDaTemporada } from '../src/mataMata.js';
 import { rodarPartida } from '../src/partida.js';
@@ -138,7 +138,18 @@ describe('Expansão por lotação (ADR-0093)', () => {
     expect(resumo.copaDeVinte).toBe(true);
     expect(resumo.placares).toHaveLength(10);
     expect(legendaDoResumo(resumo).split('\n')[0]).toBe('📋 Resumo da Copa (Fase do Clássico) da Temporada 4');
+    // Destino do vencedor (ADR-0182): pelo que já se sabe na hora; Time novo só vai à Repescagem.
+    expect(resumo.destinosDaCopa).toBeUndefined();
+    const antes = await destinosNaCopa(banco, t4);
+    for (const j of classico) if (TIMES_DA_EXPANSAO.includes(j.mandante)) expect(antes.get(j.id)!.mandante).toBe('REPESCAGEM');
     expect(await avancarCopa(banco, t4)).toBe('REPESCAGEM_CRIADA');
+    const comDestinos = await dadosDoResumo(banco, dia1);
+    expect(comDestinos.destinosDaCopa!.direto).toHaveLength(6);
+    expect(comDestinos.destinosDaCopa!.repescagem.map((j) => j.hora)).toEqual([17, 18]);
+    expect(legendaDoResumo(comDestinos)).toContain('✅ Direto às Quartas: ');
+    // O último Clássico já sabe tudo: o destino dele bate com a Repescagem criada.
+    const ultimo = classico.at(-1)!;
+    expect((await destinosNaCopa(banco, t4)).get(ultimo.id)).toEqual(antes.get(ultimo.id));
     const rep = await jogosDaCopa(t4, 'REPESCAGEM');
     // Os 16 Times sem jogo oficial fazem 8 Amistosos, das 9h às 16h.
     expect(await criarAmistososPendentes(banco, new Date('2026-12-14T22:00:00Z'))).toBe(8);
@@ -151,6 +162,13 @@ describe('Expansão por lotação (ADR-0093)', () => {
       return r.times[r.vencedor]!;
     }));
     const naRepescagem = rep.flatMap((j) => [j.mandante, j.visitante]);
+    // Ninguém que o Reels deu como certo muda de destino depois.
+    for (const [k, j] of classico.entries()) {
+      const destino = antes.get(j.id)![vencedores[k] === j.mandante ? 'mandante' : 'visitante'];
+      if (destino !== 'DEPENDE') expect([vencedores[k], destino]).toEqual([vencedores[k], naRepescagem.includes(vencedores[k]!) ? 'REPESCAGEM' : 'QUARTAS']);
+    }
+    expect(comDestinos.destinosDaCopa!.direto.some((t) => naRepescagem.includes(t))).toBe(false);
+    expect((await destinosNaCopa(banco, t4)).get(rep[0]!.id)).toEqual({ mandante: 'QUARTAS', visitante: 'QUARTAS' });
     for (const novo of vencedores.filter((t) => TIMES_DA_EXPANSAO.includes(t))) expect(naRepescagem).toContain(novo);
     // E o último da A da T3 (se passou) também é dos piores entre os da A.
     void ordemA;

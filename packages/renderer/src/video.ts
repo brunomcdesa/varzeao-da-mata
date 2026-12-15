@@ -4,7 +4,7 @@
  */
 import { ocupanteDoDesempenho, titularesDoResultado } from './substituicao.js';
 import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, destinoDoVencedor, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, brigaDoTime, ehUltimaRodada, concordar, situacoesNaBriga, situacoesNoRebaixamento, valeAPermanencia, type Aparencia, type BrigaPeloMataMata, type Estrelas, type Escalacao, type Grupo, type ItensEquipados, type MataMataDaPartida, type TimeId, type ChanceDaPartida , type UniformeDoTime, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
 import { ESCALA_BONECO, FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
@@ -615,12 +615,14 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
   if (mm?.etapa === 'FINAL' && vencedor) confete(pin, vencedor, tVideo);
 
   desenharTabuaDoPlacar(pin, COLUNAS / 2, 22, 1.12, r.times, r.gols, display);
-  const titulo = mm && vencedor ? (mm.etapa === 'FINAL' ? (mm.supercopa ? 'Campeão da Supercopa!' : mm.copa ? 'Campeão da Copa!' : 'Campeão!') : mm.copa && mm.copa !== 'SEMIFINAL' ? `${FALA_DO_TIME[vencedor].curto} avança!` : `${FALA_DO_TIME[vencedor].curto} na Final!`) : 'Fim de jogo';
+  // Copa de 20 (ADR-0182): o título diz para onde o vencedor vai.
+  const destino = mm ? destinoDoVencedor(mm, r.vencedor) : null;
+  const titulo = destino && vencedor ? `${FALA_DO_TIME[vencedor].curto} ${destino === 'QUARTAS' ? 'nas Quartas!' : destino === 'REPESCAGEM' ? 'na Repescagem!' : 'avança!'}` : mm && vencedor ? (mm.etapa === 'FINAL' ? (mm.supercopa ? 'Campeão da Supercopa!' : mm.copa ? 'Campeão da Copa!' : 'Campeão!') : mm.copa && mm.copa !== 'SEMIFINAL' ? `${FALA_DO_TIME[vencedor].curto} avança!` : `${FALA_DO_TIME[vencedor].curto} na Final!`) : 'Fim de jogo';
   pin.texto(titulo, COLUNAS / 2, mm?.etapa === 'FINAL' ? 82 : 78, pin.caber(titulo, 240, mm?.etapa === 'FINAL' ? 32 : 22, display), display, COR.amarelo, { contorno: COR.mata });
   const detalhes = [
     ...(o.briga ? desfechoDaBrigaNaTela(o.briga, r) : []),
     ...(mm?.serie && mm.etapa === 'SEMIFINAL' ? [`Final da Série ${mm.serie}`] : []),
-    ...(mm?.copa && mm.copa !== 'FINAL' ? [mm.copa === 'SEMIFINAL' ? 'Final da Copa' : 'Copa do Varzeão'] : []),
+    ...(mm?.copa && mm.copa !== 'FINAL' ? [mm.copa === 'SEMIFINAL' ? 'Final da Copa' : destino === 'DEPENDE' ? 'Quartas ou Repescagem, ainda depende' : destino === 'REPESCAGEM' ? 'Vale vaga nas Quartas' : destino && mm.copa === 'CLASSICO' ? 'Direto, sem Repescagem' : 'Copa do Varzeão'] : []),
     ...(r.penaltis ? [`${mm ? 'nos' : 'Nos'} pênaltis, ${r.penaltis.placar.mandante} a ${r.penaltis.placar.visitante}`] : []),
   ];
   const linha = detalhes.join(' · ');

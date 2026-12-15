@@ -1,4 +1,4 @@
-import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_COPA, ehRodadaDaCopa, ehRodadaDaFinalDaCopa, ehRodadaDaSupercopa, nomeDaRodadaDaCopa, type EtapaDaCopa } from './copa.js';
+import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_COPA, ehRodadaDaCopa, ehRodadaDaFinalDaCopa, ehRodadaDaSupercopa, nomeDaRodadaDaCopa, type DestinoNaCopa, type EtapaDaCopa } from './copa.js';
 
 /**
  * A Temporada tem uma Rodada por dia: a Fase de Liga, depois as Semifinais e a Final, cada uma
@@ -67,9 +67,14 @@ export interface MataMataDaPartida {
   serie: 'A' | 'B' | null;
   /** Copa (ADR-0088): a etapa dela; a `etapa` acima é FINAL só na Final da Copa. Sem Série. */
   copa?: EtapaDaCopa;
+  /** Copa de 20 (ADR-0182): para onde cada Time vai se vencer, na Fase do Clássico e na Repescagem. */
+  destino?: { mandante: DestinoNaCopa; visitante: DestinoNaCopa };
   /** Supercopa (ADR-0118): jogo único que vale taça (`etapa` FINAL), sem Série. */
   supercopa?: true;
 }
+
+/** Para onde vai quem venceu pelo lado `lado` (ADR-0182); null fora da Copa de 20. */
+export const destinoDoVencedor = (m: MataMataDaPartida, lado: 'mandante' | 'visitante' | null | undefined): DestinoNaCopa | null => (lado ? m.destino?.[lado] ?? null : null);
 
 /** null na Fase de Liga. Na Copa, precisa da etapa da Partida. */
 export function mataMataDaPartida(o: { fase: 'LIGA' | 'MATA_MATA'; rodada: number; temporada: number; serie: 'A' | 'B'; comSeries: boolean; copa?: EtapaDaCopa | 'SUPERCOPA' | null }): MataMataDaPartida | null {

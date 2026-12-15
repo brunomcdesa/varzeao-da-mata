@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
+import { FALA_DO_TIME, destinoDoVencedor, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -571,7 +571,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     : r.vencedor ? vitoria(r.vencedor) : 'Tudo igual no Varzeão!';
   // Chance de vitória (ADR-0142): quem venceu com 25% ou menos no tempo normal é zebra.
   const zebra = ehZebra(o.chance, r);
-  const consequencia = o.mataMata && r.vencedor ? ` ${desfechoDoMataMata(o.mataMata, time(r.vencedor))}` : briga ? desfechoDaBriga(briga, r.times, g).map((t) => ` ${t}`).join('') : '';
+  const consequencia = o.mataMata && r.vencedor ? ` ${desfechoDoMataMata(o.mataMata, time(r.vencedor), r.vencedor)}` : briga ? desfechoDaBriga(briga, r.times, g).map((t) => ` ${t}`).join('') : '';
   falas.push({ id: 'fim', texto: `Fim de jogo! ${placar}. ${zebra ? 'Deu zebra! ' : ''}${vencedor}${consequencia} ${o.aoVivo ? 'Curtiu? Compartilha com a galera!' : `O jogo completo, Ao Vivo e no Replay, tá ${ONDE_VER_O_JOGO(!!tl.t2)}!`} ${narrador.despedida}`, inicio: fim.inicio + 0.35, limite: fim.fim, tom: 'animado', segmento: segs.length - 1, parte: 'antes' });
   // Apelidos (ADR-0059): a primeira vez de cada Jogador vem com a posição e o Time.
   const apresentados = new Set<string>();
@@ -887,9 +887,15 @@ export function desfechoDaBriga(b: BrigaPeloMataMata, times: Times, placar: Plac
 }
 
 /** O que a vitória vale, no fim da Partida do Mata-mata: vaga na Final ou o Título. */
-export function desfechoDoMataMata(m: MataMataDaPartida, vencedor: TimeId): string {
+export function desfechoDoMataMata(m: MataMataDaPartida, vencedor: TimeId, lado?: Lado | null): string {
   const quem = `${cap(artigoDe(vencedor))} ${FALA_DO_TIME[vencedor].curto}`;
   if (m.supercopa) return `${quem} é campeão da Supercopa do Varzeão da Mata!`;
+  // Copa de 20 (ADR-0182): direto às Quartas, Repescagem ou ainda depende dos Clássicos seguintes.
+  const destino = destinoDoVencedor(m, lado);
+  if (m.copa === 'REPESCAGEM' && destino) return `${quem} está nas Quartas da Copa!`;
+  if (destino === 'QUARTAS') return `${quem} vai direto pras Quartas da Copa!`;
+  if (destino === 'REPESCAGEM') return `${quem} avança na Copa e vai pra Repescagem!`;
+  if (destino === 'DEPENDE') return `${quem} avança na Copa! Quartas ou Repescagem, depende dos outros Clássicos.`;
   if (m.copa) return m.copa === 'FINAL' ? `${quem} é campeão da Copa do Varzeão da Mata!` : m.copa === 'SEMIFINAL' ? `${quem} está na Final da Copa!` : `${quem} avança na Copa!`;
   return m.etapa === 'SEMIFINAL' ? `${quem} está na Final${daSerie(m)}!` : `${quem} é campeão${daSerie(m)} da Temporada ${m.temporada} do Varzeão da Mata!`;
 }
