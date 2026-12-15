@@ -4,7 +4,7 @@
  * pausar, pular e acelerar. Os dois têm os efeitos de momento do Reels (ADR-0095).
  */
 import { DURACAO_JOGO, Timeline, VELOCIDADE_AO_VIVO, desenharQuadroDoSite, penduradosDaEscalacao, timelineDaPartida, type SuspensaoNaPartida } from '@liga/renderer';
-import type { EscalacaoPublica, PartidaPublica } from '@liga/shared';
+import { ehJogoDeNatal, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Lado, ResultadoPartida } from '@liga/sim';
 
 export interface Transmissao {
@@ -51,6 +51,8 @@ export function transmitir(
   const capitaes = p.tecnicos
     ? Object.fromEntries((['mandante', 'visitante'] as const).map((l) => [l, capitaoDe(p.escalacoes![l])]).filter(([, k]) => (k as number) >= 0))
     : undefined;
+  // Arquibancada natalina (ADR-0177): pelo dia do Apito Inicial, igual no Ao Vivo e no Replay.
+  const natal = ehJogoDeNatal(p.apito);
   const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const FIM = timeline.duracao;
@@ -76,7 +78,7 @@ export function transmitir(
       marcar();
     }
     // Efeitos de momento do Reels (ADR-0095); quem pediu menos movimento fica sem tremor e clarão.
-    desenharQuadroDoSite(ctx, timeline, t, { times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
+    desenharQuadroDoSite(ctx, timeline, t, { times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, natal, ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
     if (barra) barra.value = String(Math.round(t));
     o.aoMudar?.(t);
     if (t >= FIM && !acabou) {

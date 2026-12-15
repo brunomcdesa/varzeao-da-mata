@@ -16,8 +16,8 @@ afterEach(async () => {
 });
 
 /** Temporada `numero` com 3 inscritos por Time e a primeira Partida jogada. */
-async function primeiraPartida(numero: number) {
-  await criarTemporada(banco, { numero, primeiraRodada: '2027-03-01', seed: 5, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+async function primeiraPartida(numero: number, primeiraRodada = '2027-03-01') {
+  await criarTemporada(banco, { numero, primeiraRodada, seed: 5, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
   let n = 0;
   for (const t of [...TIMES_FUNDADORES, ...TIMES_NOVOS])
     for (const pos of ['ATA', 'GOL', 'MEI']) {
@@ -41,5 +41,14 @@ describe('Números do jogo (ADR-0158)', () => {
     const { job, publica } = await primeiraPartida(3);
     expect(job.dados.estatisticas).toBeUndefined();
     expect(publica.estatisticas).toBeUndefined();
+  });
+});
+
+describe('Arquibancada natalina (ADR-0177)', () => {
+  it('o vídeo da Partida de 20/12 sai natalino', async () => {
+    expect((await primeiraPartida(4, '2027-12-20')).job.dados.natal).toBe(true);
+  });
+  it('fora do Natal, o vídeo não leva a marca', async () => {
+    expect((await primeiraPartida(4)).job.dados.natal).toBeUndefined();
   });
 });

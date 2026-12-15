@@ -8,7 +8,7 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
+import { ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { chanceDeVitoria, chanceDeVitoriaT4, simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
@@ -41,6 +41,8 @@ export interface DadosDoVideo {
   estrelas?: Partial<Record<TimeId, Estrelas>>;
   /** Temporada 2: tamanho de cada Elenco, para a Arquibancada (ADR-0019). Nunca na T1. */
   torcida?: Record<Lado, number>;
+  /** Arquibancada natalina (ADR-0177): jogos de 18 a 25/12. */
+  natal?: boolean;
   gritos?: Partial<Record<Lado, string>>;
   tecnicos?: BeiraDoCampo['tecnicos'];
   /** Marcação individual (ADR-0112) pelos lugares na Escalação, para a fala do Narrador. */
@@ -284,6 +286,8 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   if (mataMata) dados.mataMata = mataMata;
   // Amistoso (ADR-0129): selo na tela e abertura "sem valer pontos".
   if (p.amistoso) dados.amistoso = true;
+  // Arquibancada natalina (ADR-0177): pelo dia do Apito Inicial.
+  if (ehJogoDeNatal(p.apito_inicial)) dados.natal = true;
   if (briga) dados.briga = briga;
   // Chance de vitória (ADR-0142): guardada pela simulação.
   const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;

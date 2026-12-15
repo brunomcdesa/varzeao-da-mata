@@ -26,7 +26,7 @@ function humorDe(e: EstadoQuadro, lado: Lado): Humor {
 }
 
 /** Desenha as duas arquibancadas (esquerda: mandante; direita: visitante). */
-export function desenharArquibancada(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>): void {
+export function desenharArquibancada(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>, natal = false): void {
   if (!e.t2) return;
   for (const lado of ['mandante', 'visitante'] as const) {
     const x0 = lado === 'mandante' ? 0 : COLUNAS - LARGURA;
@@ -59,6 +59,12 @@ export function desenharArquibancada(pin: Pincel, e: EstadoQuadro, times: Record
         const camisa = (i + k) % 3 === 0 ? id.secundaria : id.primaria;
         const pele = PELES[Math.floor(sorte * 97) % PELES.length]!;
         pin.r(cx, y, 2, 2, pele);
+        // Natal: 3 em cada 4 de gorro (vermelho, barra branca e pompom caído).
+        if (natal && (i * 7 + k * 3) % 4 !== 0) {
+          pin.r(cx, y - 2, 2, 2, GORRO_VERMELHO);
+          pin.r(cx + 2, y - 1, 1, 1, GORRO_BRANCO);
+          pin.r(cx, y, 2, 1, GORRO_BRANCO);
+        }
         pin.r(cx, y + 2, 2, 2, humor === 'SOFRENDO' ? escurecer(camisa) : camisa);
         if (bracos) {
           pin.r(cx - 1, y - 1, 1, 2, pele);
@@ -76,14 +82,40 @@ export function desenharArquibancada(pin: Pincel, e: EstadoQuadro, times: Record
     pin.ctx.rotate(espelho ? Math.PI / 2 : -Math.PI / 2);
     pin.texto(id.sigla, 0, 0, 12, '"Jersey 10", sans-serif', contraste(id.primaria));
     pin.ctx.restore();
+    if (natal) desenharPiscaPisca(pin, e.t, espelho ? x0 + 1 : x0 + LARGURA - 2);
   }
+}
+
+const GORRO_VERMELHO = '#D8322A';
+const GORRO_BRANCO = '#F2F2EE';
+const LUZES = ['#FF4B3E', '#FFD23F', '#4BE36B', '#4FB8FF'];
+
+/** Uma lâmpada: acesa tem brilho em volta; apagada fica escura. Troca a cada ~0,7 s de Ao Vivo. */
+function lampada(pin: Pincel, x: number, y: number, i: number, t: number): void {
+  const acesa = (Math.floor(t / 14) + i) % 3 !== 0;
+  const cor = LUZES[i % LUZES.length]!;
+  if (acesa) {
+    pin.ctx.save();
+    pin.ctx.globalAlpha = 0.28;
+    pin.r(x - 1, y - 1, 4, 4, cor);
+    pin.ctx.restore();
+  }
+  pin.r(x, y, 2, 2, acesa ? cor : escurecer(cor));
+}
+
+/** Pisca-pisca de Natal: um fio em ondas na beira do campo, sem passar por cima da faixa do Time. */
+function desenharPiscaPisca(pin: Pincel, t: number, x: number): void {
+  const meio = CAMPO.y + CAMPO.h / 2;
+  const naFaixa = (y: number) => Math.abs(y - meio) < 24;
+  for (let y = CAMPO.y - 3; y < CAMPO.y + CAMPO.h + 3; y++) if (!naFaixa(y)) pin.r(x + (Math.floor(y / 4) % 2), y, 1, 1, '#17351F');
+  for (let y = CAMPO.y, i = 0; y < CAMPO.y + CAMPO.h; y += 8, i++) if (!naFaixa(y)) lampada(pin, x - 1 + (i % 2), y, i, t);
 }
 
 /**
  * Close na torcida de quem marcou (T2): uma tábua com torcedores grandes pulando e a faixa
  * com o Grito de guerra, enquanto o letreiro do gol está na tela.
  */
-export function desenharCloseDaTorcida(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>, texto: string, gritos?: Partial<Record<Lado, string>>): void {
+export function desenharCloseDaTorcida(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>, texto: string, gritos?: Partial<Record<Lado, string>>, natal = false): void {
   const d = e.destaque;
   if (!e.t2 || !d || d.tipo !== 'GOL' || e.penaltis) return;
   const p = d.progresso;
@@ -102,6 +134,11 @@ export function desenharCloseDaTorcida(pin: Pincel, e: EstadoQuadro, times: Reco
     const y = y0 + 34 - pulo;
     const pele = PELES[i % PELES.length]!;
     pin.r(x + 2, y, 6, 6, pele);
+    if (natal && i % 4 !== 3) {
+      pin.r(x + 2, y - 4, 6, 3, GORRO_VERMELHO);
+      pin.r(x + 7, y - 2, 2, 2, GORRO_BRANCO);
+      pin.r(x + 1, y - 1, 8, 2, GORRO_BRANCO);
+    }
     pin.r(x, y + 6, 10, 10, i % 3 === 0 ? id.secundaria : id.primaria);
     pin.r(x - 2, y - 3 + (i % 2), 2, 7, pele); // braço pra cima
     pin.r(x + 10, y - 3 + ((i + 1) % 2), 2, 7, pele);
@@ -112,6 +149,7 @@ export function desenharCloseDaTorcida(pin: Pincel, e: EstadoQuadro, times: Reco
   pin.r(x0 + 8, y0 + 6, w - 16, 2, id.secundaria);
   pin.r(x0 + 8, y0 + 22, w - 16, 2, id.secundaria);
   pin.texto(grito, COLUNAS / 2, y0 + 15, pin.caber(grito, w - 28, 11, texto, 700), texto, contraste(id.primaria), { peso: 700 });
+  if (natal) for (let i = 0; i < 20; i++) lampada(pin, x0 + 6 + i * 11.5, y0 - 1 + (i % 2) * 2, i, e.t);
 }
 
 /** Clima por cima do campo (T2): chuva caindo, céu fechado, sol, ou poças de lama no gramado. */

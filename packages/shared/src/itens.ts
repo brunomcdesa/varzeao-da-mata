@@ -93,7 +93,7 @@ const ITENS_DE_COR: readonly Item[] = (['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUV
 /** Segunda fase (ADR-0101): cortes e barbas básicos, comemorações raras. */
 export type CorteDaLoja = 'LONGO' | 'RASPADO' | 'TRANCAS' | 'TOPETE' | CorteDaT4;
 export type BarbaDaLoja = 'BIGODE' | 'CAVANHAQUE' | 'CHEIA' | BarbaDaT4;
-export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'BICHO';
+export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO';
 const deDesenho = (encaixe: Encaixe, estilo: string, nome: string, raridade: Raridade): Item => ({
   codigo: `${encaixe}_${estilo}`,
   encaixe,
@@ -160,6 +160,7 @@ export const ITENS_DO_TECNICO: readonly Item[] = [
 export type ChapeuDaLoja = 'GORRO_NATAL' | 'BONE_GOLEIRO';
 const GORRO = { nome: 'Gorro de Natal', cor: '#D8322A', detalhe: '#F2F2EE', raridade: 'BASICO', fase: 1, estilo: 'GORRO_NATAL', mes: 12 } as const;
 export const ITENS_DE_EPOCA: readonly Item[] = [
+  { codigo: 'COMEMORACAO_PRESENTE', encaixe: 'COMEMORACAO', nome: 'Abrir presente', cor: '#D8322A', detalhe: '#F2F2EE', raridade: 'RARO', fase: 3, estilo: 'PRESENTE', mes: 12 },
   { codigo: 'CHAPEU_GORRO_NATAL', encaixe: 'CHAPEU', ...GORRO },
   { codigo: 'BONE_GORRO_NATAL', encaixe: 'BONE', ...GORRO, fase: 2, tecnico: true },
 ];

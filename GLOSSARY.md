@@ -535,6 +535,10 @@ _Avoid_: assinatura, push, inscrição nos avisos
 A torcida de madeira nas laterais do campo, nas cores de cada Time, que reage aos lances da Partida. Cresce com o tamanho do Elenco. É só espetáculo: não decide nenhum lance.
 _Avoid_: torcida virtual, plateia, galera
 
+**Arquibancada natalina**:
+A Arquibancada nos jogos de 18 a 25 de dezembro: a maior parte da torcida de gorro e pisca-pisca na beira do campo. Vale o dia do Apito Inicial, no Reels, no Ao Vivo e no Replay (ADR-0177).
+_Avoid_: modo Natal, tema natalino
+
 **Grito de guerra**:
 O canto próprio de cada Time, que a Arquibancada entoa depois de um gol do Time.
 _Avoid_: hino, música, cântico
@@ -694,6 +698,10 @@ _Avoid_: item sazonal, evento
 **Gorro de Natal**:
 O primeiro Item de época: gorro vermelho com barra e pompom brancos e a ponta caída de lado, básico (20 Moedas), à venda só em dezembro. O do Jogador vai no Chapéu; o do Técnico vai no lugar do Boné e, como toda a Loja do Técnico, só abre na segunda fase (ADR-0150).
 _Avoid_: touca, gorro do Papai Noel
+
+**Abrir presente**:
+Comemoração de gol rara (100 Moedas) e Item de época de dezembro: a caixa chacoalha, a tampa voa e sai uma taça com confete (ADR-0177).
+_Avoid_: presente de Natal, caixa surpresa
 
 **Patrocinador**:
 Marca que paga um pacote por Temporada para aparecer na Liga, a partir da T4: Placa, quadro "oferecido por" no Resumo ou camisa de um Time (uma marca por Time). Bets, álcool, cigarro, política e clubes reais ficam de fora. Quem fecha no meio de uma Temporada só aparece na seguinte, e a Escalação guarda os Patrocinadores da época (ADR-0108).

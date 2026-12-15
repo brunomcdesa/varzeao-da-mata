@@ -4,7 +4,7 @@
  * Itens à mostra num boneco de exemplo e o convite para vincular.
  */
 import { ITEM_POR_CODIGO, temMoedas, type Carteira, type ItensEquipados, type JogadorPublico } from '@liga/shared';
-import { ALTURA_SPRITE, LARGURA_SPRITE, quadroDaComemoracao, sprite, spriteDoTecnico, vestir, visualDoJogador, uniformeAgora, type GestoDoTecnico, type Pose } from '@liga/renderer';
+import { ALTURA_SPRITE, LARGURA_SPRITE, desenharPresente, quadroDaComemoracao, sprite, spriteDoTecnico, vestir, visualDoJogador, uniformeAgora, type GestoDoTecnico, type Pose } from '@liga/renderer';
 import { atualizarCarteiraDoTopo } from '../carteiraDoTopo.js';
 import { jogadores, liga } from '../dados.js';
 import { temporadaDoApp } from '../instalacao.js';
@@ -59,6 +59,8 @@ export const paginaLoja: Pagina = async (main) => {
     if (item?.encaixe === 'COMEMORACAO' && v.comemoracao) {
       const f = (quadro % 14) / 10;
       const q = quadroDaComemoracao(v.comemoracao, Math.min(1, f));
+      // Abrir presente (ADR-0177): a caixa e a taça fazem parte do desenho.
+      if (v.comemoracao === 'PRESENTE' && q.efeito) return desenharPresente(c, sprite(q.pose, v) as CanvasImageSource, q.efeito, canvas.width, canvas.height);
       const s = canvas.width / LARGURA_SPRITE;
       c.save();
       c.translate(canvas.width / 2, canvas.height / 2 - q.pulo * s * 0.5);

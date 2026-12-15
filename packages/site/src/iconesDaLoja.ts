@@ -4,7 +4,7 @@
  * cabeça do próprio boneco com a peça; a comemoração mostra o boneco no meio dela.
  */
 import { ITEM_POR_CODIGO, type Item, type TimeId } from '@liga/shared';
-import { quadroDaComemoracao, sprite, spriteDoTecnico, vestir, type Visual } from '@liga/renderer';
+import { desenharPresente, quadroDaComemoracao, sprite, spriteDoTecnico, vestir, type Visual } from '@liga/renderer';
 
 const CONTORNO = '#20140b';
 
@@ -124,7 +124,7 @@ function desenharGrade(ctx: CanvasRenderingContext2D, grade: string[], cor: stri
 }
 
 /** Momento da comemoração que melhor a resume parada. */
-const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2, CORACAO: 0.7, SILENCIO: 0.7, CONTINENCIA: 0.7, ARQUEIRO: 0.5, BICHO: 0.8 };
+const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2, CORACAO: 0.7, SILENCIO: 0.7, CONTINENCIA: 0.7, ARQUEIRO: 0.5, BICHO: 0.8, PRESENTE: 0.8 };
 
 /** Desenha o ícone de uma peça. `base` é o boneco do dono (ou o de exemplo). */
 /** Linhas do boneco que o ícone mostra, por Encaixe (T4, ADR-0154): cabeça, tronco ou pernas. */
@@ -168,6 +168,7 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
     // Imitar o bicho: o ícone mostra o gesto da Onça (cada Time tem o seu no jogo).
     const q = quadroDaComemoracao(item.estilo as never, PARADA[item.estilo!] ?? 0.5, 'ONC');
     const img = sprite(q.pose, base) as CanvasImageSource;
+    if (item.estilo === 'PRESENTE' && q.efeito) return desenharPresente(ctx, img, q.efeito, w, h);
     const esc = Math.floor(h / 16);
     ctx.save();
     ctx.translate(w / 2, h / 2);

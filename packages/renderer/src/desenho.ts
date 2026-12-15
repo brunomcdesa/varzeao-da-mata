@@ -54,6 +54,8 @@ export interface OpcoesDesenho {
   capitaes?: Partial<Record<Lado, number>>;
   /** Cartões (ADR-0116): quem chegou pendurado, para o cartão gigante dizer "Fora do próximo jogo". */
   suspensao?: SuspensaoNaPartida | null;
+  /** Arquibancada natalina: gorros e pisca-pisca (ADR-0177, jogos de 18 a 25/12). */
+  natal?: boolean;
 }
 
 /**
@@ -109,7 +111,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   if (cam) desenharRedeBalancando(pin, estado);
   // Temporada 2 (ADR-0019): Arquibancada nas laterais e lama ou poças no gramado.
   if (estado.t2) {
-    desenharArquibancada(pin, estado, o.times);
+    desenharArquibancada(pin, estado, o.times, o.natal);
     desenharTecnicos(pin, estado, o.times, o.tecnicos, escalaAtual);
     desenharClimaNoChao(pin, estado);
   }
@@ -160,7 +162,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   if (estado.penaltis) desenharFaixaDosPenaltis(pin, estado, o, display, texto);
   if (estado.destaque && !o.semLetreiro) desenharDestaque(pin, estado, o, display, texto);
   else if (estado.trocas) desenharLetreiroDaTroca(pin, estado, o, display, texto);
-  if (estado.t2) desenharCloseDaTorcida(pin, estado, o.times, texto, o.gritos);
+  if (estado.t2) desenharCloseDaTorcida(pin, estado, o.times, texto, o.gritos, o.natal);
 }
 
 function visualDe(j: JogadorNoQuadro, o: OpcoesDesenho, e?: EstadoQuadro): Visual {

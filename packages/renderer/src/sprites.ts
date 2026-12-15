@@ -11,6 +11,7 @@
 import { CABELOS, PELES, PENTEADOS, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
 import { QUADROS_DA_T4, QUADROS_DO_BICHO, type ComemoracaoDaT4, type QuadroDoBicho } from './comemoracoesT4.js';
+import { QUADROS_DO_PRESENTE } from './presente.js';
 import { contraste } from './pixel.js';
 
 export type Direcao = 'FRENTE' | 'COSTAS' | 'LADO';
@@ -479,6 +480,7 @@ export function gradeDaT4(pose: Pose): readonly string[] | null {
   const partes = pose.split('_');
   const i = Number(partes.at(-1));
   if (partes[1] === 'BICHO') return QUADROS_DO_BICHO[partes[2] as TimeId]?.[i]?.grade ?? null;
+  if (partes[1] === 'PRESENTE') return QUADROS_DO_PRESENTE[i]?.grade ?? null;
   return QUADROS_DA_T4[partes[1] as ComemoracaoDaT4]?.[i] ?? null;
 }
 /**
@@ -742,6 +744,11 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
       const i = x < 0.15 ? 0 : x < 0.35 ? 1 : x < 0.65 ? 2 : 3;
       return { pose: `T4_${c}_${i}`, angulo: 0, pulo: 0, espelhar: false };
     }
+    case 'PRESENTE': {
+      // Abrir presente (Natal): caixa no chão, chacoalha, a tampa voa e a taça sobe com confete.
+      const i = x < 0.15 ? 0 : x < 0.3 ? 1 : x < 0.5 ? 2 : 3;
+      return { pose: `T4_PRESENTE_${i}`, angulo: 0, pulo: 0, espelhar: false, efeito: QUADROS_DO_PRESENTE[i]! };
+    }
     case 'BICHO': {
       // Imitar o bicho (ADR-0155): o gesto do Time de quem marcou, com o efeito em volta. Sem Time
       // (ou sem gesto) comemora de braços para cima.
@@ -852,7 +859,7 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
   // Quadros da T4: a cabeça só é vestida (corte, barba) quando está no alto da grade, como no boneco de sempre.
   const daT4 = gradeDaT4(base);
   const bruta = daT4 ? [...daT4] : gradeDaPose(base, v.boneco);
-  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...';
+  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...' || base.startsWith('T4_PRESENTE');
   const feminino = v.boneco === 'FEMININO';
   let grade = bruta;
   if (cabecaNoAlto) {
