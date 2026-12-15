@@ -1,0 +1,19 @@
+# Temporário: lê do cache os lotes de voz que falharam no corte e imprime o envelope. Não chama o Gemini.
+name: diagnostico-cortes
+on:
+  push:
+    branches: [diagnostico-cortes]
+permissions:
+  contents: read
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: packages/renderer/.cache/locutor
+          key: locutor-v2-diagnostico
+          restore-keys: locutor-v2-
+      - run: node .github/diagnostico-cortes.mjs
