@@ -6031,3 +6031,111 @@ body.com-folha .abas-app {
 @media (max-width: 719px) {
   .campo-do-replay { width: clamp(300px, calc((100dvh - var(--altura-topo, 60px) - 60px - var(--altura-abas) - env(safe-area-inset-bottom) - 84px) * 9 / 16), 100%); }
 }
+
+/* ------------------------------------------------------------- pontos corridos (ADR-0187) */
+
+/* A tabela marca o 1º, o acesso e a queda; não há corte no 4º. */
+.classificacao.corridos tbody tr:nth-child(4) td,
+.classificacao.corridos tbody tr:nth-child(4) th {
+  border-bottom: 0;
+}
+.classificacao.corridos .ponta .pos {
+  color: var(--amarelo);
+}
+.classificacao.corridos .pos .taca {
+  color: var(--amarelo);
+  vertical-align: -2px;
+}
+.classificacao.corridos .acesso td,
+.classificacao.corridos .acesso th {
+  background: rgb(79 150 62 / 0.3);
+}
+.classificacao.corridos .acesso:not(.ponta) .pos {
+  color: var(--sobe);
+}
+.classificacao.corridos .campeao td,
+.classificacao.corridos .campeao th {
+  background: rgb(242 183 5 / 0.22);
+}
+.zonas {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.zonas li::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  background: var(--zona);
+}
+.zona-ponta { --zona: var(--amarelo); }
+.zona-acesso { --zona: #4f963e; }
+.zona-queda { --zona: #a03024; }
+
+.partida-linha .extra:has(.vale) {
+  flex-wrap: wrap;
+}
+.partida-linha .etapa.vale {
+  white-space: nowrap;
+  padding: 2px 8px 1px;
+  color: var(--tinta);
+  background: var(--amarelo);
+}
+
+.placa-do-titulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 16px 14px;
+  color: var(--tinta);
+  text-decoration: none;
+  background: linear-gradient(90deg, var(--cor) 0 8px, transparent 8px), var(--amarelo);
+  box-shadow: inset 0 -5px 0 #c99400, inset 0 0 0 3px var(--contorno);
+}
+.placa-do-titulo.da-b {
+  background: linear-gradient(90deg, var(--cor) 0 8px, transparent 8px), var(--placa);
+  box-shadow: inset 0 -5px 0 var(--placa-sombra), inset 0 0 0 3px var(--contorno);
+}
+.placa-do-titulo-texto {
+  flex: 1;
+  min-width: 0;
+}
+.placa-do-titulo strong {
+  display: block;
+  font: 400 1.5rem/1.05 var(--display);
+}
+.placa-do-titulo .taca {
+  flex: none;
+  color: var(--tinta);
+}
+.em-jogo {
+  margin: 0 0 16px;
+  padding: 12px 16px 16px;
+}
+.em-jogo h3 {
+  margin: 0 0 8px;
+  font: 400 1.375rem/1 var(--display);
+  color: var(--tinta);
+}
+.em-jogo dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.em-jogo dt {
+  font-size: 0.875rem;
+  color: var(--tinta-fraca);
+}
+.em-jogo dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 2px 0 0;
+}

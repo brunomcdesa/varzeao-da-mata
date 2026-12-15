@@ -1,6 +1,6 @@
 # ADR-0187: Liga em pontos corridos, turno e returno, a partir da T5
 
-- **Situação:** aceita (15/12/2026). Regras prontas; faltam as telas, o Resumo e o Narrador. Vale da T5 em diante; as Temporadas
+- **Situação:** aceita (15/12/2026). Regras e telas do site prontas; faltam o Resumo e o Narrador. Vale da T5 em diante; as Temporadas
   anteriores não mudam.
 
 ## Contexto
@@ -56,3 +56,5 @@ campeão seja o Time de melhor campanha. A Copa continua sendo a disputa de mata
   Rodada 9.
 - Evolução: VERSAO_SIM_T5 (26), só nas Partidas da Liga.
 - Até as telas novas, a Briga e a cartela Chances ficam desligadas na T5, para não falar de Semifinal.
+- Site (`site/src/corridos.ts`): a placa do campeão aparece assim que o título é certo; na última
+  Rodada, a Tabela mostra quem ainda briga e cada jogo diz o que vale (título, acesso, permanência).

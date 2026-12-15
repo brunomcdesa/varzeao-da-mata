@@ -2,6 +2,7 @@
 import { HABILIDADES_T4, temMoedas, DESTAQUE_DA_POSICAO, NOME_DA_HABILIDADE_T4, PESOS_OVR_T4, onzeEmCampo, type HabilidadeT4, type PosicaoT4, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime, temBoneco } from '@liga/shared';
 import { jogadores, liga, semTime, tecnicos, timesAtivos } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
+import { turnoDasTransferencias } from '../corridos.js';
 import type { Pagina } from './tipos.js';
 import { abas } from '../abas.js';
 import { blocoDoDono, enviarEscolhaDoVinculo, jogadorVinculado, ligarMeuPersonagem } from '../meuPersonagem.js';
@@ -436,7 +437,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
   // T3 (ADR-0111): os Convites e Trocas casadas que chegaram, só para o dono.
   const lugarDoMercado = main.querySelector<HTMLElement>('[data-mercado]');
   if (lugarDoMercado && jogadorVinculado() === j.id && temRegrasT3(temporadaDoApp(l) ?? 0)) ligarMercado(lugarDoMercado, j.id);
-  return ligarMeuPersonagem(main, j, todos, timesAtivos(l), temRegrasT2(temporadaDoApp(l) ?? 0), temMoedas(temporadaDoApp(l) ?? 0), l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : l.trocasFechadasNaCopa ? 'COPA' : null, treinoJogavel(temporadaDoApp(l) ?? 0), temBoneco(temporadaDoApp(l) ?? 0));
+  return ligarMeuPersonagem(main, j, todos, timesAtivos(l), temRegrasT2(temporadaDoApp(l) ?? 0), temMoedas(temporadaDoApp(l) ?? 0), l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : l.trocasFechadasNaCopa ? 'COPA' : null, treinoJogavel(temporadaDoApp(l) ?? 0), temBoneco(temporadaDoApp(l) ?? 0), turnoDasTransferencias(l));
 };
 
 function numeros(e: Estatisticas, j: JogadorPublico): Html {

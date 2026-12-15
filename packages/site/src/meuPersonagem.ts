@@ -211,7 +211,7 @@ export const blocoDoDono = () => (vinculoDisponivel() ? html`<section class="meu
  * `t2`: a Temporada atual tem as regras da Temporada 2 (ADRs 0020 a 0024). Sem ela, o painel
  * é exatamente o da T1: nada de Presença, Postura, Especialização, Treino ou Canto.
  */
-export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false, comBoneco = false): () => void {
+export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false, comBoneco = false, turno: 1 | 2 | null = null): () => void {
   const achada = raiz.querySelector<HTMLElement>('.meu-personagem');
   if (!achada) return () => {};
   const caixa: HTMLElement = achada;
@@ -314,7 +314,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       ${recemVinculado ? html`<p class="sucesso">Pronto! Este navegador agora está vinculado ao seu Jogador.</p>` : ''}
       <p class="legenda">Vinculado a este navegador como @${g.username}. <button type="button" class="link" data-acao="sair">Desvincular</button></p>
       <details class="dobra" data-dobra="transferencia" ${abrirTransferencia ? 'open' : ''}>
-      <summary>Transferência <small>${j.transferenciaUsada || estado.resultado === 'TRANSFERIDO' ? 'já usada nesta temporada' : '1 por temporada'}</small></summary>
+      <summary>Transferência <small>${j.transferenciaUsada || estado.resultado === 'TRANSFERIDO' ? turno ? `já usada no ${turno === 1 ? '1º turno' : 'returno'}` : 'já usada nesta temporada' : turno ? '1 por turno' : '1 por temporada'}</small></summary>
       ${mensagem ? html`<p class="sucesso">${mensagem}</p>` : ''}
       ${resultado}
       ${pendente
@@ -326,9 +326,9 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         : j.transferenciaUsada || estado.resultado === 'TRANSFERIDO'
           ? estado.resultado === 'TRANSFERIDO'
             ? html`<p class="legenda">A página do Jogador atualiza na próxima publicação do site, em alguns minutos.</p>`
-            : html`<p>Você já usou a transferência desta temporada. Dá para transferir de novo na próxima.</p>`
+            : html`<p>${turno === 1 ? 'Você já usou a transferência do 1º turno. Dá para transferir de novo no returno.' : turno ? 'Você já usou a transferência do returno. Dá para transferir de novo na próxima temporada.' : 'Você já usou a transferência desta temporada. Dá para transferir de novo na próxima.'}</p>`
           : html`<form class="form-transferencia">
-              <p>Uma vez por temporada, na Fase de Liga, você pode trocar de time, de posição ou dos dois. Vale a partir do próximo jogo escalado, e você leva as suas habilidades.</p>
+              <p>${turno ? `Uma vez em cada turno da Liga (agora é o ${turno === 1 ? '1º turno' : 'returno'}),` : 'Uma vez por temporada, na Fase de Liga,'} você pode trocar de time, de posição ou dos dois. Vale a partir do próximo jogo escalado, e você leva as suas habilidades.</p>
               <label><span>Time</span><select name="time">
                 ${ativos.map((t) => html`<option value="${t}" ${t === j.time ? 'selected' : ''}>${curto(t)}${t === j.time ? ' (atual)' : ''}</option>`)}
               </select></label>
@@ -372,7 +372,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       const posicao = dados.get('posicao') as Posicao;
       if (time === j.time && posicao === j.posicao) return painel(g, estado, 'Escolha um time ou uma posição diferente.');
       const destino = [time !== j.time ? curto(time) : '', posicao !== j.posicao ? NOME_DA_POSICAO[posicao].toLowerCase() : ''].filter(Boolean).join(', ');
-      if (!confirm(`Confirmar a transferência (${destino})? Ela só pode ser feita uma vez por temporada.`)) return;
+      if (!confirm(`Confirmar a transferência (${destino})? Ela só pode ser feita uma vez ${turno ? 'em cada turno' : 'por temporada'}.`)) return;
       const r = await api<{ ok?: boolean; erro?: string }>('transferencia', { sessao: g.sessao, ...(time !== j.time ? { time } : {}), ...(posicao !== j.posicao ? { posicao } : {}) }).catch(() => null);
       if (r?.status === 401) {
         gravar(CHAVE, null);

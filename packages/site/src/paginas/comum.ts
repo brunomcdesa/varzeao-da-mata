@@ -1,7 +1,8 @@
 /** Blocos usados em várias páginas: linha de Partida, tabela, chamadas para comentar. */
 import { IDENTIDADE, TIMES_QUE_TROCAM_DE_SERIE, type ChanceDaPartida, faixaDoOvrInicialDaLiga, etapaDa, nomeDaEtapa, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
 import { INSTAGRAM, contagem, diaCurto, hora, situacaoAgora, timesAtivos } from '../dados.js';
-import { curto, escudoImg, formaHtml, html, rotuloClassico, type Html } from '../ui.js';
+import { curto, escudoImg, formaHtml, html, rotuloClassico, taca, type Html } from '../ui.js';
+import type { CorridosDaSerie } from '../corridos.js';
 
 /**
  * Chance de vitória (ADR-0142): barra Mandante / Empate / Visitante com as cores dos Times. Na
@@ -16,7 +17,7 @@ export function barraDaChance(mandante: TimeId, visitante: TimeId, c: ChanceDaPa
   </span>`;
 }
 
-export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; destaque?: boolean } = {}): Html {
+export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; destaque?: boolean; vale?: string | null } = {}): Html {
   const s = situacaoAgora(p);
   const classico = rotuloClassico(p.mandante, p.visitante);
   const placar =
@@ -33,7 +34,7 @@ export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; de
       <span class="lado mandante"><span class="nome">${curto(p.mandante)}</span>${escudoImg(p.mandante, 1.5)}</span>
       <span class="placar">${placar}${penaltis}</span>
       <span class="lado visitante">${escudoImg(p.visitante, 1.5)}<span class="nome">${curto(p.visitante)}</span></span>
-      <span class="extra">${p.amistoso ? html`<span class="etapa amistoso">Amistoso</span>` : p.fase === 'MATA_MATA' ? html`<span class="etapa">${nomeDaEtapa(p.fase, p.rodada, p.copa)}</span>` : ''}${
+      <span class="extra">${p.amistoso ? html`<span class="etapa amistoso">Amistoso</span>` : p.fase === 'MATA_MATA' ? html`<span class="etapa">${nomeDaEtapa(p.fase, p.rodada, p.copa)}</span>` : o.vale && s !== 'ENCERRADA' ? html`<span class="etapa vale">${o.vale}</span>` : ''}${
         p.fase === 'MATA_MATA' && !p.amistoso && s !== 'ENCERRADA' ? html`<span>empate vai para os pênaltis</span>` : ''
       }${s === 'ENCERRADA' && p.classificado ? html`<span class="avanca">${curto(p.classificado)} ${p.placar?.penaltis ? 'venceu nos pênaltis' : ''}${p.placar?.penaltis ? ', ' : ''}${p.copa ? (p.copa === 'FINAL' ? 'campeão da Copa' : p.copa === 'SEMIFINAL' ? 'na final da Copa' : 'avança') : etapaDa(p.fase, p.rodada) === 'FINAL' ? 'campeão' : 'na final'}</span>` : ''}${classico ? html`<span class="classico-nome">${classico}</span>` : ''}${
         s === 'AGENDADA' ? html`<span class="falta">${p.escalada ? 'Escalação saiu' : contagem(p.apito)}</span>` : ''
@@ -47,11 +48,20 @@ export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; de
  * Tabela da Fase de Liga. `serie`: com Série B, a A marca os 2 últimos (Rebaixamento) e a
  * legenda diz a regra de cada Série (ADR-0017).
  */
-export function tabelaDeClassificacao(linhas: LinhaTabelaPublica[], o: { compacta?: boolean; destaque?: string; semLegenda?: boolean; serie?: Serie; caem?: number; classificam?: number; porGrupo?: boolean; forma?: Map<TimeId, ('V' | 'E' | 'D')[]> } = {}): Html {
+export function tabelaDeClassificacao(linhas: LinhaTabelaPublica[], o: { compacta?: boolean; destaque?: string; semLegenda?: boolean; serie?: Serie; caem?: number; classificam?: number; porGrupo?: boolean; corridos?: CorridosDaSerie | null; sobem?: number; forma?: Map<TimeId, ('V' | 'E' | 'D')[]> } = {}): Html {
   // Zona de queda: os 2 últimos da A com Série B (ADR-0017); na T2, os 4 últimos de cada Grupo (ADR-0064).
   const nCaem = o.serie === 'B' ? 0 : (o.caem ?? (o.serie === 'A' ? TIMES_QUE_TROCAM_DE_SERIE : 0));
   const caem = nCaem ? linhas.length - nCaem : Infinity;
-  return html`<table class="classificacao ${o.compacta ? 'compacta' : ''}">
+  // Pontos corridos (ADR-0187): o 1º leva a taça, os primeiros da B sobem e os últimos da A caem.
+  const c = o.corridos;
+  const sobem = c && o.serie === 'B' ? (o.sobem ?? 0) : 0;
+  const classe = (t: TimeId, i: number) =>
+    c
+      ? `${i === 0 ? 'ponta' : ''} ${c.campeao === t ? 'campeao' : ''} ${i < sobem ? 'acesso' : ''} ${i === sobem - 1 ? 'fim-do-acesso' : ''}`
+      : i < (o.classificam ?? 4)
+        ? 'classifica'
+        : '';
+  return html`<table class="classificacao ${c ? 'corridos' : ''} ${o.compacta ? 'compacta' : ''}">
     <thead><tr>
       <th scope="col" class="pos"><span class="sr">Posição</span></th>
       <th scope="col" class="time">Time</th>
@@ -62,8 +72,8 @@ export function tabelaDeClassificacao(linhas: LinhaTabelaPublica[], o: { compact
       ${o.forma ? html`<th scope="col" class="col-forma" title="Últimos 5 jogos">Forma</th>` : ''}
     </tr></thead>
     <tbody>${linhas.map(
-      (l, i) => html`<tr class="${l.time === o.destaque ? 'destaque' : ''} ${i < (o.classificam ?? 4) ? 'classifica' : ''} ${i >= caem ? 'rebaixamento' : ''}">
-        <td class="pos">${i + 1}</td>
+      (l, i) => html`<tr class="${l.time === o.destaque ? 'destaque' : ''} ${classe(l.time, i)} ${i >= caem ? 'rebaixamento' : ''}">
+        <td class="pos">${c?.campeao === l.time ? html`${taca(16, 'trofeu')}<span class="sr">Campeão</span>` : i + 1}</td>
         <th scope="row" class="time"><a href="#/time/${l.time}">${escudoImg(l.time, 1)}<span>${curto(l.time)}${o.forma ? formaHtml(o.forma.get(l.time) ?? []) : ''}</span></a></th>
         <td class="pontos">${l.pontos}</td>
         <td>${l.jogos}</td>
@@ -75,11 +85,23 @@ export function tabelaDeClassificacao(linhas: LinhaTabelaPublica[], o: { compact
   </table>
   ${o.semLegenda
     ? ''
+    : c
+      ? legendaDosCorridos(o.serie, sobem, nCaem)
     : o.porGrupo
       ? html`<p class="legenda">Os 2 primeiros de cada Grupo vão para as Semifinais (1º de um Grupo × 2º do outro); empate no Mata-mata vai para os pênaltis. Os ${nCaem} últimos de cada Grupo caem para a Série B, que começa na próxima temporada. Desempate na tabela: vitórias, saldo e gols pró.</p>`
     : html`<p class="legenda">Os 4 primeiros vão para o Mata-mata (1º × 4º e 2º × 3º); empate no Mata-mata vai para os pênaltis.${
         o.serie === 'B' ? ' Os 2 finalistas do Mata-mata sobem para a Série A.' : nCaem ? ` Os ${nCaem} últimos caem para a Série B${o.serie ? '' : ', que começa na próxima temporada'}.` : ''
       } Desempate na tabela: vitórias, saldo e gols pró.</p>`}`;
+}
+
+/** As cores da tabela e o desempate dos pontos corridos (ADR-0187). */
+function legendaDosCorridos(serie: Serie | undefined, sobem: number, caem: number): Html {
+  return html`<ul class="zonas">
+      <li class="zona-ponta">1º: campeão${serie ? ` da Série ${serie}` : ''}</li>
+      ${sobem ? html`<li class="zona-acesso">Os ${sobem} primeiros sobem para a Série A</li>` : ''}
+      ${caem ? html`<li class="zona-queda">Os ${caem} últimos caem para a Série B</li>` : ''}
+    </ul>
+    <p class="legenda">Todos contra todos, ida e volta: não tem Semifinal nem Final. Desempate: vitórias, saldo, gols pró, confronto direto e sorteio.</p>`;
 }
 
 import { noMataMata } from '../mataMata.js';

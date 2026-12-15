@@ -4,6 +4,9 @@ import { contagem, diaLongo, hora, liga, preTemporada, partida, partidasDaRodada
 import { montarTimeline, transmitir } from '../transmissao.js';
 import { bonecoImg, curto, escudoImg, html, jogadorLink, nota, rotuloClassico, type Html } from '../ui.js';
 import { chamadaDeVoto, comoEntrar, linhaDePartida, perfil, tabelaDeClassificacao } from './comum.js';
+import { blocoDoTitulo } from './corridos.js';
+import { zonas } from './liga.js';
+import { valeNoJogo } from '../corridos.js';
 import { arrobaVinculado, votar, votoGuardado, votoNoSiteDisponivel } from '../voto.js';
 import type { Pagina } from './tipos.js';
 
@@ -25,7 +28,7 @@ function destaque(l: LigaPublica, p: PartidaNoCalendario | null): Html {
     return html`<div class="destaque destaque-campeao">
       <p class="destaque-rotulo">Campeão da Temporada ${l.temporada?.numero ?? ''}</p>
       <a class="campeao-time" href="#/time/${t}">${escudoImg(t, 6, '', { reservar: true })}<span>${IDENTIDADE[t].nome}</span></a>
-      <p class="destaque-nota">Venceu a Final contra ${curto(vice)}</p>
+      <p class="destaque-nota">${l.pontosCorridos && l.tabela[1] ? `${l.tabela[0]!.pontos} pontos, ${l.tabela[0]!.pontos - l.tabela[1].pontos ? `${l.tabela[0]!.pontos - l.tabela[1].pontos} à frente` : 'na frente'} de ${curto(l.tabela[1].time)}` : `Venceu a Final contra ${curto(vice)}`}</p>
       <a class="botao" href="#/time/${t}">Ver o elenco campeão</a>
       ${l.campeaoB ? html`<p class="destaque-nota">Na Série B, deu <a href="#/time/${l.campeaoB}">${curto(l.campeaoB)}</a>.</p>` : ''}
     </div>`;
@@ -102,7 +105,7 @@ function votacao(l: LigaPublica): Html {
       <h2 id="titulo-votacao">${temporada ? 'Quem é o Craque da Temporada?' : `Craque ${doDiaDoCraque(aberta, copaDeVinte(l))}`}</h2>
       <p>${
         temporada
-          ? html`Os 5 com a maior nota média da Temporada${comSeries ? ', em cada Série' : ''}. ${noSite ? 'Vote aqui ou comente' : 'Comente'} ${comoComentar} no post do Resumo da Final no ${perfil()}, até amanhã às 18h. O resultado sai às 19h.`
+          ? html`Os 5 com a maior nota média da Temporada${comSeries ? ', em cada Série' : ''}. ${noSite ? 'Vote aqui ou comente' : 'Comente'} ${comoComentar} no post do Resumo da ${l.pontosCorridos ? 'última Rodada' : 'Final'} no ${perfil()}, até amanhã às 18h. O resultado sai às 19h.`
           : html`${noSite ? 'Vote aqui ou comente' : 'Comente'} ${comoComentar} no post do Resumo da Rodada no ${perfil()}.${comSeries ? ' Dá para votar uma vez em cada Série.' : ''} O resultado sai no primeiro jogo do dia seguinte.`
       }</p>
       ${series.map((s) => {
@@ -195,10 +198,11 @@ export const inicio: Pagina = async (main) => {
     ${novaTemporada
       ? html`<p class="placa aviso-temporada"><strong>Temporada ${novaTemporada.numero} começa ${new Date(`${novaTemporada.inicio}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })}.</strong> Inscrições abertas: comente ENTRO + time + posição em qualquer post do ${perfil()}.</p>`
       : ''}
+    ${!daVez && l.campeao ? '' : seriesDaLiga(l).map((s) => blocoDoTitulo(l, s))}
     <section class="painel" aria-labelledby="titulo-painel">
       <header class="painel-cabeca">
         <h1 id="titulo-painel">${titulo}</h1>
-        ${jogos.length ? html`<p>${diaLongo(jogos[0]!.apito)}</p>` : ''}
+        ${jogos.length ? html`<p>${l.pontosCorridos && n === l.pontosCorridos.rodadas ? 'última Rodada · ' : ''}${diaLongo(jogos[0]!.apito)}</p>` : ''}
       </header>
       <div class="painel-corpo">
         ${destaque(l, daVez)}
@@ -207,7 +211,7 @@ export const inicio: Pagina = async (main) => {
             ? separaPorSerie(l, jogos)
               ? seriesDaLiga(l).map((s: Serie) => {
                   const da = jogos.filter((p) => serieDaPartida(p) === s);
-                  return da.length ? html`<h3 class="subsecao-serie"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h3><ul class="placas" aria-label="Jogos do dia da Série ${s}">${da.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>` : '';
+                  return da.length ? html`<h3 class="subsecao-serie"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h3><ul class="placas" aria-label="Jogos do dia da Série ${s}">${da.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id, vale: valeNoJogo(l, p) }))}</ul>` : '';
                 })
               : html`<ul class="placas" aria-label="Jogos do dia">${jogos.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>`
             : ''}
@@ -220,7 +224,7 @@ export const inicio: Pagina = async (main) => {
             : html`<section class="quadro-negro tabela-bloco" aria-labelledby="titulo-tabela">
             <h2 id="titulo-tabela">${preTemporada(l) ? `Tabela da Temporada ${l.temporada?.numero}` : 'Tabela'}</h2>
             ${temSeries(l)
-              ? seriesDaLiga(l).map((s: Serie) => html`<h3 class="subsecao-serie"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h3>${tabelaDeClassificacao(tabelaDaSerie(l, s), { compacta: true, semLegenda: true, serie: s })}`)
+              ? seriesDaLiga(l).map((s: Serie) => html`<h3 class="subsecao-serie"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h3>${tabelaDeClassificacao(tabelaDaSerie(l, s), { compacta: true, semLegenda: true, ...zonas(l, s) })}`)
               : l.grupos?.length
                 ? l.grupos.map((g) => html`<h3 class="subsecao-serie">${g.nome}</h3>${tabelaDeClassificacao(g.tabela, { compacta: true, semLegenda: true, classificam: 2, porGrupo: true, caem: l.caem ?? 0 })}`)
                 : tabelaDeClassificacao(l.tabela, { compacta: true, semLegenda: true })}

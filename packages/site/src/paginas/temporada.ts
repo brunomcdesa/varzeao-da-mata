@@ -4,6 +4,7 @@ import { formaDosTimes, jogadores, liga, rodadaAtual, serieDaPartida, serieDoTim
 import { aproveitamento, artilharia, tacasDaTemporada, type TacaDaTemporada, assistencias, ataqueEDefesa, desarmes, encerradas, goleiros, maiorGoleada, panorama, MIN_JOGOS_GOLEIRO, type Lider } from '../temporada.js';
 import { bonecoImg, curto, escudoImg, formaHtml, html, nota, taca, type Html } from '../ui.js';
 import { linhaDePartida } from './comum.js';
+import { corridosDaSerie, nomeDoTurno } from '../corridos.js';
 import type { Pagina } from './tipos.js';
 
 const selo = (s: Serie) => html`<span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span>`;
@@ -17,7 +18,7 @@ function andamento(l: LigaPublica, agora: number): string {
   if (p.copa) return nomeDaRodada(p.fase, n!, l.calendario.some((x) => x.copa === 'CLASSICO')).replace(': ', ' · ');
   if (p.fase === 'MATA_MATA') return `Mata-mata · ${nomeDaRodada(p.fase, n!)}`;
   const total = new Set(l.calendario.filter((x) => x.fase === 'LIGA').map((x) => x.rodada)).size;
-  return `Fase de Liga · Rodada ${n} de ${total}`;
+  return l.pontosCorridos ? `Rodada ${n} de ${total} · ${nomeDoTurno(n!, total)}` : `Fase de Liga · Rodada ${n} de ${total}`;
 }
 
 /** O Time que lidera (ou o campeão) de uma Série, com os números dele. */
@@ -25,7 +26,8 @@ function lider(l: LigaPublica, s: Serie, forma: ReturnType<typeof formaDosTimes>
   const tabela = tabelaDaSerie(l, s);
   const t = tabela[0];
   if (!t || !t.jogos) return html``;
-  const campeao = s === 'A' ? l.campeao : l.campeaoB;
+  // Pontos corridos (ADR-0187): o campeão aparece assim que o título é certo.
+  const campeao = (s === 'A' ? l.campeao : l.campeaoB) ?? corridosDaSerie(l, s)?.campeao;
   const time = campeao ?? t.time;
   const linha = tabela.find((x) => x.time === time) ?? t;
   const ap = aproveitamento(linha);

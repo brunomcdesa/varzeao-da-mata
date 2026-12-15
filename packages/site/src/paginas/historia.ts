@@ -1,5 +1,6 @@
 /** História da Liga: cada Temporada com campeão, vice, Copa e Supercopa (ADR-0146), Final, Craque, artilheiro, assistências, melhor goleiro, zagueiro e meia, e a galeria de títulos. */
-import { IDENTIDADE, type TemporadaNaHistoria, type TimeId } from '@liga/shared';
+import { IDENTIDADE, temPontosCorridos, timesQueTrocamDeSerie, type TemporadaNaHistoria, type Serie, type TimeId } from '@liga/shared';
+import type { CorridosDaSerie } from '../corridos.js';
 import { liga } from '../dados.js';
 import { bonecoImg, curto, escudoImg, html, nota, taca, type Html } from '../ui.js';
 import { legendaDosTitulos, titulosPorTime, type Competicao } from '../temporada.js';
@@ -28,19 +29,29 @@ function fatosDaTaca(nome: 'Copa' | 'Supercopa', competicao: Competicao, campeao
   ];
 }
 
+/** A tabela de uma Temporada de pontos corridos na História: só o campeão, sem conta de Rodada. */
+const corridosDaHistoria = (serie: Serie, campeao: TimeId | null): CorridosDaSerie => ({ serie, faltam: 0, acabou: Boolean(campeao), campeao, titulo: null, outra: null });
+
 function linhaDaTemporada(t: TemporadaNaHistoria): Html {
   // Antes da estreia (Pré-temporada) não há líder: a tabela está zerada.
   const lider = t.tabela[0] && t.tabela[0].jogos > 0 ? t.tabela[0].time : undefined;
   const andamento = !t.campeao;
   const preTemporada = t.status === 'PRE_TEMPORADA';
+  // Pontos corridos (ADR-0187): sem Final, o campeão é o 1º da tabela; sobem e caem 3.
+  const corridos = temPontosCorridos(t.numero);
+  const trocam = timesQueTrocamDeSerie(t.numero);
   const fatos: Html[] = [];
+  if (corridos && t.campeao && t.tabela[0]) {
+    const c = t.tabela[0];
+    fatos.push(html`<div><dt>Campanha</dt><dd>${c.pontos} pontos<small>${c.vitorias} vitórias, ${c.empates} empates e ${c.derrotas} derrotas</small></dd></div>`);
+  }
   if (t.final) {
     const pl = t.final.placar;
     fatos.push(html`<div><dt>Final</dt><dd><a href="#/partida/${t.final.partidaId}">${curto(t.final.mandante)} ${pl.mandante} × ${pl.visitante} ${curto(t.final.visitante)}</a>${
       pl.penaltis ? html`<small>pênaltis ${pl.penaltis.mandante}–${pl.penaltis.visitante}</small>` : ''
     }</dd></div>`);
   }
-  if (t.vice) fatos.push(html`<div><dt>Vice</dt><dd><a class="time-link" href="#/time/${t.vice}">${escudoImg(t.vice, 0.75)} ${curto(t.vice)}</a></dd></div>`);
+  if (t.vice) fatos.push(html`<div><dt>Vice</dt><dd><a class="time-link" href="#/time/${t.vice}">${escudoImg(t.vice, 0.75)} ${curto(t.vice)}</a>${corridos && t.tabela[1] ? html`<small>${t.tabela[1].pontos} pontos</small>` : ''}</dd></div>`);
   // Copa e Supercopa (ADR-0146): logo depois da Liga, só quando já têm campeão.
   if (t.copa) fatos.push(...fatosDaTaca('Copa', 'COPA', t.copa.campeao, t.copa.final));
   if (t.supercopa) fatos.push(...fatosDaTaca('Supercopa', 'SUPERCOPA', t.supercopa.campeao, t.supercopa));
@@ -76,14 +87,15 @@ function linhaDaTemporada(t: TemporadaNaHistoria): Html {
     }</dd></div>`);
     if (b.final) fatos.push(html`<div><dt>Sobem para a Série A</dt><dd>${[b.final.mandante, b.final.visitante].map((x) => html`<a class="time-link" href="#/time/${x}">${escudoImg(x, 0.75)} ${curto(x)}</a> `)}</dd></div>`);
   }
+  if (corridos && b?.campeao) fatos.push(html`<div><dt>Sobem para a Série A</dt><dd>${b.tabela.slice(0, trocam).map((x) => html`<a class="time-link" href="#/time/${x.time}">${escudoImg(x.time, 0.75)} ${curto(x.time)}</a> `)}</dd></div>`);
   if (b?.craque) {
     fatos.push(html`<div><dt>Craque da Série B</dt><dd><a class="fato-jogador" href="#/jogador/${b.craque.jogadorId}">${bonecoImg(b.craque.time, b.craque.posicao, b.craque.username, 1.5)} ${b.craque.apelido || `@${b.craque.username}`}</a><small>${curto(b.craque.time)}</small></dd></div>`);
   }
   if (b && !andamento && t.tabela.length) {
-    const caem = t.tabela.slice(-2).map((l) => l.time);
+    const caem = t.tabela.slice(-trocam).map((l) => l.time);
     fatos.push(html`<div><dt>Caem para a Série B</dt><dd>${caem.map((x) => html`<a class="time-link" href="#/time/${x}">${escudoImg(x, 0.75)} ${curto(x)}</a> `)}</dd></div>`);
   }
-  if (lider) fatos.push(html`<div><dt>${andamento ? 'Líder agora' : 'Melhor da Fase de Liga'}</dt><dd><a class="time-link" href="#/time/${lider}">${escudoImg(lider, 0.75)} ${curto(lider)}</a><small>${t.tabela[0]!.pontos} pontos</small></dd></div>`);
+  if (lider && !(corridos && !andamento)) fatos.push(html`<div><dt>${andamento ? 'Líder agora' : 'Melhor da Fase de Liga'}</dt><dd><a class="time-link" href="#/time/${lider}">${escudoImg(lider, 0.75)} ${curto(lider)}</a><small>${t.tabela[0]!.pontos} pontos</small></dd></div>`);
 
   const inicio = new Date(`${t.inicio}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' });
   return html`<li class="temporada ${andamento ? 'em-andamento' : ''}">
@@ -97,9 +109,9 @@ function linhaDaTemporada(t: TemporadaNaHistoria): Html {
     </div>
     <dl class="temporada-fatos">${fatos}</dl>
     ${t.tabela.some((l) => l.jogos > 0)
-      ? html`<details class="temporada-tabela"><summary>Tabela da Fase de Liga${b ? ' (Série A e Série B)' : ''}</summary><div class="quadro-negro">${
+      ? html`<details class="temporada-tabela"><summary>${corridos ? 'Tabela' : 'Tabela da Fase de Liga'}${b ? ' (Série A e Série B)' : ''}</summary><div class="quadro-negro">${
           b
-            ? html`<h3 class="subsecao-serie"><span class="selo-serie serie-a">Série A</span></h3>${tabelaDeClassificacao(t.tabela, { compacta: true, semLegenda: true, serie: 'A' })}<h3 class="subsecao-serie"><span class="selo-serie serie-b">Série B</span></h3>${tabelaDeClassificacao(b.tabela, { compacta: true, semLegenda: true, serie: 'B' })}`
+            ? html`<h3 class="subsecao-serie"><span class="selo-serie serie-a">Série A</span></h3>${tabelaDeClassificacao(t.tabela, { compacta: true, semLegenda: true, serie: 'A', ...(corridos ? { caem: trocam, corridos: corridosDaHistoria('A', t.campeao) } : {}) })}<h3 class="subsecao-serie"><span class="selo-serie serie-b">Série B</span></h3>${tabelaDeClassificacao(b.tabela, { compacta: true, semLegenda: true, serie: 'B', ...(corridos ? { sobem: trocam, corridos: corridosDaHistoria('B', b.campeao) } : {}) })}`
             : tabelaDeClassificacao(t.tabela, { compacta: true, semLegenda: true })
         }</div></details>`
       : ''}

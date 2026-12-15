@@ -1,6 +1,6 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
 import { blocoDoUniforme, ligarVisaoDoUniforme } from '../montador.js';
-import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, ehFormacao, ehFormacaoT4, foraDoMataMata, forcaProvavel, forcaProvavelT4, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo } from '@liga/shared';
+import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, ehFormacao, ehFormacaoT4, foraDoMataMata, forcaProvavel, forcaProvavelT4, inscritosAteNoProximoJogo, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
@@ -8,6 +8,8 @@ import { blocoDoPlano, definirOnzeNoSite, planoDaCapitania, valorDoFormulario, t
 import { chaveDaCopa, chaveamento } from './chave.js';
 import { abaDosJogos } from '../abaDosJogos.js';
 import { linhaDePartida, tabelaDeClassificacao } from './comum.js';
+import { blocoDoTitulo, emJogo } from './corridos.js';
+import { corridosDaSerie, ehDePontosCorridos, nomeDoTurno, valeNoJogo } from '../corridos.js';
 import type { Pagina } from './tipos.js';
 import { abas } from '../abas.js';
 import { ligarPainelDoTime } from '../ligarPainel.js';
@@ -49,7 +51,7 @@ function partidasPorSerie(l: LigaPublica, jogos: PartidaNoCalendario[], linha: (
 export function salaDoTime(l: LigaPublica, t: TimeId): ReturnType<typeof html> {
   const itens: { tipo: string; nome: string; icone: 'taca' | 'estrela'; classe?: string; quando: ReturnType<typeof html>[] }[] = [];
   const vices = l.temporadas.filter((x) => x.vice === t).sort((a, b) => b.numero - a.numero);
-  const lideres = l.temporadas.filter((x) => x.campeao && x.tabela[0]?.time === t).sort((a, b) => b.numero - a.numero);
+  const lideres = l.temporadas.filter((x) => x.campeao && !temPontosCorridos(x.numero) && x.tabela[0]?.time === t).sort((a, b) => b.numero - a.numero);
   const craques = l.temporadas.filter((x) => x.craque?.time === t).sort((a, b) => b.numero - a.numero);
   const final = (x: (typeof l.temporadas)[number]) => (x.final ? html`<a href="#/partida/${x.final.partidaId}">Temporada ${x.numero}</a>` : html`<span>Temporada ${x.numero}</span>`);
   for (const x of titulosDoTime(l.temporadas, t)) {
@@ -99,7 +101,7 @@ export const paginaJogos: Pagina = async (main, params) => {
     const dias = [...new Set(amistosos.map((p) => p.apito.slice(0, 10)))].sort().reverse();
     main.innerHTML = html`<h1 class="titulo-pagina">Jogos da Temporada ${l.temporada?.numero ?? ''}</h1>
       ${competicao}
-      <p class="legenda">Nos dias da Copa e do Mata-mata, quem está sem jogo oficial faz Amistoso: vale para a Habilidade e dá Moedas, mas não conta na Tabela.</p>
+      <p class="legenda">Nos dias da Copa${ehDePontosCorridos(l) ? '' : ' e do Mata-mata'}, quem está sem jogo oficial faz Amistoso: vale para a Habilidade e dá Moedas, mas não conta na Tabela.</p>
       ${dias.map((d) => {
         const doDia = amistosos.filter((p) => p.apito.slice(0, 10) === d);
         return html`<section class="rodada-bloco"><h2 class="secao">Amistosos <small>${diaLongo(doDia[0]!.apito)}</small></h2><ul class="lista-partidas">${doDia.map((p) => linhaDePartida(p))}</ul></section>`;
@@ -126,15 +128,16 @@ export const paginaJogos: Pagina = async (main, params) => {
       ? html`<div class="grade-rodadas">${abas(
           'jogos',
           [
-            { id: 'chave', rotulo: 'Mata-mata', conteudo: html`${seriesDaLiga(l).map((serie) => chaveamento(l, { serie }))}` },
+            // Pontos corridos (ADR-0187): não há chave.
+            ...(ehDePontosCorridos(l) ? [] : [{ id: 'chave', rotulo: 'Mata-mata', conteudo: html`${seriesDaLiga(l).map((serie) => chaveamento(l, { serie }))}` }]),
             ...rodadas.map((n) => {
               const jogos = l.calendario.filter((p) => p.rodada === n);
               return {
                 id: `r${n}`,
                 rotulo: `Rodada ${n}`,
                 conteudo: html`<section class="rodada-bloco ${n === daVez ? 'atual' : ''}" id="rodada-${n}" aria-labelledby="t-rodada-${n}">
-                  <h2 id="t-rodada-${n}" class="secao">${nomeDaRodada(jogos[0]!.fase, n)} <small>${diaLongo(jogos[0]!.apito)}</small></h2>
-                  ${partidasPorSerie(l, jogos, (p) => linhaDePartida(p))}
+                  <h2 id="t-rodada-${n}" class="secao">${nomeDaRodada(jogos[0]!.fase, n)} <small>${l.pontosCorridos ? `${n === l.pontosCorridos.rodadas ? 'última' : nomeDoTurno(n, l.pontosCorridos.rodadas)} · ` : ''}${diaLongo(jogos[0]!.apito)}</small></h2>
+                  ${partidasPorSerie(l, jogos, (p) => linhaDePartida(p, { vale: valeNoJogo(l, p) }))}
                 </section>`,
               };
             }),
@@ -147,19 +150,32 @@ export const paginaJogos: Pagina = async (main, params) => {
   if (matchMedia('(min-width: 720px)').matches) main.querySelector('.rodada-bloco.atual')?.scrollIntoView({ block: 'start' });
 };
 
+/** O que a tabela de uma Série marca: nos pontos corridos (ADR-0187), campeão, acesso e queda. */
+export const zonas = (l: LigaPublica, s: Serie) => {
+  const corridos = corridosDaSerie(l, s);
+  return { serie: s, ...(corridos ? { corridos, sobem: l.pontosCorridos!.sobem, caem: l.caem ?? 0 } : {}) };
+};
+/** "faltam 4 Rodadas", "última Rodada" ao lado da Série, nos pontos corridos. */
+function andamentoDaSerie(l: LigaPublica, s: Serie): ReturnType<typeof html> {
+  const c = corridosDaSerie(l, s);
+  return c ? html` <small>${c.acabou ? 'encerrada' : c.faltam === 1 ? 'última Rodada' : `faltam ${c.faltam} Rodadas`}</small>` : html``;
+}
+
 export const paginaTabela: Pagina = async (main) => {
   const l = await liga();
+  const corridos = ehDePontosCorridos(l);
   main.innerHTML = temSeries(l)
-    ? html`<h1 class="titulo-pagina">Tabela da Fase de Liga</h1>
+    ? html`<h1 class="titulo-pagina">${corridos ? `Tabela da Temporada ${l.temporada?.numero ?? ''}` : 'Tabela da Fase de Liga'}</h1>
         ${abas('tabela', seriesDaLiga(l).map((s) => ({
           id: s.toLowerCase(),
           rotulo: `Série ${s}`,
           conteudo: html`<section aria-labelledby="titulo-tabela-${s.toLowerCase()}">
-            <h2 id="titulo-tabela-${s.toLowerCase()}" class="secao"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span></h2>
-            <div class="quadro-negro tabela-grande">${tabelaDeClassificacao(tabelaDaSerie(l, s), { serie: s, forma: formaDosTimes(l) })}</div>
+            <h2 id="titulo-tabela-${s.toLowerCase()}" class="secao"><span class="selo-serie serie-${s.toLowerCase()}">Série ${s}</span>${andamentoDaSerie(l, s)}</h2>
+            ${blocoDoTitulo(l, s)}${emJogo(l, s)}
+            <div class="quadro-negro tabela-grande">${tabelaDeClassificacao(tabelaDaSerie(l, s), { ...zonas(l, s), forma: formaDosTimes(l) })}</div>
           </section>`,
         })))}
-        <p class="legenda"><a href="#/jogos/liga">Ver o chaveamento do Mata-mata em Jogos</a></p>`.s
+        <p class="legenda"><a href="#/jogos/liga">${corridos ? 'Ver os jogos de todas as Rodadas' : 'Ver o chaveamento do Mata-mata em Jogos'}</a></p>`.s
     : l.grupos?.length
       ? html`<h1 class="titulo-pagina">${preTemporada(l) ? `Tabela da Temporada ${l.temporada?.numero}` : 'Tabela da Fase de Liga'}</h1>
         ${preTemporada(l) ? html`<p class="placa aviso-temporada">${avisoDaPreTemporada(l)}</p>` : ''}
