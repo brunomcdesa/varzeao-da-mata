@@ -122,6 +122,18 @@ _Avoid_: like, curtida, emoji
 A reexibição, no site, de qualquer Partida já terminada, lance a lance.
 _Avoid_: reprise, VT, gravação
 
+**Legenda do lance**:
+A frase curta no Ao Vivo e no Replay que diz o que está na tela, para ver sem som. Nunca conta o desfecho antes da hora (ADR-0179, a partir da T5).
+_Avoid_: narração escrita, closed caption
+
+**Visão tática**:
+O campo inteiro visto de cima, com uma ficha numerada por Jogador. A visão de sempre se chama TV (ADR-0179).
+_Avoid_: modo 2D, mapa, radar
+
+**Seguir um Jogador**:
+Escolher alguém da Partida para a câmera acompanhar, no Ao Vivo ou no Replay. Só muda a tela de quem escolheu (ADR-0179).
+_Avoid_: câmera do craque, modo espectador
+
 ### Competição
 
 **Liga**:

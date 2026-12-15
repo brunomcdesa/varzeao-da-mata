@@ -1,4 +1,4 @@
-/** Texto de cada lance da lista "Lance a lance". */
+/** Texto de cada lance: a lista "Lance a lance" e a Legenda do lance usam o mesmo. */
 import { ocupanteNoLance, titularesDoResultado } from '@liga/renderer';
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 

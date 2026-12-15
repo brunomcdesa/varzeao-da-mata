@@ -3,9 +3,20 @@
  * Ao Vivo segue o relógio (90 min de jogo em 4 min 30 s, ninguém adianta); o Replay deixa
  * pausar, pular e acelerar. Os dois têm os efeitos de momento do Reels (ADR-0095).
  */
-import { DURACAO_JOGO, Timeline, VELOCIDADE_AO_VIVO, desenharQuadroDoSite, penduradosDaEscalacao, timelineDaPartida, type SuspensaoNaPartida } from '@liga/renderer';
+import { DURACAO_JOGO, Timeline, VELOCIDADE_AO_VIVO, desenharQuadroDoSite, penduradosDaEscalacao, timelineDaPartida, type SuspensaoNaPartida, type VisaoDoSite } from '@liga/renderer';
 import { ehJogoDeNatal, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Lado, ResultadoPartida } from '@liga/sim';
+import { escudoImg, html } from './ui.js';
+import { legendaDoLance, situacaoDoSeguido, type SituacaoDoSeguido } from './legendaDoLance.js';
+
+/** O que os botões de visão mudam na transmissão em andamento. */
+export interface TransmissaoComVisao {
+  irPara(t: number): void;
+  verComo(visao: VisaoDoSite): void;
+  seguir(quem: { lado: Lado; ocupante: number } | null): void;
+  /** Para o cartão de quem está sendo seguido. */
+  aoVivoDoSeguido(avisar: (s: SituacaoDoSeguido | null) => void): void;
+}
 
 export interface Transmissao {
   parar(): void;
@@ -28,7 +39,7 @@ export function transmitir(
   p: PartidaPublica,
   timeline: Timeline,
   o: { aoVivo: boolean; aoMudar?: ((t: number) => void) | undefined; aoAcabar?: (() => void) | undefined },
-): Transmissao & { irPara(t: number): void } {
+): Transmissao & TransmissaoComVisao {
   const canvas = raiz.querySelector<HTMLCanvasElement>('canvas')!;
   const ctx = canvas.getContext('2d')!;
   const botao = raiz.querySelector<HTMLButtonElement>('[data-acao="tocar"]');
@@ -55,6 +66,26 @@ export function transmitir(
   const natal = ehJogoDeNatal(p.apito);
   const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Visão tática e Seguir um Jogador: só mudam o desenho deste aparelho.
+  let visao: VisaoDoSite = 'TV';
+  let seguindo: { lado: Lado; ocupante: number } | null = null;
+  let avisarSeguido: ((s: SituacaoDoSeguido | null) => void) | null = null;
+  const formacoes = timeline.resultado.formacao;
+  // Legenda do lance: o que está na tela, por escrito (para ver sem som).
+  const elLegenda = raiz.querySelector<HTMLElement>('[data-legenda-do-lance]');
+  const comoChama = (l: Lado, k: number) => apelidos[l][k] || nomes[l][k];
+  const chamados = { mandante: nomes.mandante.map((_, k) => comoChama('mandante', k) ?? null), visitante: nomes.visitante.map((_, k) => comoChama('visitante', k) ?? null) };
+  let legendaNaTela = '';
+  const escrever = () => {
+    if (!elLegenda) return;
+    const x = legendaDoLance(timeline, t, chamados);
+    const chave = `${x.lado}|${x.texto}`;
+    if (chave === legendaNaTela) return;
+    legendaNaTela = chave;
+    elLegenda.dataset.tipo = x.tipo;
+    elLegenda.innerHTML = String(html`${x.lado ? escudoImg(timeline.resultado.times[x.lado], 1) : ''}<span>${x.texto}</span>`);
+  };
+
   const FIM = timeline.duracao;
   let t = o.aoVivo ? tempoAoVivo(p.apito, FIM) : 0;
   let tocando = o.aoVivo || !reduzido;
@@ -78,8 +109,10 @@ export function transmitir(
       marcar();
     }
     // Efeitos de momento do Reels (ADR-0095); quem pediu menos movimento fica sem tremor e clarão.
-    desenharQuadroDoSite(ctx, timeline, t, { times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, natal, ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
+    desenharQuadroDoSite(ctx, timeline, t, { times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, natal, visao, seguindo, ...(formacoes ? { formacoes } : {}), ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
     if (barra) barra.value = String(Math.round(t));
+    escrever();
+    if (seguindo) avisarSeguido?.(situacaoDoSeguido(timeline, t, seguindo));
     o.aoMudar?.(t);
     if (t >= FIM && !acabou) {
       acabou = true;
@@ -146,6 +179,16 @@ export function transmitir(
       cancelAnimationFrame(quadroId);
       clearInterval(idSinc);
       audio?.pause();
+    },
+    verComo(v) {
+      visao = v;
+    },
+    seguir(quem) {
+      seguindo = quem;
+      avisarSeguido?.(quem ? situacaoDoSeguido(timeline, t, quem) : null);
+    },
+    aoVivoDoSeguido(avisar) {
+      avisarSeguido = avisar;
     },
     irPara(novo: number) {
       if (o.aoVivo) return;

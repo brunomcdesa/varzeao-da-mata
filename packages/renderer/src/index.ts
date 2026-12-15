@@ -20,6 +20,7 @@ export { apelidoFalavel } from './narracao.js';
 export { timelineDaPartida, paraEscalacao, momentosDoAoVivo } from './partidaPublica.js';
 export { trocasDaPartida, ocupanteNoLance, ocupanteDoDesempenho, titularesDoResultado, DURACAO_TROCA, type Troca } from './substituicao.js';
 export { todosDaEscalacao } from './partidaPublica.js';
+export { lugarDoSeguido, type VisaoDoSite } from './efeitosDoSite.js';
 export { desenharQuadroDoSite, efeitosDoSite, cartaoGiganteEm, TREMOR_DO_GOL, CLARAO_DO_GOL } from './efeitosDoSite.js';
 export { RoteiroMudancaDeEndereco, desenharQuadroMudancaDeEndereco, narracaoDaMudancaDeEndereco, NARRADOR_DA_MUDANCA_DE_ENDERECO } from './mudancaDeEndereco.js';
 export { RoteiroAmistosos, desenharQuadroAmistosos, narracaoDosAmistosos, NARRADOR_DOS_AMISTOSOS } from './anuncioDosAmistosos.js';

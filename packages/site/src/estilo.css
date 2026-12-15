@@ -5957,3 +5957,28 @@ body.com-folha .abas-app {
 .pagina-time .faixa-time {
   padding-bottom: 26px;
 }
+
+/* Pacote do Replay: Legenda do lance, Visão tática e Seguir um Jogador. */
+.legenda-do-lance { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 3.1em; margin: -4px 0 0; padding: 6px 10px; background: var(--mata-media); color: var(--cal); font-weight: 600; line-height: 1.25; text-align: center; clip-path: var(--canto); }
+.legenda-do-lance img { flex: none; }
+.legenda-do-lance[data-tipo='GOL'] { background: var(--amarelo); color: var(--tinta); }
+.legenda-do-lance[data-tipo='DESFECHO'] { background: var(--placa); color: var(--tinta); }
+.visao { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+.visoes button { min-height: 44px; padding-inline: 16px; }
+.seguido { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 10px 12px; }
+.seguido[hidden], .seguir-lista[hidden] { display: none; }
+.seguido > div { flex: 1; min-width: 0; display: grid; }
+.seguido span { font-size: 0.9rem; }
+.seguir-lista { width: 100%; margin: 0; padding: 12px; }
+.seguir-time + .seguir-time { margin-top: 12px; }
+.seguir-time h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+.seguir-fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.seguir-fichas button { min-height: 44px; padding: 4px 10px; font: 600 0.95rem var(--texto); color: var(--tinta); background: #fff8e6; border: 2px solid var(--contorno); cursor: pointer; }
+.seguir-fichas button[aria-pressed='true'] { background: var(--amarelo); }
+/* Ao Vivo: a Legenda fica por cima do pé do campo, para o campo continuar inteiro na tela. */
+.campo-ao-vivo { position: relative; }
+.campo-ao-vivo .legenda-do-lance { position: absolute; left: 8px; right: 8px; bottom: 8px; width: auto; min-height: 0; margin: 0; padding: 5px 8px; font-size: 0.9rem; }
+/* Replay no celular: campo e Legenda juntos na tela. */
+@media (max-width: 719px) {
+  .campo-do-replay { width: clamp(300px, calc((100dvh - var(--altura-topo, 60px) - 60px - var(--altura-abas) - env(safe-area-inset-bottom) - 84px) * 9 / 16), 100%); }
+}

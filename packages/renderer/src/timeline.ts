@@ -440,6 +440,16 @@ export class Timeline {
     return this.bolaEm(tt, this.faixaEm(tt));
   }
 
+  /** O lugar ainda tem Jogador em campo em t? (o expulso não volta) */
+  emCampo(slot: SlotRef, t: number): boolean {
+    return t < (this.saidas.get(chave(slot)) ?? Infinity);
+  }
+
+  /** Onde está o Jogador de um lugar em t (s de jogo, só os 90 minutos). A câmera de "Seguir" usa. */
+  posicaoNoInstante(slot: SlotRef, t: number): Ponto {
+    return this.corridaEm(slot, t);
+  }
+
   /** A troca que está na tela em t, se houver (a placa do juiz). */
   trocaEm(t: number): Troca | null {
     return this.trocas.find((x) => t >= x.t && t < x.t + DURACAO_TROCA) ?? null;

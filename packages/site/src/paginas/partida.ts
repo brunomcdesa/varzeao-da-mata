@@ -1,9 +1,10 @@
 /** Partida: escalações a partir do Corte, transmissão ao vivo ou replay, lances e Notas. */
-import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
+import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, temPacoteDoReplay, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Desempenho, Lado, ResultadoPartida } from '@liga/sim';
-import { contagem, diaLongo, hora, jogadores, partida, situacaoAgora } from '../dados.js';
+import { contagem, diaLongo, hora, jogadores, liga, partida, situacaoAgora } from '../dados.js';
 import { narradorDa, resultadoDaCobranca, todosDaEscalacao } from '@liga/renderer';
 import { montarTimeline, transmitir } from '../transmissao.js';
+import { controlesDaVisao, ligarVisao } from '../visaoDoReplay.js';
 import { textoDoLance } from '../textoDoLance.js';
 import { desfechoDoMataMata } from '../mataMata.js';
 import { REACOES, entrarNaSala } from '../reacoes.js';
@@ -113,7 +114,9 @@ const ROTULO: Record<string, string> = { GOL: 'Gol', DEFESA: 'Defesa', BLOQUEIO:
 
 export const paginaPartida: Pagina = async (main, [idTexto]) => {
   const id = Number(idTexto);
-  const [p, todos] = await Promise.all([partida(id, true), jogadores().catch(() => [])]);
+  const [p, todos, aLiga] = await Promise.all([partida(id, true), jogadores().catch(() => []), liga().catch(() => null)]);
+  // Pacote do Replay (ADR-0179): Legenda, Visão tática e Seguir um Jogador, a partir da T5.
+  const pacote = temPacoteDoReplay(aLiga?.temporada?.numero ?? 0);
   const camisas = new Map(todos.filter((j) => j.numero).map((j) => [j.id, j.numero!]));
   if (!p) {
     main.innerHTML = html`<section class="placa vazio"><h1>Partida não encontrada</h1><p>Ela ainda não foi escalada ou não existe. <a href="#/jogos">Ver todos os jogos</a>.</p></section>`.s;
@@ -164,7 +167,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
       ${abas('partida', [
         { id: 'jogo', rotulo: s === 'AO_VIVO' ? 'Ao Vivo' : s === 'AGENDADA' ? 'Palpite' : 'Replay', conteudo: html`      ${timeline && s !== 'AGENDADA'
         ? html`<section class="transmissao" aria-label="${s === 'AO_VIVO' ? 'Transmissão ao vivo' : 'Replay'}">
-            ${s === 'AO_VIVO' ? html`<div class="campo-ao-vivo"><canvas width="540" height="960"></canvas></div>` : html`<canvas width="540" height="960"></canvas>`}
+            ${s === 'AO_VIVO' ? html`<div class="campo-ao-vivo"><canvas width="540" height="960"></canvas>${pacote ? html`<p class="legenda-do-lance" data-legenda-do-lance></p>` : ''}</div>` : pacote ? html`<div class="campo-do-replay"><canvas width="540" height="960"></canvas></div><p class="legenda-do-lance" data-legenda-do-lance></p>` : html`<canvas width="540" height="960"></canvas>`}
             ${s === 'AO_VIVO'
               ? html`<div class="reacoes" role="group" aria-label="Reagir ao lance">${REACOES.map((r) => html`<button type="button" data-reacao="${r.id}" aria-label="${r.nome}">${r.emoji}</button>`)}</div>`
               : ''}
@@ -179,6 +182,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
                   </div>
                 </div>`
               : html`<p class="legenda">Ao vivo no tempo da Liga: 90 minutos em 4 e meio. Não dá para adiantar.</p>`}
+            ${pacote && p.escalacoes ? controlesDaVisao(p, jogadorVinculado()) : ''}
             ${p.narracao
               ? html`<p><button type="button" class="botao" data-acao="narracao" aria-pressed="false">🔊 Ligar narração</button> <span class="legenda">Narração: ${p.resultado ? narradorDa((p.resultado as { seed: number }).seed).nome : ''}</span></p>`
               : ''}
@@ -277,6 +281,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
       if (cursor) cursor.style.left = `${Math.min(100, (t / timeline.duracaoDoJogo) * 100).toFixed(2)}%`;
     },
   });
+  ligarVisao(caixa, tx);
   // No fim do Ao Vivo a página vira a da Partida encerrada (placar, Notas, lance a lance).
   const sala = s === 'AO_VIVO' ? entrarNaSala(main, p.id) : null;
   const fimDoAoVivo = s === 'AO_VIVO' ? setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), Date.parse(p.apito) + duracaoAoVivoDaPartidaMs(p) - Date.now() + 500) : 0;
