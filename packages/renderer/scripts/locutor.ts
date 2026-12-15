@@ -24,7 +24,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Tom } from '../src/narracao.js';
-import { CotaDiariaEsgotada, MODELO_PADRAO, VOZ_PADRAO, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
+import { CotaDiariaEsgotada, MODELO_PADRAO, VOZ_PADRAO, ehDeReserva, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
 
 export interface Locutor {
   /** WAV PCM 16 bits 48 kHz mono. */
@@ -182,12 +182,14 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
           progresso?.(falas.length);
           return out as Uint8Array[];
         } catch (e) {
-          if (!(e instanceof CotaDiariaEsgotada)) throw e;
+          // Um modelo de reserva fora do ar (preview desligado) também passa a vez (ADR-0184).
+          const recusou = ehDeReserva(modelo) && /recusou/.test((e as Error).message);
+          if (!(e instanceof CotaDiariaEsgotada) && !recusou) throw e;
           // A cota é por modelo (100 pedidos/dia no Tier 1): antes da voz reserva, o próximo
           // modelo (principal → lite → reserva, ADR-0133). O vídeo inteiro vai nele (não mistura).
           const proximo = proximoModelo(modelo);
           if (proximo) {
-            console.warn(`\n  ⚠ ${e.message}. Tentando o modelo ${proximo}.`);
+            console.warn(`\n  ⚠ ${(e as Error).message}. Tentando o modelo ${proximo}.`);
             const anterior = process.env.GEMINI_TTS_MODELO;
             process.env.GEMINI_TTS_MODELO = proximo;
             try {
@@ -203,8 +205,8 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
           }
           // Sem cota hoje: o vídeo inteiro sai com a voz reserva (não mistura vozes no mesmo vídeo).
           const reserva = criarLocutor(pastaCache, process.env.LOCUTOR_RESERVA ?? (chave && regiao ? 'azure' : temEspeak ? 'espeak' : 'mudo'));
-          if (reserva.modo === 'mudo' && opcoes?.exigirVoz) throw new SemVoz(`sem voz: ${e.message}`);
-          console.warn(`\n  ⚠ ${e.message}. Este vídeo vai com a voz reserva (${reserva.modo}).`);
+          if (reserva.modo === 'mudo' && opcoes?.exigirVoz) throw new SemVoz(`sem voz: ${(e as Error).message}`);
+          console.warn(`\n  ⚠ ${(e as Error).message}. Este vídeo vai com a voz reserva (${reserva.modo}).`);
           return reserva.falarTodas(falas, progresso);
         }
       },

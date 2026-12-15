@@ -29,7 +29,7 @@ describe('Locutor com Gemini', () => {
     const wavs = await locutor.falarTodas(falas);
     expect(wavs).toHaveLength(2);
     expect(wavs.every((w) => lerWavMono(w).amostras.length > 0)).toBe(true);
-    expect(pedidos).toBe(3); // um no principal, um no lite e um na reserva, sem insistir
+    expect(pedidos).toBe(5); // um no principal, um no lite e um em cada reserva, sem insistir
   });
 
   it('cota do modelo principal esgotada: usa o modelo lite com a mesma voz', async () => {
@@ -99,6 +99,46 @@ describe('Locutor com Gemini', () => {
     expect(urls.at(-1)).toContain('gemini-3.1-flash-tts-preview:generateContent');
     expect(JSON.parse(corpoReserva).generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Charon');
     expect(lerWavMono(wav!).amostras.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Mais modelos de reserva (ADR-0184)', () => {
+  const comReservas = (responder: (modelo: string) => Response) => {
+    vi.stubEnv('GEMINI_API_KEY', 'chave-de-teste');
+    vi.stubEnv('GEMINI_TTS_RPM', '1000000');
+    vi.stubEnv('LOCUTOR_RESERVA', 'mudo');
+    vi.stubEnv('LOCUTOR', '');
+    const usados: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
+      const modelo = /models\/([^:]+):/.exec(url)?.[1] ?? (JSON.parse(init.body) as { model: string }).model;
+      usados.push(modelo);
+      return responder(modelo);
+    });
+    return usados;
+  };
+  const semCota = () => new Response(JSON.stringify({ error: { message: 'limit: 100 requests per day on Tier 1. Please retry in 11h15m6s' } }), { status: 429 });
+  const desligado = () => new Response(JSON.stringify({ error: { code: 404, message: 'model is not found' } }), { status: 404 });
+  const voz = () => {
+    const pcm = new Int16Array(24000).map((_, i) => Math.round(8000 * Math.sin(i / 5)));
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.from(pcm.buffer).toString('base64') } }] } }] }));
+  };
+  const falar = () => criarLocutor(mkdtempSync(join(tmpdir(), 'locutor-')), 'gemini').falarTodas([{ texto: 'Bola rolando!', tom: 'normal' }], undefined, 20, { exigirVoz: true });
+
+  it('sem cota nos três primeiros, o 2.5 flash narra; sem ele, o 2.5 pro', async () => {
+    const usados = comReservas((m) => (m === 'gemini-2.5-pro-preview-tts' ? voz() : semCota()));
+    expect(await falar()).toHaveLength(1);
+    expect(usados).toEqual(['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts']);
+  });
+
+  it('um modelo de reserva desligado pelo Google passa a vez para o próximo', async () => {
+    const usados = comReservas((m) => (m === 'gemini-3.1-flash-tts-preview' ? desligado() : m === 'gemini-2.5-flash-preview-tts' ? voz() : semCota()));
+    expect(await falar()).toHaveLength(1);
+    expect(usados.at(-1)).toBe('gemini-2.5-flash-preview-tts');
+  });
+
+  it('todos sem cota ou desligados: quem exige voz recebe SemVoz', async () => {
+    comReservas((m) => (m.includes('2.5') ? desligado() : semCota()));
+    await expect(falar()).rejects.toBeInstanceOf(SemVoz);
   });
 });
 
