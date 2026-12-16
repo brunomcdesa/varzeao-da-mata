@@ -139,5 +139,5 @@ export const CAIXA_DA_T5: Readonly<Record<ComemoracaoDaT5, { x: number; y: numbe
   SURFE: { x: -13, y: -3, w: 34, h: 24 },
   SELFIE: { x: -8, y: -8, w: 29, h: 24 },
   FRIO: { x: -8, y: -5, w: 27, h: 22 },
-  MEDITACAO: { x: -10, y: -10, w: 31, h: 31 },
+  MEDITACAO: { x: -10, y: -10, w: 31, h: 33 },
 };

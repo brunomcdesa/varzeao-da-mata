@@ -168,6 +168,36 @@ describe('Segunda fase da Loja da T4 (ADR-0155)', () => {
   });
 });
 
+describe('Loja da T5 (ADR-0190)', () => {
+  it('verão só em janeiro, Faixa só na T5, comemorações na Rodada 4 e a Coroa para quem tem 3 Títulos', async () => {
+    const { faseDaLoja, comprarItem } = await import('../src/loja.js');
+    await criarTemporada(banco, { numero: 4, primeiraRodada: '2026-12-20', seed: 5, series });
+    const id = await inscrever('CAP', 'ATA', 'veranista');
+    await dar(id, 2000);
+    const naT4 = new Date('2026-12-29T12:00:00Z');
+    for (const c of ['ROSTO_OCULOS', 'FAIXA_T5', 'COMEMORACAO_SURFE']) expect((await comprarItem(banco, id, c, naT4)).mensagem).toBe('Esse Item não está na Loja.');
+    const t5 = await criarTemporada(banco, { numero: 5, primeiraRodada: '2027-01-03', seed: 6, series });
+    const virada = new Date('2026-12-31T12:00:00Z');
+    expect(await faseDaLoja(banco, virada)).toBe(5);
+    expect((await comprarItem(banco, id, 'FAIXA_T5', virada)).ok).toBe(true);
+    expect((await comprarItem(banco, id, 'ROSTO_OCULOS', virada)).ok).toBe(false);
+    const janeiro = new Date('2027-01-02T12:00:00Z');
+    for (const c of ['ROSTO_OCULOS', 'ROSTO_PROTETOR', 'CHAPEU_PESCADOR']) expect((await comprarItem(banco, id, c, janeiro)).ok, c).toBe(true);
+    expect((await comprarItem(banco, id, 'COMEMORACAO_FRIO', janeiro)).mensagem).toBe('Esse Item não está na Loja.');
+    expect((await comprarItem(banco, id, 'BEIRA_COOLER', janeiro)).mensagem).toBe('Esse Item é do boneco do Técnico.');
+    expect(await saldo(banco, id, janeiro)).toBe(2000 - 80);
+    const dia = (await banco.query<{ d: string }>(`SELECT to_char(data, 'YYYY-MM-DD') AS d FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA' AND numero = 4`, [t5])).rows[0]!.d;
+    const rodada4 = new Date(`${dia}T15:00:00Z`);
+    expect(await faseDaLoja(banco, rodada4)).toBe(6);
+    expect((await comprarItem(banco, id, 'COMEMORACAO_SURFE', rodada4)).ok).toBe(true);
+    expect((await comprarItem(banco, id, 'COMEMORACAO_FRIO', rodada4)).ok).toBe(true);
+    expect(await saldo(banco, id, rodada4)).toBe(2000 - 80 - 100 - 200);
+    expect((await comprarItem(banco, id, 'CHAPEU_COROA', rodada4)).mensagem).toBe('Só para quem tem a Conquista Colecionador de taças.');
+    await banco.query(`INSERT INTO conquista (jogador_id, codigo, temporada, pagou, em) VALUES ($1, 'TRES_TITULOS', 5, true, now())`, [id]);
+    expect((await comprarItem(banco, id, 'CHAPEU_COROA', rodada4)).ok).toBe(true);
+  });
+});
+
 describe('Limite por Posição com A e B de 8 (T3, ADR-0080)', () => {
   it('posição cheia no Time pedido: entra noutro da mesma Série, na mesma Posição', async () => {
     await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
