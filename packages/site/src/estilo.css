@@ -6162,3 +6162,22 @@ body.com-folha .abas-app {
 .lista-jogadores-conta a strong { text-decoration: underline; }
 .lista-jogadores-conta small { color: var(--tinta-fraca); }
 .meu-personagem a.botao.largo { text-align: center; display: block; }
+
+/* Boas-vindas guiadas e Dicas da Liga (ADR-0192) */
+.bv { max-width: 420px; margin-inline: auto; }
+.bv .passos { display: flex; gap: 6px; margin: 0 0 8px; }
+.bv .passos span { flex: 1; height: 6px; background: var(--placa-sombra); }
+.bv .passos span.feito { background: var(--folha); }
+.bv .passo-rotulo { margin: 0; color: var(--tinta-fraca); font-size: 0.9em; }
+.bv .acoes { display: grid; gap: 8px; margin-top: 12px; }
+.bv canvas.previa-boneco { display: block; margin: 0 auto; width: 128px; height: auto; image-rendering: pixelated; }
+.bv label { display: grid; gap: 4px; }
+.bv input { font: inherit; padding: 10px; border: 2px solid var(--contorno); background: #fffaf0; color: var(--tinta); }
+.bv .resumo { list-style: none; padding: 0; display: grid; gap: 6px; }
+.bv .resumo li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 2px dashed var(--placa-sombra); padding: 4px 0; }
+.bv .dicas { list-style: none; padding: 0; display: grid; gap: 8px; }
+.bv .dicas li { border: 2px solid var(--placa-sombra); padding: 8px; }
+.bv .dicas li.nova { border-color: var(--amarelo); }
+.bv .dicas b { display: flex; justify-content: space-between; gap: 8px; }
+.bv .dicas p { margin: 4px 0 0; }
+.selo-nova { background: var(--amarelo); color: var(--tinta); font-size: 0.75em; padding: 1px 6px; }

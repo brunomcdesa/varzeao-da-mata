@@ -86,6 +86,14 @@ _Avoid_: login, cadastro
 A partir da T5 (já na Pré-temporada), onde o Vínculo mora. Entra-se com Google ou com um link mágico no e-mail, sem senha. Cada @ entra numa Conta só, provado pela DM uma vez; uma Conta pode ter vários Jogadores e troca o Jogador em uso com um toque. Quem já tinha Vínculo no navegador leva o Jogador para a Conta ao entrar, sem nova DM. A Conta não prova o @ sozinha. ADR-0190.
 _Avoid_: cadastro, usuário, login (no texto para o seguidor, "entrar na Liga")
 
+**Boas-vindas guiadas**:
+A partir da T5, os passos que a Liga mostra na primeira vez de um Jogador na Conta da Liga: boneco, número da camisa, apelido e confira. Quem já personalizou vai direto às Dicas da Liga. Dá para deixar para depois. ADR-0192.
+_Avoid_: tutorial, onboarding, cadastro
+
+**Dicas da Liga**:
+A caixinha do site e do App (Mais → Dicas da Liga), a partir da T5, que explica como a Liga funciona. Toda Temporada pode ganhar Dicas novas, marcadas NOVA, com Aviso no App. ADR-0192.
+_Avoid_: mensagens, inbox, notícias
+
 **Link de Vínculo**:
 Link de uso único, válido por 24 horas, que a Liga manda na DM de um Jogador quando o dono roda o workflow link-de-vinculo. Abrir o link faz o Vínculo daquele navegador com o Jogador, no lugar de qualquer Vínculo anterior. ADR-0082.
 _Avoid_: link mágico, convite, login por link
