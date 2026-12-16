@@ -48,31 +48,69 @@ function rodape(pin: Pincel, txt: string, y = 392): void {
   pin.texto(txt, CX, y, pin.caber(txt, COLUNAS - 50, 11, FONTE_TEXTO, 700), FONTE_TEXTO, VERDE, { peso: 700 });
 }
 
-/** Lista dos jogos do dia, um por linha (até 8). */
+const ALTURA_DO_TITULO = 16;
+/** Espaço útil da lista, da faixa do título até o rodapé. */
+const ESPACO_DA_LISTA = 236;
+/** Abaixo desta altura por linha, a linha fica compacta (sem o selo embaixo dos nomes). */
+const PASSO_COMPACTO = 26;
+
+/** Altura de cada linha da lista, descontando os títulos dos blocos. */
+export function passoDaLista(n: number, titulos = 0): number {
+  return Math.min(40, Math.floor((ESPACO_DA_LISTA - titulos * ALTURA_DO_TITULO) / Math.max(1, n)));
+}
+
+/** Blocos da lista: um por competição (Copa, Mata-mata, Rodada…) e, por último, os Amistosos. */
+export function blocosDaLista(jogos: readonly JogoDoDia[]): { titulo: string; jogos: JogoDoDia[] }[] {
+  const blocos: { titulo: string; jogos: JogoDoDia[] }[] = [];
+  for (const j of jogos.filter((x) => !x.amistoso)) {
+    const titulo = (j.fase ?? 'Jogos').toUpperCase();
+    const b = blocos.find((x) => x.titulo === titulo);
+    if (b) b.jogos.push(j);
+    else blocos.push({ titulo, jogos: [j] });
+  }
+  const amistosos = jogos.filter((x) => x.amistoso);
+  if (amistosos.length) blocos.push({ titulo: 'AMISTOSOS', jogos: amistosos });
+  return blocos;
+}
+
+/** Lista dos jogos do dia, um por linha (até 12). Com Amistoso e jogo oficial no mesmo dia, cada um ganha seu bloco. */
 export function desenharJogosDeHoje(ctx: CanvasRenderingContext2D, jogos: readonly JogoDoDia[], dia: string, o: OpcoesDestaque = {}, titulo = 'Jogos de hoje'): void {
   comMargem(ctx, (pin) => {
   let y = topo(pin, titulo, dia, o) + 2;
-  const passo = Math.min(40, Math.floor(236 / Math.max(1, jogos.length)));
-  for (const j of jogos.slice(0, 8)) {
-    const h = passo - 4;
+  const blocos = blocosDaLista(jogos.slice(0, 12));
+  const comTitulos = blocos.length > 1;
+  const passo = passoDaLista(blocos.reduce((t, b) => t + b.jogos.length, 0), comTitulos ? blocos.length : 0);
+  const compacto = passo < PASSO_COMPACTO;
+  for (const bloco of blocos) {
+    if (comTitulos) {
+      const amistoso = bloco.titulo === 'AMISTOSOS';
+      pin.texto(bloco.titulo, CX, y + ALTURA_DO_TITULO / 2 - 1, pin.caber(bloco.titulo, 200, 10, FONTE_DISPLAY), FONTE_DISPLAY, amistoso ? CINZA : DOURADO);
+      y += ALTURA_DO_TITULO;
+    }
+  for (const j of bloco.jogos) {
+    const h = passo - (compacto ? 3 : 4);
     const amistoso = !!j.amistoso;
     pin.placa(10, y, COLUNAS - 20, h, amistoso ? { fundo: COR.mata, sombra: COR.mata } : { fundo: COR.mataClara, sombra: COR.mata, contorno: DOURADO });
     const meio = y + h / 2;
-    pin.placa(14, meio - 9, 30, 18, amistoso ? { fundo: COR.mataMedia, sombra: COR.mata, degrau: 1 } : { fundo: DOURADO, sombra: '#C99500', degrau: 1 });
-    pin.texto(`${j.hora}h`, 29, meio, 12, FONTE_DISPLAY, amistoso ? CINZA : COR.tinta);
+    const hh = Math.min(18, h - 4);
+    pin.placa(14, meio - hh / 2, 30, hh, amistoso ? { fundo: COR.mataMedia, sombra: COR.mata, degrau: 1 } : { fundo: DOURADO, sombra: '#C99500', degrau: 1 });
+    pin.texto(`${j.hora}h`, 29, meio, compacto ? 10 : 12, FONTE_DISPLAY, amistoso ? CINZA : COR.tinta);
     const e = Math.min(1.1, (h - 4) / 24);
     desenharEscudo(pin, j.mandante, 50, meio - 12 * e, e, { estrelas: false });
     desenharEscudo(pin, j.visitante, COLUNAS - 14 - 20 * e, meio - 12 * e, e, { estrelas: false });
     const nome = (t: TimeId) => nomeCurto(t).toUpperCase();
     const larg = CX - 80;
-    const selo = seloDoJogo(j);
+    // O título do bloco já diz a competição: na linha fica só o nome do Clássico.
+    const selo = compacto ? '' : comTitulos ? (j.classico ?? '').toUpperCase() : seloDoJogo(j);
+    const tam = compacto ? 10 : 12;
     const yNome = selo ? meio - 4 : meio;
     const corNome = amistoso ? CINZA : '#FFFFFF';
-    pin.texto(nome(j.mandante), CX + 18 - 12, yNome, pin.caber(nome(j.mandante), larg, 12, FONTE_DISPLAY), FONTE_DISPLAY, corNome, { alinhar: 'right' });
-    pin.texto('×', CX + 18, yNome, 11, FONTE_DISPLAY, DOURADO);
-    pin.texto(nome(j.visitante), CX + 18 + 12, yNome, pin.caber(nome(j.visitante), larg, 12, FONTE_DISPLAY), FONTE_DISPLAY, corNome, { alinhar: 'left' });
+    pin.texto(nome(j.mandante), CX + 18 - 12, yNome, pin.caber(nome(j.mandante), larg, tam, FONTE_DISPLAY), FONTE_DISPLAY, corNome, { alinhar: 'right' });
+    pin.texto('×', CX + 18, yNome, tam - 1, FONTE_DISPLAY, DOURADO);
+    pin.texto(nome(j.visitante), CX + 18 + 12, yNome, pin.caber(nome(j.visitante), larg, tam, FONTE_DISPLAY), FONTE_DISPLAY, corNome, { alinhar: 'left' });
     if (selo) pin.texto(selo, CX + 18, meio + 7, pin.caber(selo, 150, 6.5, FONTE_TEXTO, 700), FONTE_TEXTO, amistoso ? CINZA : DOURADO, { peso: 700 });
     y += passo;
+  }
   }
   rodape(pin, `Ao Vivo no site e no App: ${SITE}`);
   });
