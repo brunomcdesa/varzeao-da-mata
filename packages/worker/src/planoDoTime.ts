@@ -4,9 +4,10 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { FALA_DO_TIME, FORMACAO_PADRAO, POSTURAS, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type Formacao, type Postura, type TimeId } from '@liga/shared';
+import { ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
+import { fimDaInscricaoNaPartida } from './escalacao.js';
 import { MAXIMO_DE_FIXADOS, cargoDe, marcarDecisao, quemDecide, tecnicoDoTime } from './tecnico.js';
 import { capitaoDaPartida, proximaPartidaDoTime, suspensos } from './temporada2.js';
 
@@ -122,6 +123,42 @@ export async function fixadosNoJogoAnterior(b: Banco, time: TimeId, partidaId: n
   return new Set(r.rows.map((l) => l.id));
 }
 
+/** Do Elenco, quem chegou depois do limite da Partida (Copa ou Mata-mata) e onde estreia. */
+export async function novatosDaPartida(b: Banco, time: TimeId, partidaId: number): Promise<{ ids: Set<string>; estreia: EstreiaDoNovato }> {
+  const p = (
+    await b.query<{ temporada_id: number; rodada: number; fase: 'LIGA' | 'MATA_MATA' }>(
+      `SELECT r.temporada_id, r.numero AS rodada, r.fase FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`,
+      [partidaId],
+    )
+  ).rows[0];
+  const ate = p ? await fimDaInscricaoNaPartida(b, p, time) : null;
+  const estreia: EstreiaDoNovato = p && ehRodadaDaSupercopa(p.rodada) ? 'COPA' : p && ehRodadaDaCopa(p.rodada) ? 'LIGA' : 'TEMPORADA';
+  if (!ate) return { ids: new Set(), estreia };
+  const r = await b.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE time_id = $1 AND NOT banido AND inscrito_em > $2`, [time, ate.toISOString()]);
+  return { ids: new Set(r.rows.map((l) => l.id)), estreia };
+}
+
+/** A Formação de 11 do plano: a escolhida pelo Técnico ou a padrão (4-4-2). */
+async function formacaoT4DoPlano(b: Banco, partidaId: number, time: TimeId): Promise<FormacaoT4> {
+  const f: unknown = (await planosDaPartida(b, partidaId)).get(time)?.formacao;
+  return ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4;
+}
+
+const NA_VAGA: Record<PosicaoT4, [string, string]> = {
+  GOL: ['goleiro', 'goleiros'], ZAG: ['zagueiro', 'zagueiros'], LAT: ['lateral', 'laterais'], VOL: ['volante', 'volantes'], MEI: ['meia', 'meias'], PON: ['ponta', 'pontas'], ATA: ['atacante', 'atacantes'],
+};
+/** Fixados além das vagas da Formação (11 em campo): o que sobra iria para o Banco. null = todos cabem. */
+async function semVagaNaFormacao(b: Banco, ids: readonly string[], formacao: FormacaoT4): Promise<string | null> {
+  const n = (await b.query<{ posicao: PosicaoT4; n: string }>(`SELECT posicao, count(*) AS n FROM jogador WHERE id::text = ANY($1) GROUP BY posicao`, [ids])).rows;
+  const partes = n.flatMap((l) => {
+    const vagas = VAGAS_DA_FORMACAO_T4[formacao][l.posicao];
+    if (Number(l.n) <= vagas) return [];
+    const [um, varios] = NA_VAGA[l.posicao];
+    return [vagas === 0 ? `não tem vaga de ${um}` : `tem ${vagas} ${vagas === 1 ? 'vaga' : 'vagas'} de ${um} e você fixou ${l.n} ${varios}`];
+  });
+  return partes.length ? `A ${formacao} ${partes.join(' e ')}.` : null;
+}
+
 /**
  * Postura, Formação ou titulares fixados: o Técnico decide; com Técnico, o Capitão sugere;
  * sem Técnico, o Capitão decide (nunca fixa a si mesmo).
@@ -156,6 +193,13 @@ export async function decidirPlano(
       const descanso = await fixadosNoJogoAnterior(b, papel.time, papel.partidaId);
       if (ids.some((id) => descanso.has(id)))
         return { ok: false, mensagem: 'Quem foi fixado no jogo anterior só pode ser fixado de novo no próximo. Neste jogo, ele joga pela Presença.' };
+      const novatos = await novatosDaPartida(b, papel.time, papel.partidaId);
+      if (ids.some((id) => novatos.ids.has(id)))
+        return { ok: false, mensagem: `Quem chegou depois do prazo deste jogo ${ESTREIA_NA[novatos.estreia]}: não pode ser fixado agora.` };
+      if (onze) {
+        const sobra = await semVagaNaFormacao(b, ids, await formacaoT4DoPlano(b, papel.partidaId, papel.time));
+        if (sobra) return { ok: false, mensagem: `${sobra} Tire alguém ou mude a Formação.` };
+      }
     }
     v = ids;
   }
@@ -163,6 +207,12 @@ export async function decidirPlano(
   if (papel.tecnico) {
     await gravar(b, papel.partidaId, papel.time, campo, v, pessoaId, agora, campo);
     await marcarDecisao(b, pessoaId, agora);
+    // Trocou a Formação com titulares já fixados: avisa quem ficou sem vaga.
+    if (campo === 'formacao' && onze) {
+      const fixados = (await planosDaPartida(b, papel.partidaId)).get(papel.time)?.fixados ?? [];
+      const sobra = fixados.length ? await semVagaNaFormacao(b, fixados, v as FormacaoT4) : null;
+      if (sobra) return { ok: true, mensagem: `Formação salva. Atenção: ${sobra} Quem sobrar fica no Banco: confira os titulares fixados.` };
+    }
     return { ok: true, mensagem: `${nome} salvo para o próximo jogo.` };
   }
   if (papel.temTecnico) {

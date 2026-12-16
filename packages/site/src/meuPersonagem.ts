@@ -15,11 +15,12 @@ import { pedidoValido } from './pedidoDoSite.js';
 import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
 import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, uniformeAgora, type Pose } from '@liga/renderer';
 import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
+import { CHAVE_VINCULO, atualizarConta, contaAtiva, contaGuardada, desenharEntrada, usarJogador } from './conta.js';
 import { curto, html, NOME_DA_POSICAO, posicoesDaTemporada } from './ui.js';
 import type { MercadoDoJogador, PainelDoTime } from './painelDoTime.js';
 import type { Pagina } from './paginas/tipos.js';
 
-const CHAVE = 'varzeao:vinculo';
+const CHAVE = CHAVE_VINCULO;
 /** Jogador recém-vinculado pelo Link de Vínculo (ADR-0082): a página dele mostra o "Pronto!" uma vez. */
 const CHAVE_RECEM = 'varzeao:vinculo:recem';
 /** Quais partes do painel a pessoa deixou abertas: o painel e a página são redesenhados depois de um pedido. */
@@ -231,13 +232,39 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
   function convite(erro = '') {
     const pendente = ler<Pendente>(`${CHAVE}:pendente`);
     if (pendente && pendente.jogadorId === j.id && Date.parse(pendente.expiraEm) > Date.now()) return aguardando(pendente);
+    // A partir da T5 (ADR-0190), o Vínculo novo mora na Conta da Liga.
+    if (contaAtiva()) {
+      const c = contaGuardada();
+      if (!c) {
+        void desenharEntrada(caixa, { volta: `#/jogador/${j.id}`, titulo: 'Este personagem é seu?', intro: `Entre na Liga e depois vincule o @${j.username} pela DM. É uma vez só: depois ele fica com você em qualquer aparelho.` });
+        return;
+      }
+      if (c.jogadores.some((x) => x.jogadorId === j.id)) {
+        mostrar(html`<h2 class="secao">Este Jogador está na sua conta</h2>
+          <p>O @${j.username} já está vinculado à sua Conta da Liga. Toque para usar ele neste aparelho.</p>
+          ${erro ? html`<p class="erro">${erro}</p>` : ''}
+          <p><button type="button" class="botao" data-acao="usar">Usar este Jogador</button></p>`);
+        caixa.querySelector('[data-acao="usar"]')!.addEventListener('click', async (e) => {
+          (e.currentTarget as HTMLButtonElement).disabled = true;
+          const r = await usarJogador(j.id);
+          if (!r.ok) return convite(r.erro ?? 'Não deu agora.');
+          void seguir();
+        });
+        return;
+      }
+    }
     mostrar(html`<h2 class="secao">Este personagem é seu?</h2>
       <p>Vincule o @${j.username} a este navegador para pedir a transferência ou trocar de posição por aqui. É rápido: você manda um código na DM da Liga.</p>
       ${erro ? html`<p class="erro">${erro}</p>` : ''}
       <p><button type="button" class="botao" data-acao="vincular">Vincular pela DM</button></p>`);
     caixa.querySelector('[data-acao="vincular"]')!.addEventListener('click', async (e) => {
       (e.currentTarget as HTMLButtonElement).disabled = true;
-      const r = await api<{ codigo?: string; sessao?: string; expiraEm?: string; erro?: string }>('vinculo', { jogadorId: j.id }).catch(() => null);
+      const contaSessao = contaAtiva() ? contaGuardada()?.contaSessao : undefined;
+      const r = await api<{ codigo?: string; sessao?: string; expiraEm?: string; erro?: string; precisaConta?: boolean }>('vinculo', { jogadorId: j.id, ...(contaSessao ? { contaSessao } : {}) }).catch(() => null);
+      if (r?.dados.precisaConta) {
+        await atualizarConta();
+        return convite('Entre na Liga de novo para vincular.');
+      }
       if (!r || !r.dados.codigo) return convite(r?.dados.erro ?? 'Não deu para gerar o código agora. Tente de novo em instantes.');
       const p: Pendente = { codigo: r.dados.codigo, sessao: r.dados.sessao!, jogadorId: j.id, expiraEm: r.dados.expiraEm! };
       gravar(`${CHAVE}:pendente`, p);
@@ -277,6 +304,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     if (r?.dados.vinculado) {
       gravar(`${CHAVE}:pendente`, null);
       gravar(CHAVE, { sessao: p.sessao, jogadorId: p.jogadorId, username: r.dados.username ?? j.username } satisfies Guardado);
+      if (contaAtiva()) await atualizarConta();
       return seguir();
     }
     if (r?.dados.expirado || Date.parse(p.expiraEm) < Date.now()) {
@@ -312,7 +340,10 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     const abrirTransferencia = abertas.has('transferencia') || pendente || Boolean(mensagem) || Boolean(resultado);
     mostrar(html`<h2 class="secao">Seu personagem</h2>
       ${recemVinculado ? html`<p class="sucesso">Pronto! Este navegador agora está vinculado ao seu Jogador.</p>` : ''}
-      <p class="legenda">Vinculado a este navegador como @${g.username}. <button type="button" class="link" data-acao="sair">Desvincular</button></p>
+      ${contaAtiva() && contaGuardada()
+        ? html`<p class="legenda">Na sua Conta da Liga como @${g.username}. <a href="#/conta">Trocar de Jogador</a></p>`
+        : html`<p class="legenda">Vinculado a este navegador como @${g.username}. <button type="button" class="link" data-acao="sair">Desvincular</button></p>
+          ${contaAtiva() ? html`<p class="legenda"><a href="#/entrar">Entre na Liga</a> para levar o seu Jogador a qualquer aparelho, sem mandar DM de novo.</p>` : ''}`}
       <details class="dobra" data-dobra="transferencia" ${abrirTransferencia ? 'open' : ''}>
       <summary>Transferência <small>${j.transferenciaUsada || estado.resultado === 'TRANSFERIDO' ? turno ? `já usada no ${turno === 1 ? '1º turno' : 'returno'}` : 'já usada nesta temporada' : turno ? '1 por turno' : '1 por temporada'}</small></summary>
       ${mensagem ? html`<p class="sucesso">${mensagem}</p>` : ''}
@@ -358,7 +389,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       d.addEventListener('toggle', () => (d.open ? abertas.add(d.dataset.dobra!) : abertas.delete(d.dataset.dobra!)));
     }
 
-    caixa.querySelector('[data-acao="sair"]')!.addEventListener('click', async () => {
+    caixa.querySelector('[data-acao="sair"]')?.addEventListener('click', async () => {
       parar();
       await api('vinculo/sair', { sessao: g.sessao }).catch(() => null);
       gravar(CHAVE, null);
@@ -774,8 +805,19 @@ export const paginaVincular: Pagina = async (main, [token]) => {
     if (!r) return falhou('Sem conexão com a Liga agora. Confira a internet e tente de novo.', conferir);
     if (!r.dados.username) return falhou(r.dados.erro ?? 'Este link já foi usado ou venceu.', r.status >= 500 ? conferir : null);
     const atual = ler<Guardado>(CHAVE);
+    // A partir da T5 (ADR-0190): sem Conta, entra primeiro; o link vai junto e vale ao entrar.
+    if (contaAtiva() && !contaGuardada()) {
+      desenhar(html`<div class="entrada"></div>`);
+      await desenharEntrada(main.querySelector<HTMLElement>('.entrada')!, {
+        volta: `#/jogador/${r.dados.jogadorId}`,
+        linkDeVinculo: token,
+        titulo: `Vincular o @${r.dados.username}?`,
+        intro: 'Entre na Liga para vincular. Seu Jogador fica na sua conta, em qualquer aparelho, e não precisa de DM de novo.',
+      });
+      return;
+    }
     desenhar(html`<h1 class="secao">Vincular o @${r.dados.username}?</h1>
-      <p>Toque em <strong>Vincular</strong> para ligar este navegador ao seu Jogador. Depois dá para cuidar dele por aqui: transferência, apelido, visual e o voto no Craque.</p>
+      <p>Toque em <strong>Vincular</strong> para ligar ${contaAtiva() ? 'o Jogador à sua Conta da Liga' : 'este navegador ao seu Jogador'}. Depois dá para cuidar dele por aqui: transferência, apelido, visual e o voto no Craque.</p>
       ${atual && atual.jogadorId !== r.dados.jogadorId ? html`<p class="legenda">Este navegador hoje está vinculado ao @${atual.username}. Esse vínculo será trocado.</p>` : ''}
       <p><button type="button" class="botao" data-acao="vincular">Vincular</button></p>`);
     main.querySelector('[data-acao="vincular"]')!.addEventListener('click', () => void vincular());
@@ -785,13 +827,15 @@ export const paginaVincular: Pagina = async (main, [token]) => {
   async function vincular(): Promise<void> {
     desenhar(html`<h1 class="secao">Vinculando o seu Jogador…</h1><p>Só um instante.</p>`);
     const antiga = ler<Guardado>(CHAVE)?.sessao;
-    const r = await api<Resposta>('vinculo/link', { token, ...(antiga ? { sessaoAntiga: antiga } : {}) }).catch(() => null);
+    const contaSessao = contaAtiva() ? contaGuardada()?.contaSessao : undefined;
+    const r = await api<Resposta>('vinculo/link', { token, ...(antiga ? { sessaoAntiga: antiga } : {}), ...(contaSessao ? { contaSessao } : {}) }).catch(() => null);
     if (!r) return falhou('Sem conexão com a Liga agora. Confira a internet e tente de novo.', conferir);
     const d = r.dados;
     if (!d.vinculado || !d.sessao || !d.jogadorId) return falhou(d.erro ?? 'Este link já foi usado ou venceu.', r.status >= 500 ? conferir : null);
     gravar(CHAVE, { sessao: d.sessao, jogadorId: d.jogadorId, username: d.username ?? '' } satisfies Guardado);
     gravar(`${CHAVE}:pendente`, null);
     gravar(CHAVE_RECEM, d.jogadorId);
+    if (contaAtiva()) await atualizarConta();
     location.replace(`#/jogador/${d.jogadorId}`);
   }
   await conferir();

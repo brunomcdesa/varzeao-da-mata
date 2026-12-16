@@ -4,10 +4,10 @@
  * casadas e Fila. O Mercado é de cada Jogador: os Convites e Trocas casadas que recebeu, o seu
  * Pedido e a sua vez na Fila. O Plano é segredo do Time: só vai para quem é dele.
  */
-import { POSICOES_T4, temTecnicoObrigatorio, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { POSICOES_T4, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO, limitesAgora, onzeAgora } from './coletar.js';
-import { fixadosNoJogoAnterior, planosDaPartida, tecnicoObrigatorioNaPartida } from './planoDoTime.js';
+import { fixadosNoJogoAnterior, novatosDaPartida, planosDaPartida, tecnicoObrigatorioNaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
 import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
@@ -35,6 +35,9 @@ export interface PainelDoTime {
     fixados: string[];
     /** Fixados no jogo anterior: neste jogo, só pela Presença. */
     descanso: string[];
+    /** Quem chegou depois do limite da Copa ou do Mata-mata: não joga esta Partida, e onde estreia. */
+    novatos?: string[];
+    estreia?: EstreiaDoNovato;
     escanteio: string[];
     /** Só para o próprio Time (segredo para o rival). */
     marcacao: { marcador: string; alvo: string } | null;
@@ -119,12 +122,14 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
     const pl = (await planosDaPartida(b, p.id)).get(time);
     type Sugestao = NonNullable<PainelDoTime['plano']>['sugestao'];
     const sug = (await b.query<{ sugestao: Sugestao }>(`SELECT sugestao FROM postura WHERE partida_id = $1 AND time_id = $2`, [p.id, time])).rows[0]?.sugestao ?? null;
+    const novatos = await novatosDaPartida(b, time, p.id);
     plano = {
       postura: pl?.postura ?? 'EQUILIBRADA',
       formacao: pl?.formacao ?? '2-2-2',
       fixados: pl?.fixados ?? [],
       // Uma vez a cada 2 jogos (ADR-0111): quem foi fixado no jogo anterior não pode ser fixado agora.
       descanso: [...(await fixadosNoJogoAnterior(b, time, p.id))],
+      ...(novatos.ids.size ? { novatos: [...novatos.ids], estreia: novatos.estreia } : {}),
       escanteio: pl?.escanteio ?? [],
       marcacao: pl?.marcacao ?? null,
       sugestao: tec ? sug : null,

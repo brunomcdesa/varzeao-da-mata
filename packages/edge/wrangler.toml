@@ -2,6 +2,8 @@
 # (docs/implantacao.md) e troque os ids abaixo.
 name = "varzeao-edge"
 main = "src/index.ts"
+# Mantém as variáveis de texto do painel (GOOGLE_CLIENT_ID, ADR-0190) no deploy.
+keep_vars = true
 compatibility_date = "2026-10-01"
 # O site chama a borda pelo endereço *.workers.dev (LIGA_EDGE_URL): ele continua ligado mesmo com
 # o domínio do Painel do Dono abaixo.
@@ -23,6 +25,10 @@ GH_REPOSITORIO = "brunomcdesa/varzeao-da-mata"
 # da equipe no Zero Trust e a "Application Audience (AUD) Tag" do app. Vazios, o /admin fica fora do ar.
 ACCESS_EQUIPE = "varzeao"
 ACCESS_AUD = "6820ff38f916c9b54bf6537f62d5492f1423f61e92cc237527a11edaaaa17bd9"
+# Conta da Liga (ADR-0190). Não são segredos. O GOOGLE_CLIENT_ID (texto) e o
+# GOOGLE_CLIENT_SECRET (segredo) ficam no painel da Cloudflare; sem os dois, o botão do Google some.
+SITE_URL = "https://varzeaodamata.com.br"
+EMAIL_REMETENTE = "entrar@varzeaodamata.com.br"
 
 [[kv_namespaces]]
 binding = "AGENDA"
@@ -44,3 +50,8 @@ class_name = "SalaAoVivo"
 [[migrations]]
 tag = "v1-salas-ao-vivo"
 new_sqlite_classes = ["SalaAoVivo"]
+
+# Link mágico da Conta (ADR-0190): Email Service da Cloudflare. O domínio varzeaodamata.com.br
+# precisa estar ligado ao Email Sending antes do deploy (docs/implantacao.md).
+[[send_email]]
+name = "EMAIL"
