@@ -661,7 +661,7 @@ export interface OpcoesNovidades {
   escudo?: CanvasImageSource;
   /** Emojis das Reações (imagens), na ordem ⚽ 🔥 😱 👏. */
   emojis?: readonly CanvasImageSource[];
-  /** Quadro do teste em 3D, do Reels de ideias (ADR-0196). */
+  /** Folha de quadros do teste em 3D, do Reels de ideias (ADR-0196). */
   imagem3d?: HTMLImageElement;
 }
 
@@ -848,9 +848,12 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       const img = o.imagem3d;
       pin.r(33, 90, 204, 299, COR.contorno);
       if (img) {
-        const h = img.width * (295 / 200);
+        // Folha de 12 × 10 quadros do lance, a 15 por segundo; no fim segura o último.
+        const k = Math.min(119, Math.floor(Math.max(0, t) * 15));
+        const w = img.width / 12;
+        const h = img.height / 10;
         ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(img, 0, Math.max(0, (img.height - h) / 2), img.width, Math.min(h, img.height), 35 * pin.px, 92 * pin.px, 200 * pin.px, 295 * pin.px);
+        ctx.drawImage(img, (k % 12) * w, Math.floor(k / 12) * h, w, h, 35 * pin.px, 92 * pin.px, 200 * pin.px, 295 * pin.px);
         ctx.imageSmoothingEnabled = false;
       }
       frase('É só um teste, nada decidido.', 412);
