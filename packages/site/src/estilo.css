@@ -6139,3 +6139,8 @@ body.com-folha .abas-app {
   gap: 4px 14px;
   margin: 2px 0 0;
 }
+
+/* Time com estrela tem escudo mais alto: alinha os dois pela base. */
+.destaque-confronto .destaque-time {
+  align-self: end;
+}
