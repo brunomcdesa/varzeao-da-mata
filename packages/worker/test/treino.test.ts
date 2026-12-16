@@ -148,18 +148,23 @@ describe('Treino jogável no banco (ADR-0159)', () => {
     expect(c3.vale).toBe(true);
   });
 
-  it('7 dias seguidos com Ouro dão a Conquista Treino de ouro, sem Moedas', async () => {
+  it('7 dias seguidos com Ouro dão a Conquista com 30 Moedas e o Bônus de Ouro, que cai num treino abaixo de Ouro', async () => {
     await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (4, '2027-01-15', 'PRE_TEMPORADA')`);
     const id = await jogadorId();
-    for (let k = 0; k < 7; k++) {
+    // Dias 0 a 8 com Ouro, dia 9 sem acertar nada, dia 10 com Ouro de novo.
+    for (let k = 0; k < 11; k++) {
       const dia = new Date(Date.UTC(2027, 0, 10 + k, 15));
       const c = await comecarTreino(banco, id, 'PAS', dia, 100 + k);
       if (!c.ok) throw new Error(c.mensagem);
-      const fim = await concluirTreino(banco, id, c.sessaoId, c.sessao.travessiaMs.map((_, i) => perfeito(c.sessao, i)), new Date(dia.getTime() + 20_000));
+      const fim = await concluirTreino(banco, id, c.sessaoId, c.sessao.travessiaMs.map((_, i) => (k === 9 ? 160 : perfeito(c.sessao, i))), new Date(dia.getTime() + 20_000));
       if (!fim.ok) throw new Error(fim.mensagem);
       const tem = (await banco.query(`SELECT pagou FROM conquista WHERE jogador_id = $1 AND codigo = 'TREINO_DE_OURO'`, [id])).rows as { pagou: boolean }[];
-      expect(tem).toEqual(k < 6 ? [] : [{ pagou: false }]);
+      expect(tem).toEqual(k < 6 ? [] : [{ pagou: true }]);
+      expect(fim.bonus).toBe(k === 7 || k === 8);
+      expect(fim.ganho).toBe(ganhoDoTreino(fim.nota, fim.antes, fim.bonus));
     }
+    const pagos = (await banco.query(`SELECT valor FROM lancamento_moedas WHERE jogador_id = $1 AND referencia = 'TREINO_DE_OURO'`, [id])).rows;
+    expect(pagos).toEqual([{ valor: 30 }]);
   });
 
   it('pode treinar qualquer Habilidade, inclusive as da T4 e fora da Posição', async () => {

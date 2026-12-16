@@ -23,7 +23,7 @@ import { html, type Html } from './ui.js';
 
 type Api = <T>(caminho: string, corpo: unknown) => Promise<{ status: number; dados: T }>;
 type Comeco = { ok?: boolean; mensagem?: string; erro?: string; sessaoId?: string; vale?: boolean; sessao?: SessaoDoTreino; valor?: number };
-type Fim = { ok?: boolean; mensagem?: string; erro?: string; vale?: boolean; toques?: ResultadoDoToque[]; nota?: NotaDoTreino; ganho?: number; antes?: number; depois?: number; sequencia?: number };
+type Fim = { ok?: boolean; mensagem?: string; erro?: string; vale?: boolean; toques?: ResultadoDoToque[]; nota?: NotaDoTreino; ganho?: number; antes?: number; depois?: number; sequencia?: number; bonus?: boolean };
 
 const virgula = (n: number) => n.toFixed(1).replace('.', ',');
 /** Depois do toque, a cena mostra o lance por este tempo antes do próximo começar. */
@@ -51,7 +51,7 @@ export function blocoDoTreino(j: JogadorPublico, aberta: boolean): Html {
         )}
       </ul>
       <p><button type="button" class="botao botao-destaque" data-treino-comecar>Começar Treino</button></p>
-      <p class="legenda">O Treino não dá Moedas: só sobe a Habilidade.</p>
+      <p class="legenda">7 Ouros seguidos: Conquista e 30 Moedas. Depois, cada Ouro seguido vale 1,5x.</p>
       <p class="estado-escolha" role="status" aria-live="polite" data-treino-estado></p>
     </div>
   </details>`;
@@ -209,7 +209,7 @@ function abrirTelaDoTreino(
         ${f.vale
           ? html`<p class="treino-ganho"><span>${nome}</span> ${virgula(f.antes ?? 0)} → <strong>${virgula(f.depois ?? 0)}</strong></p>
             <p class="treino-mais">+${virgula(f.ganho ?? 0)}</p>
-            <p class="legenda">${NOME_DA_NOTA[f.nota]} = ${Math.round(PARTE_DO_GANHO[f.nota] * 100)}% do ganho do dia · OVR novo aparece no site na próxima atualização</p>`
+            <p class="legenda">${NOME_DA_NOTA[f.nota]} = ${Math.round(PARTE_DO_GANHO[f.nota] * 100)}% do ganho do dia${f.bonus ? ' · Bônus de Ouro 1,5x' : ''} · OVR novo aparece no site na próxima atualização</p>`
           : html`<p class="legenda">Só prática: o Treino que vale hoje já foi feito.</p>`}
         <p class="treino-sequencia">${f.sequencia ?? 0} ${f.sequencia === 1 ? 'dia' : 'dias'} seguidos treinando</p>
         <p class="legenda">Ouro só com todos os toques Perfeitos.</p>

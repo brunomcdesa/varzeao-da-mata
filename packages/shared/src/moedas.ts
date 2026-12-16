@@ -110,8 +110,10 @@ export interface Conquista {
   nome: string;
   descricao: string;
   nivel: NivelDaConquista;
-  /** Gravada fora das Partidas (o Treino, ADR-0159): não sai da Carreira e não paga Moedas. */
+  /** Gravada fora das Partidas (o Treino, ADR-0159): não sai da Carreira; quem grava é quem paga. */
   origem?: 'TREINO';
+  /** Prêmio próprio, quando não é o do nível. */
+  moedas?: number;
   /** Já foi conquistada com a Carreira até aqui? (uma vez só; quem conferir guarda a primeira). */
   feita: (c: CarreiraAteAqui) => boolean;
 }
@@ -132,9 +134,11 @@ export const CONQUISTAS: readonly Conquista[] = [
   { codigo: 'VINTE_GOLS', nome: 'Artilheiro de raiz', descricao: 'Vinte gols na Carreira.', nivel: 'DIFICIL', feita: (c) => c.gols >= 20 },
   { codigo: 'CINQUENTA_JOGOS', nome: 'Veterano', descricao: 'Cinquenta Partidas na Carreira.', nivel: 'DIFICIL', feita: (c) => c.jogos >= 50 },
   { codigo: 'TRES_TITULOS', nome: 'Colecionador de taças', descricao: 'Três Títulos (Série ou Copa).', nivel: 'DIFICIL', feita: (c) => c.titulos >= 3 },
-  /** Treino jogável (ADR-0159): só selo, nunca paga Moedas; gravada pelo próprio Treino. */
-  { codigo: 'TREINO_DE_OURO', nome: 'Treino de ouro', descricao: 'Sete dias seguidos de Treino com Ouro.', nivel: 'DIFICIL', origem: 'TREINO', feita: () => false },
+  /** Treino jogável (ADR-0159): gravada e paga pelo próprio Treino (ADR-0194). */
+  { codigo: 'TREINO_DE_OURO', nome: 'Treino de ouro', descricao: 'Sete dias seguidos de Treino com Ouro.', nivel: 'DIFICIL', origem: 'TREINO', moedas: 30, feita: () => false },
 ];
+/** Quanto a Conquista paga. */
+export const premioDaConquista = (q: Conquista): number => q.moedas ?? MOEDAS_DO_NIVEL[q.nivel];
 export const CONQUISTA_POR_CODIGO: ReadonlyMap<string, Conquista> = new Map(CONQUISTAS.map((c) => [c.codigo, c]));
 
 /** A Carteira que o dono vê pelo Vínculo (saldo e extrato são privados; ADR-0087). */

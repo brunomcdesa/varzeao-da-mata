@@ -5,7 +5,11 @@
  */
 import {
   HABILIDADES_DO_TREINO,
+  CONQUISTA_POR_CODIGO,
+  DIAS_DO_TREINO_DE_OURO,
   HABILIDADES_T4,
+  premioDaConquista,
+  temBonusDeOuro,
   avaliarSessao,
   conferirToques,
   diaDoTreino,
@@ -24,10 +28,10 @@ import {
   type SessaoDoTreino,
 } from '@liga/shared';
 import type { Banco } from './banco.js';
+import { lancar } from './carteira.js';
 import { habilidadesDe } from './regras.js';
 
-/** Dias seguidos com Ouro para a Conquista "Treino de ouro". */
-export const DIAS_DO_TREINO_DE_OURO = 7;
+export { DIAS_DO_TREINO_DE_OURO };
 /** Sessão aberta há mais de 10 minutos não é aceita. */
 export const VALIDADE_DA_SESSAO_MS = 10 * 60_000;
 
@@ -36,7 +40,7 @@ export type ComecoDoTreino =
   | { ok: false; mensagem: string };
 
 export type FimDoTreino =
-  | { ok: true; vale: boolean; toques: ResultadoDoToque[]; nota: NotaDoTreino; ganho: number; antes: number; depois: number; sequencia: number }
+  | { ok: true; vale: boolean; toques: ResultadoDoToque[]; nota: NotaDoTreino; ganho: number; antes: number; depois: number; sequencia: number; bonus: boolean }
   | { ok: false; mensagem: string };
 
 interface LinhaDoJogador {
@@ -108,12 +112,17 @@ export async function concluirTreino(b: Banco, jogadorId: string, sessaoId: stri
     let antes = Number(s.valor_antes);
     let depois = antes;
     let ganho = 0;
+    let bonus = false;
+    const hoje = diaDoTreino(agora);
+    // Sequência de Ouro contando esta sessão (abaixo de Ouro zera).
+    const ouros = vale && nota === 'OURO' ? sequenciaDeDias([...(await diasComTreino(t, jogadorId, 'OURO')), dia], dia) : 0;
     if (vale) {
       const j = (await t.query<LinhaDoJogador>(`SELECT posicao, ovr, habilidades, banido FROM jogador WHERE id = $1 FOR UPDATE`, [jogadorId])).rows[0];
       if (!j || j.banido) return { ok: false, mensagem: 'Só Jogador da Liga treina.' };
       const h = habilidadesDoTreino(j.posicao, j.ovr, j.habilidades);
       antes = h[s.habilidade];
-      ganho = ganhoDoTreino(nota, antes);
+      bonus = temBonusDeOuro(ouros);
+      ganho = ganhoDoTreino(nota, antes, bonus);
       depois = Math.round((antes + ganho) * 10) / 10;
       const novas = { ...h, [s.habilidade]: depois };
       await t.query(`UPDATE jogador SET habilidades = $2, ovr = $3 WHERE id = $1`, [jogadorId, JSON.stringify(novas), ovrT4(j.posicao, novas)]);
@@ -122,14 +131,17 @@ export async function concluirTreino(b: Banco, jogadorId: string, sessaoId: stri
       `UPDATE treino_sessao SET concluida_em = $2, tempos = $3, toques = $4, nota = $5, ganho = $6, vale = $7 WHERE id = $1`,
       [sessaoId, agora.toISOString(), JSON.stringify(lista), JSON.stringify(toques), nota, ganho, vale],
     );
-    const hoje = diaDoTreino(agora);
     const sequencia = sequenciaDeDias(await diasComTreino(t, jogadorId), hoje);
-    // Conquista "Treino de ouro" (7 dias seguidos com Ouro): só selo, sem Moedas.
-    if (vale && nota === 'OURO' && sequenciaDeDias(await diasComTreino(t, jogadorId, 'OURO'), hoje) >= DIAS_DO_TREINO_DE_OURO) {
+    // Conquista "Treino de ouro" (7 dias seguidos com Ouro): paga uma vez só (ADR-0194).
+    if (ouros >= DIAS_DO_TREINO_DE_OURO) {
       const temporada = (await temporadaAberta(t)) ?? 0;
-      await t.query(`INSERT INTO conquista (jogador_id, codigo, partida_id, temporada, pagou, em) VALUES ($1, 'TREINO_DE_OURO', NULL, $2, false, $3) ON CONFLICT DO NOTHING`, [jogadorId, temporada, agora.toISOString()]);
+      const nova = await t.query(`INSERT INTO conquista (jogador_id, codigo, partida_id, temporada, pagou, em) VALUES ($1, 'TREINO_DE_OURO', NULL, $2, true, $3) ON CONFLICT DO NOTHING RETURNING codigo`, [jogadorId, temporada, agora.toISOString()]);
+      if (nova.rows.length) {
+        const q = CONQUISTA_POR_CODIGO.get('TREINO_DE_OURO')!;
+        await lancar(t, { jogadorId, tipo: 'CONQUISTA', referencia: q.codigo, valor: premioDaConquista(q), descricao: `Conquista: ${q.nome}`, visivelEm: agora });
+      }
     }
-    return { ok: true, vale, toques, nota, ganho, antes, depois, sequencia };
+    return { ok: true, vale, toques, nota, ganho, antes, depois, sequencia, bonus };
   });
 }
 

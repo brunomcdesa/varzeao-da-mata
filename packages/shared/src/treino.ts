@@ -23,6 +23,11 @@ export const NOME_DA_NOTA: Readonly<Record<NotaDoTreino, string>> = { COMPLETOU:
 export const PARTE_DO_GANHO: Readonly<Record<NotaDoTreino, number>> = { COMPLETOU: 0.4, BRONZE: 0.6, PRATA: 0.8, OURO: 1 };
 /** Ganho cheio de uma sessão que vale, antes da curva. */
 export const GANHO_CHEIO_DO_TREINO = 1;
+/** Dias seguidos com Ouro para a Conquista "Treino de ouro"; do Ouro seguinte em diante vale o Bônus de Ouro (ADR-0194). */
+export const DIAS_DO_TREINO_DE_OURO = 7;
+export const BONUS_DE_OURO = 1.5;
+/** `sequenciaDeOuro` conta o dia da própria sessão: um treino abaixo de Ouro zera. */
+export const temBonusDeOuro = (sequenciaDeOuro: number): boolean => sequenciaDeOuro > DIAS_DO_TREINO_DE_OURO;
 /** Onde o ganho começa a encolher (a mesma referência da Partida desde a T2, ADR-0056). */
 export const REFERENCIA_DO_GANHO = 70;
 
@@ -97,9 +102,9 @@ export function notaDosToques(toques: readonly ResultadoDoToque[]): NotaDoTreino
 }
 
 /** Ganho da sessão que vale, com a curva da Partida, em uma casa (mínimo 0,1; nunca passa de 99). */
-export function ganhoDoTreino(nota: NotaDoTreino, valor: number): number {
+export function ganhoDoTreino(nota: NotaDoTreino, valor: number, bonus = false): number {
   const fator = Math.max(0.1, Math.min(1, (HABILIDADE_MAX - valor) / (HABILIDADE_MAX - REFERENCIA_DO_GANHO)));
-  const g = Math.max(0.1, Math.round(GANHO_CHEIO_DO_TREINO * PARTE_DO_GANHO[nota] * fator * 10) / 10);
+  const g = Math.max(0.1, Math.round(GANHO_CHEIO_DO_TREINO * PARTE_DO_GANHO[nota] * fator * (bonus ? BONUS_DE_OURO : 1) * 10) / 10);
   return Math.max(0, Math.round((Math.min(HABILIDADE_MAX, valor + g) - valor) * 10) / 10);
 }
 
