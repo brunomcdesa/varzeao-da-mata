@@ -22,6 +22,7 @@ import { aplicarEscolha, capitaniaDoJogador, type Escolha } from '../../worker/s
 import { mercadoDoJogador, painelDoTime } from '../../worker/src/painel.js';
 import { carteiraDoJogador } from '../../worker/src/carteira.js';
 import { HORA_DO_AVISO_DO_TREINO, avisarHoraDoTreino, comecarTreino, concluirTreino } from '../../worker/src/treino.js';
+import { HORA_DO_AVISO_DAS_DICAS, avisarDicasNovas } from '../../worker/src/dicasDaLiga.js';
 import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from '../../worker/src/avisosPessoais.js';
 import { aprovarTecnico, janelaDoTecnico, pedidosDeTecnico, recusarPedidoDeTecnico } from '../../worker/src/tecnico.js';
 import { seriesAtivas } from '../../worker/src/series.js';
@@ -516,6 +517,16 @@ export default {
             if (n) await env.AGENDA.put(CHAVE_AVISO_PESSOAL, '1', { expirationTtl: 86400 });
           })
           .catch((e: Error) => console.error(`hora do treino: ${e.message}`)),
+      );
+    }
+    // "Dicas novas" (ADR-0192): uma vez por Temporada com Dica nova, às 10h de Brasília.
+    if (env.DATABASE_URL && agora.getUTCHours() === HORA_DO_AVISO_DAS_DICAS + 3 && agora.getUTCMinutes() === 0) {
+      ctx.waitUntil(
+        comBanco(env.DATABASE_URL, (b) => avisarDicasNovas(b))
+          .then(async (n) => {
+            if (n) await env.AGENDA.put(CHAVE_AVISO_PESSOAL, '1', { expirationTtl: 86400 });
+          })
+          .catch((e: Error) => console.error(`dicas novas: ${e.message}`)),
       );
     }
     ctx.waitUntil(

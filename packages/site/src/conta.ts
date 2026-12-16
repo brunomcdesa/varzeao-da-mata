@@ -265,7 +265,15 @@ export const paginaEntrar: Pagina = async (main, [token]) => {
   if (emUso && emUso !== vinculoGuardado()?.jogadorId) await usarJogador(emUso);
   const volta = voltaSegura(r.dados.volta) ?? voltaSegura(ler<string>(CHAVE_VOLTA)) ?? (r.dados.ativo ? `#/jogador/${r.dados.ativo.jogadorId}` : '#/conta');
   gravar(CHAVE_VOLTA, null);
+  const jogadorEmUsoAgora = vinculoGuardado()?.jogadorId;
+  if (jogadorEmUsoAgora && aposEntrar?.(jogadorEmUsoAgora, volta)) return;
   location.replace(volta);
+};
+
+/** Depois de entrar, as Boas-vindas guiadas (ADR-0192) podem tomar a frente; main.ts liga. */
+let aposEntrar: ((jogadorId: string, volta: string) => boolean) | null = null;
+export const definirAposEntrar = (f: (jogadorId: string, volta: string) => boolean) => {
+  aposEntrar = f;
 };
 
 /** #/conta: a Conta, ou a entrada se ainda não entrou. */

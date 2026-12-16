@@ -15,6 +15,7 @@ import { pedidoValido } from './pedidoDoSite.js';
 import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
 import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, uniformeAgora, type Pose } from '@liga/renderer';
 import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
+import { boasVindasAdiadas, faltamBoasVindas, irParaBoasVindas } from './boasVindas.js';
 import { CHAVE_VINCULO, atualizarConta, contaAtiva, contaGuardada, desenharEntrada, usarJogador } from './conta.js';
 import { curto, html, NOME_DA_POSICAO, posicoesDaTemporada } from './ui.js';
 import type { MercadoDoJogador, PainelDoTime } from './painelDoTime.js';
@@ -305,6 +306,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       gravar(`${CHAVE}:pendente`, null);
       gravar(CHAVE, { sessao: p.sessao, jogadorId: p.jogadorId, username: r.dados.username ?? j.username } satisfies Guardado);
       if (contaAtiva()) await atualizarConta();
+      // Boas-vindas guiadas (ADR-0192): a primeira vez deste Jogador na Conta.
+      if (faltamBoasVindas(p.jogadorId)) return irParaBoasVindas(`#/jogador/${p.jogadorId}`);
       return seguir();
     }
     if (r?.dados.expirado || Date.parse(p.expiraEm) < Date.now()) {
@@ -341,7 +344,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     mostrar(html`<h2 class="secao">Seu personagem</h2>
       ${recemVinculado ? html`<p class="sucesso">Pronto! Este navegador agora está vinculado ao seu Jogador.</p>` : ''}
       ${contaAtiva() && contaGuardada()
-        ? html`<p class="legenda">Na sua Conta da Liga como @${g.username}. <a href="#/conta">Trocar de Jogador</a></p>`
+        ? html`<p class="legenda">Na sua Conta da Liga como @${g.username}. <a href="#/conta">Trocar de Jogador</a></p>
+          ${boasVindasAdiadas(g.jogadorId) ? html`<p class="aviso-boas-vindas"><a class="botao secundario" href="#/boas-vindas">Terminar as boas-vindas</a></p>` : ''}`
         : html`<p class="legenda">Vinculado a este navegador como @${g.username}. <button type="button" class="link" data-acao="sair">Desvincular</button></p>
           ${contaAtiva() ? html`<p class="legenda"><a href="#/entrar">Entre na Liga</a> para levar o seu Jogador a qualquer aparelho, sem mandar DM de novo.</p>` : ''}`}
       <details class="dobra" data-dobra="transferencia" ${abrirTransferencia ? 'open' : ''}>
@@ -836,6 +840,7 @@ export const paginaVincular: Pagina = async (main, [token]) => {
     gravar(`${CHAVE}:pendente`, null);
     gravar(CHAVE_RECEM, d.jogadorId);
     if (contaAtiva()) await atualizarConta();
+    if (faltamBoasVindas(d.jogadorId)) return irParaBoasVindas(`#/jogador/${d.jogadorId}`);
     location.replace(`#/jogador/${d.jogadorId}`);
   }
   await conferir();

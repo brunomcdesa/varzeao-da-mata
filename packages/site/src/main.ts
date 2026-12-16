@@ -15,7 +15,8 @@ import { mostrarCarteiraDoTopo } from './carteiraDoTopo.js';
 import { contaDaLiga, onzeEmCampo, temMoedas } from '@liga/shared';
 import { temporadaDoApp } from './instalacao.js';
 import { definirOnzeNoSite } from './planoDoTime.js';
-import { contaAtiva, contaGuardada, definirContaNoSite, paginaConta, paginaEntrar } from './conta.js';
+import { contaAtiva, contaGuardada, definirAposEntrar, definirContaNoSite, paginaConta, paginaEntrar } from './conta.js';
+import { dicasNovasParaVer, faltamBoasVindas, irParaBoasVindas, paginaBoasVindas, paginaDicas } from './boasVindas.js';
 import { adiantarEstadoDasEscolhas, carteiraDoVinculo, jogadorVinculado, painelGuardado, paginaVincular } from './meuPersonagem.js';
 import type { Pagina } from './paginas/tipos.js';
 import { html } from './ui.js';
@@ -43,6 +44,8 @@ const ROTAS: { padrao: RegExp; pagina: Pagina; secao: string; titulo: string }[]
   { padrao: /^\/meu-time$/, pagina: paginaMeuTime, secao: 'jogadores', titulo: 'Meu Time' },
   { padrao: /^\/entrar(?:\/([A-Za-z0-9_-]+))?(?:\?.*)?$/, pagina: paginaEntrar, secao: 'conta', titulo: 'Entrar na Liga' },
   { padrao: /^\/conta$/, pagina: paginaConta, secao: 'conta', titulo: 'Minha conta' },
+  { padrao: /^\/boas-vindas$/, pagina: paginaBoasVindas, secao: 'conta', titulo: 'Boas-vindas' },
+  { padrao: /^\/dicas(?:\?.*)?$/, pagina: paginaDicas, secao: 'conta', titulo: 'Dicas da Liga' },
   { padrao: /^\/vincular(?:\/([A-Za-z0-9_-]+))?$/, pagina: paginaVincular, secao: 'jogadores', titulo: 'Vincular' },
 ];
 
@@ -53,10 +56,14 @@ let versao = 0;
 /** Os visuais escolhidos pelos donos chegam com jogadores.json: espera antes de desenhar bonecos. */
 const aparenciasProntas = jogadores().catch(() => null);
 /** As estrelas de Título dos escudos chegam com liga.json: espera antes de desenhar escudos. */
+// Boas-vindas guiadas (ADR-0192): depois de entrar na Conta, a primeira vez de cada Jogador.
+definirAposEntrar((jogadorId, volta) => (faltamBoasVindas(jogadorId) ? (irParaBoasVindas(volta), true) : false));
+let temporadaDaConta = 0;
 const estrelasProntas = liga()
   .then((l) => {
     // Conta da Liga (ADR-0190): só a partir da T5, já na Pré-temporada.
-    definirContaNoSite(contaDaLiga(temporadaDoApp(l) ?? 0));
+    temporadaDaConta = temporadaDoApp(l) ?? 0;
+    definirContaNoSite(contaDaLiga(temporadaDaConta));
     if (contaAtiva()) document.querySelector('.menu')?.insertAdjacentHTML('beforeend', '<a href="#/conta" data-secao="conta">Conta</a>');
     return l;
   })
@@ -107,7 +114,7 @@ window.addEventListener('hashchange', () => {
 document.addEventListener('submit', (e) => e.preventDefault());
 ligarAbas(main);
 // Meu Time (ADR-0123): para quem decide pelo Time; o Técnico não tem "Meu Jogador" (ele não joga).
-prepararNavegacaoApp({ meuJogador: jogadorVinculado, conta: () => (contaAtiva() ? (contaGuardada() ? 'DENTRO' : 'FORA') : null), papel: () => {
+prepararNavegacaoApp({ meuJogador: jogadorVinculado, conta: () => (contaAtiva() ? (contaGuardada() ? 'DENTRO' : 'FORA') : null), dicas: () => (contaAtiva() ? { nova: dicasNovasParaVer(temporadaDaConta) } : null), papel: () => {
   const p = painelGuardado()?.painel;
   return p?.papel === 'TECNICO' ? 'TECNICO' : p?.disponiveis !== undefined ? 'DECIDE' : null;
 } });
