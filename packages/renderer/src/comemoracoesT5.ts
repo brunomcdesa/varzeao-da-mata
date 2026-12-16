@@ -60,7 +60,20 @@ const linhaReta = (x0: number, y0: number, x1: number, y1: number, cor: string):
 const AGUA = ['..aa..aa..', 'aAAaaAAaaA', 'AAAAAAAAAA'];
 const PEIXE = ['..kkkkk...k.', '.kOOOOOk.kOk', 'kOwOOOOOkOOk', 'kOkOOOOOOOOk', 'kOOOOOOOkOOk', '.kOOOOOk.kOk', '..kkkkk...k.'];
 
-export type ComemoracaoDaT5 = 'SURFE' | 'SELFIE' | 'NANA' | 'PESCARIA';
+/** "Que frio!": abraça o próprio corpo e treme. */
+const FRIO = (dentes: boolean) => [...CABECA.slice(0, 5), dentes ? '..KSSwwSSK..' : '..KSSKKSSK..', CABECA[6]!, '..SCCCCCCS..', '.KSSCCCCSSK.', '.KCSSKKSSCK.', '.KCKSSSSKCK.', ...QUADRIL, ...PERNAS];
+/** Flauta: as duas mãos para o lado da boca, tocando. */
+const FLAUTA = [...CABECA.slice(0, 5), '..KSSKSSSSSS', '...KSSSSKCCK', '..KCCCCCCCK.', '.KCCCccCCK..', '..KCCccCCK..', '..KCCCCCCK..', ...QUADRIL, ...PERNAS];
+const CANO = ['tttOttOttOt'];
+const NOTA = ['..k.', '..kk', '..k.', 'kk..', 'kk..'];
+/** Braços cruzados no peito, parado, encarando a torcida. */
+const CRUZADOS = [...CABECA, '..KCCCCCCK..', '.KCKKKKKKCK.', '.KCSSSSSSSK.', '.KSSKKKKKKK.', '..KKBBBBKK..', '...KBBBBK...', ...PERNAS];
+/** Sentado de pernas cruzadas (a cabeça e os ombros vestidos vêm de sprites.ts, quatro linhas mais baixos). */
+export const PERNAS_DA_MEDITACAO = ['.KSCCccCCSK.', 'KSKBBBBBBKSK', 'KMMMMKKMMMMK'];
+const VAZIA: readonly string[] = Array.from({ length: 16 }, () => '............');
+const TREMOR = (x: number): Ponto[] => [...pontos(-3 + x, 3, ['a', '.', 'a', '.', 'a']), ...pontos(14 - x, 3, ['a', '.', 'a', '.', 'a'])];
+
+export type ComemoracaoDaT5 = 'SURFE' | 'SELFIE' | 'NANA' | 'PESCARIA' | 'FRIO' | 'FLAUTA' | 'CRUZADOS' | 'MEDITACAO';
 export const QUADROS_DA_T5: Readonly<Record<ComemoracaoDaT5, readonly QuadroDoBicho[]>> = {
   SURFE: [surfe(true), surfe(false)],
   SELFIE: [
@@ -70,6 +83,19 @@ export const QUADROS_DA_T5: Readonly<Record<ComemoracaoDaT5, readonly QuadroDoBi
   NANA: [
     { grade: NANA, atras: [], frente: pontos(0, 8, NENE) },
     { grade: NANA, atras: [], frente: [...pontos(2, 8, NENE), ...pontos(12, 1, ['..k.', '..kk', '..k.', 'kk..', 'kk..'])] },
+  ],
+  FRIO: [
+    { grade: FRIO(true), atras: [], frente: TREMOR(0) },
+    { grade: FRIO(false), atras: [], frente: TREMOR(1) },
+  ],
+  FLAUTA: [
+    { grade: FLAUTA, atras: [], frente: [...pontos(6, 5, CANO), ...pontos(13, -2, NOTA)] },
+    { grade: FLAUTA, atras: [], frente: [...pontos(6, 5, CANO), ...pontos(17, -4, NOTA), ...pontos(-5, 0, NOTA)] },
+  ],
+  CRUZADOS: [{ grade: CRUZADOS, atras: [], frente: [] }],
+  MEDITACAO: [
+    { grade: VAZIA, atras: [], frente: [] },
+    { grade: VAZIA, atras: [], frente: [...pontos(-3, 6, ['l', '.', '.', 'l']), ...pontos(14, 6, ['l', '.', '.', 'l']), ...pontos(3, 1, ['l....l'])] },
   ],
   PESCARIA: [
     { grade: PESCANDO, atras: [], frente: [...linhaReta(9, 10, 17, 2, 't'), ...linhaReta(17, 3, 17, 13, 'm'), ...pontos(13, 13, AGUA)] },
@@ -82,5 +108,9 @@ export const CAIXA_DA_T5: Readonly<Record<ComemoracaoDaT5, { x: number; y: numbe
   SURFE: { x: -6, y: 0, w: 24, h: 20 },
   SELFIE: { x: -2, y: -6, w: 20, h: 22 },
   NANA: { x: -2, y: 0, w: 18, h: 16 },
+  FRIO: { x: -4, y: 0, w: 20, h: 16 },
+  FLAUTA: { x: -5, y: -4, w: 26, h: 20 },
+  CRUZADOS: { x: -2, y: 0, w: 16, h: 16 },
+  MEDITACAO: { x: -4, y: 0, w: 20, h: 16 },
   PESCARIA: { x: -4, y: -7, w: 28, h: 23 },
 };

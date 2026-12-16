@@ -10,7 +10,7 @@
  */
 import { CABELOS, PELES, PENTEADOS, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type RostoDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
-import { QUADROS_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';
+import { PERNAS_DA_MEDITACAO, QUADROS_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';
 import { QUADROS_DA_T4, QUADROS_DO_BICHO, type ComemoracaoDaT4, type QuadroDoBicho } from './comemoracoesT4.js';
 import { QUADROS_DO_PRESENTE } from './presente.js';
 import { contraste } from './pixel.js';
@@ -783,9 +783,13 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
     case 'SURFE':
     case 'SELFIE':
     case 'NANA':
-    case 'PESCARIA': {
+    case 'PESCARIA':
+    case 'FRIO':
+    case 'FLAUTA':
+    case 'CRUZADOS':
+    case 'MEDITACAO': {
       // T5: o surfe e o nana neném balançam; a selfie tem o clarão; a pescaria fisga e levanta o peixe.
-      const i = c === 'PESCARIA' ? (x < 0.3 ? 0 : x < 0.55 ? 1 : 2) : c === 'SELFIE' ? (x > 0.45 && x < 0.6 ? 1 : 0) : Math.floor(x * 4) % 2;
+      const i = c === 'PESCARIA' ? (x < 0.3 ? 0 : x < 0.55 ? 1 : 2) : c === 'SELFIE' ? (x > 0.45 && x < 0.6 ? 1 : 0) : c === 'CRUZADOS' ? 0 : c === 'FRIO' ? Math.floor(x * 12) % 2 : Math.floor(x * 4) % 2;
       return { pose: `T4_${c}_${i}`, angulo: 0, pulo: 0, espelhar: false, efeito: QUADROS_DA_T5[c][i]! };
     }
     case 'BICHO': {
@@ -894,7 +898,7 @@ export function pontosDoNumero(numero: number): { x: number; y: number }[] {
 export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[] {
   // A joelhada é a comemoração de braços para cima, dois pixels mais baixa e de joelhos: veste
   // tudo como a comemoração e só depois desce e troca as pernas.
-  const base = pose === 'JOELHADA' ? 'FRENTE_COMEMORA' : pose === 'AGACHADO' || pose === 'GRUPADO' ? 'FRENTE_PARADO' : pose;
+  const base = pose === 'JOELHADA' ? 'FRENTE_COMEMORA' : pose === 'AGACHADO' || pose === 'GRUPADO' || pose.startsWith('T4_MEDITACAO') ? 'FRENTE_PARADO' : pose;
   // Quadros da T4: a cabeça só é vestida (corte, barba) quando está no alto da grade, como no boneco de sempre.
   const daT4 = gradeDaT4(base);
   const bruta = daT4 ? [...daT4] : gradeDaPose(base, v.boneco);
@@ -904,7 +908,7 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
   if (cabecaNoAlto) {
     grade = comCorte(comPenteado(bruta, v.corte ? 'CURTO' : v.penteado, base), v.corte, base);
     // O Boneco feminino ganha cílios e boca e não usa a Barba (ADR-0156).
-    grade = feminino ? comRostoFeminino(grade, base) : comBarba(grade, v.barba, base);
+    grade = feminino ? (/^T4_(FLAUTA|FRIO)/.test(base) ? grade : comRostoFeminino(grade, base)) : comBarba(grade, v.barba, base);
   }
   if (cabecaNoAlto) grade = comRosto(grade, v.rosto, base);
   grade = comItens(grade, v.itens, base, v.detalhesDosItens);
@@ -914,6 +918,8 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
   grade = comModelo(grade, v.modelo, base, comNumero);
   if (pose === 'JOELHADA') grade = ['............', '............', ...grade.slice(0, 12), '.KMMKBBKMMK.', '.KKKK..KKKK.'];
   // Agachado: a cabeça e o tronco descem dois pixels e as pernas dobram para os lados.
+  // Meditação (T5): sentado de pernas cruzadas, com as mãos nos joelhos.
+  if (pose.startsWith('T4_MEDITACAO')) grade = [...Array.from({ length: 4 }, () => '............'), ...grade.slice(0, 9), ...PERNAS_DA_MEDITACAO];
   if (pose === 'AGACHADO') grade = ['............', '............', ...grade.slice(0, 12), '..KMMKKMMK..', '..KKKKKKKK..'];
   // Grupado: a cabeça e, logo abaixo, os joelhos no peito com as mãos segurando. Fica no meio
   // da grade, para girar em volta do próprio centro.

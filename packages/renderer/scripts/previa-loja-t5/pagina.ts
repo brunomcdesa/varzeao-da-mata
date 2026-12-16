@@ -58,6 +58,26 @@ function comemoracao(c: CanvasRenderingContext2D, qual: ComemoracaoDaT5, f: numb
   c.drawImage(sprite(q.pose, v) as CanvasImageSource, x, y, 12 * s, 16 * s);
   for (const [px, py, cor] of q.efeito!.frente) { c.fillStyle = COR_DO_EFEITO[cor]!; c.fillRect(x + px * s, y + py * s, s, s); }
 }
+const REAIS: ComemoracaoDaT5[] = ['FRIO', 'FLAUTA', 'CRUZADOS', 'MEDITACAO'];
+const VIAJADAS: ComemoracaoDaT5[] = ['SURFE', 'PESCARIA', 'SELFIE', 'NANA'];
+/** As oito candidatas em loop: em cima as reais, embaixo as viajadas. */
+function escolha(c: CanvasRenderingContext2D, t: number) {
+  if (c.canvas.width !== 1600) { c.canvas.width = 1600; c.canvas.height = 1060; }
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#132a1c'; c.fillRect(0, 0, 1600, 1060);
+  ([['Reais: escolha 2', REAIS], ['Viajadas: escolha 2', VIAJADAS]] as const).forEach(([titulo, lista], l) => {
+    texto(c, titulo, 24, 60 + l * 530, 52, '#f2b705', 'left');
+    lista.forEach((k, i) => {
+      const x = 20 + i * 395;
+      const y = 84 + l * 530;
+      placa(c, x, y, 380, 430);
+      texto(c, ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!.nome, x + 190, y + 56, 42, '#ffffff');
+      const b = CAIXA_DA_T5[k];
+      const s = k === 'FLAUTA' ? 13 : l ? 12 : 15;
+      comemoracao(c, k, Math.min(1, (t % 2) / 1.5), JOGADORES[k === 'CRUZADOS' ? 3 : k === 'MEDITACAO' ? 2 : i]!, x + 190 - (b.x + b.w / 2) * s, y + 250 - (b.y + b.h / 2) * s, s);
+    });
+  });
+}
 function comemoracoes(c: CanvasRenderingContext2D) {
   fundo(c, 1240, 130 + 4 * 350, 'Comemorações novas (Rodada 4)');
   COMEMORA.forEach((k, i) => {
@@ -85,4 +105,4 @@ function animacao(c: CanvasRenderingContext2D, t: number) {
     comemoracao(c, k, Math.min(1, (t % 2) / 1.5), JOGADORES[i]!, x + 257 - (b.x + b.w / 2) * s, y + 290 - (b.y + b.h / 2) * s, s);
   });
 }
-Object.assign(globalThis, { itens, tecnico, comemoracoes, animacao, QUADROS_DA_T5, spriteDoTecnico, desenharQuadro });
+Object.assign(globalThis, { itens, tecnico, comemoracoes, animacao, escolha, QUADROS_DA_T5, spriteDoTecnico, desenharQuadro });

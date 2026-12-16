@@ -95,7 +95,7 @@ const ITENS_DE_COR: readonly Item[] = (['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUV
 /** Segunda fase (ADR-0101): cortes e barbas básicos, comemorações raras. */
 export type CorteDaLoja = 'LONGO' | 'RASPADO' | 'TRANCAS' | 'TOPETE' | CorteDaT4;
 export type BarbaDaLoja = 'BIGODE' | 'CAVANHAQUE' | 'CHEIA' | BarbaDaT4;
-export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO' | 'SURFE' | 'SELFIE' | 'NANA' | 'PESCARIA';
+export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO' | 'SURFE' | 'SELFIE' | 'NANA' | 'PESCARIA' | 'FRIO' | 'FLAUTA' | 'CRUZADOS' | 'MEDITACAO';
 const deDesenho = (encaixe: Encaixe, estilo: string, nome: string, raridade: Raridade): Item => ({
   codigo: `${encaixe}_${estilo}`,
   encaixe,
@@ -244,6 +244,10 @@ export const ITENS_DA_T5: readonly Item[] = [
   daT5(6, 'COMEMORACAO', 'SELFIE', 'Selfie', DOURADO, 'RARO'),
   daT5(6, 'COMEMORACAO', 'NANA', 'Nana neném', DOURADO, 'RARO'),
   daT5(6, 'COMEMORACAO', 'PESCARIA', 'Pescaria', DOURADO, 'RARO'),
+  daT5(6, 'COMEMORACAO', 'FRIO', 'Que frio!', DOURADO, 'RARO'),
+  daT5(6, 'COMEMORACAO', 'FLAUTA', 'Flauta', DOURADO, 'RARO'),
+  daT5(6, 'COMEMORACAO', 'CRUZADOS', 'Braços cruzados', DOURADO, 'RARO'),
+  daT5(6, 'COMEMORACAO', 'MEDITACAO', 'Meditação', DOURADO, 'RARO'),
   daT5(6, 'CHAPEU', 'COROA', 'Coroa do Colecionador', DOURADO, 'EPICO', { conquista: 'TRES_TITULOS' }),
 ];
 
