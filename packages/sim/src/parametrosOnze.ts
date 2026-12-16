@@ -9,7 +9,7 @@ export const PARAMETROS_ONZE = {
   /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
   fatorLances: 1.6,
   /**
-   * Ritmo com onze em campo (ADR-0192): sorteio de `ritmoDe` a `ritmoAte` (o meio sai mais), mais o
+   * Ritmo com onze em campo (ADR-0193): sorteio de `ritmoDe` a `ritmoAte` (o meio sai mais), mais o
    * jeito dos dois Times (Postura e Formação) e o Clássico, entre `ritmoMinimo` e `ritmoMaximo`.
    */
   ritmoDe: 14,

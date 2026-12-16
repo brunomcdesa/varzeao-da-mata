@@ -99,7 +99,7 @@ export function chancesDasRotas(temPontas: boolean, losango: boolean, tresZaguei
   return r;
 }
 
-/** Ritmo da Partida com onze em campo (ADR-0192): o sorteio e o jeito dos dois Times. */
+/** Ritmo da Partida com onze em campo (ADR-0193): o sorteio e o jeito dos dois Times. */
 export function ritmoDoOnze(seed: number, postura: Record<Lado, Postura>, formacao: Record<Lado, FormacaoT4>, classico: boolean): number {
   const r = criarRng(((seed >>> 0) ^ 0x2545f491) >>> 0);
   const sorteio = P.ritmoDe + Math.round(((r.next() + r.next()) / 2) * (P.ritmoAte - P.ritmoDe));
@@ -173,7 +173,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
 
   const postura = entrada.postura;
-  // Posturas iguais já aparecem no Ritmo: aqui somam menos, para dois Ofensivos não virarem chuva de gols (ADR-0192).
+  // Posturas iguais já aparecem no Ritmo: aqui somam menos, para dois Ofensivos não virarem chuva de gols (ADR-0193).
   const ataqueP = (lado: Lado) =>
     postura.mandante === postura.visitante ? P.posturaIgual[postura[lado]] : P.posturaAtaque[postura[lado]] + P.posturaDefesa[postura[outro(lado)]];
   const gols: Record<Lado, number> = { mandante: 0, visitante: 0 };

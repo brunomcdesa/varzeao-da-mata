@@ -1,5 +1,5 @@
 /**
- * Ritmo com onze em campo (ADR-0192): lances, gols e espera entre os lances (Ao Vivo de 8 min) em
+ * Ritmo com onze em campo (ADR-0193): lances, gols e espera entre os lances (Ao Vivo de 8 min) em
  * cada jeito de jogo, e quantas Partidas caem no Ritmo mínimo.
  *
  *   N=4000 pnpm --filter @liga/sim exec tsx scripts/calibrar-ritmo-onze.ts

@@ -111,7 +111,7 @@ export const VERSAO_SIM_T3 = 24;
  * (ADR-0188). 28 com cartão e pênalti perdido na Nota, esperado pela
  * Formação e desarme do zagueiro valendo mais (ADR-0189). 30 com o Bônus tático (faltava no motor
  * do onze), a Postura mexendo na posse e nos contra-ataques e o Ritmo mínimo maior (ADR-0191).
- * 32 com o Ritmo pela Postura, pela Formação e pelo Clássico (ADR-0192).
+ * 32 com o Ritmo pela Postura, pela Formação e pelo Clássico (ADR-0193).
  */
 export const VERSAO_SIM_T4 = 32;
 

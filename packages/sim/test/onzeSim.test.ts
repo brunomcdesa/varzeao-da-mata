@@ -37,12 +37,13 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
     expect(meio).toBeGreaterThan(lado);
     expect(lado).toBeGreaterThan(lanc);
     expect(lanc).toBeGreaterThan(2);
-    // Num jogo comum: Capivara × Onça é Clássico, que tem mais lances (ADR-0192).
-    const comum = media(varias(1500, { rival: 'LOB' }), (r) => r.gols.mandante + r.gols.visitante);
-    expect(comum).toBeGreaterThan(3.1);
-    expect(comum).toBeLessThan(3.9);
-    expect(media(rs, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeGreaterThan(1.6);
-    expect(media(rs, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeLessThan(2.5);
+    // Num jogo comum: Capivara × Onça é Clássico, que tem mais lances (ADR-0193).
+    const comuns = varias(1500, { rival: 'LOB' });
+    const gols = media(comuns, (r) => r.gols.mandante + r.gols.visitante);
+    expect(gols).toBeGreaterThan(3.1);
+    expect(gols).toBeLessThan(3.9);
+    expect(media(comuns, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeGreaterThan(1.6);
+    expect(media(comuns, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeLessThan(2.5);
   });
 
   it('Lado tem corrida, cruzamento com cabeceio e corte; Lançamento tem corrida do atacante', () => {
@@ -212,7 +213,7 @@ describe('Postura, Bônus tático e Ritmo com onze em campo (ADR-0191)', () => {
   }, 60_000);
 });
 
-describe('Ritmo pelo jeito dos Times (ADR-0192)', () => {
+describe('Ritmo pelo jeito dos Times (ADR-0193)', () => {
   type P = 'OFENSIVA' | 'EQUILIBRADA' | 'DEFENSIVA';
   const SEEDS = Array.from({ length: 4000 }, (_, i) => i + 1);
   const ritmos = (m: P, v: P, fm: FormacaoT4 = '4-4-2', fv: FormacaoT4 = '4-4-2', classico = false) =>
