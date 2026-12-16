@@ -46,9 +46,9 @@ export function formacaoValendo(f: unknown): Formacao | FormacaoT4 {
 
 export const NOME_DA_POSTURA: Record<Postura, string> = { OFENSIVA: 'Ofensiva', EQUILIBRADA: 'Equilibrada', DEFENSIVA: 'Defensiva' };
 export const DESCRICAO_DA_POSTURA: Record<Postura, string> = {
-  OFENSIVA: 'O Time ataca mais e deixa a defesa mais exposta.',
+  OFENSIVA: 'O Time fica mais com a bola e ataca mais, mas sofre mais contra-ataques.',
   EQUILIBRADA: 'Sem mudar nada (é a Postura quando o Capitão não escolhe).',
-  DEFENSIVA: 'O Time se fecha atrás e ataca menos.',
+  DEFENSIVA: 'O Time se fecha atrás e ataca menos, mas é mais difícil de furar.',
 };
 
 /** Batedores (ADR-0091): os nomes, em ordem, de quem o Capitão escolheu (só quem ainda está no Elenco). */

@@ -452,13 +452,15 @@ describe('Plano do Time com Técnico (ADRs 0111 e 0112)', () => {
     expect(r).toMatchObject({ fixado: true, reserva: false });
   });
 
-  it('fixado num jogo descansa no seguinte (só pela Presença) e pode ser fixado de novo depois', async () => {
+  // O Amistoso conta no rodízio do fixar (ADR-0191), seja o jogo em que fixou ou o do descanso.
+  it.each([['jogos oficiais', null], ['o 1º é Amistoso', 0], ['o 2º é Amistoso', 1]] as const)('fixado num jogo descansa no seguinte (só pela Presença) e pode ser fixado de novo depois: %s', async (_, amistoso) => {
     const { aplicarEscolha } = await import('../src/temporada2.js');
     const { escalarPartida } = await import('../src/escalacao.js');
     for (let k = 0; k < 4; k++) await comentar(`a${k}`, 'ENTRO Onça atacante');
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
     const ultimo = await idDe('a3');
     const jogos = (await banco.query<{ id: number; apito: Date }>(`SELECT id, apito_inicial AS apito FROM partida WHERE mandante_id = 'ONC' OR visitante_id = 'ONC' ORDER BY apito_inicial LIMIT 3`)).rows;
+    if (amistoso !== null) await banco.query(`UPDATE partida SET amistoso = true WHERE id = $1`, [jogos[amistoso]!.id]);
     const depois = (k: number) => new Date(new Date(jogos[k]!.apito).getTime() + 60_000);
     const fixar = (agora: Date) => aplicarEscolha(banco, tec.jogadorId, { tipo: 'FIXADOS', valor: [ultimo] }, agora, async () => new Set());
     expect((await fixar(PRE)).ok).toBe(true);

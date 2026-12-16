@@ -171,3 +171,40 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
     }
   });
 });
+
+describe('Postura, Bônus tático e Ritmo com onze em campo (ADR-0191)', () => {
+  type P = 'OFENSIVA' | 'EQUILIBRADA' | 'DEFENSIVA';
+  const N = 1500;
+  const rodar = (m: P, v: P, tecnicoDecidiu?: { mandante?: true; visitante?: true }) =>
+    Array.from({ length: N }, (_, i) =>
+      simularPartidaT4({ ...entrada(i + 1), postura: { mandante: m, visitante: v }, ...(tecnicoDecidiu ? { tecnicoDecidiu } : {}) }),
+    );
+  const ataques = (rs: ResultadoPartidaT4[], lado: 'mandante' | 'visitante') => media(rs, (r) => r.lances.filter((l) => l.ataque === lado).length);
+  const vence = (rs: ResultadoPartidaT4[], lado: 'mandante' | 'visitante') => rs.filter((r) => r.vencedor === lado).length / rs.length;
+  const CICLO: readonly (readonly [P, P])[] = [['OFENSIVA', 'EQUILIBRADA'], ['EQUILIBRADA', 'DEFENSIVA'], ['DEFENSIVA', 'OFENSIVA']];
+
+  it.each(CICLO)('%s vence %s: o bônus vale para o mandante e para o visitante', (a, b) => {
+    const sem = rodar(a, b);
+    const com = rodar(a, b, { mandante: true });
+    expect(vence(com, 'mandante') - vence(sem, 'mandante')).toBeGreaterThan(0.03);
+    const semV = rodar(b, a);
+    const comV = rodar(b, a, { visitante: true });
+    expect(vence(comV, 'visitante') - vence(semV, 'visitante')).toBeGreaterThan(0.03);
+    // Escolheu a Postura que perde (ou igual): nenhum bônus, a Partida sai igual.
+    expect(rodar(b, a, { mandante: true }).slice(0, 30)).toEqual(semV.slice(0, 30));
+  }, 120_000);
+
+  it('a Ofensiva ataca mais e sofre mais contra-ataques; a Defensiva ataca menos; nenhuma vence sozinha', () => {
+    const of = rodar('OFENSIVA', 'EQUILIBRADA');
+    const de = rodar('DEFENSIVA', 'EQUILIBRADA');
+    expect(ataques(of, 'mandante')).toBeGreaterThan(ataques(of, 'visitante') * 1.15);
+    expect(ataques(de, 'mandante')).toBeLessThan(ataques(de, 'visitante') * 0.9);
+    const contras = (rs: ResultadoPartidaT4[]) => media(rs, (r) => r.lances.filter((l) => l.contraAtaque && l.ataque === 'visitante').length);
+    expect(contras(of)).toBeGreaterThan(contras(de));
+    for (const rs of [of, de]) expect(Math.abs(vence(rs, 'mandante') - vence(rs, 'visitante'))).toBeLessThan(0.08);
+  }, 120_000);
+
+  it('não há mais Partida vazia: pelo menos 20 lances', () => {
+    expect(Math.min(...rodar('EQUILIBRADA', 'EQUILIBRADA').map((r) => r.lances.length))).toBeGreaterThanOrEqual(20);
+  }, 60_000);
+});

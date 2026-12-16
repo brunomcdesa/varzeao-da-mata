@@ -25,8 +25,8 @@ da Liga, 8 e 12. Os Jogadores desses Times ficam dias sem jogo, e sobram horári
   das Conquistas, do Rei do Clássico e do Título. O cartão fica no Amistoso: ninguém chega
   suspenso nele nem sai suspenso dele, e ele não cumpre Suspensão.
 - **Escalação:** as regras de sempre (rodízio, Presença, Corte, Capitão ou Técnico). Conta no
-  rodízio e no Capitão ativo (ADR-0114). Fixar no Amistoso não gasta a vez de "um a cada dois
-  jogos" (ADR-0111), e no Amistoso essa vez não conta. Sem a prioridade da Resenha no Clássico.
+  rodízio e no Capitão ativo (ADR-0114). Fixar no Amistoso gasta a vez de "um a cada dois
+  jogos" (ADR-0111), como em qualquer jogo (mudou em 16/12/2026, ADR-0191). Sem a prioridade da Resenha no Clássico.
 - **Público:** Ao Vivo, Replay e Reels próprio, com o selo "Amistoso" na capa e na abertura e o
   Narrador dizendo "sem valer pontos". Cartela "Amistosos" no Resumo. No site, bloco próprio na
   Rodada, sub-aba "Amistosos" em Jogos e linha separada na Carreira (o OVR do histórico conta). Os

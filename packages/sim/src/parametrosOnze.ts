@@ -8,6 +8,8 @@ import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
 export const PARAMETROS_ONZE = {
   /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
   fatorLances: 1.6,
+  /** Ritmo mínimo com onze em campo (ADR-0191): nos 8 min da Partida longa, o 6 de antes deixava o jogo vazio. */
+  ritmoMinimo: 14,
   /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
   rotas: { MEIO: 0.55, LADO: 0.3, LANCAMENTO: 0.15 },
   /** Formação: quanto sai de uma rota para outra. */
@@ -16,6 +18,16 @@ export const PARAMETROS_ONZE = {
   rotaNo352: 0.1,
   /** Postura: Ofensiva vai mais pelo Lado, Defensiva lança mais. */
   rotaPostura: { OFENSIVA: { LADO: 0.04, LANCAMENTO: 0 }, EQUILIBRADA: { LADO: 0, LANCAMENTO: 0 }, DEFENSIVA: { LADO: -0.03, LANCAMENTO: 0.05 } },
+  /**
+   * Postura (ADR-0191): a Ofensiva fica mais com a bola e ataca mais, mas deixa espaço: o rival
+   * contra-ataca mais e cada ataque dele é mais perigoso. A Defensiva, o contrário. `posturaAtaque`
+   * soma à chance de quem ataca; `posturaDefesa`, à chance do rival de quem tem a Postura.
+   * Calibrado por `scripts/calibrar-postura-onze.ts` para nenhuma vencer mais que a outra.
+   */
+  posturaPosse: { OFENSIVA: 0.06, EQUILIBRADA: 0, DEFENSIVA: -0.06 },
+  posturaExposta: { OFENSIVA: 0.15, EQUILIBRADA: 0, DEFENSIVA: -0.1 },
+  posturaAtaque: { OFENSIVA: 0.03, EQUILIBRADA: 0, DEFENSIVA: -0.03 },
+  posturaDefesa: { OFENSIVA: 0.065, EQUILIBRADA: 0, DEFENSIVA: -0.06 },
   /** Posse: volante com a bola (Passe) contra o volante rival (Marcação). */
   basePosse: 0.5,
   basePosseNaSaida: 0.8,

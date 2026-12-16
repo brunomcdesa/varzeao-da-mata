@@ -135,4 +135,26 @@ describe('Plano do Time na T4 (ADR-0148)', () => {
     expect(await escolher('FIXADOS', [novato])).toMatchObject({ ok: false, mensagem: expect.stringContaining('estreia na Fase de Liga') });
     expect((await painelDoTime(banco, tec.jogadorId, agora, await vinc()))!.plano).toMatchObject({ novatos: [novato], estreia: 'LIGA', fixados: [a1] });
   });
+
+  it('a Postura decidida pelo Técnico leva o Bônus tático até a simulação do onze (ADR-0191)', async () => {
+    const { aplicarEscolha, proximaPartidaDoTime } = await import('../src/temporada2.js');
+    const { aprovarTecnico } = await import('../src/tecnico.js');
+    const { simularPartidaT4 } = await import('@liga/sim');
+    await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    await inscrever('ONC', 'ATA');
+    const agora = new Date('2027-01-02T12:00:00Z');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'POSTURA', valor: 'OFENSIVA' }, agora, async () => new Set([tec.jogadorId]))).ok).toBe(true);
+    const prox = (await proximaPartidaDoTime(banco, 'ONC', agora))!;
+    const p = (await banco.query<{ mandante_id: TimeId; fase: 'LIGA' | 'MATA_MATA' }>(`SELECT p.mandante_id, r.fase FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`, [prox.id])).rows[0]!;
+    const job = await rodarPartida(banco, prox.id, { seed: 4 });
+    const r = job.resultado as unknown as ReturnType<typeof simularPartidaT4>;
+    const lado = p.mandante_id === 'ONC' ? 'mandante' : 'visitante';
+    const base = { ...(job.dados.escalacoes as unknown as Pick<Parameters<typeof simularPartidaT4>[0], 'mandante' | 'visitante'>), seed: 4, fase: p.fase, formacao: r.formacao, postura: r.postura, juiz: r.juiz };
+    expect(r.postura[lado]).toBe('OFENSIVA');
+    const lances = (x: { lances: unknown }) => JSON.parse(JSON.stringify(x.lances));
+    expect(lances(r)).toEqual(lances(simularPartidaT4({ ...base, tecnicoDecidiu: { [lado]: true } })));
+    // Sem o bônus, algum sorteio sai diferente em outras sementes: o campo não é ignorado.
+    expect([1, 2, 3, 4, 5, 6, 7, 8].some((seed) => JSON.stringify(simularPartidaT4({ ...base, seed, tecnicoDecidiu: { [lado]: true } }).lances) !== JSON.stringify(simularPartidaT4({ ...base, seed }).lances))).toBe(true);
+  });
 });
