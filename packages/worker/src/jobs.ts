@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { acessoEQueda, momentosDoAoVivo } from '@liga/renderer';
@@ -183,7 +183,8 @@ export async function guardarPostDeInscricao(banco: Banco, mediaId: string): Pro
 export async function coletarComentarios(c: ContextoDoJob, o: { dias?: number } = {}): Promise<Comentario[]> {
   if (!c.ig) return [];
   const desde = new Date(agoraDe(c).getTime() - (o.dias ?? 3) * 86400_000);
-  const midias = (await c.ig.midiasDesde(desde)).map((m) => m.id);
+  // O mural de ideias (ADR-0194) é só conversa: nada ali vira comando.
+  const midias = (await c.ig.midiasDesde(desde)).filter((m) => !m.caption?.startsWith(MARCA_DO_MURAL_DE_IDEIAS)).map((m) => m.id);
   for (const id of await postsDeInscricao(c.banco)) if (!midias.includes(id)) midias.push(id);
   const todos: Comentario[] = [];
   for (const id of midias) {

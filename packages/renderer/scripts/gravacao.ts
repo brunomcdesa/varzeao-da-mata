@@ -127,7 +127,7 @@ async function montarPagina(dir: string): Promise<string> {
     bundle: true,
     format: 'iife',
     target: 'es2022',
-    loader: { '.woff2': 'dataurl', '.png': 'dataurl' },
+    loader: { '.woff2': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl' },
     logLevel: 'warning',
   });
   await copyFile(join(raiz, 'video/index.html'), join(dir, 'index.html'));

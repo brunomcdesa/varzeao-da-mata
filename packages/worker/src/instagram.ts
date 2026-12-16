@@ -174,7 +174,7 @@ export class Instagram {
   /** Mídias publicadas desde `desde` (as mais novas primeiro). */
   async midiasDesde(desde: Date, limite = 100): Promise<Midia[]> {
     const lista: Midia[] = [];
-    let pagina = await this.chamar<Pagina<Midia>>('GET', `${this.o.userId}/media`, { fields: 'id,timestamp,media_product_type,permalink', limit: '50' });
+    let pagina = await this.chamar<Pagina<Midia>>('GET', `${this.o.userId}/media`, { fields: 'id,timestamp,media_product_type,permalink,caption', limit: '50' });
     for (;;) {
       for (const m of pagina.data) {
         if (Date.parse(m.timestamp) < desde.getTime()) return lista;

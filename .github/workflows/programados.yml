@@ -33,6 +33,8 @@ on:
     # Apoie a Liga (ADR-0167): segunda 14/12, ao meio-dia.
     - cron: '30 13 14 12 *'
     - cron: '0 14 14 12 *'
+    # Mural de ideias (ADR-0194): quarta 16/12, 19h30.
+    - cron: '0,30 21 16 12 *'
   # A borda (Cloudflare) dispara este workflow na hora certa com origem=borda; o cron acima
   # é a reserva, porque o do GitHub atrasa e às vezes pula.
   workflow_dispatch:

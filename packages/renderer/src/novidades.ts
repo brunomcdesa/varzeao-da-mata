@@ -21,7 +21,7 @@ import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
 
-export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA' | 'T4_EXPANSAO' | 'T4_APOIE';
+export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA' | 'T4_EXPANSAO' | 'T4_APOIE' | 'T4_IDEIAS';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
 export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> = {
   2: ['CAMPO', 'CAPITAO', 'JOGADOR', 'SITE'],
@@ -32,7 +32,7 @@ export const SERIE_DE_NOVIDADES: Record<2 | 3 | 4, readonly ReelsDeNovidades[]> 
   4: ['T4_TECNICO', 'T4_UNIFORME', 'T4_LOJA', 'T4_LOJA2', 'T4_TREINO'],
 };
 /** Fora das séries: a segunda fase da Loja, no meio da T3 (ADR-0101). */
-export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA', 'T4_EXPANSAO', 'T4_APOIE'];
+export const REELS_DE_NOVIDADES: readonly ReelsDeNovidades[] = [...SERIE_DE_NOVIDADES[2], ...SERIE_DE_NOVIDADES[3], 'T3_LOJA2', ...SERIE_DE_NOVIDADES[4], 'T4_ONZE', 'T4_PARTIDA_LONGA', 'T4_EXPANSAO', 'T4_APOIE', 'T4_IDEIAS'];
 export const temporadaDasNovidades = (r: ReelsDeNovidades): 2 | 3 | 4 => (r.startsWith('T4_') ? 4 : r.startsWith('T3_') ? 3 : 2);
 const serieDe = (r: ReelsDeNovidades) => SERIE_DE_NOVIDADES[temporadaDasNovidades(r)];
 /** O id do Reels Programado (e do vídeo) de cada um. */
@@ -43,6 +43,7 @@ export const ID_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   T4_TECNICO: 'novidades-t4-tecnico', T4_UNIFORME: 'novidades-t4-uniforme', T4_LOJA: 'novidades-t4-loja', T4_LOJA2: 'novidades-t4-loja2', T4_TREINO: 'novidades-t4-treino',
   T4_ONZE: 'novidades-t4-onze', T4_PARTIDA_LONGA: 'novidades-t4-partida-longa', T4_EXPANSAO: 'novidades-t4-expansao',
   T4_APOIE: 'novidades-t4-apoie',
+  T4_IDEIAS: 'novidades-t4-ideias',
 };
 /** Narrador de cada Reels. */
 export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
@@ -51,6 +52,7 @@ export const NARRADOR_DAS_NOVIDADES: Record<ReelsDeNovidades, string> = {
   T4_TECNICO: 'BETO', T4_UNIFORME: 'RITA', T4_LOJA: 'ZE', T4_LOJA2: 'ZE', T4_TREINO: 'TURBO', T4_ONZE: 'RITA', T4_PARTIDA_LONGA: 'BETO', T4_EXPANSAO: 'BETO',
   // Apoio por Pix (ADR-0167): Seu Dito, no tom do agradecimento.
   T4_APOIE: 'DITO',
+  T4_IDEIAS: 'ZE',
 };
 /** Hora (Brasília) de cada um; o Reels anterior chama o seguinte. */
 export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
@@ -59,7 +61,7 @@ export const HORA_DAS_NOVIDADES: Record<ReelsDeNovidades, number> = {
   T4_TECNICO: 10, T4_UNIFORME: 12, T4_LOJA: 14, T4_LOJA2: 16, T4_TREINO: 17,
   // Fora da série: o Onze às 11h e a Partida longa à 1 da tarde, entre os Reels da série.
   T4_ONZE: 11, T4_PARTIDA_LONGA: 13, T4_EXPANSAO: 13,
-  T4_APOIE: 12,
+  T4_APOIE: 12, T4_IDEIAS: 19,
 };
 
 /** Os trechos de jogo que os Reels usam (achados nas Partidas de exemplo pelo script de gravação). */
@@ -99,7 +101,7 @@ type CartelaId =
   /** Segunda fase da Loja (ADR-0101). */
   | 'CORTES' | 'COMEMORACOES'
   /** T4 (ADR-0157): Uniforme e Loja. */
-  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS' | 'APOIE_GANHA' | 'APOIE_REGRA'
+  | 'TREINO_JOGO' | 'NOTAS_TREINO' | 'DURACAO_T4' | 'ONZE_T4' | 'FORMACOES_T4' | 'MODELOS' | 'UNIFORME_CORES' | 'UNIFORME_2' | 'TINTAS' | 'CORTES_T4' | 'BONECO_T4' | 'PECAS_T4' | 'GOL_TEC_T4' | 'COMEMORACOES_T4' | 'BICHOS' | 'RASTRO' | 'CONQUISTA_ITENS' | 'APOIE_GANHA' | 'APOIE_REGRA' | 'IDEIAS_ABERTURA' | 'IDEIAS_3D' | 'IDEIAS_COMEMORA' | 'IDEIAS_OUTRAS' | 'IDEIAS_CHAMADA'
   | 'EXPANSAO_T4' | 'PROMOVIDOS_T4';
 
 export interface CenaNovidade {
@@ -120,13 +122,13 @@ export interface CenaNovidade {
 const TITULO: Record<ReelsDeNovidades, string> = {
   CAMPO: 'Dentro de campo', CAPITAO: 'O Capitão', JOGADOR: 'Seu Jogador', SITE: 'Site e App',
   T3_CAMPO: 'Dentro de campo', T3_LOJA: 'Salário e Loja', T3_PALPITE: 'Palpite e Conquistas', T3_CAPITAO: 'Capitão e Batedores', T3_LOJA2: 'Loja nova', T3_TECNICO: 'Técnico e Interesse',
-  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa', T4_EXPANSAO: 'Expansão da Liga', T4_APOIE: 'Apoie a Liga',
+  T4_TECNICO: 'Técnico obrigatório', T4_UNIFORME: 'O uniforme é do Time', T4_LOJA: 'Loja nova', T4_LOJA2: 'Segunda fase da Loja', T4_TREINO: 'Treino jogável', T4_ONZE: 'Onze em campo', T4_PARTIDA_LONGA: 'Partida mais longa', T4_EXPANSAO: 'Expansão da Liga', T4_APOIE: 'Apoie a Liga', T4_IDEIAS: 'Mande sua ideia',
 };
 /** Como o Reels anterior chama o seguinte ("às duas da tarde, tem mais: ..."). */
 const CHAMADA_DO_PROXIMO: Record<ReelsDeNovidades, string> = {
   CAMPO: '', CAPITAO: 'o capitão', JOGADOR: 'o seu jogador', SITE: 'o site e o app',
   T3_CAMPO: 'as novidades dentro de campo', T3_LOJA: 'o salário e a loja', T3_PALPITE: 'o palpite e as conquistas', T3_CAPITAO: 'o capitão e os batedores', T3_LOJA2: '', T3_TECNICO: '',
-  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa', T4_EXPANSAO: '', T4_APOIE: '',
+  T4_TECNICO: '', T4_UNIFORME: 'o uniforme do time', T4_LOJA: 'a loja nova', T4_LOJA2: 'o que chega na rodada quatro', T4_TREINO: 'o treino jogável', T4_ONZE: 'o onze em campo', T4_PARTIDA_LONGA: 'a partida mais longa', T4_EXPANSAO: '', T4_APOIE: '', T4_IDEIAS: '',
 };
 const HORA_FALADA: Record<number, string> = { 10: 'às dez da manhã', 11: 'às onze', 12: 'ao meio-dia', 13: 'à uma da tarde', 14: 'às duas da tarde', 15: 'às três da tarde', 16: 'às quatro da tarde', 17: 'às cinco da tarde', 18: 'às seis da tarde', 19: 'às sete da noite', 20: 'às oito da noite', 21: 'às nove da noite' };
 const DIA_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -554,6 +556,16 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
         c('chamada', 5, 'Obrigado a todo mundo que faz o Varzeão acontecer! Link na bio.', { cartela: 'CHAMADA' }, 'animado'),
       ];
       break;
+    case 'T4_IDEIAS':
+      // Mural de ideias (ADR-0194): os comentários deste Reels não são lidos como comando.
+      cenas = [
+        c('abertura', 5, 'A Liga é de vocês! O que falta no Varzeão? Manda sua ideia nos comentários.', { cartela: 'IDEIAS_ABERTURA' }, 'animado'),
+        c('3d', 9, 'A gente testou a Liga em três dê. É só um teste, nada decidido. Você prefere três dê ou o pixel de sempre? Comenta!', { cartela: 'IDEIAS_3D' }),
+        c('comemora', 9, 'E as comemorações? Até onde dá pra viajar? Foguete, disco voador, onça montada, churrasco no campo... Qual você queria fazer no gol?', { cartela: 'IDEIAS_COMEMORA' }, 'animado'),
+        c('outras', 10, 'Tem mais ideia na mesa: Copa das Regiões, desafio de pênaltis no site e ranking de torcidas. Nada disso está prometido. Qual você quer primeiro?', { cartela: 'IDEIAS_OUTRAS' }),
+        c('chamada', 9, 'Então comenta a sua ideia, curte as que você apoia e, se discordar, responde com respeito. Bora discutir!', { cartela: 'IDEIAS_CHAMADA' }, 'animado'),
+      ];
+      break;
   }
   return cenas.filter((x) => !('clipe' in x.visual) || d.clipes[x.visual.clipe]);
 }
@@ -649,6 +661,8 @@ export interface OpcoesNovidades {
   escudo?: CanvasImageSource;
   /** Emojis das Reações (imagens), na ordem ⚽ 🔥 😱 👏. */
   emojis?: readonly CanvasImageSource[];
+  /** Quadro do teste em 3D, do Reels de ideias (ADR-0194). */
+  imagem3d?: HTMLImageElement;
 }
 
 const VERDE = '#A5CF8E';
@@ -743,7 +757,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     // "Novidades da T2 · 2/4" no canto de cima das cartelas.
     const serie = serieDe(d.reels);
     const k = serie.indexOf(d.reels);
-    pin.texto(d.reels === 'T4_APOIE' ? 'Apoie a Liga' : `Novidades da T${temporadaDasNovidades(d.reels)}${k >= 0 ? ` · ${k + 1}/${serie.length}` : ''}`, COLUNAS / 2, 14, 10, texto, VERDE, { peso: 700 });
+    pin.texto(d.reels === 'T4_IDEIAS' ? 'Ideias da galera' : d.reels === 'T4_APOIE' ? 'Apoie a Liga' : `Novidades da T${temporadaDasNovidades(d.reels)}${k >= 0 ? ` · ${k + 1}/${serie.length}` : ''}`, COLUNAS / 2, 14, 10, texto, VERDE, { peso: 700 });
   };
   const corre = (k: number): Pose => ((passo + k) % 2 ? 'FRENTE_CORRE_A' : 'FRENTE_CORRE_B');
   const cartao = (x: number, y: number, cor: string, esc = 1) => {
@@ -810,7 +824,69 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
   desce = DESCE[cartela] ?? 0;
   pin.ctx.save();
   pin.ctx.translate(0, desce * pin.px);
+  const frase = (txt: string, y: number, tam = 13, cor: string = COR.placa) => surge(entre(t, 0.8, 1.2), () => linha(txt, y, tam, cor, 238));
+  const caixa = (k: number, y: number, nome: string, apoio: string) =>
+    surge(entre(t, 0.4 + k * 1.6, 0.75 + k * 1.6), () => {
+      pin.tabua(14, y, 242, 58);
+      pin.texto(nome, 135, y + 20, pin.caber(nome, 222, 22, display), display, COR.amarelo, { contorno: COR.contorno });
+      pin.texto(apoio, 135, y + 42, pin.caber(apoio, 222, 11, texto, 700), texto, COR.placa, { peso: 700 });
+    });
   switch (cartela) {
+    case 'IDEIAS_ABERTURA': {
+      surge(entre(t, 0, 0.4), () => pin.texto('A Liga é', 135, 130, 44, display, COR.placa, { contorno: COR.contorno }));
+      surge(entre(t, 0.3, 0.7), () => pin.texto('de vocês', 135, 170, 44, display, COR.amarelo, { contorno: COR.contorno }));
+      surge(entre(t, 0.8, 1.2), () => {
+        pin.tabua(30, 215, 210, 50);
+        pin.texto('Mande sua ideia', 135, 240, pin.caber('Mande sua ideia', 190, 30, display), display, '#FFFFFF', { contorno: COR.contorno });
+      });
+      (['ONC', 'CAP', 'TUC'] as const).forEach((time, i) => boneco(pin, corre(i), uniforme(time, 'ATA', 'a' + i), 40 + i * 70, 310, 4));
+      frase('O que falta no Varzeão?', 420, 15);
+      break;
+    }
+    case 'IDEIAS_3D': {
+      titulo('Liga em 3D?', 40);
+      const img = o.imagem3d;
+      pin.r(33, 90, 204, 299, COR.contorno);
+      if (img) {
+        const h = img.width * (295 / 200);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img, 0, Math.max(0, (img.height - h) / 2), img.width, Math.min(h, img.height), 35 * pin.px, 92 * pin.px, 200 * pin.px, 295 * pin.px);
+        ctx.imageSmoothingEnabled = false;
+      }
+      frase('É só um teste, nada decidido.', 412);
+      frase('3D ou pixel? Comenta!', 436, 16, COR.amarelo);
+      break;
+    }
+    case 'IDEIAS_COMEMORA': {
+      titulo('Comemorações viajadas', 40);
+      linha('Até onde a gente pode ir?', 94);
+      const gestos = ['AVIAOZINHO', 'MORTAL', 'CORACAO', 'DANCINHA'] as const;
+      (['ONC', 'ARA', 'JAC', 'SAG'] as const).forEach((time, i) => {
+        const g = quadroDaComemoracao(gestos[i]!, (t / 2) % 1, time);
+        boneco(pin, g.pose, uniforme(time, 'ATA', 'b' + i), 45 + (i % 2) * 130, 130 + Math.floor(i / 2) * 85 - g.pulo, 4);
+      });
+      caixa(1, 310, 'Foguete? Disco voador?', 'Onça montada? Churrasco no campo?');
+      frase('Qual você queria fazer no gol?', 410, 15, COR.amarelo);
+      break;
+    }
+    case 'IDEIAS_OUTRAS': {
+      titulo('Outras ideias', 40);
+      caixa(0, 110, 'Copa das Regiões', 'Seleções do Brasil entre as Temporadas');
+      caixa(1, 182, 'Desafio de pênaltis', 'Você bate no site, contra o goleiro');
+      caixa(2, 254, 'Ranking de Torcidas', 'A torcida mais presente aparece');
+      frase('Nada disso está prometido.', 350);
+      frase('Qual você quer primeiro?', 382, 16, COR.amarelo);
+      break;
+    }
+    case 'IDEIAS_CHAMADA': {
+      titulo('Comenta aqui', 40);
+      caixa(0, 110, '1. Sua ideia', 'Pode ser maluca, a gente lê');
+      caixa(1, 182, '2. Curta as dos outros', 'As mais curtidas entram na conversa');
+      caixa(2, 254, '3. Discorda? Responde', 'Fale o porquê, com respeito');
+      frase('Este Reels fica fixado no perfil.', 358);
+      boneco(pin, 'FRENTE_PARADO', uniforme('ONC', 'MEI', 'z'), 111, 385, 4);
+      break;
+    }
     case 'ABERTURA': {
       surge(entre(t, 0, 0.5), () => escudoLiga(COLUNAS / 2, 104, 92));
       surge(entre(t, 0.35, 0.8), () => pin.texto(d.reels === 'T4_APOIE' ? 'Varzeão da Mata' : 'Novidades da', COLUNAS / 2, 184, d.reels === 'T4_APOIE' ? 26 : 30, display, COR.placa, { contorno: COR.contorno, espessura: 1.5 }));

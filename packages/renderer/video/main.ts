@@ -26,6 +26,7 @@ import telaVisual from './telas/8-visual.png';
 import telaVisualEscolhido from './telas/8b-visual-escolhido.png';
 import telaCamisa from './telas/9-visual-escolhido.png';
 import telaCard from './telas/11-card.png';
+import ideias3dJpg from './ideias-3d.jpg';
 import emojiGol from './emojis/gol.png';
 import emojiFogo from './emojis/fogo.png';
 import emojiSusto from './emojis/susto.png';
@@ -117,6 +118,8 @@ async function prepararAnuncio(minimos: Record<number, { antes?: number }> = {},
   return { duracao: anuncio.duracao, totalQuadros: anuncio.totalQuadros(fps) };
 }
 
+const imagem3d = new Image();
+imagem3d.src = ideias3dJpg;
 const escudo = new Image();
 const escudoPronto = new Promise<void>((ok, erro) => {
   escudo.onload = () => ok();
@@ -408,7 +411,7 @@ async function prepararNovidades(
   minimos: Record<number, { antes?: number }> = {},
   quadrosPorSegundo = 30,
 ): Promise<{ duracao: number; totalQuadros: number }> {
-  await Promise.all([fontesProntas, escudoPronto, emojisProntos]);
+  await Promise.all([fontesProntas, escudoPronto, emojisProntos, imagem3d.decode()]);
   fps = quadrosPorSegundo;
   novidades = null;
   roteiro = null;
@@ -487,7 +490,7 @@ function desenhar(n: number): void {
   if (amistosos) return desenharQuadroAmistosos(ctx, amistosos, n / fps, { escudo });
   if (mudancaDeEndereco) return desenharQuadroMudancaDeEndereco(ctx, mudancaDeEndereco, n / fps, { escudo });
   if (perfilDoTime) return desenharQuadroPerfilDoTime(ctx, perfilDoTime, n / fps, { escudo });
-  if (novidades) return desenharQuadroNovidades(ctx, novidades, n / fps, { escudo, emojis });
+  if (novidades) return desenharQuadroNovidades(ctx, novidades, n / fps, { imagem3d, escudo, emojis });
   if (agradecimento) return desenharQuadroAgradecimentoT1(ctx, agradecimento, n / fps, { escudo });
   if (agradecimentoT2) return desenharQuadroAgradecimentoT2(ctx, agradecimentoT2, n / fps, { escudo });
   if (agradecimentoT3) return desenharQuadroAgradecimentoT3(ctx, agradecimentoT3, n / fps, { escudo });

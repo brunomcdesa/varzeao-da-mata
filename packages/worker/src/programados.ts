@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DIAS_DA_COPA, HORA_DA_SUPERCOPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
+import { MARCA_DO_MURAL_DE_IDEIAS, DIAS_DA_COPA, HORA_DA_SUPERCOPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
 import type { Instagram } from './instagram.js';
@@ -63,6 +63,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t4-partida-longa': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-expansao': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-apoie': { temporada: 4, estreia: '2026-12-13' },
+  'novidades-t4-ideias': { temporada: 4, estreia: '2026-12-13' },
 };
 
 /** Legenda de cada Programado. */
@@ -306,6 +307,16 @@ export function legendaDasNovidadesT4(id: string): string {
       'Parabéns à Capivara e ao Tucano pelo acesso à Série A! Boas-vindas aos quatro novos times.',
       '',
       'Depois desta expansão, voltam a valer duas vagas de acesso e duas de rebaixamento.',
+    ],
+    'novidades-t4-ideias': [
+      `${MARCA_DO_MURAL_DE_IDEIAS}!`,
+      '',
+      'Liga em 3D, comemorações viajadas, Copa das Regiões, desafio de pênaltis, ranking de torcidas... ou uma ideia só sua.',
+      '',
+      '💬 Comenta, curte as que você apoia e responde as dos outros, com respeito.',
+      '📌 Aqui os comentários são só para ideias: não vale como Inscrição nem Transferência.',
+      '',
+      'Nada disso está prometido: é conversa aberta.',
     ],
     'novidades-t4-apoie': [
       '💛 Apoie o Varzeão da Mata com Pix!',
