@@ -109,3 +109,21 @@ describe('Formação padrão no Plano do Time (ADR-0148)', () => {
     expect(desenho({ ...p, plano: { ...p.plano!, formacao: '4-3-3' } })).toContain('Formação <strong>4-3-3</strong>');
   });
 });
+
+describe('Quem não pode ser fixado agora', () => {
+  afterEach(() => definirOnzeNoSite(false));
+  it('novato da Copa aparece travado com a estreia, e a lista diz as vagas da Formação', () => {
+    definirOnzeNoSite(true);
+    const p = painel('TECNICO', { username: 'seu.tonho', apelido: null });
+    const s = desenho({
+      ...p,
+      vagas: { ATA: { ocupadas: 2, limite: 4, fila: 0 } } as unknown as PainelDoTime['vagas'],
+      elenco: [{ id: '1', nome: 'Novato', posicao: 'ATA', ovr: 65 }, { id: '2', nome: 'Antigo', posicao: 'ATA', ovr: 66 }],
+      plano: { ...p.plano!, formacao: '4-3-3', fixados: ['1', '2'], novatos: ['1'], estreia: 'LIGA' },
+    });
+    expect(s).toMatch(/value="1"\s+disabled/);
+    expect(s).toContain('estreia na Fase de Liga');
+    expect(s).toMatch(/value="2" checked/);
+    expect(s).toContain('Vagas na 4-3-3: 1 goleiro, 2 zagueiros, 2 laterais, 1 volante, 2 meias, 2 pontas, 1 atacante.');
+  });
+});

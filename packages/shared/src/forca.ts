@@ -146,7 +146,7 @@ export const QUEM_COBRE: Readonly<Record<Posicao, readonly Posicao[]>> = {
 /** Minutos antes do Apito Inicial em que a Escalação sai (o Corte). */
 export const CORTE_MINUTOS = 30;
 
-type JogoDoCalendario = { fase: 'LIGA' | 'MATA_MATA'; rodada: number; apito: string; mandante: string; visitante: string; situacao: string; classificado?: string };
+type JogoDoCalendario = { fase: 'LIGA' | 'MATA_MATA'; rodada: number; apito: string; mandante: string; visitante: string; situacao: string; classificado?: string; amistoso?: boolean };
 
 /**
  * Mata-mata (ADR-0057) na escalação provável: se o próximo jogo do Time é do Mata-mata, só entra
@@ -155,17 +155,34 @@ type JogoDoCalendario = { fase: 'LIGA' | 'MATA_MATA'; rodada: number; apito: str
  * Entre a Semifinal e a criação da Final, quem venceu a Semifinal já conta como no Mata-mata.
  */
 export function inscritosAteNoProximoJogo(calendario: readonly JogoDoCalendario[], time: string): string | null {
+  return limiteDoProximoJogo(calendario, time)?.ate ?? null;
+}
+
+/**
+ * O limite de Inscrição do próximo jogo do Time e onde estreia quem chegou depois dele: na Copa
+ * (ADR-0088), a Janela que fechou no Corte do primeiro jogo dela, e o novato estreia na Fase de
+ * Liga; no Mata-mata (ADR-0057), a estreia é na próxima Temporada. A conta é a da Escalação
+ * (worker/escalacao.ts); o Amistoso do dia da Copa segue o mesmo limite.
+ */
+export type EstreiaDoNovato = 'COPA' | 'LIGA' | 'TEMPORADA';
+/** "estreia na Fase de Liga" (COPA é de quem ficou fora só da Supercopa). */
+export const ESTREIA_NA: Record<EstreiaDoNovato, string> = { COPA: 'estreia na Copa', LIGA: 'estreia na Fase de Liga', TEMPORADA: 'estreia na próxima Temporada' };
+export function limiteDoProximoJogo(calendario: readonly JogoDoCalendario[], time: string): { ate: string; estreia: EstreiaDoNovato } | null {
   const doTime = calendario.filter((p) => p.mandante === time || p.visitante === time).sort((a, b) => a.apito.localeCompare(b.apito));
   const proximo = doTime.find((p) => p.situacao !== 'ENCERRADA');
   const ultimo = doTime.filter((p) => p.situacao === 'ENCERRADA').at(-1);
-  // A Copa (ADR-0088) vem antes da Fase de Liga: nela joga o Elenco todo.
-  const noMataMata = proximo ? proximo.fase === 'MATA_MATA' && etapaDa(proximo.fase, proximo.rodada) !== 'COPA' : !!ultimo && ultimo.classificado === time && etapaDa(ultimo.fase, ultimo.rodada) === 'SEMIFINAL';
+  const daCopa = (p: JogoDoCalendario) => etapaDa(p.fase, p.rodada) === 'COPA';
+  if (proximo && daCopa(proximo)) {
+    const primeiro = calendario.filter((p) => daCopa(p) && !p.amistoso).map((p) => p.apito).sort()[0];
+    return primeiro ? { ate: new Date(Date.parse(primeiro) - CORTE_MINUTOS * 60_000).toISOString(), estreia: 'LIGA' } : null;
+  }
+  const noMataMata = proximo ? proximo.fase === 'MATA_MATA' : !!ultimo && ultimo.classificado === time && etapaDa(ultimo.fase, ultimo.rodada) === 'SEMIFINAL';
   if (!noMataMata) return null;
   const ultimoDaLiga = doTime.filter((p) => p.fase === 'LIGA').at(-1);
-  return ultimoDaLiga ? new Date(Date.parse(ultimoDaLiga.apito) - CORTE_MINUTOS * 60_000).toISOString() : null;
+  return ultimoDaLiga ? { ate: new Date(Date.parse(ultimoDaLiga.apito) - CORTE_MINUTOS * 60_000).toISOString(), estreia: 'TEMPORADA' } : null;
 }
 
-/** Fica fora do Mata-mata: entrou no Elenco depois do limite (estreia na próxima Temporada). */
+/** Fica fora da Copa ou do Mata-mata: entrou no Elenco depois do limite. */
 export function foraDoMataMata(j: { inscritoEm: string }, inscritosAte: string | null): boolean {
   return inscritosAte !== null && Date.parse(j.inscritoEm) > Date.parse(inscritosAte);
 }

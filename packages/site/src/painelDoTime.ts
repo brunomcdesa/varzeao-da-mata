@@ -7,7 +7,7 @@
  * Os dados vêm da borda (`escolha/estado`) só para quem tem Vínculo; cada botão manda uma
  * escolha (`/escolha`) e a regra fica no worker.
  */
-import { FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { ESTREIA_NA, FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, ehFormacaoT4, VAGAS_DA_FORMACAO_T4, type EstreiaDoNovato, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { NOME_DA_POSTURA, descricaoDaFormacao, formacaoValendo, formacoesDaTemporada } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
@@ -36,6 +36,9 @@ export interface PainelDoTime {
     fixados: string[];
     /** Fixados no jogo anterior (ADR-0111): neste jogo, só pela Presença. */
     descanso?: string[];
+    /** Quem chegou depois do limite da Copa ou do Mata-mata: não joga este jogo, e onde estreia. */
+    novatos?: string[];
+    estreia?: EstreiaDoNovato;
     escanteio: string[];
     marcacao: { marcador: string; alvo: string } | null;
     sugestao: { postura?: Postura; formacao?: Formacao | FormacaoT4; fixados?: string[] } | null;
@@ -66,6 +69,17 @@ export interface MercadoDoJogador {
 
 /** As Posições do painel: as que o Time tem vaga (4 até a T3, 7 com 11 em campo). */
 const ordemDe = (vagas: Partial<Record<Posicao, unknown>>): Posicao[] => POSICOES_DO_ONZE_EM_ORDEM.filter((p) => vagas[p] !== undefined && (typeof vagas[p] !== 'number' || (vagas[p] as number) > 0));
+/** Por que este Jogador não pode ser fixado agora (null = pode). */
+const travaDoFixado = (pl: NonNullable<PainelDoTime['plano']>, id: string): string | null =>
+  pl.novatos?.includes(id)
+    ? ESTREIA_NA[pl.estreia ?? 'TEMPORADA']
+    : pl.descanso?.includes(id) ? 'fixado no jogo anterior' : null;
+/** "Vagas na 4-3-3: 1 goleiro, 2 zagueiros…": fixar além disso deixa alguém no Banco. */
+function vagasDaFormacao(f: Formacao | FormacaoT4): Html | '' {
+  if (!ehFormacaoT4(f)) return '';
+  const vagas = POSICOES_DO_ONZE_EM_ORDEM.map((p) => [p, VAGAS_DA_FORMACAO_T4[f][p]] as const).filter(([, n]) => n > 0);
+  return html`<p class="legenda">Vagas na ${f}: ${vagas.map(([p, n]) => `${n} ${(n === 1 ? NOME_DA_POSICAO[p] : pluralDaPosicao(p)).toLowerCase()}`).join(', ')}.</p>`;
+}
 /** Quantos titulares dá para fixar: 5 com 11 em campo (ADR-0148), 3 até a T3. */
 const maximoDeFixados = (p: PainelDoTime): number => (p.vagas.LAT !== undefined ? FIXADOS_T4 : 3);
 /** "o Tatu" / "a Onça" e "no Tatu" / "na Onça". */
@@ -176,8 +190,8 @@ function formulariosLegado(p: PainelDoTime, sugere: boolean): Html {
       <p><strong>Titulares fixados</strong>: até ${maximoDeFixados(p)} que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.${sugere ? ' O Capitão não sugere a si mesmo.' : ''}</p>
       <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
-          const descansa = pl.descanso?.includes(x.id) ?? false;
-          return html`<label class="opcao-t2${descansa ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !descansa ? 'checked' : ''} ${descansa ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${descansa ? ' · fixado no jogo anterior' : ''}</small></span></label>`;
+          const trava = travaDoFixado(pl, x.id);
+          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small></span></label>`;
         }),
       )}</fieldset>
       <p><button type="submit" class="botao">${eu} os titulares</button></p>${estado()}
@@ -215,10 +229,11 @@ function formulariosDoPlano(p: PainelDoTime): Html {
     </form>
     <form class="escolha-t2" data-tipo="FIXADOS" data-maximo="${maximoDeFixados(p)}">
       <p><strong>Titulares fixados</strong>: até ${maximoDeFixados(p)} que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.</p>
+      ${vagasDaFormacao(formacao)}
       <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
-          const descansa = pl.descanso?.includes(x.id) ?? false;
-          return html`<label class="opcao-t2${descansa ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !descansa ? 'checked' : ''} ${descansa ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${descansa ? ' · fixado no jogo anterior' : ''}</small></span></label>`;
+          const trava = travaDoFixado(pl, x.id);
+          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small></span></label>`;
         }),
       )}</fieldset>
       <p><button type="submit" class="botao">${eu} os titulares</button></p>${estado()}

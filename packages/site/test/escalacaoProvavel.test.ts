@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escalacaoProvavel, forcaProvavel, inscritosAteNoProximoJogo, type PartidaNoCalendario } from '@liga/shared';
+import { escalacaoProvavel, forcaProvavel, inscritosAteNoProximoJogo, limiteDoProximoJogo, RODADA_DA_COPA, type PartidaNoCalendario } from '@liga/shared';
 import { noMataMata } from '../src/mataMata.js';
 
 const jogo = (o: Partial<PartidaNoCalendario> & Pick<PartidaNoCalendario, 'fase' | 'apito' | 'mandante' | 'visitante'>): PartidaNoCalendario => ({
@@ -67,5 +67,20 @@ describe('Quer jogar? durante o Mata-mata', () => {
     expect(noMataMata({ calendario: [...liga, ...jogadas] })).toBe(true);
     const final = jogo({ fase: 'MATA_MATA', rodada: 9, apito: '2026-11-15T18:00:00.000Z', mandante: 'ONC', visitante: 'CAP' });
     expect(noMataMata({ calendario: [...liga, ...jogadas, final] })).toBe(false);
+  });
+});
+
+describe('escalação provável na Copa (ADR-0088)', () => {
+  const copa = (o: Partial<PartidaNoCalendario> & Pick<PartidaNoCalendario, 'apito' | 'mandante' | 'visitante'>) => jogo({ fase: 'MATA_MATA', rodada: RODADA_DA_COPA.OITAVAS, ...o });
+  it('o limite é o Corte do primeiro jogo da Copa, e o novato estreia na Fase de Liga', () => {
+    const cal = [
+      copa({ apito: '2026-12-15T12:00:00.000Z', mandante: 'TAT', visitante: 'PRE', amistoso: true }),
+      copa({ apito: '2026-12-15T16:00:00.000Z', mandante: 'TAT', visitante: 'JAB' }),
+      copa({ apito: '2026-12-16T12:00:00.000Z', mandante: 'ONC', visitante: 'CAP', situacao: 'AGENDADA' }),
+    ];
+    expect(limiteDoProximoJogo(cal, 'ONC')).toEqual({ ate: '2026-12-15T15:30:00.000Z', estreia: 'LIGA' });
+    // Acabou a Copa do Time: o próximo é da Fase de Liga e vale o Elenco todo.
+    const liga1 = jogo({ fase: 'LIGA', rodada: 1, apito: '2026-12-20T12:00:00.000Z', mandante: 'ONC', visitante: 'TAT', situacao: 'AGENDADA' });
+    expect(limiteDoProximoJogo([...cal.map((p) => ({ ...p, situacao: 'ENCERRADA' as const })), liga1], 'ONC')).toBeNull();
   });
 });
