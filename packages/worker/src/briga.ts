@@ -2,7 +2,7 @@
  * Briga pelo Mata-mata (ADR-0053): monta, a partir do banco, o que o Narrador e as placas sabem
  * numa Partida da última Rodada da Fase de Liga.
  */
-import { CAEM_POR_GRUPO, CLASSIFICAM_POR_GRUPO, brigaDaPartida, timesQueCaem, grupoDoTime, type BrigaPeloMataMata, type PartidaParaBriga, type Serie, type TimeId } from '@liga/shared';
+import { CAEM_POR_GRUPO, CLASSIFICAM_POR_GRUPO, TIMES_QUE_TROCAM_NOS_PONTOS_CORRIDOS, brigaDaPartida, brigaNosCorridos, timesQueCaem, grupoDoTime, type BrigaPeloMataMata, type PartidaParaBriga, type Serie, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import { ehDePontosCorridos, gruposDaTemporada, seriesDaTemporada } from './series.js';
@@ -46,16 +46,19 @@ export async function brigaDe(banco: Banco, partidaId: number): Promise<BrigaPel
   if (!alvo) return null;
   const doAlvo = paraBriga(alvo);
   if (doAlvo.fase !== 'LIGA') return null;
-  // Pontos corridos (ADR-0187): a Briga de título, acesso e queda vem com as telas novas.
-  if (await ehDePontosCorridos(banco, alvo.temporada_id)) return null;
   const partidas = (
     await banco.query<Linha>(
       `SELECT p.id, r.fase, r.numero AS rodada, p.mandante_id, p.visitante_id, p.apito_inicial, p.gols_mandante, p.gols_visitante
-       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.serie = $2 AND r.fase = 'LIGA'`,
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.serie = $2 AND r.fase = 'LIGA' AND NOT p.amistoso`,
       [alvo.temporada_id, alvo.serie],
     )
   ).rows.map(paraBriga);
   const series = await seriesDaTemporada(banco, alvo.temporada_id);
+  // Pontos corridos (ADR-0187): título nas duas, acesso na B e queda na A.
+  if (await ehDePontosCorridos(banco, alvo.temporada_id)) {
+    const trocam = series.B.length ? TIMES_QUE_TROCAM_NOS_PONTOS_CORRIDOS : 0;
+    return brigaNosCorridos(doAlvo, partidas, series[alvo.serie], series.B.length ? alvo.serie : null, alvo.serie === 'B' ? { sobem: trocam, caem: 0 } : { sobem: 0, caem: trocam });
+  }
   // Com Grupos (T2, ADR-0064): a Briga é dentro do Grupo da Partida, com 2 vagas.
   const grupos = await gruposDaTemporada(banco, alvo.temporada_id);
   const grupo = grupoDoTime(grupos, alvo.mandante_id);

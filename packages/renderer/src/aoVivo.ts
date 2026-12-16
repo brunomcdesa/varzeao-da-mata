@@ -15,12 +15,13 @@
  *      a hora em que ele vai ser dito;
  *   3. agendarAoVivo: com as durações reais de tudo, encaixa sem sobreposição.
  */
-import { FALA_DO_TIME, NOME_DO_GRUPO, POR_EXTENSO, doTime, valeAPermanencia, type BrigaPeloMataMata, type MataMataDaPartida, type Posicao, type PosicaoT4, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, NOME_DO_GRUPO, POR_EXTENSO, doTime, valeAPermanencia, type BrigaPeloMataMata, type MataMataDaPartida, type Posicao, type PosicaoT4, type TimeId , ehUltimaRodada } from '@liga/shared';
 import { criarRng, type Lado } from '@liga/sim';
 import { falaDosGarantidos, falasDaNecessidade, montarNarracao, seAcabarAssim, type EventoSonoro, type OpcoesNarracao, type Tom } from './narracao.js';
 import { instanteDaCobranca } from './penaltis.js';
 import { Roteiro } from './roteiro.js';
 import { VELOCIDADE_AO_VIVO, type BolaNoToque, type Timeline } from './timeline.js';
+import { olhoNaTabelaNosCorridos } from './brigaCorridos.js';
 
 export interface FalaAoVivo {
   id: string;
@@ -405,7 +406,9 @@ function momento(
       const g = falaDosGarantidos(b, ts);
       if (g) contexto.push(g);
     }
-    contexto.push(
+    const olho = b.corridos ? olhoNaTabelaNosCorridos(b, ts) : null;
+    if (b.corridos) contexto.push(...(olho ? [ehUltimaRodada(b) ? `É a última Rodada, cada gol mexe na tabela!` : `Reta final da Liga, cada ponto vale ouro!`, olho] : []));
+    else contexto.push(
       `É a última Rodada, cada gol mexe na tabela!`,
       // Jogo que só vale a permanência (ADR-0115): a viga mostra quantos caem.
       valeAPermanencia(b, ts)

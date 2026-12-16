@@ -166,7 +166,7 @@ export function textoDaQueda(c: ChancesDoTime): string {
  * Certezas só pelos pontos, para quando faltam jogos demais para a conta exata: GARANTIDO se
  * menos de `vagas` Times ainda alcançam, ELIMINADO se `vagas` Times já estão fora do alcance.
  */
-function certezasPorPontos(tabela: readonly LinhaDaBriga[], faltam: readonly JogoQueFaltaNaConta[], vagas: number): Map<TimeId, 'GARANTIDO' | 'ELIMINADO' | null> {
+export function certezasPorPontos(tabela: readonly LinhaDaBriga[], faltam: readonly JogoQueFaltaNaConta[], vagas: number): Map<TimeId, 'GARANTIDO' | 'ELIMINADO' | null> {
   const teto = new Map(tabela.map((l) => [l.time, l.pontos + 3 * faltam.filter((j) => j.mandante === l.time || j.visitante === l.time).length]));
   return new Map(
     tabela.map((l) => {

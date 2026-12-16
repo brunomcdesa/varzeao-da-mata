@@ -11,6 +11,7 @@ import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './pena
 import type { Roteiro, Segmento } from './roteiro.js';
 import { ocupanteNoLance, type Troca } from './substituicao.js';
 import { cartaoSuspende, type SuspensaoNaPartida } from './suspensao.js';
+import { aberturaNosCorridos, desfechoNosCorridos, falaDosDecididos, falasDaNecessidadeNosCorridos, seAcabarAssimNosCorridos } from './brigaCorridos.js';
 
 export type Tom = 'normal' | 'animado' | 'grito';
 
@@ -753,6 +754,7 @@ const serieDa = (b: BrigaPeloMataMata) => (b.serie ? ` da Série ${b.serie}` : '
  * nenhum dos dois briga pelo Mata-mata e alguém ainda pode cair (ADR-0115).
  */
 export function aberturaDaBriga(b: BrigaPeloMataMata, times?: Times): string {
+  if (b.corridos) return aberturaNosCorridos(b, times);
   // Reta final (ADR-0141): a tela mostra "Rodada 5 de 7" e o selo "Reta final".
   if (!ehUltimaRodada(b)) {
     const briga = times && valeAPermanencia(b, times) ? 'a briga pra não cair' : `a briga pelo Mata-mata${serieDa(b)}`;
@@ -776,6 +778,7 @@ function emAberto(b: BrigaPeloMataMata, times: Times): ('mandante' | 'visitante'
 
 /** "A Arara já está garantida no Mata-mata! Será que a Onça também garante?" */
 export function falaDosGarantidos(b: BrigaPeloMataMata, times: Times): string {
+  if (b.corridos) return falaDosDecididos(b, times);
   const antes = situacoesNaBriga(b, times, null);
   const garantidos = [...antes].filter(([, s]) => s === 'GARANTIDO').map(([t]) => t);
   const partes: string[] = [];
@@ -800,6 +803,7 @@ export function falaDosGarantidos(b: BrigaPeloMataMata, times: Times): string {
 
 /** Do que cada Time em aberto precisa (a plaquinha do começo de jogo mostra o mesmo). */
 export function falasDaNecessidade(b: BrigaPeloMataMata, times: Times): string[] {
+  if (b.corridos) return falasDaNecessidadeNosCorridos(b, times);
   return emAberto(b, times).map((l) => {
     const t = times[l];
     const n = textoDaNecessidade(necessidadeNaBriga(b, times, l));
@@ -825,6 +829,7 @@ export function falasDaNecessidade(b: BrigaPeloMataMata, times: Times): string[]
  * quem teve a situação mudada.
  */
 export function seAcabarAssim(b: BrigaPeloMataMata, times: Times, placar: Placar, antes?: Placar): string {
+  if (b.corridos) return seAcabarAssimNosCorridos(b, times, placar, antes);
   const agora = situacoes(b, times, placar);
   const eraAssim = antes ? situacoes(b, times, antes) : null;
   const ultima = ehUltimaRodada(b);
@@ -862,6 +867,7 @@ function porOrdem(lados: ('mandante' | 'visitante')[], times: Times, s: Map<Time
 
 /** Fim: quem garantiu, quem caiu e quem vai ter que esperar. */
 export function desfechoDaBriga(b: BrigaPeloMataMata, times: Times, placar: Placar): string[] {
+  if (b.corridos) return desfechoNosCorridos(b, times, placar);
   const fim = situacoes(b, times, placar);
   const lados = [...new Set([...emAberto(b, times), ...contraAQueda(b, times)])];
   return porOrdem(lados, times, fim).map((l) => {

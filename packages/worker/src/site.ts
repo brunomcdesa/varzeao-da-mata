@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
+import { timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -972,9 +972,14 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       })(),
       // Última Rodada (ADR-0053): só depois do Apito, junto com o Ao Vivo.
       ...(() => {
-        // Pontos corridos (ADR-0187): a Briga de título, acesso e queda vem com as telas novas.
-        if (!revelada(p) || corridosNa(p.temporada_id)) return {};
+        if (!revelada(p)) return {};
         const daSerie = todas.filter((x) => x.temporada_id === p.temporada_id && x.serie === p.serie).map(linhaParaBriga);
+        // Pontos corridos (ADR-0187): a mesma Briga do job da Partida.
+        if (corridosNa(p.temporada_id)) {
+          const trocam = comSeries(p.temporada_id) ? timesQueTrocamDeSerie(numeroDa.get(p.temporada_id) ?? 0) : 0;
+          const b = brigaNosCorridos(linhaParaBriga(p), daSerie, timesDaSerie(p.temporada_id, p.serie), comSeries(p.temporada_id) ? p.serie : null, p.serie === 'B' ? { sobem: trocam, caem: 0 } : { sobem: 0, caem: trocam });
+          return b ? { briga: b } : {};
+        }
         // Com Grupos (T2, ADR-0064): a Briga é dentro do Grupo, com 2 vagas.
         const grupos = gruposDe.get(p.temporada_id) ?? null;
         const grupo = grupoDoTime(grupos, p.mandante_id);

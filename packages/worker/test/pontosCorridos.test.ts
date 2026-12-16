@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MOEDAS, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, ordemDaUltimaRodada, ordenarPontosCorridos, timesQueCaem, tituloGarantido, turnoDaRodada, type LigaPublica, type LinhaDaBriga, type TimeId } from '@liga/shared';
+import { MOEDAS, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, ordemDaUltimaRodada, ordenarPontosCorridos, timesQueCaem, tituloGarantido, turnoDaRodada, type BrigaPeloMataMata, type LigaPublica, type LinhaDaBriga, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
+import { brigaDe } from '../src/briga.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario, transferirJogador } from '../src/coletar.js';
 import { ajustarUltimaRodada, avancarMataMata, campeao } from '../src/mataMata.js';
@@ -258,6 +259,24 @@ describe('Temporada em pontos corridos no banco (ADR-0187)', () => {
     expect(textos).not.toMatch(/Semifinal|Mata-mata|Final/i);
     expect(textos).toContain('Sobem para a Série A');
     expect(legendaDoResumo(d)).toContain('Quem é o Craque da Temporada');
+  });
+
+  it('a Briga da Partida sai do banco e do site, com o acesso na B e a queda na A', async () => {
+    await jogarAte(17);
+    const ultimos = await jogosDa(18);
+    const daA = ultimos.find((j) => j.serie === 'A')!;
+    const daB = ultimos.find((j) => j.serie === 'B')!;
+    expect(await brigaDe(banco, daA.id)).toMatchObject({ serie: 'A', caem: 3, corridos: { sobem: 0 } });
+    expect(await brigaDe(banco, daB.id)).toMatchObject({ serie: 'B', corridos: { sobem: 3 } });
+    expect(await brigaDe(banco, (await jogosDa(3))[0]!.id)).toBeNull();
+    for (const j of ultimos) await jogar(j);
+    const derradeiro = ultimos.filter((j) => j.serie === 'A').at(-1)!;
+    expect((await brigaDe(banco, derradeiro.id))!.corridos!.jogados).toHaveLength(89);
+    const site = await exportarSite(banco, new Date('2027-01-26T01:00:00Z'));
+    const publica = [...site.arquivos].find(([nome]) => nome.endsWith(`/${derradeiro.id}.json`))![1] as { briga?: BrigaPeloMataMata };
+    // A ordem dos placares muda entre os dois (a conta não depende dela).
+    const emOrdem = (b: BrigaPeloMataMata) => ({ ...b, corridos: { ...b.corridos!, jogados: b.corridos!.jogados!.map((x) => `${x.mandante} ${x.gm}x${x.gv} ${x.visitante}`).sort() } });
+    expect(emOrdem(publica.briga!)).toEqual(emOrdem((await brigaDe(banco, derradeiro.id))!));
   });
 
   it('o site mostra o campeão assim que o título é certo, e o vice e a História sem Final', async () => {

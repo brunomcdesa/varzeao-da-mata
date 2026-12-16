@@ -14,6 +14,7 @@ import { ALTURA_ESCUDO, LARGURA_ESCUDO } from './escudos.js';
 import type { OpcoesRoteiro, QuadroRoteiro, Roteiro, Segmento } from './roteiro.js';
 import { aparencia, itensDe, sprite, vestir } from './sprites.js';
 import { narradorDa } from './narradores.js';
+import { desfechoNaTelaNosCorridos, festaNosCorridos, jaDecididoNosCorridos, seloNosCorridos } from './brigaCorridos.js';
 
 export interface OpcoesVideo extends OpcoesDesenho {
   /** Linha de contexto na abertura, ex.: "Rodada 1, jogo das 12h". */
@@ -443,7 +444,13 @@ function desenharConfronto(pin: Pincel, r: ResultadoPartida, o: OpcoesVideo, e: 
       x += ws[k]! + 8;
     });
   }
-  if (b && comBriga) {
+  if (b?.corridos && comBriga) {
+    const l = jaDecididoNosCorridos(b, r.times);
+    if (l) {
+      ctx.globalAlpha = base * e.briga;
+      pin.texto(l, cx, ySelos + 34, pin.caber(l, 240, 9, texto, 700), texto, '#9FE08A', { peso: 700 });
+    }
+  } else if (b && comBriga) {
     // Garantidos que não jogam esta Partida (os daqui aparecem na plaquinha de cada Time). No jogo
     // que só vale a permanência (ADR-0115), os já rebaixados.
     const queda = valeAPermanencia(b, r.times);
@@ -505,6 +512,10 @@ export function selosDaCapa(r: ResultadoPartida, o: Pick<OpcoesVideo, 'mataMata'
   if (r.classico) selos.push('Clássico');
   const mm = o.mataMata;
   if (mm) selos.push(mm.etapa === 'FINAL' ? 'Vale o título' : mm.copa ? 'Mata-mata' : 'Vale a Final');
+  else if (o.briga?.corridos) {
+    const selo = seloNosCorridos(o.briga, r.times);
+    if (selo) selos.push(selo);
+  }
   // Reta final (ADR-0141): antes da última Rodada, o selo não diz que a Partida decide sozinha.
   else if (o.briga && !ehUltimaRodada(o.briga)) selos.push('Reta final');
   else if (o.briga) selos.push(valeAPermanencia(o.briga, r.times) ? 'Vale a permanência' : 'Vale a Semifinal');
@@ -524,6 +535,7 @@ function desenharAbertura(pin: Pincel, r: ResultadoPartida, p: number, tVideo: n
  * Quem passou a brigar contra o Rebaixamento (ADR-0115): "Tatu salvo!", "Tatu rebaixado", "Tatu ameaçado".
  */
 function desfechoDaBrigaNaTela(b: BrigaPeloMataMata, r: ResultadoPartida): string[] {
+  if (b.corridos) return desfechoNaTelaNosCorridos(b, r.times, r.gols);
   const antes = situacoesNaBriga(b, r.times, null);
   const fim = situacoesNaBriga(b, r.times, r.gols);
   const quedaAntes = situacoesNoRebaixamento(b, r.times, null);
@@ -613,12 +625,16 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
   const mm = o.mataMata && r.vencedor ? o.mataMata : null;
   const vencedor = r.vencedor ? r.times[r.vencedor] : null;
   if (mm?.etapa === 'FINAL' && vencedor) confete(pin, vencedor, tVideo);
+  // Pontos corridos (ADR-0187): o título sai no jogo que decide, mesmo antes da última Rodada.
+  const festa = o.briga?.corridos ? festaNosCorridos(o.briga, r.times, r.gols) : null;
+  if (festa) confete(pin, festa.time, tVideo);
+  const comTaca = mm?.etapa === 'FINAL' || !!festa;
 
   desenharTabuaDoPlacar(pin, COLUNAS / 2, 22, 1.12, r.times, r.gols, display);
   // Copa de 20 (ADR-0182): o título diz para onde o vencedor vai.
   const destino = mm ? destinoDoVencedor(mm, r.vencedor) : null;
-  const titulo = destino && vencedor ? `${FALA_DO_TIME[vencedor].curto} ${destino === 'QUARTAS' ? 'nas Quartas!' : destino === 'REPESCAGEM' ? 'na Repescagem!' : 'avança!'}` : mm && vencedor ? (mm.etapa === 'FINAL' ? (mm.supercopa ? 'Campeão da Supercopa!' : mm.copa ? 'Campeão da Copa!' : 'Campeão!') : mm.copa && mm.copa !== 'SEMIFINAL' ? `${FALA_DO_TIME[vencedor].curto} avança!` : `${FALA_DO_TIME[vencedor].curto} na Final!`) : 'Fim de jogo';
-  pin.texto(titulo, COLUNAS / 2, mm?.etapa === 'FINAL' ? 82 : 78, pin.caber(titulo, 240, mm?.etapa === 'FINAL' ? 32 : 22, display), display, COR.amarelo, { contorno: COR.mata });
+  const titulo = festa ? festa.titulo : destino && vencedor ? `${FALA_DO_TIME[vencedor].curto} ${destino === 'QUARTAS' ? 'nas Quartas!' : destino === 'REPESCAGEM' ? 'na Repescagem!' : 'avança!'}` : mm && vencedor ? (mm.etapa === 'FINAL' ? (mm.supercopa ? 'Campeão da Supercopa!' : mm.copa ? 'Campeão da Copa!' : 'Campeão!') : mm.copa && mm.copa !== 'SEMIFINAL' ? `${FALA_DO_TIME[vencedor].curto} avança!` : `${FALA_DO_TIME[vencedor].curto} na Final!`) : 'Fim de jogo';
+  pin.texto(titulo, COLUNAS / 2, comTaca ? 82 : 78, pin.caber(titulo, 240, comTaca ? 32 : 22, display), display, COR.amarelo, { contorno: COR.mata });
   const detalhes = [
     ...(o.briga ? desfechoDaBrigaNaTela(o.briga, r) : []),
     ...(mm?.serie && mm.etapa === 'SEMIFINAL' ? [`Final da Série ${mm.serie}`] : []),
@@ -626,8 +642,19 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
     ...(r.penaltis ? [`${mm ? 'nos' : 'Nos'} pênaltis, ${r.penaltis.placar.mandante} a ${r.penaltis.placar.visitante}`] : []),
   ];
   const linha = detalhes.join(' · ');
-  if (linha) pin.texto(linha.charAt(0).toUpperCase() + linha.slice(1), COLUNAS / 2, mm?.etapa === 'FINAL' ? 104 : 96, pin.caber(linha, 250, 9, texto, 600), texto, COR.placa, { peso: 600 });
+  if (linha) pin.texto(linha.charAt(0).toUpperCase() + linha.slice(1), COLUNAS / 2, comTaca ? 104 : 96, pin.caber(linha, 250, 9, texto, 600), texto, COR.placa, { peso: 600 });
 
+  if (festa) {
+    const a = entre(p, 0.12, 0.3);
+    pin.ctx.globalAlpha = a;
+    const escala = 4;
+    desenharEscudo(pin, festa.time, COLUNAS / 2 - (LARGURA_ESCUDO * escala) / 2, 116 - (1 - a) * 16, escala);
+    const nome = IDENTIDADE[festa.time].nome;
+    pin.texto(nome, COLUNAS / 2, 236, pin.caber(nome, 230, 30, display), display, COR.placa, { contorno: COR.contorno });
+    const serie = o.briga!.serie ? ` da Série ${o.briga!.serie}` : ' da Liga';
+    const linhaDaTaca = festa.titulo === 'Já é campeão!' ? 'A taça vem na última Rodada' : `Campeão${serie}`;
+    pin.texto(linhaDaTaca, COLUNAS / 2, 260, pin.caber(linhaDaTaca, 240, 10, texto, 700), texto, COR.amarelo, { peso: 700 });
+  }
   if (mm?.etapa === 'FINAL' && vencedor) {
     // Na Final, o campeão toma o lugar do Melhor em campo: escudo grande, nome e Temporada.
     const a = entre(p, 0.12, 0.3);
@@ -640,7 +667,7 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
   }
 
   // Melhor em campo: maior Nota da Partida, com o boneco grande.
-  const melhor = mm?.etapa === 'FINAL' ? undefined : [...r.desempenhos].sort((a, b) => b.nota - a.nota)[0];
+  const melhor = comTaca ? undefined : [...r.desempenhos].sort((a, b) => b.nota - a.nota)[0];
   if (melhor) {
     pin.ctx.globalAlpha = entre(p, 0.15, 0.32);
     const x = 30;

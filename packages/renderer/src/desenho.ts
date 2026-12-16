@@ -18,6 +18,7 @@ import { visualDoJuiz, type JuizNoQuadro } from './juiz.js';
 import { desenharArquibancada, desenharCartao, desenharClimaNoAr, desenharClimaNoChao, desenharCloseDaTorcida } from './arquibancada.js';
 import { segundoUniforme } from './clima.js';
 import type { SuspensaoNaPartida } from './suspensao.js';
+import { faixaNosCorridos, plaquinhasNosCorridos } from './brigaCorridos.js';
 
 export interface OpcoesDesenho {
   times: Record<Lado, TimeId>;
@@ -638,6 +639,7 @@ export function plaquinhasDaBriga(
   /** Começo de jogo (0 × 0 até os 10'): a plaquinha diz do que o Time precisa. */
   comeco = false,
 ): Record<Lado, { texto: string; tipo: TipoDaPlaquinhaDaBriga }> {
+  if (b.corridos) return plaquinhasNosCorridos(b, times, placar, encerrada, comeco);
   const antes = situacoesNaBriga(b, times, null);
   const agora = situacoesNaBriga(b, times, placar);
   const quedaAntes = situacoesNoRebaixamento(b, times, null);
@@ -675,6 +677,7 @@ export function plaquinhasDaBriga(
 
 /** "Última Rodada · Garantidos: Arara" (só os já garantidos antes do Apito Inicial). */
 export function faixaDaBriga(b: BrigaPeloMataMata, times: Record<Lado, TimeId>): string {
+  if (b.corridos) return faixaNosCorridos(b, times);
   const antes = situacoesNaBriga(b, times, null);
   const garantidos = [...antes].filter(([, s]) => s === 'GARANTIDO').map(([t]) => FALA_DO_TIME[t].curto);
   const serie = b.grupo ? ` · ${NOME_DO_GRUPO[b.grupo]}` : b.serie ? ` da Série ${b.serie}` : '';

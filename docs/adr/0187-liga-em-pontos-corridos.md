@@ -58,6 +58,9 @@ campeão seja o Time de melhor campanha. A Copa continua sendo a disputa de mata
 - Resumo: a cartela Chances mostra título e queda (A) e título e acesso (B), da Rodada 9 à 17. O título
   garantido ganha a cartela "Já é campeão!" uma vez, no dia em que é certo. Na última Rodada saem os
   campeões e a cartela "Sobe e desce".
-- Até o Ao Vivo novo, a Briga fica desligada na T5, para não falar de Semifinal.
+- Briga (`shared/src/brigaCorridos.ts`, `renderer/src/brigaCorridos.ts`): cada Time fala do título
+  enquanto pode ser campeão; depois, do acesso (B) ou da queda (A). Vale nas 3 últimas Rodadas e,
+  antes delas, só no jogo que pode dar o título. No último jogo da Série, a conta usa o confronto
+  direto e o sorteio. O campeão toma o lugar do Melhor em campo na tela do fim, como na Final.
 - Site (`site/src/corridos.ts`): a placa do campeão aparece assim que o título é certo; na última
   Rodada, a Tabela mostra quem ainda briga e cada jogo diz o que vale (título, acesso, permanência).

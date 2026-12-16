@@ -533,6 +533,7 @@ export * from './itens.js';
 export * from './natal.js';
 export * from './pacoteDoReplay.js';
 export * from './pontosCorridos.js';
+export * from './brigaCorridos.js';
 export * from './apelido.js';
 export * from './forca.js';
 export * from './pendencias.js';

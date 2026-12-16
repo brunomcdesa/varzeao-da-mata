@@ -20,7 +20,7 @@ export const MAXIMO_DE_JOGOS_EM_ABERTO = 12;
 export const INICIO_DA_RETA_FINAL = Date.parse('2026-12-03T03:00:00Z');
 
 export type SituacaoNaBriga = 'GARANTIDO' | 'ELIMINADO' | 'DEPENDE';
-type LadoDaBriga = 'mandante' | 'visitante';
+export type LadoDaBriga = 'mandante' | 'visitante';
 
 export interface LinhaDaBriga {
   time: TimeId;
@@ -54,6 +54,11 @@ export interface BrigaPeloMataMata {
   /** Reta final (ADR-0141): a Rodada desta Partida e a última da Fase de Liga. Sem elas: última Rodada. */
   rodada?: number;
   ultimaRodada?: number;
+  /**
+   * Pontos corridos (ADR-0187): a Briga é pelo título e pelo acesso (`sobem` > 0, na B) ou contra a
+   * queda. `jogados`: só no último jogo da Série, os placares da Liga (confronto direto e sorteio).
+   */
+  corridos?: { sobem: number; jogados?: { mandante: TimeId; visitante: TimeId; gm: number; gv: number }[] };
 }
 
 /** A Partida é da última Rodada da Fase de Liga (sem `rodada`, Briga gravada antes do ADR-0141). */
@@ -92,13 +97,14 @@ export function brigaDaPartida(
   times: readonly TimeId[],
   serie: 'A' | 'B' | null,
   /** Com Grupos (ADR-0064): `partidas` e `times` já só do Grupo, e as vagas dele. */
-  o: { grupo?: Grupo | null; vagas?: number; caem?: number } = {},
+  o: { grupo?: Grupo | null; vagas?: number; caem?: number; corridos?: { sobem: number } } = {},
 ): BrigaPeloMataMata | null {
   if (alvo.fase !== 'LIGA') return null;
   const ultima = Math.max(alvo.rodada, ...partidas.filter((p) => p.fase === 'LIGA').map((p) => p.rodada));
   if (!partidas.some((p) => p.fase === 'LIGA' && p.id !== alvo.id)) return null;
   // Reta final (ADR-0141): as 3 últimas Rodadas; antes da última, só Partidas novas.
-  if (alvo.rodada <= ultima - RODADAS_DA_RETA_FINAL) return null;
+  // Nos pontos corridos (ADR-0187), antes disso só o jogo que pode dar o título: quem chama confere.
+  if (!o.corridos && alvo.rodada <= ultima - RODADAS_DA_RETA_FINAL) return null;
   if (alvo.rodada !== ultima && alvo.apito < INICIO_DA_RETA_FINAL) return null;
   const linhas = new Map<TimeId, LinhaDaBriga>(times.map((t) => [t, { time: t, pontos: 0, vitorias: 0, saldo: 0, golsPro: 0 }]));
   const depois: JogoQueFalta[] = [];
@@ -107,8 +113,10 @@ export function brigaDaPartida(
     if (p.gols && p.apito < alvo.apito) somar(linhas, p.mandante, p.visitante, p.gols.mandante, p.gols.visitante);
     else depois.push({ mandante: p.mandante, visitante: p.visitante, hora: p.hora });
   }
-  if (depois.length + 1 > MAXIMO_DE_JOGOS_EM_ABERTO) return null;
+  if (!o.corridos && depois.length + 1 > MAXIMO_DE_JOGOS_EM_ABERTO) return null;
+  const jogados = o.corridos && !depois.length ? partidas.filter((p) => p.fase === 'LIGA' && p.id !== alvo.id && p.gols).map((p) => ({ mandante: p.mandante, visitante: p.visitante, gm: p.gols!.mandante, gv: p.gols!.visitante })) : null;
   return {
+    ...(o.corridos ? { corridos: { ...o.corridos, ...(jogados ? { jogados } : {}) } } : {}),
     serie,
     tabela: [...linhas.values()],
     depois,
