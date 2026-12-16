@@ -32,14 +32,17 @@ export const QUADROS_DO_PRESENTE: readonly QuadroDoBicho[] = [
 export const CAIXA_DO_PRESENTE = { x: -6, y: -7, w: 24, h: 24 } as const;
 
 /** Desenha a comemoração inteira (boneco, caixa e taça) numa área da Loja, centralizada. */
-export function desenharPresente(c: CanvasRenderingContext2D, boneco: CanvasImageSource, efeito: QuadroDoBicho, w: number, h: number): void {
-  const b = CAIXA_DO_PRESENTE;
+export function desenharPresente(c: CanvasRenderingContext2D, boneco: CanvasImageSource, efeito: QuadroDoBicho, w: number, h: number, b: { x: number; y: number; w: number; h: number } = CAIXA_DO_PRESENTE, pulo = 0): void {
   const s = Math.max(1, Math.floor(Math.min(w / b.w, h / b.h)));
   const x0 = Math.round((w - b.w * s) / 2) - b.x * s;
   const y0 = Math.round((h - b.h * s) / 2) - b.y * s;
-  c.drawImage(boneco, x0, y0, 12 * s, 16 * s);
-  for (const [x, y, cor] of efeito.frente) {
-    c.fillStyle = COR_DO_EFEITO[cor] ?? '#ffffff';
-    c.fillRect(x0 + x * s, y0 + y * s, s, s);
-  }
+  const pintar = (pontos: QuadroDoBicho['frente']) => {
+    for (const [x, y, cor] of pontos) {
+      c.fillStyle = COR_DO_EFEITO[cor] ?? '#ffffff';
+      c.fillRect(x0 + x * s, y0 + y * s - pulo * s, s, s);
+    }
+  };
+  pintar(efeito.atras);
+  c.drawImage(boneco, x0, y0 - pulo * s, 12 * s, 16 * s);
+  pintar(efeito.frente);
 }

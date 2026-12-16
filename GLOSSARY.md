@@ -334,7 +334,7 @@ Os jogadores do Time que defende enfileirados na frente do chute direto de Falta
 _Avoid_: muralha
 
 **Ritmo**:
-Quantos lances de ataque uma Partida tem, sorteado para cada Partida e, a partir da Temporada 2, puxado um pouco pela Postura dos dois Times: jogo travado tem poucos, jogo aberto tem muitos. Com 11 em campo, a Postura pesa mais e a Formação e o Clássico também contam (ADR-0193). ADR-0016.
+Quantos lances de ataque uma Partida tem, sorteado para cada Partida e, a partir da Temporada 2, puxado um pouco pela Postura dos dois Times: jogo travado tem poucos, jogo aberto tem muitos. Com 11 em campo, a Postura pesa mais e a Formação e o Clássico também contam (ADR-0194). ADR-0016.
 _Avoid_: intensidade, velocidade
 
 **Nota da Partida**:
@@ -490,6 +490,10 @@ _Avoid_: estilo, classe, perfil, função
 **Treino**:
 O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo. Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0159).
 _Avoid_: foco, upgrade, boost, minigame
+
+**Bônus de Ouro**:
+O ganho 1,5x do Treino para quem vem de 7 dias seguidos com Ouro. Vale a cada novo Ouro seguido e acaba num Treino abaixo de Ouro ou num dia sem treinar (ADR-0194).
+_Avoid_: boost, buff, combo
 
 **Nota do Treino**:
 O resultado da sessão de Treino, pelos toques (Perfeito 2, Bom 1, Erro 0): Ouro só com todos Perfeitos (100% do ganho), Prata a partir de 60% dos pontos (80% do ganho), Bronze a partir de 35% (60%) e Completou abaixo disso (40%). É calculada no servidor a partir dos toques. ADR-0159.
@@ -719,8 +723,16 @@ _Avoid_: manga longa, manguinha
 O Encaixe do Técnico para o que ele segura na beira do campo: a Garrafa de café ou o Megafone. Com prancheta, vai na outra mão (ADR-0154).
 _Avoid_: acessório de mão
 
+**Rosto**:
+O Encaixe do Jogador para os óculos escuros ou o protetor no nariz, a partir da T5. Os dois são Itens de época de janeiro (ADR-0194).
+_Avoid_: máscara, acessório de rosto
+
+**Na beira do campo**:
+O Encaixe do Técnico para o que fica ao lado dele na área técnica: o Guarda-sol ou o Cooler, a partir da T5 (ADR-0194).
+_Avoid_: cenário, decoração
+
 **Item de Conquista**:
-Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (Artilheiro de raiz), Faixa do Campeão (Campeão) e Luva da Muralha (Muralha), a partir da Rodada 4 da T4 (ADR-0155).
+Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (Artilheiro de raiz), Faixa do Campeão (Campeão) e Luva da Muralha (Muralha), a partir da Rodada 4 da T4 (ADR-0155), e a Coroa do Colecionador (Colecionador de taças, 3 Títulos), a partir da Rodada 4 da T5 (ADR-0194).
 _Avoid_: item bloqueado, recompensa
 
 **Rastro de fogo**:

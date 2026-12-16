@@ -4,12 +4,12 @@
  * trocado sem pagar de novo. A primeira fase da T3 traz a Chuteira colorida e os Acessórios.
  */
 
-export type EncaixeDoJogador = 'CHUTEIRA' | 'MUNHEQUEIRA' | 'FAIXA' | 'LUVA' | 'CORTE' | 'BARBA' | 'COMEMORACAO' | 'CHAPEU' | 'TINTA' | 'MANGA' | 'MEIAO' | 'CORDAO' | 'CALCA' | 'RASTRO';
+export type EncaixeDoJogador = 'CHUTEIRA' | 'MUNHEQUEIRA' | 'FAIXA' | 'LUVA' | 'CORTE' | 'BARBA' | 'COMEMORACAO' | 'CHAPEU' | 'TINTA' | 'MANGA' | 'MEIAO' | 'CORDAO' | 'CALCA' | 'RASTRO' | 'ROSTO';
 /** Loja do Técnico (ADR-0111): o boneco à beira do campo tem os seus próprios Encaixes. */
-export type EncaixeDoTecnico = 'BONE' | 'OCULOS' | 'PRANCHETA' | 'APITO' | 'ROUPA' | 'MAO';
+export type EncaixeDoTecnico = 'BONE' | 'OCULOS' | 'PRANCHETA' | 'APITO' | 'ROUPA' | 'MAO' | 'BEIRA';
 export type Encaixe = EncaixeDoJogador | EncaixeDoTecnico;
-export const ENCAIXES_DO_JOGADOR: readonly EncaixeDoJogador[] = ['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA', 'CORTE', 'BARBA', 'COMEMORACAO', 'CHAPEU', 'TINTA', 'MANGA', 'MEIAO', 'CORDAO', 'CALCA', 'RASTRO'];
-export const ENCAIXES_DO_TECNICO: readonly EncaixeDoTecnico[] = ['BONE', 'OCULOS', 'PRANCHETA', 'APITO', 'ROUPA', 'MAO'];
+export const ENCAIXES_DO_JOGADOR: readonly EncaixeDoJogador[] = ['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA', 'CORTE', 'BARBA', 'COMEMORACAO', 'CHAPEU', 'TINTA', 'MANGA', 'MEIAO', 'CORDAO', 'CALCA', 'RASTRO', 'ROSTO'];
+export const ENCAIXES_DO_TECNICO: readonly EncaixeDoTecnico[] = ['BONE', 'OCULOS', 'PRANCHETA', 'APITO', 'ROUPA', 'MAO', 'BEIRA'];
 export const ENCAIXES: readonly Encaixe[] = [...ENCAIXES_DO_JOGADOR, ...ENCAIXES_DO_TECNICO];
 /** Encaixes de cor (o Item pinta uma parte do boneco); os outros mudam o desenho. */
 export const ENCAIXES_DE_COR: readonly Encaixe[] = ['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUVA', 'TINTA', 'MANGA'];
@@ -28,15 +28,17 @@ export const NOME_DO_ENCAIXE: Record<Encaixe, string> = {
   CORDAO: 'Cordão',
   CALCA: 'Calça do goleiro',
   RASTRO: 'Rastro do gol',
+  ROSTO: 'Rosto',
   BONE: 'Boné',
   OCULOS: 'Óculos',
   PRANCHETA: 'Prancheta',
   APITO: 'Apito',
   ROUPA: 'Roupa',
   MAO: 'Na mão',
+  BEIRA: 'Na beira do campo',
 };
 
-/** Épico (ADR-0155): o Rastro de fogo e os Itens de Conquista. */
+/** Épico (ADR-0155): o Rastro de fogo, os Itens de Conquista e, na T5, as comemorações do futebol de verdade (ADR-0194). */
 export type Raridade = 'BASICO' | 'RARO' | 'EPICO';
 export const PRECO_DO_ITEM: Record<Raridade, number> = { BASICO: 20, RARO: 100, EPICO: 200 };
 
@@ -93,7 +95,7 @@ const ITENS_DE_COR: readonly Item[] = (['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUV
 /** Segunda fase (ADR-0101): cortes e barbas básicos, comemorações raras. */
 export type CorteDaLoja = 'LONGO' | 'RASPADO' | 'TRANCAS' | 'TOPETE' | CorteDaT4;
 export type BarbaDaLoja = 'BIGODE' | 'CAVANHAQUE' | 'CHEIA' | BarbaDaT4;
-export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO';
+export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO' | 'SURFE' | 'SELFIE' | 'FRIO' | 'MEDITACAO';
 const deDesenho = (encaixe: Encaixe, estilo: string, nome: string, raridade: Raridade): Item => ({
   codigo: `${encaixe}_${estilo}`,
   encaixe,
@@ -157,7 +159,7 @@ export const ITENS_DO_TECNICO: readonly Item[] = [
  * Encaixe Chapéu (cobre o alto da cabeça e a Faixa); o do Técnico vai no lugar do Boné e, como
  * toda a Loja do Técnico, só abre na segunda fase.
  */
-export type ChapeuDaLoja = 'GORRO_NATAL' | 'BONE_GOLEIRO';
+export type ChapeuDaLoja = 'GORRO_NATAL' | 'BONE_GOLEIRO' | 'PESCADOR' | 'COROA';
 const GORRO = { nome: 'Gorro de Natal', cor: '#D8322A', detalhe: '#F2F2EE', raridade: 'BASICO', fase: 1, estilo: 'GORRO_NATAL', mes: 12 } as const;
 export const ITENS_DE_EPOCA: readonly Item[] = [
   { codigo: 'COMEMORACAO_PRESENTE', encaixe: 'COMEMORACAO', nome: 'Abrir presente', cor: '#D8322A', detalhe: '#F2F2EE', raridade: 'RARO', fase: 3, estilo: 'PRESENTE', mes: 12 },
@@ -224,10 +226,32 @@ export const ITENS_DA_T4_2: readonly Item[] = [
   daT42('LUVA', 'MURALHA', 'Luva da Muralha', '#8A8F98', 'EPICO', { detalhe: DOURADO, conquista: 'MURALHA' }),
 ];
 
+/**
+ * Abertura da T5 (ADR-0194, fase 5): Itens de verão, só à venda em janeiro, Faixa da T5 e o que o Técnico
+ * põe na beira do campo. Segunda fase (6, Rodada 4): duas comemorações raras, duas épicas (as que
+ * existem no futebol de verdade) e a Coroa, que é Item de Conquista.
+ */
+export type RostoDaLoja = 'OCULOS' | 'PROTETOR';
+export type BeiraDaLoja = 'GUARDA_SOL' | 'COOLER';
+const daT5 = (fase: 5 | 6, encaixe: Encaixe, estilo: string, nome: string, cor: string, raridade: Raridade = 'BASICO', extra: Partial<Item> = {}): Item => ({ codigo: `${encaixe}_${estilo}`, encaixe, nome, cor, raridade, fase, estilo, ...extra });
+export const ITENS_DA_T5: readonly Item[] = [
+  daT5(5, 'ROSTO', 'OCULOS', 'Óculos escuros', '#1E1E1E', 'BASICO', { mes: 1 }),
+  daT5(5, 'ROSTO', 'PROTETOR', 'Protetor no nariz', '#F2F2EE', 'BASICO', { mes: 1 }),
+  daT5(5, 'CHAPEU', 'PESCADOR', 'Chapéu de pescador', '#D8C08A', 'BASICO', { mes: 1 }),
+  daT5(5, 'FAIXA', 'T5', 'Faixa da T5', '#0F8B8D', 'BASICO', { detalhe: '#F2C705', ateFase: 6 }),
+  daT5(5, 'BEIRA', 'GUARDA_SOL', 'Guarda-sol', '#D8322A', 'RARO', { tecnico: true }),
+  daT5(5, 'BEIRA', 'COOLER', 'Cooler', '#2F6FE0', 'BASICO', { tecnico: true }),
+  daT5(6, 'COMEMORACAO', 'SURFE', 'Surfe', DOURADO, 'RARO'),
+  daT5(6, 'COMEMORACAO', 'SELFIE', 'Selfie', DOURADO, 'RARO'),
+  daT5(6, 'COMEMORACAO', 'FRIO', 'Que frio!', DOURADO, 'EPICO'),
+  daT5(6, 'COMEMORACAO', 'MEDITACAO', 'Meditação', DOURADO, 'EPICO'),
+  daT5(6, 'CHAPEU', 'COROA', 'Coroa do Colecionador', DOURADO, 'EPICO', { conquista: 'TRES_TITULOS' }),
+];
+
 /** O Item está à venda nesta fase da Loja (entrou e ainda não saiu)? */
 export const aVendaNaFase = (item: Item, fase: number): boolean => item.fase <= fase && (item.ateFase === undefined || fase <= item.ateFase);
 
-export const ITENS: readonly Item[] = [...ITENS_DE_COR, ...ITENS_DE_DESENHO, ITEM_DE_APOIADOR, ...ITENS_DO_TECNICO, ...ITENS_DE_EPOCA, ...ITENS_DA_T4, ...ITENS_DA_T4_2];
+export const ITENS: readonly Item[] = [...ITENS_DE_COR, ...ITENS_DE_DESENHO, ITEM_DE_APOIADOR, ...ITENS_DO_TECNICO, ...ITENS_DE_EPOCA, ...ITENS_DA_T4, ...ITENS_DA_T4_2, ...ITENS_DA_T5];
 /** Os Itens que a Loja vende (sem os exclusivos). Os do Técnico só aparecem para o Técnico. */
 export const ITENS_A_VENDA: readonly Item[] = ITENS.filter((i) => !i.exclusivo);
 export const ITEM_POR_CODIGO: ReadonlyMap<string, Item> = new Map(ITENS.map((i) => [i.codigo, i]));
@@ -287,6 +311,8 @@ export interface EstilosDosItens {
   calca?: 'COMPRIDA';
   /** T4 (ADR-0155): Rastro de fogo, só nos gols. */
   rastro?: 'FOGO';
+  /** T5: óculos escuros ou protetor no nariz. */
+  rosto?: RostoDaLoja;
 }
 /**
  * Os Itens de desenho equipados: o corte (que troca o penteado), a barba, a comemoração, o
@@ -305,6 +331,7 @@ export function estilosDosItens(itens: ItensEquipados | null | undefined, goleir
   const cordao = de('CORDAO') as EstilosDosItens['cordao'];
   const calca = de('CALCA') as EstilosDosItens['calca'];
   const rastro = de('RASTRO') as EstilosDosItens['rastro'];
+  const rosto = de('ROSTO') as RostoDaLoja | undefined;
   return {
     ...(corte ? { corte } : {}),
     ...(barba ? { barba } : {}),
@@ -314,5 +341,6 @@ export function estilosDosItens(itens: ItensEquipados | null | undefined, goleir
     ...(cordao ? { cordao } : {}),
     ...(calca ? { calca } : {}),
     ...(rastro ? { rastro } : {}),
+    ...(rosto ? { rosto } : {}),
   };
 }

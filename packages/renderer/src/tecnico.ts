@@ -5,7 +5,7 @@
  * cartões contra o Time. Sem Técnico, a área fica vazia. O boneco usa a aparência do dono (como
  * a de um Jogador) e os Itens da Loja do Técnico congelados na Escalação.
  */
-import { IDENTIDADE, ITEM_POR_CODIGO, type ItensEquipados, type TimeId } from '@liga/shared';
+import { IDENTIDADE, ITEM_POR_CODIGO, type BeiraDaLoja, type ItensEquipados, type TimeId } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { CAMPO } from './cenario.js';
 import { COLUNAS, COR, type Pincel } from './pixel.js';
@@ -196,6 +196,58 @@ export function coresDoTecnico(time: TimeId, nome: string, itens: ItensEquipados
   };
 }
 
+/** O que o Técnico põe na beira do campo (T5): R e w as listras, t o cabo, b e f o cooler, k contorno. */
+const COR_DA_BEIRA: Record<string, string> = { k: '#15110E', R: '#D8322A', w: '#F2F2EE', t: '#C9B48A', b: '#2F6FE0', f: '#1F4FA8', g: '#9FB4C4' };
+export const DESENHO_DA_BEIRA: Record<BeiraDaLoja, readonly string[]> = {
+  GUARDA_SOL: [
+    '........kk........',
+    '.....kkRwwRkk.....',
+    '...kRRwwwwwwRRk...',
+    '..kRRRwwRRwwRRRk..',
+    '.kRRRwwRRRRwwRRRk.',
+    'kRRRwwwRRRRwwwRRRk',
+    'kwkkwwkkRRkkwwkkwk',
+    '.k..kk..tt..kk..k.',
+    '........tt........',
+    '........tt........',
+    '........tt........',
+    '........tt........',
+    '........tt........',
+    '........tt........',
+    '........tt........',
+    '........tt........',
+    '.......kttk.......',
+  ],
+  COOLER: [
+    '...kkkkkk...',
+    '..k......k..',
+    '.kkkkkkkkkk.',
+    'kwwwwwwwwwwk',
+    'kkkkkkkkkkkk',
+    '.kbbbbbbbbk.',
+    '.kbbwwwwbbk.',
+    '.kbbbbbbbfk.',
+    '.kffffffffk.',
+    '.kkkkkkkkkk.',
+  ],
+};
+const estiloDaBeira = (itens: ItensEquipados | null | undefined): BeiraDaLoja | undefined => {
+  const item = ITEM_POR_CODIGO.get(itens?.BEIRA ?? '');
+  return item?.encaixe === 'BEIRA' ? (item.estilo as BeiraDaLoja) : undefined;
+};
+/** O desenho centralizado numa área (o ícone da Loja). */
+export function desenharBeira(c: CanvasRenderingContext2D, qual: BeiraDaLoja, w: number, h: number): void {
+  const d = DESENHO_DA_BEIRA[qual];
+  const s = Math.max(1, Math.floor(Math.min(w / d[0]!.length, h / d.length)));
+  const x0 = Math.floor((w - d[0]!.length * s) / 2);
+  const y0 = Math.floor((h - d.length * s) / 2);
+  d.forEach((l, y) => [...l].forEach((k, x) => {
+    if (!COR_DA_BEIRA[k]) return;
+    c.fillStyle = COR_DA_BEIRA[k]!;
+    c.fillRect(x0 + x * s, y0 + y * s, s, s);
+  }));
+}
+
 /** Largura da área técnica (a da Arquibancada) e o pedaço que ela ocupa da lateral. */
 const LARGURA = CAMPO.x;
 /** Logo abaixo da faixa do Time (que vai de meio - 22 a meio + 22), com folga. */
@@ -235,6 +287,11 @@ export function desenharTecnicos(
     const pe = TOPO + ALTURA - 8;
     const xi = cx - (LARGURA_SPRITE / 2) * s;
     const yi = pe - ALTURA_SPRITE * s - pulo;
+    // Guarda-sol fincado atrás do Banco e cooler ao lado dos pés (T5). Maiores que a área, saem para a mata.
+    const beira = estiloDaBeira(t.itens);
+    const naBeira = (bx: number, by: number) => DESENHO_DA_BEIRA[beira!].forEach((l, y) => [...l].forEach((k, x) => COR_DA_BEIRA[k] && pin.r(bx + x, by + y, 1, 1, COR_DA_BEIRA[k]!)));
+    if (beira === 'GUARDA_SOL') naBeira(lado === 'mandante' ? x0 - 2 : x0 + LARGURA - 16, TOPO - 3);
+    if (beira === 'COOLER') naBeira(lado === 'mandante' ? x0 + 1 : x0 + LARGURA - 13, TOPO + ALTURA - 11);
     pin.r(cx - 5, pe - 1, 10, 2, 'rgba(0,0,0,0.28)');
     // Como os Jogadores: 1 pixel do boneco = `escala` pixels lógicos, alinhado em px reais.
     const real = pin.px * s;

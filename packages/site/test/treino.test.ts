@@ -10,7 +10,7 @@ describe('Treino jogável no painel do dono (ADR-0159)', () => {
     expect(s).toContain('68,0');
     expect(s).toContain('39,8');
     expect(s.match(/checked/g)).toHaveLength(1);
-    expect(s).toContain('O Treino não dá Moedas');
+    expect(s).toContain('7 Ouros seguidos: Conquista e 30 Moedas');
   });
 
   it('Habilidade que o Jogador ainda não tem aparece sem número', () => {

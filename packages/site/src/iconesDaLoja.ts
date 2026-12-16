@@ -3,8 +3,8 @@
  * munhequeira, faixa e luva) têm um desenho próprio na cor do Item; penteado e barba mostram a
  * cabeça do próprio boneco com a peça; a comemoração mostra o boneco no meio dela.
  */
-import { ITEM_POR_CODIGO, type Item, type TimeId } from '@liga/shared';
-import { desenharPresente, quadroDaComemoracao, sprite, spriteDoTecnico, vestir, type Visual } from '@liga/renderer';
+import { ITEM_POR_CODIGO, type BeiraDaLoja, type Item, type TimeId } from '@liga/shared';
+import { CAIXA_DA_T5, type ComemoracaoDaT5, desenharBeira, desenharPresente, quadroDaComemoracao, sprite, spriteDoTecnico, vestir, type Visual } from '@liga/renderer';
 
 const CONTORNO = '#20140b';
 
@@ -124,11 +124,11 @@ function desenharGrade(ctx: CanvasRenderingContext2D, grade: string[], cor: stri
 }
 
 /** Momento da comemoração que melhor a resume parada. */
-const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2, CORACAO: 0.7, SILENCIO: 0.7, CONTINENCIA: 0.7, ARQUEIRO: 0.5, BICHO: 0.8, PRESENTE: 0.8 };
+const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2, CORACAO: 0.7, SILENCIO: 0.7, CONTINENCIA: 0.7, ARQUEIRO: 0.5, BICHO: 0.8, PRESENTE: 0.8, SURFE: 0.4, SELFIE: 0.9, FRIO: 0.3, MEDITACAO: 0.8 };
 
 /** Desenha o ícone de uma peça. `base` é o boneco do dono (ou o de exemplo). */
 /** Linhas do boneco que o ícone mostra, por Encaixe (T4, ADR-0154): cabeça, tronco ou pernas. */
-const RECORTE: Partial<Record<Item['encaixe'], [number, number]>> = { CORTE: [0, 7], BARBA: [0, 7], CHAPEU: [0, 7], TINTA: [0, 7], MANGA: [6, 7], CORDAO: [6, 6], MEIAO: [10, 6], CALCA: [10, 6], CHUTEIRA: [10, 6], LUVA: [6, 7] };
+const RECORTE: Partial<Record<Item['encaixe'], [number, number]>> = { CORTE: [0, 7], BARBA: [0, 7], CHAPEU: [0, 7], ROSTO: [0, 7], TINTA: [0, 7], MANGA: [6, 7], CORDAO: [6, 6], MEIAO: [10, 6], CALCA: [10, 6], CHUTEIRA: [10, 6], LUVA: [6, 7] };
 
 export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visual, tecnico?: { time: TimeId; nome: string }): void {
   const ctx = canvas.getContext('2d')!;
@@ -149,6 +149,8 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
     ctx.fillRect(9.5 * u, 2 * u, 2 * u, 2 * u);
     return;
   }
+  // Beira do campo (T5): a peça sozinha.
+  if (item.encaixe === 'BEIRA') return desenharBeira(ctx, item.estilo as BeiraDaLoja, w, h);
   if (item.fase >= 3 && item.encaixe !== 'FAIXA' && item.encaixe !== 'COMEMORACAO') {
     const img = (item.tecnico
       ? spriteDoTecnico('PARADO', tecnico?.time ?? 'ONC', tecnico?.nome ?? '@exemplo', { [item.encaixe]: item.codigo })
@@ -169,6 +171,7 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
     const q = quadroDaComemoracao(item.estilo as never, PARADA[item.estilo!] ?? 0.5, 'ONC');
     const img = sprite(q.pose, base) as CanvasImageSource;
     if (item.estilo === 'PRESENTE' && q.efeito) return desenharPresente(ctx, img, q.efeito, w, h);
+    if (item.estilo! in CAIXA_DA_T5 && q.efeito) return desenharPresente(ctx, img, q.efeito, w, h, CAIXA_DA_T5[item.estilo as ComemoracaoDaT5], q.pulo);
     const esc = Math.floor(h / 16);
     ctx.save();
     ctx.translate(w / 2, h / 2);

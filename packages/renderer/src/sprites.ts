@@ -8,8 +8,9 @@
  *          Itens da Loja (ADR-0101): P chuteira · W munhequeira · F faixa · G luva do goleiro
  *          Boneco feminino (ADR-0156): u boca
  */
-import { CABELOS, PELES, PENTEADOS, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
+import { CABELOS, PELES, PENTEADOS, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type RostoDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
+import { PERNAS_DA_MEDITACAO, QUADROS_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';
 import { QUADROS_DA_T4, QUADROS_DO_BICHO, type ComemoracaoDaT4, type QuadroDoBicho } from './comemoracoesT4.js';
 import { QUADROS_DO_PRESENTE } from './presente.js';
 import { contraste } from './pixel.js';
@@ -309,6 +310,8 @@ export interface Visual {
   calca?: boolean;
   /** T4 (ADR-0155): o chute que vira gol deixa rastro de fogo. */
   rastroDeFogo?: boolean;
+  /** T5: óculos escuros ou protetor no nariz. */
+  rosto?: RostoDaLoja;
   /** Boneco (ADR-0156): o feminino tem silhueta e rosto próprios e não usa a Barba. */
   boneco?: Boneco;
 }
@@ -328,7 +331,7 @@ export function definirItens(lista: Record<string, ItensEquipados>): void {
   for (const [nome, i] of Object.entries(lista)) itensAtuais.set(chaveDoNome(nome), i);
 }
 /** O que os Itens mudam no Visual: as cores (a Luva só no goleiro), o corte, a barba, a comemoração e o chapéu. */
-type Vestido = Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu' | 'meiaoArriado' | 'cordao' | 'calca' | 'rastroDeFogo'> & { cabelo?: string };
+type Vestido = Pick<Visual, 'itens' | 'detalhesDosItens' | 'corte' | 'barba' | 'comemoracao' | 'chapeu' | 'meiaoArriado' | 'cordao' | 'calca' | 'rastroDeFogo' | 'rosto'> & { cabelo?: string };
 export function vestir(itens: ItensEquipados | null | undefined, goleiro: boolean): Vestido {
   const detalhes = detalhesDosItens(itens, goleiro);
   const cores = coresDosItens(itens, goleiro);
@@ -469,7 +472,7 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 /** Cortes (por cima da grade, nas 7 linhas da cabeça) e barbas (na cor do cabelo, de frente e de lado) da Loja, segunda fase (ADR-0101). */
 
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
-  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
+  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') || pose.startsWith('T4_SURFE') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
 
 /**
  * Quadros das comemorações da T4 (ADR-0155): "T4_CORACAO_2" é o 3º quadro do Coraçãozinho e
@@ -481,6 +484,7 @@ export function gradeDaT4(pose: Pose): readonly string[] | null {
   const i = Number(partes.at(-1));
   if (partes[1] === 'BICHO') return QUADROS_DO_BICHO[partes[2] as TimeId]?.[i]?.grade ?? null;
   if (partes[1] === 'PRESENTE') return QUADROS_DO_PRESENTE[i]?.grade ?? null;
+  if (partes[1]! in QUADROS_DA_T5) return QUADROS_DA_T5[partes[1] as ComemoracaoDaT5][i]?.grade ?? null;
   return QUADROS_DA_T4[partes[1] as ComemoracaoDaT4]?.[i] ?? null;
 }
 /**
@@ -505,10 +509,37 @@ const BONE_GOLEIRO: Record<'FRENTE' | 'COSTAS' | 'LADO', string[]> = {
   COSTAS: ['...KKKKKK...', '..KZZZZZZK..', '..KZZZZZZK..'],
   LADO: ['....KKKKK...', '...KZZZZZK..', '..KZZZZZZZzz'],
 };
+/** Chapéu de pescador (T5): copa e aba caída em bege (X), com a fita (x). */
+const PESCADOR: Record<'FRENTE' | 'COSTAS' | 'LADO', string[]> = {
+  FRENTE: ['...KXXXXK...', '..KxxxxxxK..', '.KXXXXXXXXK.'],
+  COSTAS: ['...KXXXXK...', '..KxxxxxxK..', '.KXXXXXXXXK.'],
+  LADO: ['...KXXXXXK..', '..KxxxxxxxK.', '.KXXXXXXXXXK'],
+};
+/** Coroa do Colecionador (T5): três pontas douradas e as pedras (R), com o cabelo embaixo. */
+const COROA: Record<'FRENTE' | 'COSTAS' | 'LADO', string[]> = {
+  FRENTE: ['..KOKOOKOK..', '..KOROOROK..', '............'],
+  COSTAS: ['..KOKOOKOK..', '..KOOOOOOK..', '............'],
+  LADO: ['..KOKOKOKOK.', '..KOROOOROK.', '............'],
+};
+const comDesenho = (grade: string[], d: string[]) => grade.map((l, y) => (y < 3 ? [...l].map((c, x) => (d[y]![x] === '.' ? c : d[y]![x])).join('') : l));
+/** Óculos escuros e protetor no nariz (T5): na linha dos olhos, só por cima do rosto. */
+export function comRosto(grade: string[], rosto: RostoDaLoja | undefined, pose: Pose): string[] {
+  const f = familia(pose);
+  if (!rosto || f === 'OUTRA' || f === 'COSTAS') return grade;
+  const g = grade.map((l) => [...l]);
+  if (rosto === 'OCULOS') {
+    if (f === 'FRENTE') { for (const x of [3, 4, 7, 8]) pinta(g, 4, x, 'j', 'SK'); for (const x of [5, 6]) pinta(g, 4, x, 'K', 'S'); pinta(g, 4, 3, 'J', 'j'); pinta(g, 4, 7, 'J', 'j'); }
+    else { for (const x of [7, 8, 9]) pinta(g, 4, x, 'j', 'SK'); for (const x of [5, 6]) pinta(g, 4, x, 'K', 'S'); pinta(g, 4, 8, 'J', 'j'); }
+  } else if (f === 'FRENTE') for (const x of [5, 6]) pinta(g, 4, x, 'w', 'S');
+  else pinta(g, 5, 10, 'w', 'S');
+  return g.map((l) => l.join(''));
+}
 export function comChapeu(grade: string[], chapeu: Visual['chapeu'], pose: Pose): string[] {
   const f = familia(pose);
   if (!chapeu || f === 'OUTRA') return grade;
   if (chapeu === 'BONE_GOLEIRO') return grade.map((l, y) => (y < 3 ? [...l].map((c, x) => (BONE_GOLEIRO[f][y]![x] === '.' ? c : BONE_GOLEIRO[f][y]![x])).join('') : l));
+  if (chapeu === 'PESCADOR') return comDesenho(grade, PESCADOR[f]);
+  if (chapeu === 'COROA') return comDesenho(grade, COROA[f]);
   return comGorro(grade, f);
 }
 /** Põe o gorro nas três primeiras linhas de uma grade 12 de largura. */
@@ -749,6 +780,15 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
       const i = x < 0.15 ? 0 : x < 0.3 ? 1 : x < 0.5 ? 2 : 3;
       return { pose: `T4_PRESENTE_${i}`, angulo: 0, pulo: 0, espelhar: false, efeito: QUADROS_DO_PRESENTE[i]! };
     }
+    case 'SURFE':
+    case 'SELFIE':
+    case 'FRIO':
+    case 'MEDITACAO': {
+      // T5 (ADR-0194): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
+      const i = Math.min(5, Math.floor(x * 6));
+      const q = QUADROS_DA_T5[c][i]!;
+      return { pose: `T4_${c}_${i}`, angulo: 0, pulo: q.pulo ?? 0, espelhar: false, efeito: q };
+    }
     case 'BICHO': {
       // Imitar o bicho (ADR-0155): o gesto do Time de quem marcou, com o efeito em volta. Sem Time
       // (ou sem gesto) comemora de braços para cima.
@@ -855,18 +895,19 @@ export function pontosDoNumero(numero: number): { x: number; y: number }[] {
 export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[] {
   // A joelhada é a comemoração de braços para cima, dois pixels mais baixa e de joelhos: veste
   // tudo como a comemoração e só depois desce e troca as pernas.
-  const base = pose === 'JOELHADA' ? 'FRENTE_COMEMORA' : pose === 'AGACHADO' || pose === 'GRUPADO' ? 'FRENTE_PARADO' : pose;
+  const base = pose === 'JOELHADA' ? 'FRENTE_COMEMORA' : pose === 'AGACHADO' || pose === 'GRUPADO' || pose.startsWith('T4_MEDITACAO') ? 'FRENTE_PARADO' : pose;
   // Quadros da T4: a cabeça só é vestida (corte, barba) quando está no alto da grade, como no boneco de sempre.
   const daT4 = gradeDaT4(base);
   const bruta = daT4 ? [...daT4] : gradeDaPose(base, v.boneco);
-  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...' || base.startsWith('T4_PRESENTE');
+  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...' || base.startsWith('T4_PRESENTE') || /^T4_SELFIE/.test(base);
   const feminino = v.boneco === 'FEMININO';
   let grade = bruta;
   if (cabecaNoAlto) {
     grade = comCorte(comPenteado(bruta, v.corte ? 'CURTO' : v.penteado, base), v.corte, base);
     // O Boneco feminino ganha cílios e boca e não usa a Barba (ADR-0156).
-    grade = feminino ? comRostoFeminino(grade, base) : comBarba(grade, v.barba, base);
+    grade = feminino ? (/^T4_FRIO/.test(base) ? grade : comRostoFeminino(grade, base)) : comBarba(grade, v.barba, base);
   }
+  if (cabecaNoAlto) grade = comRosto(grade, v.rosto, base);
   grade = comItens(grade, v.itens, base, v.detalhesDosItens);
   if (v.bracadeira) grade = comBracadeira(grade);
   if (cabecaNoAlto) grade = comChapeu(grade, v.chapeu, base);
@@ -874,6 +915,14 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
   grade = comModelo(grade, v.modelo, base, comNumero);
   if (pose === 'JOELHADA') grade = ['............', '............', ...grade.slice(0, 12), '.KMMKBBKMMK.', '.KKKK..KKKK.'];
   // Agachado: a cabeça e o tronco descem dois pixels e as pernas dobram para os lados.
+  // Meditação (T5): sentado de pernas cruzadas, com as mãos nos joelhos.
+  if (pose.startsWith('T4_MEDITACAO')) {
+    // Olhos fechados: no lugar das pupilas, a pele mais escura.
+    if (!v.rosto) grade = grade.map((l, y) => (y === 4 ? [...l].map((c, x) => (c === 'K' && (x === 4 || x === 7) ? 'h' : c)).join('') : l));
+    grade = [...Array.from({ length: 3 }, () => '............'), ...grade.slice(0, 10), ...PERNAS_DA_MEDITACAO];
+  }
+  // Que frio! (T5): o corpo inteiro treme um pixel para cada lado.
+  if (/^T4_FRIO_[135]$/.test(pose)) grade = grade.map((l) => `.${l.slice(0, 11)}`);
   if (pose === 'AGACHADO') grade = ['............', '............', ...grade.slice(0, 12), '..KMMKKMMK..', '..KKKKKKKK..'];
   // Grupado: a cabeça e, logo abaixo, os joelhos no peito com as mãos segurando. Fica no meio
   // da grade, para girar em volta do próprio centro.
@@ -899,7 +948,7 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
  */
 export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElement | OffscreenCanvas {
   const numero = numeroNasCostas(pose, v.numero);
-  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}|${v.chapeu ?? ''}|${v.meiaoArriado ? 'A' : ''}${v.cordao ? 'O' : ''}${v.calca ? 'L' : ''}|${v.modelo ?? ''}|${v.boneco ?? ''}`;
+  const k = `${pose}|${v.camisa}|${v.detalhe}|${v.calcao}|${v.meiao}|${v.pele}|${v.cabelo}|${v.penteado ?? ''}|${numero ?? ''}|${espelhado ? 'E' : ''}|${v.itens ? Object.entries(v.itens).map((e) => e.join(':')).join(',') : ''}|${v.detalhesDosItens ? Object.entries(v.detalhesDosItens).map((e) => e.join(':')).join(',') : ''}|${v.corte ?? ''}|${v.barba ?? ''}|${v.bracadeira ? 'Y' : ''}|${v.chapeu ?? ''}|${v.meiaoArriado ? 'A' : ''}${v.cordao ? 'O' : ''}${v.calca ? 'L' : ''}|${v.modelo ?? ''}|${v.boneco ?? ''}|${v.rosto ?? ''}`;
   const pronto = cache.get(k);
   if (pronto) return pronto;
   let grade = gradeDoBoneco(pose, v, numero !== null);
@@ -912,7 +961,7 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
   const g = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const cores: Record<string, string> = {
     K: CONTORNO, H: v.cabelo, S: v.pele, C: v.camisa, c: v.detalhe, B: v.calcao, M: v.meiao, L: v.detalhe,
-    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, o: '#F08A1C', t: '#8B5A2B', w: '#F2F2EE', Q: v.detalhesDosItens?.CHUTEIRA ?? CONTORNO, g: v.detalhesDosItens?.LUVA ?? v.pele, V: v.itens?.MANGA ?? v.pele, O: '#E7B73C', h: escurecerPele(v.pele), Z: v.camisa, z: v.detalhe, u: COR_DA_BOCA, Y: corDaBracadeira(v.camisa),
+    P: v.itens?.CHUTEIRA ?? CONTORNO, W: v.itens?.MUNHEQUEIRA ?? v.pele, F: v.itens?.FAIXA ?? v.cabelo, f: v.detalhesDosItens?.FAIXA ?? v.itens?.FAIXA ?? v.cabelo, G: v.itens?.LUVA ?? v.pele, ...COR_DO_GORRO, o: '#F08A1C', t: '#8B5A2B', w: '#F2F2EE', Q: v.detalhesDosItens?.CHUTEIRA ?? CONTORNO, g: v.detalhesDosItens?.LUVA ?? v.pele, V: v.itens?.MANGA ?? v.pele, O: '#E7B73C', h: escurecerPele(v.pele), Z: v.camisa, z: v.detalhe, u: COR_DA_BOCA, X: '#D8C08A', x: '#A8552F', j: '#101418', J: '#3B4F63', Y: corDaBracadeira(v.camisa),
   };
   grade.forEach((linha, y) => {
     for (let x = 0; x < linha.length; x++) {
