@@ -326,7 +326,7 @@ Quantos lances de ataque uma Partida tem, sorteado para cada Partida e, a partir
 _Avoid_: intensidade, velocidade
 
 **Nota da Partida**:
-A avaliação de 0 a 10 de um Jogador escalado, calculada pelas ações típicas da sua Posição e pelo resultado do Time, em relação ao que se esperava do seu OVR. Escolhe os Candidatos a Craque e o Craque da Temporada; não mexe no OVR (quem mexe são as Habilidades).
+A avaliação de 0 a 10 de um Jogador escalado, calculada pelas ações típicas da sua Posição e pelo resultado do Time, em relação ao que se esperava do seu OVR e, na T4, da Formação do Time. Cartão e pênalti perdido no jogo baixam a Nota (ADR-0189). A partir do 3º gol, cada gol vale um bônus; com Nota igual, o Candidato com mais gols fica na frente (ADR-0188). Escolhe os Candidatos a Craque e o Craque da Temporada; não mexe no OVR (quem mexe são as Habilidades).
 _Avoid_: rating, avaliação, desempenho
 
 **Narrador**:

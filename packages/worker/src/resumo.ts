@@ -49,12 +49,18 @@ async function seriesDaRodada(banco: Banco, rodadaId: number): Promise<Serie[]> 
   return SERIES.filter((x) => tem.has(x));
 }
 
+/** Gols do Jogador na Rodada ($1), sem Amistoso: desempate dos Candidatos (ADR-0188). */
+const golsNaRodada = (jogador: string) => `(SELECT coalesce(sum((d->>'gols')::int), 0) FROM partida g
+           CROSS JOIN LATERAL jsonb_array_elements(g.resultado->'desempenhos') d
+          WHERE g.rodada_id = $1 AND NOT g.amistoso AND d->>'jogadorId' = ${jogador}::text)`;
+
 /**
  * Candidatos a Craque, em cada Série: as 5 maiores Notas da Rodada entre Jogadores (a Base
  * não concorre). Na Final, os Candidatos são a Craque da Temporada: as 5 maiores notas médias
  * da Temporada na Série entre quem jogou nela pelo menos MIN_JOGOS_CRAQUE_DA_TEMPORADA vezes
  * (só jogos da Série: a Copa não conta, ADR-0088). No dia da Copa, uma lista só com as 5 maiores
  * Notas do dia, das duas Séries juntas (guardada como Série A, votada só pelo número).
+ * Nota igual: quem fez mais gols na Rodada fica na frente (ADR-0188).
  */
 export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void> {
   const { final, copa, temporadaId } = await ehFinal(banco, rodadaId);
@@ -65,7 +71,7 @@ export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void
        FROM escalacao e JOIN partida p ON p.id = e.partida_id
        WHERE p.rodada_id = $1 AND NOT p.amistoso AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
        GROUP BY e.jogador_id
-       ORDER BY max(e.nota) DESC, e.jogador_id
+       ORDER BY max(e.nota) DESC, ${golsNaRodada('e.jogador_id')} DESC, e.jogador_id
        LIMIT $2
        ON CONFLICT DO NOTHING`,
       [rodadaId, CANDIDATOS_POR_RODADA],
@@ -94,7 +100,7 @@ export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void
          FROM escalacao e JOIN partida p ON p.id = e.partida_id
          WHERE p.rodada_id = $1 AND p.serie = $3 AND NOT p.amistoso AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
          GROUP BY e.jogador_id
-         ORDER BY max(e.nota) DESC, e.jogador_id
+         ORDER BY max(e.nota) DESC, ${golsNaRodada('e.jogador_id')} DESC, e.jogador_id
          LIMIT $2
          ON CONFLICT DO NOTHING`,
         [rodadaId, CANDIDATOS_POR_RODADA, serie],
@@ -111,7 +117,7 @@ export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void
 async function numerarCandidatos(banco: Banco, rodadaId: number, serie: Serie): Promise<void> {
   await banco.query(
     `UPDATE candidato c SET numero = x.n + $3
-     FROM (SELECT jogador_id, row_number() OVER (ORDER BY nota DESC, jogador_id) AS n FROM candidato WHERE rodada_id = $1 AND serie = $2) x
+     FROM (SELECT jogador_id, row_number() OVER (ORDER BY nota DESC, ${golsNaRodada('candidato.jogador_id')} DESC, jogador_id) AS n FROM candidato WHERE rodada_id = $1 AND serie = $2) x
      WHERE c.rodada_id = $1 AND c.jogador_id = x.jogador_id`,
     [rodadaId, serie, numeroDoCandidato(serie, 0)],
   );

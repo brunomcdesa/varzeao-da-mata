@@ -3,7 +3,7 @@
  * para a média de gols, faltas e cartões ficar perto da T3 (Partida longa, ADR-0161).
  * Mudar qualquer valor muda resultados de seeds antigas: exige subir VERSAO_SIM_T4.
  */
-import type { PosicaoT4 } from '@liga/shared';
+import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
 
 export const PARAMETROS_ONZE = {
   /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
@@ -153,14 +153,22 @@ export type AcaoOnze = keyof typeof ACOES_ONZE;
 export const PESOS_NOTA_ONZE = {
   base: 6,
   gol: 1.2,
+  /** Bônus por gol do 3º em diante, para quem faz muitos gols ficar na frente (ADR-0188). */
+  golDoTerceiroEmDiante: 0.5,
   assistencia: 0.8,
   desarme: 0.35,
   defesa: 0.45,
   bloqueio: 0.4,
   drible: 0.3,
-  corrida: 0.25,
+  corrida: 0.15,
   cruzamento: 0.25,
   posse: 0.1,
+  /** Multiplica desarme e bloqueio do zagueiro (ADR-0189). */
+  acaoDoZagueiro: 1.5,
+  /** Cartões e pênalti perdido baixam a Nota (ADR-0189). O vermelho já inclui o 2º amarelo. */
+  amarelo: -0.3,
+  vermelho: -1.5,
+  penaltiPerdido: -0.7,
   golSofridoGoleiro: -0.5,
   golSofridoDefesa: -0.2,
   vitoria: 0.5,
@@ -171,9 +179,23 @@ export const PESOS_NOTA_ONZE = {
 export const EXPECTATIVA_ONZE: Readonly<Record<PosicaoT4, { intercepto: number; inclinacao: number }>> = {
   GOL: { intercepto: 0.057, inclinacao: 0.0519 },
   ZAG: { intercepto: 0.274, inclinacao: 0.0391 },
-  LAT: { intercepto: 0.410, inclinacao: 0.0506 },
+  LAT: { intercepto: 0.244, inclinacao: 0.0506 },
   VOL: { intercepto: 1.601, inclinacao: 0.0439 },
   MEI: { intercepto: 0.585, inclinacao: 0.0562 },
-  PON: { intercepto: 0.754, inclinacao: 0.0538 },
-  ATA: { intercepto: 1.094, inclinacao: 0.0798 },
+  PON: { intercepto: 0.601, inclinacao: 0.0538 },
+  ATA: { intercepto: 1.129, inclinacao: 0.0798 },
+};
+
+/**
+ * Somado à expectativa pela Formação do Time (ADR-0189): o atacante sozinho do 4-2-3-1 recebe mais
+ * bolas que a dupla do 4-4-2, então se espera mais dele. O zagueiro
+ * entra com a conta do `acaoDoZagueiro`, para a Nota média dele não subir.
+ */
+export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
+  '4-4-2': { GOL: 0.01, ZAG: 0.88, LAT: -0.27, MEI: 0.62, PON: -0.03, ATA: -0.5 },
+  '4-3-3': { GOL: 0.04, ZAG: 0.33, LAT: -0.26, VOL: 0.41, MEI: -0.21, PON: 0.01, ATA: 0.52 },
+  '4-2-3-1': { GOL: 0.02, ZAG: 0.33, LAT: -0.28, VOL: -0.77, MEI: 0.05, PON: 0, ATA: 0.72 },
+  '4-1-2-1-2': { GOL: 0, ZAG: 0.34, LAT: 0.1, VOL: 0.41, MEI: -0.29, ATA: -0.27 },
+  '3-5-2': { GOL: 0.04, ZAG: -0.03, LAT: 0.26, VOL: 0.44, MEI: -0.27, ATA: -0.35 },
+  '5-3-2': { GOL: 0.02, ZAG: -0.01, LAT: 0.29, VOL: -0.76, MEI: 0.15, ATA: -0.13 },
 };

@@ -107,12 +107,14 @@ export const VERSAO_SIM_T3 = 24;
 
 /**
  * Temporada 4 (ADR-0161): Partida longa. Só com `entrada.t4` (junto com `t3`).
- * 25 com o OVR pesando as 8 Habilidades (ADR-0173).
+ * 25 com o OVR pesando as 8 Habilidades (ADR-0173). 27 com o bônus de muitos gols na Nota
+ * (ADR-0188). 28 com cartão e pênalti perdido na Nota, esperado pela
+ * Formação e desarme do zagueiro valendo mais (ADR-0189).
  */
-export const VERSAO_SIM_T4 = 25;
+export const VERSAO_SIM_T4 = 28;
 
-/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. */
-export const VERSAO_SIM_T5 = 26;
+/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 28; a 26 nunca foi usada. */
+export const VERSAO_SIM_T5 = 29;
 
 /**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque

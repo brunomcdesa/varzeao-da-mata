@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
-import { simularPartidaT4 } from '../src/partidaT4.js';
+import { notaOnze, simularPartidaT4 } from '../src/partidaT4.js';
 import { VERSAO_SIM_T4 } from '../src/parametros.js';
 import type { EntradaPartidaT4, ResultadoPartidaT4 } from '../src/tiposT4.js';
 import { escalacaoT4 } from './fabricasT4.js';
@@ -12,6 +12,8 @@ const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?
 };
 const varias = (n: number, o: Parameters<typeof entrada>[1] = {}): ResultadoPartidaT4[] => Array.from({ length: n }, (_, i) => simularPartidaT4(entrada(i + 1, o)));
 const media = (rs: ResultadoPartidaT4[], f: (r: ResultadoPartidaT4) => number) => rs.reduce((s, r) => s + f(r), 0) / rs.length;
+
+const zero = { gols: 0, assistencias: 0, desarmes: 0, defesas: 0, golsSofridos: 0, bloqueios: 0, dribles: 0, corridas: 0, cruzamentos: 0, possesGanhas: 0, faltas: 0, amarelos: 0, expulso: false, penaltisPerdidos: 0, lances: 0 };
 
 describe('Simulação com onze em campo (ADR-0160)', () => {
   const rs = varias(800);
@@ -102,8 +104,42 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
       const l = ds.filter((d) => d.posicao === pos);
       const m = l.reduce((s, d) => s + d.nota, 0) / l.length;
       expect(m).toBeGreaterThan(5.4);
-      // Atacante único (4-2-3-1) concentra os gols: Nota média maior, de propósito.
+      // Atacante decide mais jogos: Nota média um pouco maior, em qualquer Formação.
       expect(m).toBeLessThan(pos === 'ATA' ? 7.5 : 6.6);
+    }
+  });
+
+  it('quem faz 4 gols fica na frente de quem faz 2 e ganha muitas corridas (ADR-0188)', () => {
+    // Os dois casos reais de 15/12/2026: antes davam 9,9 e 10,0.
+    const atacante = notaOnze('ATA', 72, { ...zero, gols: 4, corridas: 1 }, 'vitoria');
+    const ponta = notaOnze('PON', 70, { ...zero, gols: 2, dribles: 3, corridas: 5, cruzamentos: 1 }, 'vitoria');
+    expect(atacante).toBe(10);
+    expect(ponta).toBe(9.9);
+    // O bônus só começa no 3º gol.
+    const n = (gols: number) => notaOnze('ATA', 72, { ...zero, gols }, 'empate');
+    expect(n(2) - n(1)).toBeCloseTo(1.2, 5);
+    expect(n(3) - n(2)).toBeCloseTo(1.7, 5);
+  });
+
+  it('cartão e pênalti perdido baixam a Nota; o vermelho já inclui o 2º amarelo (ADR-0189)', () => {
+    const n = (c: Partial<typeof zero>) => notaOnze('MEI', 65, { ...zero, gols: 1, ...c }, 'empate');
+    expect(n({ amarelos: 1 })).toBeCloseTo(n({}) - 0.3, 5);
+    expect(n({ expulso: true })).toBeCloseTo(n({}) - 1.5, 5);
+    expect(n({ amarelos: 2, expulso: true })).toBeCloseTo(n({}) - 1.5, 5);
+    expect(n({ penaltisPerdidos: 1 })).toBeCloseTo(n({}) - 0.7, 5);
+  });
+
+  it('desarme e bloqueio valem mais para o zagueiro que para o lateral (ADR-0189)', () => {
+    const ganho = (pos: PosicaoT4) => notaOnze(pos, 65, { ...zero, desarmes: 4, bloqueios: 2 }, 'empate') - notaOnze(pos, 65, zero, 'empate');
+    expect(ganho('ZAG')).toBeGreaterThan(ganho('LAT') + 0.5);
+  });
+
+  it('a Formação não muda a Nota média da Posição (ADR-0189)', () => {
+    const FORMS: FormacaoT4[] = ['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '5-3-2'];
+    const porForma = FORMS.map((f) => varias(500, { fa: f }).flatMap((r) => r.desempenhos).filter((d) => d.slot.lado === 'mandante' && d.substituicao !== 'ENTROU'));
+    for (const pos of ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'] as const) {
+      const ms = porForma.map((ds) => ds.filter((d) => d.posicao === pos)).filter((l) => l.length).map((l) => l.reduce((x, d) => x + d.nota, 0) / l.length);
+      expect(Math.max(...ms) - Math.min(...ms), `${pos}: ${ms.map((m) => m.toFixed(2))}`).toBeLessThan(0.4);
     }
   });
 

@@ -54,7 +54,7 @@ campeão seja o Time de melhor campanha. A Copa continua sendo a disputa de mata
 - O Salário dos dias da Copa e da Supercopa continua 10.
 - Transferência: coluna `turno` (migração 052). O segundo turno começa no Corte do último jogo da
   Rodada 9.
-- Evolução: VERSAO_SIM_T5 (26), só nas Partidas da Liga.
+- Evolução: VERSAO_SIM_T5 (29, com a Nota dos ADRs 0188 e 0189), só nas Partidas da Liga.
 - Resumo: a cartela Chances mostra título e queda (A) e título e acesso (B), da Rodada 9 à 17. O título
   garantido ganha a cartela "Já é campeão!" uma vez, no dia em que é certo. Na última Rodada saem os
   campeões e a cartela "Sobe e desce".
