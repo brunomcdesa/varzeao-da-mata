@@ -4,7 +4,7 @@ import { coletarComentarios, type ContextoDoJob } from '../src/jobs.js';
 import { legendaDasNovidadesT4 } from '../src/programados.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
-describe('mural de ideias (ADR-0194)', () => {
+describe('mural de ideias (ADR-0196)', () => {
   it('a coleta não lê os comentários do Reels de ideias', async () => {
     const banco = await bancoDeTeste();
     const lidos: string[] = [];

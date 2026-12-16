@@ -69,7 +69,7 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t4-expansao', ref: 2026, publicarEm: '2026-12-13T14:30:00Z' },
   // Apoio por Pix (ADR-0167, ADR-0168): segunda 14/12, ao meio-dia de Brasília, depois da aprovação da prévia.
   { id: 'novidades-t4-apoie', ref: 2027, publicarEm: '2026-12-14T15:00:00Z' },
-  // Mural de ideias (ADR-0194): quarta 16/12, 19h30 de Brasília, depois do Resumo do dia (19h).
+  // Mural de ideias (ADR-0196): quarta 16/12, 19h30 de Brasília, depois do Resumo do dia (19h).
   { id: 'novidades-t4-ideias', ref: 2028, publicarEm: '2026-12-16T22:30:00Z' },
 ];
 
@@ -94,5 +94,5 @@ export function dispararProgramadosAgora(agora: Date, lista: readonly ReelsProgr
   return lista.some((p) => DISPAROS_ANTES_MIN.some((antes) => Math.floor(Date.parse(p.publicarEm) / 60_000) - antes === minuto));
 }
 
-/** Começo da legenda do Reels de ideias (ADR-0194): a coleta não lê os comentários desse post. */
+/** Começo da legenda do Reels de ideias (ADR-0196): a coleta não lê os comentários desse post. */
 export const MARCA_DO_MURAL_DE_IDEIAS = '💡 Manda sua ideia pro Varzeão';

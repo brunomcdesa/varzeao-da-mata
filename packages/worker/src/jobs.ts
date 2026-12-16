@@ -183,7 +183,7 @@ export async function guardarPostDeInscricao(banco: Banco, mediaId: string): Pro
 export async function coletarComentarios(c: ContextoDoJob, o: { dias?: number } = {}): Promise<Comentario[]> {
   if (!c.ig) return [];
   const desde = new Date(agoraDe(c).getTime() - (o.dias ?? 3) * 86400_000);
-  // O mural de ideias (ADR-0194) é só conversa: nada ali vira comando.
+  // O mural de ideias (ADR-0196) é só conversa: nada ali vira comando.
   const midias = (await c.ig.midiasDesde(desde)).filter((m) => !m.caption?.startsWith(MARCA_DO_MURAL_DE_IDEIAS)).map((m) => m.id);
   for (const id of await postsDeInscricao(c.banco)) if (!midias.includes(id)) midias.push(id);
   const todos: Comentario[] = [];

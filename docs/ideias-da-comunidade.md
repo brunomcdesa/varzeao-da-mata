@@ -1,6 +1,6 @@
 # Ideias da comunidade
 
-Recolhidas dos comentários do Reels "Mande sua ideia" (ADR-0194). Nada aqui é promessa.
+Recolhidas dos comentários do Reels "Mande sua ideia" (ADR-0196). Nada aqui é promessa.
 
 Status: `nova`, `em conversa`, `aceita`, `descartada`.
 

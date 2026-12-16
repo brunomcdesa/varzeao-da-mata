@@ -557,7 +557,7 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
       ];
       break;
     case 'T4_IDEIAS':
-      // Mural de ideias (ADR-0194): os comentários deste Reels não são lidos como comando.
+      // Mural de ideias (ADR-0196): os comentários deste Reels não são lidos como comando.
       cenas = [
         c('abertura', 5, 'A Liga é de vocês! O que falta no Varzeão? Manda sua ideia nos comentários.', { cartela: 'IDEIAS_ABERTURA' }, 'animado'),
         c('3d', 9, 'A gente testou a Liga em três dê. É só um teste, nada decidido. Você prefere três dê ou o pixel de sempre? Comenta!', { cartela: 'IDEIAS_3D' }),
@@ -661,7 +661,7 @@ export interface OpcoesNovidades {
   escudo?: CanvasImageSource;
   /** Emojis das Reações (imagens), na ordem ⚽ 🔥 😱 👏. */
   emojis?: readonly CanvasImageSource[];
-  /** Quadro do teste em 3D, do Reels de ideias (ADR-0194). */
+  /** Quadro do teste em 3D, do Reels de ideias (ADR-0196). */
   imagem3d?: HTMLImageElement;
 }
 
