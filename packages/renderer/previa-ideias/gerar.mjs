@@ -1,0 +1,10 @@
+import { build } from 'esbuild';
+import { chromium } from 'playwright';
+import { writeFileSync } from 'node:fs';
+const r = await build({ entryPoints: ['previa-ideias/pagina.ts'], bundle: true, write: false, loader: { '.woff2': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl' }, logLevel: 'warning' });
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('console', (m) => console.log(m.text())); p.on('pageerror', (e) => console.log(e.message));
+await p.setContent('<body></body>'); await p.addScriptTag({ content: r.outputFiles[0].text });
+await p.waitForFunction(() => window.pronto, null, { timeout: 40000 });
+writeFileSync('/home/claude/previa/Previa Reels Ideias.jpg', Buffer.from((await p.evaluate(() => window.pronto)).split(',')[1], 'base64'));
+await b.close();
