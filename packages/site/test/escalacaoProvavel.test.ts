@@ -79,8 +79,13 @@ describe('escalação provável na Copa (ADR-0088)', () => {
       copa({ apito: '2026-12-16T12:00:00.000Z', mandante: 'ONC', visitante: 'CAP', situacao: 'AGENDADA' }),
     ];
     expect(limiteDoProximoJogo(cal, 'ONC')).toEqual({ ate: '2026-12-15T15:30:00.000Z', estreia: 'LIGA' });
-    // Acabou a Copa do Time: o próximo é da Fase de Liga e vale o Elenco todo.
+    // Entre uma etapa e outra, o próximo jogo marcado já é da Liga, mas a Copa continua: o limite segue.
     const liga1 = jogo({ fase: 'LIGA', rodada: 1, apito: '2026-12-20T12:00:00.000Z', mandante: 'ONC', visitante: 'TAT', situacao: 'AGENDADA' });
-    expect(limiteDoProximoJogo([...cal.map((p) => ({ ...p, situacao: 'ENCERRADA' as const })), liga1], 'ONC')).toBeNull();
+    const jogados = cal.map((p) => ({ ...p, situacao: 'ENCERRADA' as const }));
+    expect(limiteDoProximoJogo([...jogados, liga1], 'ONC')).toEqual({ ate: '2026-12-15T15:30:00.000Z', estreia: 'LIGA' });
+    // Acabou a Final da Copa: vale o Elenco todo.
+    const final = copa({ rodada: RODADA_DA_COPA.FINAL, copa: 'FINAL', apito: '2026-12-19T21:00:00.000Z', mandante: 'JAB', visitante: 'TAT' });
+    expect(limiteDoProximoJogo([...jogados, final, liga1], 'ONC')).toBeNull();
+    expect(limiteDoProximoJogo([...jogados, { ...final, situacao: 'AGENDADA' as const }, liga1], 'ONC')).not.toBeNull();
   });
 });

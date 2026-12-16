@@ -146,7 +146,7 @@ export const QUEM_COBRE: Readonly<Record<Posicao, readonly Posicao[]>> = {
 /** Minutos antes do Apito Inicial em que a Escalação sai (o Corte). */
 export const CORTE_MINUTOS = 30;
 
-type JogoDoCalendario = { fase: 'LIGA' | 'MATA_MATA'; rodada: number; apito: string; mandante: string; visitante: string; situacao: string; classificado?: string; amistoso?: boolean };
+type JogoDoCalendario = { fase: 'LIGA' | 'MATA_MATA'; rodada: number; apito: string; mandante: string; visitante: string; situacao: string; classificado?: string; amistoso?: boolean; copa?: string };
 
 /**
  * Mata-mata (ADR-0057) na escalação provável: se o próximo jogo do Time é do Mata-mata, só entra
@@ -163,6 +163,10 @@ export function inscritosAteNoProximoJogo(calendario: readonly JogoDoCalendario[
  * (ADR-0088), a Janela que fechou no Corte do primeiro jogo dela, e o novato estreia na Fase de
  * Liga; no Mata-mata (ADR-0057), a estreia é na próxima Temporada. A conta é a da Escalação
  * (worker/escalacao.ts); o Amistoso do dia da Copa segue o mesmo limite.
+ *
+ * O limite da Copa vale para todos os Times até a Final dela acabar, mesmo quando o próximo jogo
+ * marcado do Time já é da Fase de Liga: a etapa seguinte (ou o Amistoso) só é criada depois que a
+ * anterior termina, e até lá o novato parecia liberado.
  */
 export type EstreiaDoNovato = 'COPA' | 'LIGA' | 'TEMPORADA';
 /** "estreia na Fase de Liga" (COPA é de quem ficou fora só da Supercopa). */
@@ -172,8 +176,11 @@ export function limiteDoProximoJogo(calendario: readonly JogoDoCalendario[], tim
   const proximo = doTime.find((p) => p.situacao !== 'ENCERRADA');
   const ultimo = doTime.filter((p) => p.situacao === 'ENCERRADA').at(-1);
   const daCopa = (p: JogoDoCalendario) => etapaDa(p.fase, p.rodada) === 'COPA';
-  if (proximo && daCopa(proximo)) {
-    const primeiro = calendario.filter((p) => daCopa(p) && !p.amistoso).map((p) => p.apito).sort()[0];
+  const jogosDaCopa = calendario.filter((p) => daCopa(p) && !p.amistoso);
+  const comecou = calendario.some((p) => p.fase === 'LIGA' && p.situacao !== 'AGENDADA');
+  const copaEmAndamento = jogosDaCopa.length > 0 && !comecou && !jogosDaCopa.some((p) => p.copa === 'FINAL' && p.situacao === 'ENCERRADA');
+  if (proximo && (daCopa(proximo) || (proximo.fase === 'LIGA' && copaEmAndamento))) {
+    const primeiro = jogosDaCopa.map((p) => p.apito).sort()[0];
     return primeiro ? { ate: new Date(Date.parse(primeiro) - CORTE_MINUTOS * 60_000).toISOString(), estreia: 'LIGA' } : null;
   }
   const noMataMata = proximo ? proximo.fase === 'MATA_MATA' : !!ultimo && ultimo.classificado === time && etapaDa(ultimo.fase, ultimo.rodada) === 'SEMIFINAL';
