@@ -552,7 +552,9 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
           ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. Mas ${f.noGol === 0 ? 'nenhum foi' : f.noGol === 1 ? 'só 1 foi' : `só ${f.noGol} foram`} no gol: faltou pontaria!`
           : f.chutes > v.chutes
             ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. ${r.gols.mandante === r.gols.visitante ? 'Mas parou no empate!' : `Mas ${artigoDe(time(rival))} ${curto(rival)} aproveitou melhor!`}`
-          : `${abre}, mas quem criou mais foi ${artigoDe(time(rival))} ${curto(rival)}: ${v.chutes} chutes, contra ${f.chutes}.`;
+          : f.chutes === v.chutes
+            ? `${abre}, mas os dois chutaram igual: ${vezes(f.chutes)} cada. ${r.gols.mandante === r.gols.visitante ? 'E deu empate!' : `E ${artigoDe(time(rival))} ${curto(rival)} aproveitou melhor!`}`
+            : `${abre}, mas quem criou mais foi ${artigoDe(time(rival))} ${curto(rival)}: ${v.chutes} chutes, contra ${f.chutes}.`;
     falas.push({ id: 'numeros', texto, inicio: segs[iNumeros]!.inicio + 0.35, limite: segs[iNumeros]!.fim, tom: 'normal', segmento: iNumeros, parte: 'antes' });
   }
 

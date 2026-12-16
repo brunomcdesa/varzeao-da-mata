@@ -164,7 +164,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
 
   const postura = entrada.postura;
-  const ataqueP = (lado: Lado) => PARAMETROS_T2.posturaAtaque[postura[lado]] + PARAMETROS_T2.posturaDefesa[postura[outro(lado)]];
+  const ataqueP = (lado: Lado) => P.posturaAtaque[postura[lado]] + P.posturaDefesa[postura[outro(lado)]];
   const gols: Record<Lado, number> = { mandante: 0, visitante: 0 };
   const golsEmOrdem: { lado: Lado; autor: SlotRef; jogadorId: string | null }[] = [];
   const lances: LanceT4[] = [];
@@ -179,7 +179,10 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     return s;
   };
   const pressao = (lado: Lado) => (pressionando.has(lado) && !pressionando.has(outro(lado)) ? PARAMETROS_T3.pressaoAtaque : 0);
-  const aj = (ataque: Lado) => ataqueP(ataque) + pressao(ataque);
+  /** Bônus tático (ADR-0158): o lado com Técnico que decidiu a Postura e escolheu a que vence a do rival. */
+  const vantagemTatica = (lado: Lado): number =>
+    entrada.tecnicoDecidiu?.[lado] && PARAMETROS_T3.posturaVence[postura[lado]] === postura[outro(lado)] ? PARAMETROS_T3.bonusTatico : 0;
+  const aj = (ataque: Lado) => ataqueP(ataque) + pressao(ataque) + vantagemTatica(ataque) - vantagemTatica(outro(ataque));
 
   // ── Faltas e cartões ──────────────────────────────────────────────────────────────────
   const cartaoPara = (autor: SlotRef, noPenalti: boolean): { cartao?: 'AMARELO' | 'VERMELHO'; segundoAmarelo?: boolean } => {
@@ -369,7 +372,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const sai = um(rng, daPos(comBola, 'VOL', 'MEI'), () => linha(comBola));
     const rival = um(rng, daPos(outro(comBola), 'VOL', 'MEI'), () => linha(outro(comBola)));
     const empurrao = (l: Lado) => (pressionando.has(l) && !pressionando.has(outro(l)) ? PARAMETROS_T3.pressaoPosse * (postura[l] === 'DEFENSIVA' ? 0.5 : 1) : 0);
-    const baseP = (ultimo?.tipo === 'GOL' ? P.basePosseNaSaida : P.basePosse) + empurrao(comBola) - empurrao(outro(comBola)) + mod(sai, 'posse') + mod(rival, 'contraPosse');
+    const baseP = (ultimo?.tipo === 'GOL' ? P.basePosseNaSaida : P.basePosse) + empurrao(comBola) - empurrao(outro(comBola)) + P.posturaPosse[postura[comBola]] - P.posturaPosse[postura[outro(comBola)]] + mod(sai, 'posse') + mod(rival, 'contraPosse');
     let ataque: Lado;
     if (duelo(rng, hab(sai, 'PAS'), hab(rival, 'MAR'), baseP)) {
       ataque = comBola;
@@ -385,7 +388,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     // 2. Contra-ataque: quem acabou de recuperar sai rápido; a defesa recompõe na Velocidade?
     let semMarcador = false;
     let contraAtaque: LanceT4['contraAtaque'];
-    if (recuperou === ataque && ultimo?.tipo !== 'GOL' && rng.chance(P.chanceContraAtaque + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0))) {
+    if (recuperou === ataque && ultimo?.tipo !== 'GOL' && rng.chance(P.chanceContraAtaque + P.posturaExposta[postura[defesa]] + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0))) {
       const corredor = um(rng, daPos(ataque, 'PON', 'ATA', 'MEI'), () => linha(ataque));
       const volta = um(rng, daPos(defesa, 'VOL', 'ZAG'), () => linha(defesa));
       const recomposto = duelo(rng, hab(volta, 'VEL'), hab(corredor, 'VEL'), P.baseRecomposicao - mod(corredor, 'contraAtaque') - mod(sai.lado === ataque ? sai : rival, 'contraAtaque'));
@@ -608,7 +611,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   // ── Ritmo, Acréscimos e o jogo ─────────────────────────────────────────────────────────
   const ritmoBase = Math.min(
     PARAMETROS.ritmoMaximo,
-    Math.max(PARAMETROS.ritmoMinimo, ritmoDaPartida(entrada.seed) + PARAMETROS_T2.posturaRitmo[postura.mandante] + PARAMETROS_T2.posturaRitmo[postura.visitante]),
+    Math.max(P.ritmoMinimo, ritmoDaPartida(entrada.seed) + PARAMETROS_T2.posturaRitmo[postura.mandante] + PARAMETROS_T2.posturaRitmo[postura.visitante]),
   );
   const total = Math.round(ritmoBase * P.fatorLances);
   const rngA = criarRng(((entrada.seed >>> 0) ^ 0x7feb352d) >>> 0);

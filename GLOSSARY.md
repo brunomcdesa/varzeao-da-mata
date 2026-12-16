@@ -744,4 +744,4 @@ A placa de publicidade na lateral do campo, a partir da T4, que aparece no Reels
 _Avoid_: banner, outdoor, faixa (Faixa é o Encaixe da cabeça)
 
 **Bônus tático**:
-A vantagem do Time com Técnico que decidiu a Postura até o Corte e escolheu a que vence a do rival no ciclo das Posturas: soma 0,02 à chance dele em todo duelo, uns 3 a 4 pontos percentuais de vitória. Time sem Técnico nunca ganha, mas também não perde nada (ADR-0158).
+A vantagem do Time com Técnico que decidiu a Postura até o Corte e escolheu a que vence a do rival no ciclo das Posturas: soma 0,02 à chance dele em todo duelo, uns 7 pontos percentuais de vitória com 11 em campo (3 a 4 na T3). Vale para as três Posturas. Time sem Técnico nunca ganha, mas também não perde nada (ADR-0158).

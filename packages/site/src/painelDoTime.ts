@@ -204,7 +204,7 @@ function bonusTatico(): Html {
   return html`<div class="bonus-tatico">
     <p><strong>Bônus tático</strong></p>
     <p class="ciclo-de-posturas">${POSTURAS.map((x, k) => html`<span class="chip-postura">${NOME_DA_POSTURA[x]}</span>${k < POSTURAS.length - 1 ? html` <em>vence</em> ` : html` <em>vence</em> <span class="chip-postura">${NOME_DA_POSTURA[POSTURAS[0]!]}</span>`}`)}</p>
-    <p class="legenda">Se a sua Postura vencer a do rival, o Time ganha +2 em todo duelo (uns 3 a 4 pontos de vitória). Só vale se você decidir até o Corte.</p>
+    <p class="legenda">Se a sua Postura vencer a do rival, o Time ganha +2 em todo duelo (uns 7 pontos de chance de vitória). Só vale se você decidir até o Corte.</p>
   </div>`;
 }
 
