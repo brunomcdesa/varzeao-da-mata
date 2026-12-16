@@ -17,6 +17,7 @@ import {
   ehClassico,
   ovrExatoT4,
   posicoesDaFormacaoT4,
+  type FormacaoT4,
   type HabilidadeT4,
   type HabilidadesT4,
   type PosicaoT4,
@@ -24,7 +25,7 @@ import {
 import { duelo } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
 import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4 } from './parametros.js';
-import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
+import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
 import { chanceDeDriblar, chanceDeFora, chanceDePenalti, ritmoDaPartida } from './partida.js';
 import { criarRng, type Rng } from './rng.js';
 import type { Cobranca, Lado, SlotRef } from './tipos.js';
@@ -49,30 +50,38 @@ interface Conta {
   faltas: number;
   amarelos: number;
   expulso: boolean;
+  /** Pênaltis perdidos com a bola rolando (a disputa no fim não conta, ADR-0189). */
+  penaltisPerdidos: number;
   lances: number;
 }
-const contaZerada = (): Conta => ({ gols: 0, assistencias: 0, desarmes: 0, defesas: 0, golsSofridos: 0, bloqueios: 0, dribles: 0, corridas: 0, cruzamentos: 0, possesGanhas: 0, faltas: 0, amarelos: 0, expulso: false, lances: 0 });
+const contaZerada = (): Conta => ({ gols: 0, assistencias: 0, desarmes: 0, defesas: 0, golsSofridos: 0, bloqueios: 0, dribles: 0, corridas: 0, cruzamentos: 0, possesGanhas: 0, faltas: 0, amarelos: 0, expulso: false, penaltisPerdidos: 0, lances: 0 });
 const pontosZerados = (): Record<HabilidadeT4, number> => Object.fromEntries(HABILIDADES_T4.map((h) => [h, 0])) as Record<HabilidadeT4, number>;
 
-/** Nota da Partida na T4: base + ações − expectativa da Posição pelo OVR, vezes a fração jogada. */
-export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1): number {
+/**
+ * Nota da Partida na T4: base + ações − expectativa da Posição pelo OVR e pela Formação do Time
+ * (ADR-0189), vezes a fração jogada.
+ */
+export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1, formacao?: FormacaoT4): number {
   const N = PESOS_NOTA_ONZE;
   const defensiva = posicao === 'ZAG' || posicao === 'LAT' || posicao === 'VOL';
+  const daZaga = posicao === 'ZAG' ? N.acaoDoZagueiro : 1;
   const contribuicao =
     c.gols * N.gol +
     Math.max(0, c.gols - 2) * N.golDoTerceiroEmDiante +
     c.assistencias * N.assistencia +
-    c.desarmes * N.desarme * (defensiva ? P.pesoDoDesarme : 1) +
+    c.desarmes * N.desarme * (defensiva ? P.pesoDoDesarme : 1) * daZaga +
     c.defesas * N.defesa +
-    c.bloqueios * N.bloqueio +
+    c.bloqueios * N.bloqueio * daZaga +
     c.dribles * N.drible +
     c.corridas * N.corrida +
     c.cruzamentos * N.cruzamento +
     c.possesGanhas * N.posse +
+    (c.expulso ? N.vermelho : c.amarelos * N.amarelo) +
+    c.penaltisPerdidos * N.penaltiPerdido +
     c.golsSofridos * (posicao === 'GOL' ? N.golSofridoGoleiro : posicao === 'ZAG' || posicao === 'LAT' ? N.golSofridoDefesa : 0) +
     (resultado === 'vitoria' ? N.vitoria : resultado === 'derrota' ? N.derrota : 0);
   const e = EXPECTATIVA_ONZE[posicao];
-  const esperado = (e.intercepto + e.inclinacao * (ovr - 65)) * fracao;
+  const esperado = (e.intercepto + e.inclinacao * (ovr - 65) + (formacao ? (EXPECTATIVA_DA_FORMACAO[formacao][posicao] ?? 0) : 0)) * fracao;
   return umaCasa(limitar(N.base + contribuicao - esperado, 0, 10));
 }
 
@@ -281,6 +290,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         fechar({ ...base, tipo: 'GOL', defensor: g });
       } else {
         acao(batedor, 'penaltiPerdido');
+        c(batedor).penaltisPerdidos++;
         const pegou = rngBP.chance(PARAMETROS.penaltiDefendido);
         if (pegou) (acao(g, 'penaltiPego'), c(g).defesas++);
         fechar({ ...base, tipo: pegou ? 'DEFESA' : 'FORA', defensor: g });
@@ -559,7 +569,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         .filter((s) => vagas[lado][s.indice] !== 'GOL' && !entrouNoLance[lado].has(quem(s)))
         .map((s) => {
           const k = c(s);
-          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total);
+          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total, entrada.formacao[lado]);
           return { s, nota, motivo: nota < P.notaParaSair || (k.amarelos > 0 && k.faltas >= P.faltasComAmareloParaSair) };
         })
         .filter((x) => x.motivo)
@@ -675,7 +685,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const saiu = saiuNoLance[lado].get(i);
       const jogados = (saiu ?? total) - (entrou ?? 0);
       const k = conta[lado][i]!;
-      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total);
+      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado]);
       // Evolução (ADR-0160): só sobe (regra da T3); ganho maior da T2, Clássico e Amistoso.
       const antes = j.habilidades;
       const depois = { ...antes };
