@@ -4,7 +4,7 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
+import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, textoDoTitulo, textoDoAcesso, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import { aPosicao, apelidoFalavel, nomeDaPosicao, type Fala } from './narracao.js';
@@ -90,7 +90,11 @@ export interface DadosDoResumo {
    * chance de cada Time ir às Semifinais e de cair, um bloco por Grupo (ou por Série), na ordem
    * da tabela. Ganha a cartela "Chances", logo depois da tabela.
    */
-  chances?: { grupo?: Grupo; serie?: Serie; classificam: number; caem: number; times: ChancesDoTime[] }[];
+  chances?: { grupo?: Grupo; serie?: Serie; classificam: number; caem: number; times: ChancesDoTime[]; /** Pontos corridos (ADR-0187): título e, na B, acesso no lugar da Semifinal. */ corridos?: boolean }[];
+  /** Pontos corridos (ADR-0187): quantas Rodadas a Liga tem, quantos sobem da B e se esta foi a última. */
+  corridos?: { rodadas: number; sobem: number; ultima: boolean };
+  /** Pontos corridos: quem garantiu o título nesta Rodada, com Rodadas por jogar. */
+  jaCampeao?: { serie?: Serie; time: TimeId; faltam: number }[];
   /** Resumo da última Rodada da Fase de Liga: a cartela das Chances vira "Fim da Fase de Liga", só com selos. */
   fimDaFaseDeLiga?: boolean;
   /** Copa de 20 Times (ADR-0093): os dias são Fase do Clássico, Repescagem e Quartas, Semifinais e Final. */
@@ -103,7 +107,7 @@ export interface DadosDoResumo {
   estrelas?: Partial<Record<TimeId, Estrelas>>;
 }
 
-export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'DESTINOS' | 'FINALISTAS' | 'CAMPEAO' | 'TABELA' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
+export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'DESTINOS' | 'FINALISTAS' | 'CAMPEAO' | 'JA_CAMPEAO' | 'TABELA' | 'ACESSO' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
 
 /**
  * Segmento do Roteiro com a cartela que ele mostra (tipo 'ABERTURA' = trilha cheia na mixagem).
@@ -143,7 +147,7 @@ export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posica
 /** Boneco feminino do Jogador (ADR-0156), pelo @: o Resumo diz "a goleira", "a lateral". */
 const ehFeminina = (d: Pick<DadosDoResumo, 'aparencias'>, username: string): boolean => ehFeminino(d.aparencias?.[username.toLowerCase()]);
 
-const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, DESTINOS: 8, FINALISTAS: 5, CAMPEAO: 6, TABELA: 6, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
+const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, DESTINOS: 8, FINALISTAS: 5, CAMPEAO: 6, JA_CAMPEAO: 6, TABELA: 6, ACESSO: 7, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
 const CORTE = 0.3;
 /** Até onde as listas das cartelas podem ir, em pixels da grade (a tela tem 480). */
 export const RODAPE = 462;
@@ -186,7 +190,10 @@ export class RoteiroResumo {
       if (dados.destinosDaCopa) cartelas.push('DESTINOS');
       if (dados.final?.length) cartelas.push('FINALISTAS');
       if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa) cartelas.push('CAMPEAO');
+      if (dados.jaCampeao?.length) cartelas.push('JA_CAMPEAO');
       if (dados.fase === 'LIGA') cartelas.push('TABELA');
+      // Última Rodada dos pontos corridos: quem sobe e quem cai (no lugar das Chances).
+      if (dados.corridos?.ultima && dados.tabelaB) cartelas.push('ACESSO');
       if (dados.fase === 'LIGA' && dados.chances?.length) cartelas.push('CHANCES');
       if (dados.totalNovos > 0) cartelas.push('NOVOS');
       if (dados.destaques?.length) cartelas.push('POSICOES');
@@ -195,9 +202,10 @@ export class RoteiroResumo {
     cartelas.push('CHAMADA', 'COMPARTILHE');
     // Com Série B: cada cartela por Série vira duas, a da A e a da B (se a B tiver o que mostrar).
     const comSeries = !!dados.tabelaB || !!dados.destaques?.some((x) => x.serie === 'B');
-    const lista: { cartela: Cartela; serie?: Serie; etapa?: EtapaDoPlacar }[] = cartelas.flatMap((cartela) => {
+    const lista: { cartela: Cartela; serie?: Serie; etapa?: EtapaDoPlacar }[] = cartelas.flatMap((cartela): { cartela: Cartela; serie?: Serie; etapa?: EtapaDoPlacar }[] => {
       // Copa (ADR-0137) e Supercopa: cartelas de placares separadas por etapa.
       if (cartela === 'PLACARES' && etapasDosPlacares(dados).length) return etapasDosPlacares(dados).map((etapa) => ({ cartela, etapa }));
+      if (cartela === 'JA_CAMPEAO') return dados.jaCampeao!.map((j) => ({ cartela, ...(j.serie ? { serie: j.serie } : {}) }));
       if (!comSeries || !POR_SERIE.has(cartela)) return [{ cartela }];
       return (['A', 'B'] as const).filter((serie) => {
         const x = dadosDaSerie(dados, serie);
@@ -274,6 +282,10 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
             ? 'Acabou a Supercopa do Varzeão da Mata!'
           : d.campeaoCopa
             ? 'Acabou a Final da Copa do Varzeão da Mata!'
+          : d.campeao && d.corridos
+            ? 'Acabou a Liga do Varzeão da Mata! Temos campeão!'
+          : d.jaCampeao?.length
+            ? `Fim da Rodada ${d.rodada} no Varzeão da Mata, e já tem campeão!`
           : d.campeao
             ? 'Acabou a Final do Varzeão da Mata!'
           : etapasDosPlacares(d).length
@@ -312,6 +324,16 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
           : !d.campeao && d.campeaoCopa
             ? `${artigo(t, true)} ${curto(t)} é campeão da Copa da Temporada ${d.temporada}! ${FALA_DO_TIME[t].bordao}`
             : `${artigo(t, true)} ${curto(t)} é campeão da Temporada ${d.temporada}! ${FALA_DO_TIME[t].bordao}`;
+        break;
+      }
+      case 'JA_CAMPEAO': {
+        const j = d.jaCampeao!.find((y) => y.serie === s.serie) ?? d.jaCampeao![0]!;
+        texto = `${s.serie ? `Na Série ${s.serie}, ${artigo(j.time)}` : artigo(j.time, true)} ${curto(j.time)} já é campeão, com ${j.faltam === 1 ? 'uma Rodada' : `${POR_EXTENSO_NO_FEMININO[j.faltam] ?? j.faltam} Rodadas`} por jogar! ${FALA_DO_TIME[j.time].bordao}`;
+        break;
+      }
+      case 'ACESSO': {
+        const { sobem, caem } = acessoEQueda(d);
+        texto = `Sobem para a Série A ${comArtigos(sobem)}. E caem para a Série B ${comArtigos(caem)}.`;
         break;
       }
       case 'CRAQUE': {
@@ -389,8 +411,9 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         const ponta = x.tabela.filter((l) => l.pontos === l1.pontos).map((l) => curto(l.time));
         const lista = ponta.length > 1 ? `${ponta.slice(0, -1).join(', ')} e ${ponta[ponta.length - 1]}` : '';
         const naTabela = s.serie ? `Na tabela da Série ${s.serie}` : 'Na tabela';
-        texto =
-          ponta.length === x.tabela.length
+        texto = d.corridos?.ultima
+          ? `${naTabela}, ${artigo(l1.time)} ${curto(l1.time)} terminou na frente, com ${l1.pontos} pontos.`
+          : ponta.length === x.tabela.length
             ? `${naTabela}, tudo igual: todo mundo com ${l1.pontos} ${l1.pontos === 1 ? 'ponto' : 'pontos'}.`
             : ponta.length > 1
               ? `${naTabela}, ${lista} dividem a ponta com ${l1.pontos} pontos.`
@@ -449,6 +472,7 @@ function listaComChances(itens: { time: TimeId; certo: string | null; p: number 
  * (tantos quantos caem), com a porcentagem ou o selo, quando já é certo.
  */
 export function falaDasChances(blocos: NonNullable<DadosDoResumo['chances']>): string {
+  if (blocos.some((b) => b.corridos)) return falaDasChancesNosCorridos(blocos);
   const partes = ['Hora da matemática! Simulamos os jogos que faltam.'];
   const garantido = (t: TimeId) => (FALA_DO_TIME[t].artigo === 'a' ? 'já garantida' : 'já garantido');
   for (const b of blocos) {
@@ -468,6 +492,30 @@ export function falaDasChances(blocos: NonNullable<DadosDoResumo['chances']>): s
         .map((c) => ({ time: c.time, p: c.queda, certo: c.certezaQueda === 'CAIU' ? 'que já caiu' : null }));
       if (cair.length) frase.push(`com mais risco de cair, ${listaComChances(cair)}`);
     }
+    if (!frase.length) continue;
+    const texto = frase.join('. E ');
+    partes.push(no ? `${no}, ${texto}.` : `${texto.charAt(0).toUpperCase()}${texto.slice(1)}.`);
+  }
+  return partes.join(' ');
+}
+
+/**
+ * Pontos corridos (ADR-0187): em cada Série, até 3 Times com mais chance de título (ou o campeão,
+ * se já é certo) e quem mais deve subir (B) ou cair (A), tantos quantas são as vagas.
+ */
+function falaDasChancesNosCorridos(blocos: NonNullable<DadosDoResumo['chances']>): string {
+  const partes = ['Hora da matemática! Simulamos os jogos que faltam.'];
+  for (const b of blocos) {
+    const no = noBloco(b, blocos.length > 1);
+    const frase: string[] = [];
+    const campeao = b.times.find((c) => c.certezaSemifinal === 'GARANTIDO');
+    const titulo = b.times.filter((c) => c.certezaSemifinal === null && c.semifinal >= 0.01).sort((x, y) => y.semifinal - x.semifinal).slice(0, 3);
+    if (campeao) frase.push(`${artigo(campeao.time)} ${curto(campeao.time)} já é campeão`);
+    else if (titulo.length) frase.push(`com mais chances de título, ${listaComChances(titulo.map((c) => ({ time: c.time, p: c.semifinal, certo: null })))}`);
+    const sobe = b.times.filter((c) => c.acesso !== undefined && c.certezaAcesso !== 'ELIMINADO').sort((x, y) => y.acesso! - x.acesso!).slice(0, b.classificam);
+    if (sobe.length) frase.push(`com mais chances de subir, ${listaComChances(sobe.map((c) => ({ time: c.time, p: c.acesso!, certo: c.certezaAcesso === 'GARANTIDO' ? 'que já subiu' : null })))}`);
+    const cai = b.caem > 0 ? b.times.filter((c) => c.certezaQueda !== 'SALVO').sort((x, y) => y.queda - x.queda).slice(0, b.caem) : [];
+    if (cai.length) frase.push(`com mais risco de cair, ${listaComChances(cai.map((c) => ({ time: c.time, p: c.queda, certo: c.certezaQueda === 'CAIU' ? 'que já caiu' : null })))}`);
     if (!frase.length) continue;
     const texto = frase.join('. E ');
     partes.push(no ? `${no}, ${texto}.` : `${texto.charAt(0).toUpperCase()}${texto.slice(1)}.`);
@@ -499,6 +547,13 @@ export function falaDoFimDaFaseDeLiga(blocos: NonNullable<DadosDoResumo['chances
     partes.push(no ? `${no}, ${texto}.` : `${texto.charAt(0).toUpperCase()}${texto.slice(1)}.`);
   }
   return partes.join(' ');
+}
+
+const POR_EXTENSO_NO_FEMININO: Readonly<Record<number, string>> = { 2: 'duas', 3: 'três', 4: 'quatro', 5: 'cinco' };
+
+/** Quem sobe da B e quem cai da A no fim dos pontos corridos, na ordem da tabela. */
+export function acessoEQueda(d: Pick<DadosDoResumo, 'tabela' | 'tabelaB' | 'caem' | 'corridos'>): { sobem: TimeId[]; caem: TimeId[] } {
+  return { sobem: (d.tabelaB ?? []).slice(0, d.corridos?.sobem ?? 0).map((l) => l.time), caem: d.caem ? d.tabela.slice(-d.caem).map((l) => l.time) : [] };
 }
 
 const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -662,6 +717,8 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       const deDez = ds.tabela.length > 8;
       // Zona de queda: os 2 últimos da A com Série B (ADR-0017).
       const caem = serie === 'B' ? 0 : (d.caem ?? (serie === 'A' ? TIMES_QUE_TROCAM_DE_SERIE : 0));
+      // Verde: os 4 do Mata-mata; nos pontos corridos (ADR-0187), só quem sobe da B.
+      const verde = (k: number) => (d.corridos ? serie === 'B' && k < d.corridos.sobem : k < 4);
       const linha = compacta ? 21 : deDez ? 33 : 40;
       const meio = deDez ? 15 : 18;
       ds.tabela.forEach((l, k) => {
@@ -672,7 +729,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
           pin.ctx.globalAlpha = a;
           const lider = k === 0;
           const caindo = caem > 0 && k >= ds.tabela.length - caem;
-          const classifica = k < 4;
+          const classifica = verde(k);
           pin.placa(x + 6, y - 6, w - 12, 19, { fundo: lider ? COR.amarelo : caindo ? '#7A2A22' : classifica ? '#3E5A2E' : COR.madeiraEscura, sombra: lider ? '#C99500' : COR.contorno, degrau: 1 });
           const cor = lider ? COR.tinta : COR.placa;
           pin.texto(`${k + 1}`, x + 17, y + 4, 11, display, cor);
@@ -688,7 +745,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         pin.ctx.globalAlpha = a;
         const lider = k === 0;
         const caindo = caem > 0 && k >= ds.tabela.length - caem;
-        const classifica = deDez && k < 4;
+        const classifica = (deDez || !!d.corridos) && verde(k);
         pin.placa(x + 6, y, w - 12, linha - 6 + (deDez ? 2 : 0), { fundo: lider ? COR.amarelo : caindo ? '#7A2A22' : classifica ? '#3E5A2E' : COR.madeiraEscura, sombra: lider ? '#C99500' : COR.contorno, degrau: 2 });
         const cor = lider ? COR.tinta : COR.placa;
         pin.texto(`${k + 1}`, x + 18, y + meio, 16, display, cor);
@@ -702,7 +759,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       });
       if (serie) {
         pin.ctx.globalAlpha = aparece(ds.tabela.length, compacta ? 0.09 : 0.18, 0.4);
-        const regra = serie === 'A' ? 'Os 2 últimos caem para a Série B' : 'Os 2 finalistas do mata-mata sobem';
+        const regra = d.corridos ? (serie === 'A' ? `Os ${d.caem ?? 0} últimos caem para a Série B` : `Os ${d.corridos.sobem} primeiros sobem para a Série A`) : serie === 'A' ? 'Os 2 últimos caem para a Série B' : 'Os 2 finalistas do mata-mata sobem';
         pin.texto(regra, COLUNAS / 2, 458, pin.caber(regra, 236, 10, texto, 600), texto, COR.placa, { peso: 600 });
         pin.ctx.globalAlpha = 1;
       }
@@ -726,7 +783,8 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         const topo = 92 + n * 176;
         const nome = b.grupo ? NOME_DO_GRUPO[b.grupo] : b.serie ? `Série ${b.serie}` : 'Tabela';
         pin.texto(nome, x + 12, topo + 8, 13, display, COR.amarelo, { alinhar: 'left', contorno: COR.contorno });
-        pin.texto('Semi', colSemi, topo + 8, 9, texto, COR.placaSombra, { peso: 700 });
+        pin.texto(b.corridos ? 'Título' : 'Semi', colSemi, topo + 8, 9, texto, COR.placaSombra, { peso: 700 });
+        if (b.corridos && !b.caem) pin.texto('Sobe', colQueda, topo + 8, 9, texto, COR.placaSombra, { peso: 700 });
         if (b.caem > 0) pin.texto('Cai', colQueda, topo + 8, 9, texto, COR.placaSombra, { peso: 700 });
         b.times.forEach((c, k) => {
           const a = aparece(item++, 0.09, 0.4);
@@ -737,7 +795,8 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
           pin.texto(`${k + 1}`, x + 17, y + 3, 10, display, COR.placa);
           desenharEscudo(pin, c.time, x + 28, y - (apertado ? 3 : 4), apertado ? 0.5 : 0.56);
           pin.texto(curto(c.time), x + 46, y + 3, pin.caber(curto(c.time), 100, 10, display), display, COR.placa, { alinhar: 'left' });
-          celulaDaChance(pin, colSemi, y, textoDaSemifinal(c), c.semifinal, c.certezaSemifinal === 'GARANTIDO' ? 'bom' : c.certezaSemifinal === 'ELIMINADO' ? 'apagado' : null, '#4E8A3A', display, apertado ? 11 : 13);
+          celulaDaChance(pin, colSemi, y, b.corridos ? textoDoTitulo(c) : textoDaSemifinal(c), c.semifinal, c.certezaSemifinal === 'GARANTIDO' ? 'bom' : c.certezaSemifinal === 'ELIMINADO' ? 'apagado' : null, b.corridos ? '#B98A00' : '#4E8A3A', display, apertado ? 11 : 13);
+          if (b.corridos && !b.caem) celulaDaChance(pin, colQueda, y, textoDoAcesso(c), c.acesso ?? 0, c.certezaAcesso === 'GARANTIDO' ? 'bom' : c.certezaAcesso === 'ELIMINADO' ? 'apagado' : null, '#4E8A3A', display, apertado ? 11 : 13);
           if (b.caem > 0) celulaDaChance(pin, colQueda, y, textoDaQueda(c), c.queda, c.certezaQueda === 'CAIU' ? 'ruim' : c.certezaQueda === 'SALVO' ? 'bom' : null, '#A33A2C', display, apertado ? 11 : 13);
           pin.ctx.globalAlpha = 1;
         });
@@ -894,6 +953,57 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         pin.texto(`Amanhã, ${j.hora}h`, COLUNAS / 2, y + alto - 12, 10, texto, COR.amarelo, { peso: 700 });
         pin.ctx.restore();
       });
+      break;
+    }
+    case 'ACESSO': {
+      // Pontos corridos (ADR-0187): quem sobe e quem cai, em duas tábuas.
+      titulo('Sobe e desce');
+      const { sobem, caem } = acessoEQueda(d);
+      let item = 0;
+      const tabua = (y: number, rotulo: string, times: TimeId[], fundo: string, sinal: string) => {
+        pin.tabua(14, y, 242, 34 + times.length * 46);
+        pin.texto(rotulo, COLUNAS / 2, y + 18, 18, display, COR.amarelo, { contorno: COR.contorno });
+        times.forEach((t) => {
+          const a = aparece(item++, 0.45, 0.4);
+          const yy = y + 32 + (times.indexOf(t) * 46);
+          if (a <= 0) return;
+          pin.ctx.save();
+          pin.ctx.globalAlpha = a;
+          pin.ctx.translate(0, (1 - a) * (sinal === 'sobe' ? 10 : -10) * pin.px);
+          pin.placa(22, yy, 226, 40, { fundo, sombra: COR.contorno, degrau: 2 });
+          desenharEscudo(pin, t, 32, yy + 2, 1.5);
+          pin.texto(curto(t), 72, yy + 20, pin.caber(curto(t), 130, 22, display), display, COR.placa, { alinhar: 'left' });
+          // Seta de pixel: para cima no acesso, para baixo na queda.
+          for (let k = 0; k < 5; k++) pin.r(228 - k, yy + (sinal === 'sobe' ? 10 + k * 2 : 28 - k * 2), 1 + k * 2, 2, COR.placa);
+          pin.r(226, yy + (sinal === 'sobe' ? 20 : 10), 5, 10, COR.placa);
+          pin.ctx.restore();
+        });
+      };
+      tabua(86, 'Sobem para a Série A', sobem, '#3E5A2E', 'sobe');
+      tabua(270, 'Caem para a Série B', caem, '#7A2A22', 'desce');
+      break;
+    }
+    case 'JA_CAMPEAO': {
+      // Título garantido antes do fim (ADR-0187): sem a taça, que é da última Rodada.
+      const j = d.jaCampeao!.find((y) => y.serie === serie) ?? d.jaCampeao![0]!;
+      const id = IDENTIDADE[j.time];
+      const a = entre(q.tempo, 0.2, 0.9);
+      for (let k = 0; k < 60; k++) {
+        const x = (k * 97) % COLUNAS;
+        const y = ((k * 53 + q.tempo * (30 + (k % 5) * 8)) % (LINHAS + 20)) - 10;
+        pin.r(x, y, 3, 3, k % 3 === 0 ? COR.amarelo : k % 3 === 1 ? id.primaria : id.secundaria);
+      }
+      pin.ctx.globalAlpha = a;
+      if (serie) pin.texto(`Série ${serie}`, COLUNAS / 2, 60, 16, display, COR.placa, { contorno: COR.contorno });
+      pin.texto('Já é campeão!', COLUNAS / 2, 96, pin.caber('Já é campeão!', 240, 44, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
+      desenharEscudo(pin, j.time, COLUNAS / 2 - 50, 130 - (1 - a) * 20, 5, { estrelas: false });
+      pin.texto(curto(j.time), COLUNAS / 2, 280, pin.caber(curto(j.time), 220, 40, display), display, COR.placa, { contorno: COR.contorno });
+      const pontos = (serie === 'B' ? d.tabelaB : d.tabela)?.find((l) => l.time === j.time)?.pontos;
+      pin.texto(`${pontos === undefined ? '' : `${pontos} pontos, `}${j.faltam === 1 ? 'com 1 Rodada por jogar' : `com ${j.faltam} Rodadas por jogar`}`, COLUNAS / 2, 312, 11, texto, COR.placa, { peso: 600 });
+      pin.ctx.globalAlpha = entre(q.tempo, 1.2, 1.8);
+      pin.tabua(30, 340, 210, 44);
+      pin.texto('A taça vem na última Rodada', COLUNAS / 2, 362, pin.caber('A taça vem na última Rodada', 190, 12, texto, 600), texto, COR.placa, { peso: 600 });
+      pin.ctx.globalAlpha = 1;
       break;
     }
     case 'CAMPEAO': {

@@ -36,6 +36,9 @@ export interface ChancesDoTime {
   certezaSemifinal: 'GARANTIDO' | 'ELIMINADO' | null;
   /** Certo de verdade: CAIU, SALVO ou null (depende; sempre null se ninguém cai). */
   certezaQueda: 'CAIU' | 'SALVO' | null;
+  /** Pontos corridos, Série B (ADR-0187): chance (0 a 1) de subir, e se já é certo. Lá, `semifinal` é a chance de título. */
+  acesso?: number;
+  certezaAcesso?: 'GARANTIDO' | 'ELIMINADO' | null;
 }
 
 /** A primeira Rodada que mostra as Chances: a metade da Fase de Liga (a 4 de 7). */
@@ -158,3 +161,53 @@ export function textoDaSemifinal(c: ChancesDoTime): string {
 export function textoDaQueda(c: ChancesDoTime): string {
   return c.certezaQueda === 'CAIU' ? 'Caiu' : c.certezaQueda === 'SALVO' ? 'Salvo' : porcentagem(c.queda);
 }
+
+/**
+ * Certezas só pelos pontos, para quando faltam jogos demais para a conta exata: GARANTIDO se
+ * menos de `vagas` Times ainda alcançam, ELIMINADO se `vagas` Times já estão fora do alcance.
+ */
+function certezasPorPontos(tabela: readonly LinhaDaBriga[], faltam: readonly JogoQueFaltaNaConta[], vagas: number): Map<TimeId, 'GARANTIDO' | 'ELIMINADO' | null> {
+  const teto = new Map(tabela.map((l) => [l.time, l.pontos + 3 * faltam.filter((j) => j.mandante === l.time || j.visitante === l.time).length]));
+  return new Map(
+    tabela.map((l) => {
+      const outros = tabela.filter((x) => x.time !== l.time);
+      const alcancam = outros.filter((x) => teto.get(x.time)! >= l.pontos).length;
+      const longe = outros.filter((x) => x.pontos > teto.get(l.time)!).length;
+      return [l.time, alcancam < vagas ? 'GARANTIDO' : longe >= vagas ? 'ELIMINADO' : null];
+    }),
+  );
+}
+
+/**
+ * As Chances dos pontos corridos (ADR-0187): título (no campo `semifinal`, com 1 vaga) e queda na
+ * Série A; título e acesso na B. `sobem` 0 na A e `caem` 0 na B.
+ */
+export function chancesNosPontosCorridos(tabela: readonly (LinhaDaBriga & { jogos?: number })[], faltam: readonly JogoQueFaltaNaConta[], o: { sobem: number; caem: number; sorteios?: number }): ChancesDoTime[] {
+  const extra = o.sorteios ? { sorteios: o.sorteios } : {};
+  const base = chancesDaTabela(tabela, faltam, { classificam: 1, caem: o.caem, ...extra });
+  const acesso = o.sobem ? chancesDaTabela(tabela, faltam, { classificam: o.sobem, caem: 0, ...extra }) : null;
+  const pTitulo = certezasPorPontos(tabela, faltam, 1);
+  const pFica = o.caem ? certezasPorPontos(tabela, faltam, tabela.length - o.caem) : null;
+  const pSobe = o.sobem ? certezasPorPontos(tabela, faltam, o.sobem) : null;
+  return base.map((c, k) => {
+    const titulo = c.certezaSemifinal ?? pTitulo.get(c.time)!;
+    const fica = pFica?.get(c.time);
+    const queda = c.certezaQueda ?? (fica === 'GARANTIDO' ? 'SALVO' : fica === 'ELIMINADO' ? 'CAIU' : null);
+    const a = acesso?.[k];
+    const sobe = a ? (a.certezaSemifinal ?? pSobe!.get(c.time)!) : null;
+    const valor = (certo: string | null, sim: string, nao: string, p: number) => (certo === sim ? 1 : certo === nao ? 0 : p);
+    return {
+      ...c,
+      semifinal: valor(titulo, 'GARANTIDO', 'ELIMINADO', c.semifinal),
+      certezaSemifinal: titulo,
+      queda: valor(queda, 'CAIU', 'SALVO', c.queda),
+      certezaQueda: queda,
+      ...(a ? { acesso: valor(sobe, 'GARANTIDO', 'ELIMINADO', a.semifinal), certezaAcesso: sobe } : {}),
+    };
+  });
+}
+
+/** Pontos corridos: o que a coluna de Título mostra. */
+export const textoDoTitulo = (c: ChancesDoTime): string => (c.certezaSemifinal === 'GARANTIDO' ? 'Campeão' : c.certezaSemifinal === 'ELIMINADO' ? 'Fora' : porcentagem(c.semifinal));
+/** Pontos corridos: o que a coluna de Acesso mostra (Série B). */
+export const textoDoAcesso = (c: ChancesDoTime): string => (c.certezaAcesso === 'GARANTIDO' ? 'Subiu' : c.certezaAcesso === 'ELIMINADO' ? 'Fora' : porcentagem(c.acesso ?? 0));
