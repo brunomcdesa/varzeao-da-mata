@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
-import { acessoEQueda, momentosDoAoVivo } from '@liga/renderer';
+import { acessoEQueda, momentosDoAoVivo, ocupanteNoLance, titularesDoResultado } from '@liga/renderer';
 import { creditosDaTemporada } from './apoiador.js';
 import { recompensarT1 } from './recompensaT1.js';
 import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from './avisosPessoais.js';
@@ -282,10 +282,12 @@ export function legendaDaPartida(d: DadosDoVideo, rodada: number): string {
   const classico = nomeDoClassico(mandante, visitante);
   const nome = (t: TimeId) => FALA_DO_TIME[t].curto;
   const autores = d.resultado.lances
-    .filter((l) => l.tipo === 'GOL' && l.finalizador)
-    .map((l) => {
-      const arroba = d.nomes[l.finalizador!.lado][l.finalizador!.indice];
-      const apelido = d.apelidos?.[l.finalizador!.lado]?.[l.finalizador!.indice];
+    .flatMap((l, i) => (l.tipo === 'GOL' && l.finalizador ? [{ f: l.finalizador, i }] : []))
+    .map(({ f, i }) => {
+      // Substituição: quem fez o gol é quem estava no lugar naquele lance, não o titular (ADR-0198).
+      const quem = ocupanteNoLance(d.resultado, titularesDoResultado(d.resultado, f.lado), f.lado, f.indice, i);
+      const arroba = d.nomes[f.lado][quem];
+      const apelido = d.apelidos?.[f.lado]?.[quem];
       // Legenda: o apelido com o @ (marca a pessoa no post).
       return arroba && apelido ? `${apelido} (${arroba})` : arroba;
     })
@@ -497,7 +499,7 @@ export const JANELA_DA_NARRACAO_MS = 48 * 3600_000;
 
 /**
  * Partidas já jogadas que ficaram sem narração (falha da voz ou do envio ao R2) ganham a
- * narração na rodada seguinte do job, para o Replay. Só o áudio: o resultado não muda, e as
+ * narração no job `narracoes`, fora da fila do job partida (ADR-0197), para o Replay. Só o áudio: o resultado não muda, e as
  * falas já estão no cache de voz. Só as das últimas 48 h, para não refazer a Temporada antiga.
  */
 export async function refazerNarracoes(c: ContextoDoJob): Promise<number[]> {
@@ -551,7 +553,7 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number, o: { 
   if (!c.gravarReels) throw new Error('regravar precisa do gravador');
   const apito = new Date(p.apito_inicial);
   if (agoraDe(c).getTime() < apito.getTime() + duracaoAoVivoMs(p.fase, p.temporada)) throw new Error(`Partida ${partidaId}: o Ao Vivo ainda não acabou`);
-  // `soReels`: guarda a cota para o Reels; a narração que falta sai sozinha no job partida (ADR-0097).
+  // `soReels`: guarda a cota para o Reels; a narração que falta sai sozinha no job narracoes (ADR-0197).
   await c.banco.query(`UPDATE partida SET ${o.soReels ? '' : 'narracao_url = NULL, '}ig_container_id = NULL WHERE id = $1`, [partidaId]);
   const pasta = await mkdtemp(join(tmpdir(), 'varzea-regravar-'));
   try {
@@ -571,7 +573,7 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number, o: { 
       await c.armazenamento.enviar('publico', `${nome}-capa.jpg`, new Uint8Array(await readFile(capa)), { tipo: 'image/jpeg', cache: 'public, max-age=31536000, immutable' });
       capaUrl = c.armazenamento.urlPublica(`${nome}-capa.jpg`);
     }
-    if (!o.soReels && (await gravarNarracao(c, p.id, apito, r.dados, pasta)) !== 'OK') log(`Partida ${p.id}: a narração do Ao Vivo fica para a próxima rodada do job partida.`);
+    if (!o.soReels && (await gravarNarracao(c, p.id, apito, r.dados, pasta)) !== 'OK') log(`Partida ${p.id}: a narração do Ao Vivo fica para o job narracoes.`);
     // O item antigo sai da agenda: senão a sincronização marcaria a Partida com o post antigo.
     for (const chave of await c.agenda.listar('agenda/')) {
       const item = await c.agenda.ler<ItemDaAgenda>(chave);
@@ -599,7 +601,6 @@ export async function regravarPartida(c: ContextoDoJob, partidaId: number, o: { 
 export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; esperarCorte?: boolean } = {}): Promise<number[]> {
   const log = logDe(c);
   const feitas: number[] = [];
-  let semCota = false;
   const pendentes = await partidasPendentes(c.banco, agoraDe(c), o.janelaMin ?? 60);
   if (!pendentes.length) log('partida: nada a fazer agora.');
   for (const p of pendentes) {
@@ -620,11 +621,13 @@ export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; espe
       if (!videoUrl && p.status === 'RENDERIZADA' && !(p.video_url && (await existe(p.video_url.replace('file://', ''))))) {
         await c.banco.query(`UPDATE partida SET status = 'SIMULADA' WHERE id = $1`, [p.id]);
       }
-      const r = await rodarPartida(c.banco, p.id, {
-        craque: craque?.id ?? null,
-        vinculos: await jogadoresComVinculo(c.agenda),
-        ...(c.gravarReels && !videoUrl ? { gravar: { gravador: c.gravarReels, saida } } : {}),
-      });
+      const opcoes = { craque: craque?.id ?? null, vinculos: await jogadoresComVinculo(c.agenda) };
+      // Narração do Ao Vivo antes do Reels (ADR-0199): o Ao Vivo tem hora (o Apito); o Reels só
+      // publica no fim do jogo. Falha aqui não atrapalha o Reels; o job narracoes refaz (ADR-0197).
+      const simulada = await rodarPartida(c.banco, p.id, opcoes);
+      await guardarPartidaPrivada(c, p.id, apito);
+      await gravarNarracao(c, p.id, apito, simulada.dados, pasta);
+      const r = c.gravarReels && !videoUrl ? await rodarPartida(c.banco, p.id, { ...opcoes, gravar: { gravador: c.gravarReels, saida } }) : simulada;
       await guardarPartidaPrivada(c, p.id, apito);
       let capaUrl: string | undefined;
       if (!videoUrl && r.video) {
@@ -640,8 +643,6 @@ export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; espe
           capaUrl = c.armazenamento.urlPublica(`${nome}-capa.jpg`);
         }
       }
-      // Narração do Ao Vivo: falha aqui não atrapalha o Reels; a próxima rodada do job refaz (ADR-0097).
-      if ((await gravarNarracao(c, p.id, apito, r.dados, pasta)) === 'SEM_COTA') semCota = true;
       if (!videoUrl) {
         log(`Partida ${p.id}: simulada, sem vídeo (gravador não configurado).`);
         feitas.push(p.id);
@@ -670,8 +671,6 @@ export async function jobPartida(c: ContextoDoJob, o: { janelaMin?: number; espe
     }
   }
   if (pendentes.length) await publicarSite(c); // as Escalações aparecem no site
-  // Sem cota de voz, refazer as antigas só gastaria os pedidos que faltam ao próximo jogo (ADR-0183).
-  if (!semCota) await refazerNarracoes(c);
   return feitas;
 }
 

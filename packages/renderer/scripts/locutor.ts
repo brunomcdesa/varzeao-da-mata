@@ -24,7 +24,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Tom } from '../src/narracao.js';
-import { CotaDiariaEsgotada, DIRECAO_DA_RESERVA, MODELO_PADRAO, VOZ_PADRAO, ehDeReserva, falarGemini, falarVariasGemini, paraFalar, proximoModelo } from './gemini.js';
+import { CotaDiariaEsgotada, DIRECAO_DA_RESERVA, MODELO_PADRAO, VOZ_PADRAO, ehDeReserva, falarGemini, falarVariasGemini, paraFalar, proximoModelo, resumoDosPedidos } from './gemini.js';
 
 export interface Locutor {
   /** WAV PCM 16 bits 48 kHz mono. */
@@ -180,6 +180,7 @@ export function criarLocutor(pastaCache: string, modoForcado?: string, vozGemini
           for (const lote of montarLotes([...novas.values()], porPedido)) await sintetizarLote(lote);
           for (const i of faltam) out[i] = await lerCache(chaveDe(falas[i]!.texto, falas[i]!.tom));
           progresso?.(falas.length);
+          console.log(`\n  Pedidos de voz até aqui (${faltam.length} fala(s) nova(s), ${falas.length - faltam.length} do cache): ${resumoDosPedidos()}`);
           return out as Uint8Array[];
         } catch (e) {
           // Um modelo de reserva fora do ar (preview desligado) também passa a vez (ADR-0184).

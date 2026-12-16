@@ -144,6 +144,24 @@ describe('jobs', () => {
     expect(ig.containers[0]!.colaboradores).toBeUndefined();
   });
 
+  it('partida: grava a narração do Ao Vivo antes do Reels (ADR-0199)', async () => {
+    await jobColetar(ctx);
+    const ordem: string[] = [];
+    const gravarReels = ctx.gravarReels!;
+    ctx.gravarReels = async (d, saida) => {
+      ordem.push('reels');
+      await gravarReels(d, saida);
+    };
+    ctx.gravarAoVivo = async (_d, saida) => {
+      ordem.push('aovivo');
+      await writeFile(saida, 'm4a de mentira');
+    };
+    agora = new Date('2026-11-07T14:25:00Z');
+    const [id] = await jobPartida(ctx);
+    expect(ordem).toEqual(['aovivo', 'reels']);
+    expect(await status(id!)).toBe('AGENDADA');
+  });
+
   it('partida: espera o Corte, grava, sobe, agenda para o fim do Ao Vivo e não repete', async () => {
     await jobColetar(ctx);
     agora = new Date('2026-11-07T14:25:00Z'); // 11h25: 35 min antes do jogo das 12h
@@ -208,7 +226,9 @@ describe('jobs', () => {
     // Depois do Ao Vivo, refaz uma vez, sem mexer no resultado, e a cópia privada ganha a narração.
     const resultadoAntes = (await banco.query<{ resultado: unknown }>(`SELECT resultado FROM partida WHERE id = $1`, [id])).rows[0]!.resultado;
     agora = new Date('2026-11-07T15:25:00Z');
-    await jobPartida(ctx, { janelaMin: 0 }); // o job partida chama a refação no fim
+    await jobPartida(ctx, { janelaMin: 0 }); // o job partida não refaz (ADR-0197)
+    expect(await narracao()).toBeNull();
+    expect(await refazerNarracoes(ctx)).toEqual([id]);
     expect(await narracao()).toMatch(/narracao\/[0-9a-f-]{36}\.m4a$/);
     expect((await banco.query<{ resultado: unknown }>(`SELECT resultado FROM partida WHERE id = $1`, [id])).rows[0]!.resultado).toEqual(resultadoAntes);
     expect(JSON.parse(await readFile(join(pasta, 'privado/partidas', `${id}.json`), 'utf8')).narracao).toBe(await narracao());
@@ -239,7 +259,7 @@ describe('jobs', () => {
     expect(await agenda.listar('agenda/')).toHaveLength(1);
   });
 
-  it('partida: sem cota de voz, não tenta refazer as narrações antigas; quando a cota volta, refaz (ADR-0183)', async () => {
+  it('o job partida não refaz narrações antigas; o job narracoes refaz quando a cota volta (ADR-0197)', async () => {
     await jobColetar(ctx);
     let tentativas = 0;
     let cota = false;
@@ -251,7 +271,7 @@ describe('jobs', () => {
     agora = new Date('2026-11-07T14:25:00Z');
     const [primeira] = await jobPartida(ctx);
     expect(tentativas).toBe(1);
-    // O jogo seguinte também fica sem voz: a narração que falta do primeiro espera.
+    // O jogo seguinte só tenta a própria narração: a que falta do primeiro fica para o job narracoes.
     const proxima = (await banco.query<{ apito_inicial: Date | string }>(`SELECT apito_inicial FROM partida WHERE status = 'PENDENTE' ORDER BY apito_inicial LIMIT 1`)).rows[0]!;
     const apito = new Date(proxima.apito_inicial).getTime();
     agora = new Date(apito - 35 * 60_000);

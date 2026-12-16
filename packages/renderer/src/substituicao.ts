@@ -53,7 +53,8 @@ export function trocasDaPartida(
 
 /** Quem ocupava o lugar no lance `indiceLance` (índice em titulares + Banco). */
 export function ocupanteNoLance(r: Pick<ResultadoPartida, 'substituicoes'>, titulares: number, lado: Lado, lugar: number, indiceLance: number): number {
-  const x = r.substituicoes?.find((s) => s.lado === lado && s.lugar === lugar && indiceLance >= s.antesDoLance);
+  // A última troca do lugar até o lance (na T4 o mesmo lugar pode trocar mais de uma vez).
+  const x = r.substituicoes?.filter((s) => s.lado === lado && s.lugar === lugar && indiceLance >= s.antesDoLance).sort((a, b) => a.antesDoLance - b.antesDoLance).at(-1);
   return x ? titulares + x.banco : lugar;
 }
 

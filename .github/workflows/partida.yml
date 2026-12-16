@@ -12,6 +12,8 @@ on:
         description: 'Quem disparou (manual roda sempre; borda só com LIGA_ATIVA=sim)'
         default: manual
 concurrency: partida
+permissions:
+  contents: write
 jobs:
   partida:
     # LIGA_ATIVA é variável do repositório (o if do job não enxerga as do ambiente).
@@ -45,3 +47,15 @@ jobs:
         with:
           video: 'true'
       - run: pnpm job partida
+      # Áudios em que o corte do lote falhou (ADR-0199): vão para o branch falhas-voz (só o último
+      # jogo), para ajustar o corte com amostras reais. Nunca derruba o job.
+      - if: always()
+        continue-on-error: true
+        run: |
+          d=packages/renderer/.cache/locutor-falhas
+          ls $d/*.wav >/dev/null 2>&1 || exit 0
+          mkdir -p "$RUNNER_TEMP/falhas" && cd "$RUNNER_TEMP/falhas" && git init -q -b falhas-voz
+          for f in "$GITHUB_WORKSPACE"/$d/*.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 64k "$(basename "${f%.wav}").mp3"; done
+          git config user.name "Bruno Cardoso"; git config user.email brunocdesa.dev@gmail.com
+          git add -A && git commit -qm "Falhas de corte da voz (${{ github.run_id }})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" falhas-voz

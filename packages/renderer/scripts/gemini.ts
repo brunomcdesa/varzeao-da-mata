@@ -150,6 +150,10 @@ function amostrasPara48k(amostras: Float32Array, taxa: number): Uint8Array {
 
 const dormir = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
+/** Pedidos de voz feitos neste processo, por modelo (para medir o gasto da cota no log, ADR-0199). */
+export const pedidosPorModelo = new Map<string, number>();
+export const resumoDosPedidos = (): string => [...pedidosPorModelo].map(([m, n]) => `${m} ${n}`).join(', ');
+
 /** Quando o próximo pedido pode sair (espaçamento pelo limite por minuto do plano). */
 let proximoPedido = 0;
 
@@ -189,6 +193,8 @@ async function pedir(corpo: unknown, chave: string, descricao: string, modeloAnt
     : 'https://generativelanguage.googleapis.com/v1beta/interactions';
   for (let tentativa = 1; tentativa <= 6; tentativa++) {
     await aguardarVez();
+    const nomeDoModelo = modeloAntigo ?? (corpo as { model?: string }).model ?? '?';
+    pedidosPorModelo.set(nomeDoModelo, (pedidosPorModelo.get(nomeDoModelo) ?? 0) + 1);
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'x-goog-api-key': chave, 'Content-Type': 'application/json' },

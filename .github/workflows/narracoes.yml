@@ -1,0 +1,39 @@
+# Regrava a narração do Ao Vivo das Partidas das últimas 48 h que ficaram sem voz, para o Replay
+# (ADR-0197). Fica fora do job partida, com fila própria, para não atrasar o jogo da vez. Roda às
+# 19h40 (depois do último jogo) e às 3h40 de Brasília (antes de a cota do Gemini zerar, às 5h).
+name: narracoes
+on:
+  schedule:
+    - cron: '40 22 * * *'
+    - cron: '40 6 * * *'
+  workflow_dispatch:
+concurrency: narracoes
+jobs:
+  narracoes:
+    if: vars.LIGA_ATIVA == 'sim' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 180
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_APP_ID: ${{ vars.IG_APP_ID }}
+      IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_PUBLICO: ${{ vars.R2_BUCKET_PUBLICO }}
+      R2_BUCKET_PRIVADO: ${{ vars.R2_BUCKET_PRIVADO }}
+      R2_URL_PUBLICA: ${{ vars.R2_URL_PUBLICA }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_TTS_VOZ: ${{ vars.GEMINI_TTS_VOZ || 'Lumi' }}
+      GEMINI_TTS_RPM: ${{ vars.GEMINI_TTS_RPM || '10' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+        with:
+          video: 'true'
+      - run: pnpm job narracoes
