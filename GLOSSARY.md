@@ -326,7 +326,7 @@ Os jogadores do Time que defende enfileirados na frente do chute direto de Falta
 _Avoid_: muralha
 
 **Ritmo**:
-Quantos lances de ataque uma Partida tem, sorteado para cada Partida e, a partir da Temporada 2, puxado um pouco pela Postura dos dois Times: jogo travado tem poucos, jogo aberto tem muitos. ADR-0016.
+Quantos lances de ataque uma Partida tem, sorteado para cada Partida e, a partir da Temporada 2, puxado um pouco pela Postura dos dois Times: jogo travado tem poucos, jogo aberto tem muitos. Com 11 em campo, a Postura pesa mais e a Formação e o Clássico também contam (ADR-0193). ADR-0016.
 _Avoid_: intensidade, velocidade
 
 **Nota da Partida**:

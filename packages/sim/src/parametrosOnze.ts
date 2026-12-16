@@ -8,8 +8,17 @@ import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
 export const PARAMETROS_ONZE = {
   /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
   fatorLances: 1.6,
-  /** Ritmo mínimo com onze em campo (ADR-0191): nos 8 min da Partida longa, o 6 de antes deixava o jogo vazio. */
+  /**
+   * Ritmo com onze em campo (ADR-0193): sorteio de `ritmoDe` a `ritmoAte` (o meio sai mais), mais o
+   * jeito dos dois Times (Postura e Formação) e o Clássico, entre `ritmoMinimo` e `ritmoMaximo`.
+   */
+  ritmoDe: 14,
+  ritmoAte: 28,
   ritmoMinimo: 14,
+  ritmoMaximo: 34,
+  ritmoDaPostura: { OFENSIVA: 2, EQUILIBRADA: 0, DEFENSIVA: -2 },
+  ritmoDaFormacao: { '4-4-2': 0, '4-3-3': 1, '3-5-2': 0, '4-2-3-1': 0, '5-3-2': -1, '4-1-2-1-2': 0 } as Readonly<Record<FormacaoT4, number>>,
+  ritmoNoClassico: 2,
   /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
   rotas: { MEIO: 0.55, LADO: 0.3, LANCAMENTO: 0.15 },
   /** Formação: quanto sai de uma rota para outra. */
@@ -28,6 +37,8 @@ export const PARAMETROS_ONZE = {
   posturaExposta: { OFENSIVA: 0.15, EQUILIBRADA: 0, DEFENSIVA: -0.1 },
   posturaAtaque: { OFENSIVA: 0.03, EQUILIBRADA: 0, DEFENSIVA: -0.03 },
   posturaDefesa: { OFENSIVA: 0.065, EQUILIBRADA: 0, DEFENSIVA: -0.06 },
+  /** Os dois Times com a mesma Postura: o que soma à chance de cada ataque. */
+  posturaIgual: { OFENSIVA: 0.03, EQUILIBRADA: 0, DEFENSIVA: -0.05 },
   /** Posse: volante com a bola (Passe) contra o volante rival (Marcação). */
   basePosse: 0.5,
   basePosseNaSaida: 0.8,
