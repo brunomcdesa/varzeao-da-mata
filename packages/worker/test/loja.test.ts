@@ -168,7 +168,7 @@ describe('Segunda fase da Loja da T4 (ADR-0155)', () => {
   });
 });
 
-describe('Loja da T5 (ADR-0190)', () => {
+describe('Loja da T5 (ADR-0191)', () => {
   it('verão só em janeiro, Faixa só na T5, comemorações na Rodada 4 e a Coroa para quem tem 3 Títulos', async () => {
     const { faseDaLoja, comprarItem } = await import('../src/loja.js');
     await criarTemporada(banco, { numero: 4, primeiraRodada: '2026-12-20', seed: 5, series });

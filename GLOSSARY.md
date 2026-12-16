@@ -708,15 +708,15 @@ O Encaixe do Técnico para o que ele segura na beira do campo: a Garrafa de caf�
 _Avoid_: acessório de mão
 
 **Rosto**:
-O Encaixe do Jogador para os óculos escuros ou o protetor no nariz, a partir da T5. Os dois são Itens de época de janeiro (ADR-0190).
+O Encaixe do Jogador para os óculos escuros ou o protetor no nariz, a partir da T5. Os dois são Itens de época de janeiro (ADR-0191).
 _Avoid_: máscara, acessório de rosto
 
 **Na beira do campo**:
-O Encaixe do Técnico para o que fica ao lado dele na área técnica: o Guarda-sol ou o Cooler, a partir da T5 (ADR-0190).
+O Encaixe do Técnico para o que fica ao lado dele na área técnica: o Guarda-sol ou o Cooler, a partir da T5 (ADR-0191).
 _Avoid_: cenário, decoração
 
 **Item de Conquista**:
-Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (Artilheiro de raiz), Faixa do Campeão (Campeão) e Luva da Muralha (Muralha), a partir da Rodada 4 da T4 (ADR-0155), e a Coroa do Colecionador (Colecionador de taças, 3 Títulos), a partir da Rodada 4 da T5 (ADR-0190).
+Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (Artilheiro de raiz), Faixa do Campeão (Campeão) e Luva da Muralha (Muralha), a partir da Rodada 4 da T4 (ADR-0155), e a Coroa do Colecionador (Colecionador de taças, 3 Títulos), a partir da Rodada 4 da T5 (ADR-0191).
 _Avoid_: item bloqueado, recompensa
 
 **Rastro de fogo**:
