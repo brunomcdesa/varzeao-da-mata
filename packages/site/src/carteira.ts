@@ -2,7 +2,7 @@
  * Moedas no painel do dono (ADRs 0087, 0089 e 0090): saldo, últimos lançamentos, Conquistas e
  * Palpites. Só pelo Vínculo; o saldo nunca aparece para os outros.
  */
-import { CONQUISTA_POR_CODIGO, MOEDAS_DO_NIVEL, type Carteira } from '@liga/shared';
+import { CONQUISTA_POR_CODIGO, premioDaConquista, type Carteira } from '@liga/shared';
 import { html } from './ui.js';
 
 export const blocoDaCarteira = (aberta: boolean) =>
@@ -26,7 +26,7 @@ export function corpoDaCarteira(c: Carteira) {
     ${c.conquistas.length
       ? html`<h3 class="subsecao">Conquistas <small>${c.conquistas.length}</small></h3><p class="selos-conquista">${c.conquistas.map((x) => {
           const q = CONQUISTA_POR_CODIGO.get(x.codigo);
-          return q ? html`<span class="selo-conquista nivel-${q.nivel.toLowerCase()}" title="${q.descricao}">${q.nome}${x.pagou ? html` <small>+${MOEDAS_DO_NIVEL[q.nivel]}</small>` : ''}</span>` : '';
+          return q ? html`<span class="selo-conquista nivel-${q.nivel.toLowerCase()}" title="${q.descricao}">${q.nome}${x.pagou ? html` <small>+${premioDaConquista(q)}</small>` : ''}</span>` : '';
         })}</p>`
       : ''}
     ${c.palpites.length ? html`<p class="legenda">Palpites: ${c.palpites.length} feitos${pendentes ? `, ${pendentes} esperando o jogo` : ''}. Dá para palpitar na página de cada Partida até o Corte.</p>` : html`<p class="legenda">Palpite na página de cada Partida, até o Corte: resultado vale 2, placar exato vale 5 (até 10 por dia).</p>`}`;
