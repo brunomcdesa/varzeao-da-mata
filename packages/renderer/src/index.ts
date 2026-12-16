@@ -2,7 +2,7 @@ export { Timeline, DURACAO_JOGO, VELOCIDADE_AO_VIVO, type EstadoQuadro, type Des
 export { desenharQuadro, plaquinhasDaBriga, faixaDaBriga, type OpcoesDesenho } from './desenho.js';
 export { Roteiro, type OpcoesRoteiro, type QuadroRoteiro, type Segmento, type TipoSegmento } from './roteiro.js';
 export { desenharCapa, desenharQuadroVideo, type OpcoesVideo, type PartidaParaVideo } from './video.js';
-export { RoteiroResumo, desenharQuadroResumo, narracaoDoResumo, type DadosDoResumo, type Cartela } from './resumo.js';
+export { RoteiroResumo, acessoEQueda, desenharQuadroResumo, narracaoDoResumo, type DadosDoResumo, type Cartela } from './resumo.js';
 export { DADOS_PADRAO as DADOS_DA_APRESENTACAO, RoteiroApresentacao, desenharQuadroApresentacao, narracaoDaApresentacao, type DadosDaApresentacao } from './apresentacao.js';
 export { DADOS_DA_ABERTURA_T2, dadosDaAberturaT3, dadosDaAberturaT4, RoteiroAberturaDaTemporada, desenharQuadroAbertura, narracaoDaAbertura, type DadosDaAberturaDaTemporada } from './aberturaTemporada.js';
 export { RoteiroAgradecimentoT1, desenharQuadroAgradecimentoT1, narracaoDoAgradecimentoT1, type DadosDoAgradecimentoT1 } from './agradecimentoT1.js';

@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
-import { momentosDoAoVivo } from '@liga/renderer';
+import { acessoEQueda, momentosDoAoVivo } from '@liga/renderer';
 import { creditosDaTemporada } from './apoiador.js';
 import { recompensarT1 } from './recompensaT1.js';
 import { CHAVE_AVISO_PESSOAL, houveAvisoPessoal } from './avisosPessoais.js';
@@ -712,6 +712,11 @@ export function legendaDoResumo(d: DadosDoResumo): string {
         return lista.length ? [`Série ${serie}`, ...lista.map(candidato)] : [];
       })
     : d.candidatos.map(candidato);
+  // Pontos corridos (ADR-0187): na última Rodada, os campeões, quem sobe e quem cai, e a votação da Temporada.
+  const ultima = etapa === 'LIGA' && !!d.corridos?.ultima;
+  const doTitulo = (t: TimeId, serie: Serie | undefined, texto: string) => `🏆 ${IDENTIDADE[t].nome} ${texto}${serie ? ` da Série ${serie}` : ''}`;
+  const nomes = (ts: TimeId[]) => ts.map((t) => FALA_DO_TIME[t].curto).join(', ');
+  const trocam = ultima && comSeries ? acessoEQueda(d) : null;
   const linhas = [
     `📋 ${etapa === 'LIGA' ? `Resumo da Rodada ${d.rodada}` : supercopa ? 'Resumo da Supercopa' : copa ? `Resumo da Copa (${diaDaCopa(d.rodada, d.copaDeVinte)})` : etapa === 'SEMIFINAL' ? 'Resumo das Semifinais' : 'Resumo da Final'} da Temporada ${d.temporada}`,
     ...placares,
@@ -724,6 +729,11 @@ export function legendaDoResumo(d: DadosDoResumo): string {
           '',
         ]
       : []),
+    ...(ultima && d.campeao ? [`${doTitulo(d.campeao, comSeries ? 'A' : undefined, 'é campeão')} da Temporada ${d.temporada}!`] : []),
+    ...(ultima && d.campeaoB ? [`${doTitulo(d.campeaoB, 'B', 'é campeão')} da Temporada ${d.temporada}!`] : []),
+    ...(trocam ? [`⬆️ Sobem para a Série A: ${nomes(trocam.sobem)}`, `⬇️ Caem para a Série B: ${nomes(trocam.caem)}`] : []),
+    ...(ultima ? [''] : []),
+    ...(d.jaCampeao?.length ? [...d.jaCampeao.map((j) => `${doTitulo(j.time, j.serie, 'já é campeão')}, com ${j.faltam} ${j.faltam === 1 ? 'Rodada' : 'Rodadas'} por jogar!`), ''] : []),
     ...(campeaoDaCopa ? [`🏆 ${IDENTIDADE[campeaoDaCopa].nome} é campeão da Copa da Temporada ${d.temporada}!`, ''] : []),
     ...(campeaoDaSupercopa ? [`🏆 ${IDENTIDADE[campeaoDaSupercopa].nome} é campeão da Supercopa da Temporada ${d.temporada}! A Janela de Transferências está aberta.`, ''] : []),
     // Anúncio do Craque da Rodada anterior: aqui o @ marca o eleito (é parabéns, não voto).
@@ -742,8 +752,8 @@ export function legendaDoResumo(d: DadosDoResumo): string {
         ]
       : [
           comSeries
-            ? `Quem é o Craque ${etapa === 'FINAL' ? 'da Temporada' : supercopa ? 'da Supercopa' : copa ? 'do dia' : 'da Rodada'} em cada Série? Comente a letra e o número (A3, B3), ou vote no site (link na bio):`
-            : `Quem é o Craque ${etapa === 'FINAL' ? 'da Temporada' : supercopa ? 'da Supercopa' : copa ? 'do dia' : 'da Rodada'}? Comente só o número do seu escolhido, ou vote no site (link na bio):`,
+            ? `Quem é o Craque ${etapa === 'FINAL' || ultima ? 'da Temporada' : supercopa ? 'da Supercopa' : copa ? 'do dia' : 'da Rodada'} em cada Série? Comente a letra e o número (A3, B3), ou vote no site (link na bio):`
+            : `Quem é o Craque ${etapa === 'FINAL' || ultima ? 'da Temporada' : supercopa ? 'da Supercopa' : copa ? 'do dia' : 'da Rodada'}? Comente só o número do seu escolhido, ou vote no site (link na bio):`,
           ...candidatos,
           comSeries ? 'Um voto por perfil em cada Série (vale o último) e um por aparelho no site.' : 'Um voto por perfil (vale o último) e um por aparelho no site.',
         ]),

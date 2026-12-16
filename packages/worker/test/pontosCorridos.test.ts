@@ -5,12 +5,14 @@ import { criarTemporada } from '../src/calendario.js';
 import { processarComentario, transferirJogador } from '../src/coletar.js';
 import { ajustarUltimaRodada, avancarMataMata, campeao } from '../src/mataMata.js';
 import { atualizarConquistas, pagarRodada, pagarTitulos } from '../src/moedas.js';
-import { fecharRodada, rodadaEmVotacao } from '../src/resumo.js';
+import { legendaDoResumo } from '../src/jobs.js';
+import { dadosDoResumo, fecharRodada, rodadaEmVotacao } from '../src/resumo.js';
 import { seriesDaTemporada } from '../src/series.js';
 import { exportarSite } from '../src/site.js';
 import { timesDaSupercopa } from '../src/supercopa.js';
 import { tabela } from '../src/tabela.js';
 import { rodarPartida } from '../src/partida.js';
+import { RoteiroResumo, narracaoDoResumo } from '@liga/renderer';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 const A = [...TIMES_FUNDADORES, ...TIMES_DA_EXPANSAO.slice(0, 2)] as TimeId[];
@@ -206,6 +208,56 @@ describe('Temporada em pontos corridos no banco (ADR-0187)', () => {
     expect(negada.mensagem).toContain('segundo turno');
     expect((await trocar(A[2]!, '2027-01-18T12:00:00Z')).resultado).toBe('TRANSFERIDO');
     expect((await trocar(A[3]!, '2027-01-19T12:00:00Z')).mensagem).toContain('próxima temporada');
+  });
+
+  it('Resumo: Chances de título, acesso e queda da metade em diante, sem Semifinal', async () => {
+    await jogarAte(8);
+    expect((await dadosDoResumo(banco, (await jogosDa(8))[0]!.rodada_id)).chances).toBeUndefined();
+    await jogarAte(9);
+    const d = await dadosDoResumo(banco, (await jogosDa(9))[0]!.rodada_id);
+    expect(d.corridos).toEqual({ rodadas: 18, sobem: 3, ultima: false });
+    expect(d.jaCampeao).toBeUndefined();
+    const [a, b] = d.chances!;
+    expect([a!.corridos, a!.serie, a!.caem, b!.corridos, b!.serie, b!.caem, b!.classificam]).toEqual([true, 'A', 3, true, 'B', 0, 3]);
+    expect(a!.times.reduce((s, x) => s + x.semifinal, 0)).toBeCloseTo(1, 1);
+    expect(b!.times.reduce((s, x) => s + x.acesso!, 0)).toBeCloseTo(3, 1);
+    expect(a!.times[0]!.semifinal).toBeGreaterThan(a!.times[2]!.semifinal);
+    expect(a!.times[9]!.queda).toBeGreaterThan(0.5);
+  });
+
+  it('Resumo: o título garantido sai uma vez só, na Rodada em que ele é certo', async () => {
+    // O 1º de cada Série ganha todas; o 2º perde só dele. Descobre a Rodada pela conta dos pontos.
+    const vezes: { rodada: number; serie: string | undefined; time: TimeId; faltam: number }[] = [];
+    for (let n = 1; n <= 17; n++) {
+      for (const j of await jogosDa(n)) await jogar(j);
+      const d = await dadosDoResumo(banco, (await jogosDa(n))[0]!.rodada_id);
+      for (const j of d.jaCampeao ?? []) vezes.push({ rodada: n, serie: j.serie, time: j.time, faltam: j.faltam });
+      if (d.jaCampeao?.length) {
+        expect(legendaDoResumo(d)).toContain('já é campeão da Série');
+        expect(d.chances!.find((c) => c.serie === d.jaCampeao![0]!.serie)!.times[0]!.certezaSemifinal).toBe('GARANTIDO');
+      }
+    }
+    expect(vezes.map((v) => v.serie).sort()).toEqual(['A', 'B']);
+    for (const v of vezes) {
+      expect(v.time).toBe(v.serie === 'A' ? A[0] : B[0]);
+      expect(v.faltam).toBe(18 - v.rodada);
+    }
+  });
+
+  it('Resumo da última Rodada: campeões, quem sobe e quem cai, sem Chances e sem Final', async () => {
+    await jogarAte(18);
+    await avancarMataMata(banco, t);
+    const ultima = (await jogosDa(18))[0]!.rodada_id;
+    await fecharRodada(banco, ultima);
+    const d = await dadosDoResumo(banco, ultima);
+    expect([d.campeao, d.campeaoB, d.votacao, d.corridos!.ultima, d.chances, d.jaCampeao]).toEqual([A[0], B[0], 'TEMPORADA', true, undefined, undefined]);
+    const cartelas = new RoteiroResumo(d).segmentos.map((s) => s.cartela);
+    expect(cartelas).toContain('ACESSO');
+    expect(cartelas).not.toContain('CHANCES');
+    const textos = [...narracaoDoResumo(new RoteiroResumo(d)).map((f) => f.texto), legendaDoResumo(d)].join('\n');
+    expect(textos).not.toMatch(/Semifinal|Mata-mata|Final/i);
+    expect(textos).toContain('Sobem para a Série A');
+    expect(legendaDoResumo(d)).toContain('Quem é o Craque da Temporada');
   });
 
   it('o site mostra o campeão assim que o título é certo, e o vice e a História sem Final', async () => {

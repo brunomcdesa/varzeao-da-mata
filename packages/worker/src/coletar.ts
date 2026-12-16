@@ -185,7 +185,7 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
     resultado = comando.motivo;
     // "Tem transferência?": explica como pedir (só na primeira leitura, para não repetir).
     if (comando.prefixo === 'TRANSFERIR' && primeira) {
-      await ctx.responder?.(c.igCommentId, `@${c.username} tem sim! Comente TRANSFERIR e o time (e a posição, se quiser), por exemplo: TRANSFERIR Preguiça zagueiro. Vale uma vez por temporada, na Fase de Liga, para um time com vaga na posição. ⚽`);
+      await ctx.responder?.(c.igCommentId, `@${c.username} tem sim! Comente TRANSFERIR e o time (e a posição, se quiser), por exemplo: TRANSFERIR Preguiça zagueiro. Vale uma vez ${(await naLigaDePontosCorridos(b)) ? 'em cada turno da Liga' : 'por temporada, na Fase de Liga'}, para um time com vaga na posição. ⚽`);
     }
   }
   else if (comando.tipo === 'INSCRICAO') resultado = jogador ? await jaInscrito(b, c, comando, ctx) : await inscrever(b, c, comando.time, comando.posicao, ctx);
@@ -471,13 +471,19 @@ async function elencos(b: Banco, ativos: readonly TimeId[], menos?: string): Pro
   return contagem;
 }
 
+/** A Temporada de agora (ou a que está na Pré-temporada) é de pontos corridos (ADR-0187)? */
+async function naLigaDePontosCorridos(b: Banco): Promise<boolean> {
+  const t = (await b.query<{ id: number }>(`SELECT id FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY numero DESC LIMIT 1`)).rows[0];
+  return t !== undefined && ehDePontosCorridos(b, t.id);
+}
+
 /** "ENTRO Preguiça" de quem já joga: não troca de Time, mas a Liga explica como pedir. */
 async function jaInscrito(b: Banco, c: Comentario, pedido: { time: TimeId; posicao?: Posicao }, ctx: Contexto): Promise<Resultado> {
   const j = (await b.query<{ time_id: TimeId; posicao: Posicao }>(`SELECT time_id, posicao FROM jogador WHERE ig_user_id = $1`, [c.igUserId])).rows[0]!;
   if (pedido.time !== j.time_id || (pedido.posicao && pedido.posicao !== j.posicao)) {
     await ctx.responder?.(
       c.igCommentId,
-      `@${c.username} você já joga no Varzeão: é ${NOME_DA_POSICAO_FALADO[j.posicao]} ${doTime(j.time_id)}. Para mudar, comente TRANSFERIR e o time (e a posição, se quiser). Dá para transferir uma vez por temporada. ⚽`,
+      `@${c.username} você já joga no Varzeão: é ${NOME_DA_POSICAO_FALADO[j.posicao]} ${doTime(j.time_id)}. Para mudar, comente TRANSFERIR e o time (e a posição, se quiser). Dá para transferir uma vez ${(await naLigaDePontosCorridos(b)) ? 'em cada turno da Liga' : 'por temporada'}. ⚽`,
     );
   }
   return 'JA_INSCRITO';

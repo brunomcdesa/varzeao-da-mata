@@ -2,7 +2,7 @@
  * Job `resumo` (18h10): fecha a Rodada com os Candidatos a Craque e junta o que o Reels
  * do Resumo da Rodada mostra: placares, tabela, Novos Contratados e Candidatos.
  */
-import { type EtapaDaCopa, CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { type EtapaDaCopa, CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, chancesNosPontosCorridos, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, timesQueTrocamDeSerie, tituloGarantido, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { destinosDoResumo } from './copa.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
@@ -252,7 +252,12 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   const destaques = await destaquesDaRodadaNoBanco(banco, rodadaId, r.temporada, comSeries);
   // Chances da reta final (ADR-0099): da metade da Fase de Liga até a última Rodada ("Fim da Fase de Liga").
   const { chances, fim: fimDaFaseDeLiga } = await chancesDoResumo(banco, r.temporada_id, r.fase, r.numero, { comSeries, caemNaA: caem });
+  // Pontos corridos (ADR-0187): a tabela marca acesso e queda, e o título certo antes do fim ganha cartela.
+  const corridos = !copa && (await ehDePontosCorridos(banco, r.temporada_id)) ? { rodadas: await ultimaRodadaDaLiga(banco, r.temporada_id), sobem: comSeries ? timesQueTrocamDeSerie(r.temporada) : 0, ultima: final } : null;
+  const jaCampeao = corridos && !final ? await titulosDaRodada(banco, r.temporada_id, r.numero, comSeries, placares) : [];
   return {
+    ...(corridos ? { corridos } : {}),
+    ...(jaCampeao.length ? { jaCampeao } : {}),
     ...(final ? { votacao: 'TEMPORADA' as const } : {}),
     ...(campeao ? { campeao } : {}),
     ...(campeaoB ? { campeaoB } : {}),
@@ -281,10 +286,54 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   };
 }
 
+/** O número da última Rodada da Liga da Temporada (0 sem calendário). */
+async function ultimaRodadaDaLiga(banco: Banco, temporadaId: number): Promise<number> {
+  return Number((await banco.query<{ n: number | null }>(`SELECT max(numero) AS n FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA'`, [temporadaId])).rows[0]?.n ?? 0);
+}
+
+/**
+ * Pontos corridos (ADR-0187): quem garantiu o título nesta Rodada, com Rodadas por jogar. Compara
+ * a conta de agora com a de antes dos jogos do dia, para a cartela sair uma vez só.
+ */
+async function titulosDaRodada(banco: Banco, temporadaId: number, rodada: number, comSeries: boolean, placares: DadosDoResumo['placares']): Promise<NonNullable<DadosDoResumo['jaCampeao']>> {
+  const abertos = (
+    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; serie: Serie; numero: number }>(
+      `SELECT p.mandante_id, p.visitante_id, p.serie, r.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id
+       WHERE r.temporada_id = $1 AND r.fase = 'LIGA' AND NOT p.amistoso AND p.gols_mandante IS NULL`,
+      [temporadaId],
+    )
+  ).rows;
+  const lista: NonNullable<DadosDoResumo['jaCampeao']> = [];
+  for (const serie of comSeries ? SERIES : (['A'] as const)) {
+    const daSerie = abertos.filter((p) => p.serie === serie);
+    const faltam = daSerie.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id }));
+    const agora = await tabela(banco, temporadaId, serie);
+    const time = tituloGarantido(agora, faltam);
+    if (!time) continue;
+    const hoje = placares.filter((p) => (p.serie ?? 'A') === serie);
+    const antes = agora.map((l) => {
+      const x = { ...l };
+      for (const p of hoje) {
+        if (p.mandante !== l.time && p.visitante !== l.time) continue;
+        const [pro, contra] = p.mandante === l.time ? [p.golsMandante, p.golsVisitante] : [p.golsVisitante, p.golsMandante];
+        x.golsPro -= pro;
+        x.saldo -= pro - contra;
+        if (pro > contra) (x.pontos -= 3), x.vitorias--;
+        else if (pro === contra) x.pontos--;
+      }
+      return x;
+    });
+    if (tituloGarantido(antes, [...faltam, ...hoje])) continue;
+    lista.push({ ...(comSeries ? { serie } : {}), time, faltam: new Set(daSerie.filter((p) => p.numero > rodada).map((p) => p.numero)).size });
+  }
+  return lista;
+}
+
 /**
  * Chances da reta final (ADR-0099) para o Resumo: um bloco por Grupo (T2) ou por Série. Na A,
  * vão às Semifinais 2 por Grupo (ou 4 na Série) e caem os da zona de queda; na B, ninguém cai
- * pela tabela (sobem os finalistas do Mata-mata), então só conta a Semifinal. Vazio fora da reta;
+ * pela tabela (sobem os finalistas do Mata-mata), então só conta a Semifinal. Nos pontos corridos
+ * (ADR-0187): título e queda na A, título e acesso na B. Vazio fora da reta;
  * `fim` na última Rodada da Fase de Liga.
  */
 export async function chancesDoResumo(
@@ -294,11 +343,12 @@ export async function chancesDoResumo(
   rodada: number,
   o: { comSeries: boolean; caemNaA: number },
 ): Promise<{ chances: NonNullable<DadosDoResumo['chances']>; fim: boolean }> {
-  // Pontos corridos (ADR-0187): a cartela de título, acesso e queda vem com as telas novas.
-  if (await ehDePontosCorridos(banco, temporadaId)) return { chances: [], fim: false };
-  const ultima = Number((await banco.query<{ n: number | null }>(`SELECT max(numero) AS n FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA'`, [temporadaId])).rows[0]?.n ?? 0);
+  const ultima = await ultimaRodadaDaLiga(banco, temporadaId);
   if (!resumoMostraChances(fase, rodada, ultima)) return { chances: [], fim: false };
   const fim = rodada === ultima;
+  const corridos = await ehDePontosCorridos(banco, temporadaId);
+  // Pontos corridos (ADR-0187): na última Rodada, a cartela é a de quem sobe e quem cai.
+  if (corridos && fim) return { chances: [], fim: false };
   const faltam = (
     await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; serie: Serie }>(
       `SELECT p.mandante_id, p.visitante_id, p.serie FROM partida p JOIN rodada r ON r.id = p.rodada_id
@@ -325,6 +375,11 @@ export async function chancesDoResumo(
     if (!series[serie].length) continue;
     const t = await tabela(banco, temporadaId, serie);
     const caem = serie === 'A' ? o.caemNaA : 0;
+    if (corridos) {
+      const sobem = serie === 'B' ? timesQueTrocamDeSerie(PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS) : 0;
+      blocos.push({ ...(o.comSeries ? { serie } : {}), corridos: true, classificam: sobem || 1, caem, times: chancesNosPontosCorridos(t, doBloco(series[serie], serie), { sobem, caem }) });
+      continue;
+    }
     const times = chancesDaTabela(t, doBloco(series[serie], serie), { classificam: VAGAS_NO_MATA_MATA, caem });
     blocos.push({ ...(o.comSeries ? { serie } : {}), classificam: VAGAS_NO_MATA_MATA, caem, times });
   }
