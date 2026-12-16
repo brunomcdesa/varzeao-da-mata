@@ -784,7 +784,7 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
     case 'SELFIE':
     case 'FRIO':
     case 'MEDITACAO': {
-      // T5 (ADR-0192): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
+      // T5 (ADR-0194): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
       const i = Math.min(5, Math.floor(x * 6));
       const q = QUADROS_DA_T5[c][i]!;
       return { pose: `T4_${c}_${i}`, angulo: 0, pulo: q.pulo ?? 0, espelhar: false, efeito: q };
