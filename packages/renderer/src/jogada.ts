@@ -26,7 +26,8 @@ export type Alvo = { ponto: Ponto } | { ator: SlotRef };
 
 export type TrechoBola =
   | { de: number; ate: number; tipo: 'POSSE'; ator: SlotRef }
-  | { de: number; ate: number; tipo: 'VOO'; origem: Alvo; destino: Alvo; altura: number; chute?: boolean }
+  /** `saiDaCabeca` e `chegaNaCabeca`: numa ponta do voo a bola está na cabeça de quem cabeceia, e não no pé. */
+  | { de: number; ate: number; tipo: 'VOO'; origem: Alvo; destino: Alvo; altura: number; chute?: boolean; saiDaCabeca?: true; chegaNaCabeca?: true }
   | { de: number; ate: number; tipo: 'PARADA'; ponto: Ponto };
 
 /** Quadro-chave de um Jogador; `null` = a posição normal dele na formação naquele instante. */
@@ -121,10 +122,25 @@ export function pontoDoEscanteio(lance: Lance): Ponto {
 export const COBRANCAS_DE_FALTA: ReadonlySet<string> = new Set(['PENALTI', 'FALTA_DIRETA', 'FALTA_CRUZADA', 'FALTA_CURTA']);
 
 /**
- * Onde a falta foi (e é cobrada), a partir do lance da cobrança: marca do pênalti, entrada da
- * área ou mais longe. O lado sai do número do lance, então é sempre o mesmo.
+ * Onde quem sofreu a falta cai: do lado do campo em que ele joga, na área, na entrada dela ou
+ * longe, como a simulação marcou. O bote e a cobrança usam este mesmo ponto.
  */
-export function pontoDaFalta(cobranca: Lance): Ponto {
+export function localDaFalta(falta: Lance, bases: Record<Lado, Ponto[]>): Ponto {
+  const local = falta.falta?.local ?? 'LONGE';
+  const V = falta.finalizador ?? falta.criador;
+  // Um desvio pequeno, sempre o mesmo para o lance, para as faltas não caírem todas no mesmo lugar.
+  const desvio = (((falta.numero * 7) % 5) - 2) * 0.02;
+  const x = lerp(bases[V.lado][V.indice]!.x, 0.5, local === 'AREA' ? 0.55 : 0.3) + desvio;
+  const prof = local === 'AREA' ? 0.12 : local === 'ENTRADA' ? 0.21 : 0.33;
+  return { x: Math.min(0.94, Math.max(0.06, x)), y: golAlvo(falta.ataque) - sentido(falta.ataque) * prof };
+}
+
+/**
+ * Onde a falta é cobrada: a marca, no pênalti; nas outras, exatamente onde ela foi (`falta`, o
+ * lance anterior). Sem o lance da falta, um ponto fixo pelo número do lance.
+ */
+export function pontoDaFalta(cobranca: Lance, falta?: Lance, bases?: Record<Lado, Ponto[]>): Ponto {
+  if (cobranca.bolaParada !== 'PENALTI' && falta?.tipo === 'FALTA' && bases) return localDaFalta(falta, bases);
   const alvo = golAlvo(cobranca.ataque);
   const dir = sentido(cobranca.ataque);
   const lado = cobranca.numero % 3 === 0 ? 0.5 : cobranca.numero % 2 === 0 ? 0.36 : 0.64;
@@ -162,10 +178,10 @@ export function cobradorDaBolaParada(lance: Lance, bases: Record<Lado, Ponto[]>,
 }
 
 /** Onde o cobrador fica para cobrar (ao lado da bola). */
-export function pontoDoCobrador(lance: Lance, bases: Record<Lado, Ponto[]>): Ponto {
+export function pontoDoCobrador(lance: Lance, bases: Record<Lado, Ponto[]>, falta?: Lance): Ponto {
   // T2: pênalti e faltas. O cobrador espera atrás da bola, do lado oposto ao gol.
   if (lance.bolaParada && COBRANCAS_DE_FALTA.has(lance.bolaParada)) {
-    const p = pontoDaFalta(lance);
+    const p = pontoDaFalta(lance, falta, bases);
     if (lance.bolaParada === 'FALTA_CRUZADA') return p;
     return { x: p.x - (p.x < 0.5 ? -1 : 1) * 0.01, y: p.y - sentido(lance.ataque) * 0.035 };
   }
@@ -189,7 +205,19 @@ export function montarPlano(lance: Lance, bases: Record<Lado, Ponto[]>, escalaco
     quadros.push([1, c.ponto]);
     plano = { ...plano, atores: [...plano.atores.filter((a) => a !== atual), { slot: c.slot, quadros }] };
   }
-  return plano;
+  return comBolaNaCabeca(plano);
+}
+
+/** Cabeceio: o voo que chega a quem está cabeceando (ou sai dele) toca na cabeça, e não no pé. */
+function comBolaNaCabeca(plano: Plano): Plano {
+  const cabeceia = (a: Alvo, f: number) =>
+    'ator' in a && plano.acoes.some((x) => x.acao === 'CABECEIO' && x.slot.lado === a.ator.lado && x.slot.indice === a.ator.indice && f >= x.de - 1e-6 && f <= x.ate + 1e-6);
+  return {
+    ...plano,
+    bola: plano.bola.map((b): TrechoBola =>
+      b.tipo !== 'VOO' ? b : { ...b, ...(cabeceia(b.origem, b.de) ? { saiDaCabeca: true as const } : {}), ...(cabeceia(b.destino, b.ate) ? { chegaNaCabeca: true as const } : {}) },
+    ),
+  };
 }
 
 /**
@@ -258,7 +286,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     return lance.drible && lance.finalizador ? planoDesarmeNoDrible(lance, P, cx, bases, rng.next()) : planoDesarme(lance, P, cx, rng.next());
   }
   // Temporada 2: a falta (a jogada para, a bola fica no lugar da cobrança) e as cobranças.
-  if (lance.tipo === 'FALTA') return planoFalta(lance, planoDoBote(lance, P, cx, bases, rng.next()), saida);
+  if (lance.tipo === 'FALTA') return planoFalta(lance, planoDoBote(lance, P, cx, bases), saida);
   if (lance.bolaParada === 'PENALTI' || lance.bolaParada === 'FALTA_DIRETA' || lance.bolaParada === 'FALTA_CURTA') {
     return planoCobranca(lance, bases, escalacoes, entrada, saida, rng.next(), cont);
   }
@@ -457,6 +485,8 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       ator(F, [[0, null], [0.3, P(fx, 0.3)], [0.56, P(lerp(fx, cabeca, 0.6), 0.2)], [0.7, finalizacao], [0.78, finalizacao], [0.95, P(cabeca, 0.12)], [1, null]]);
       posse(0.08, 0.56, C);
       passe(0.56, 0.7, C, F, 0.5); // cruzamento
+      // T4: os companheiros também entram na área, e não só quem cabeceia.
+      if (t4.cruzamento) for (const x of invadirArea(ponta, [C, F, ...(lance.marcador ? [lance.marcador] : []), lance.defensor], 0.68)) ator(x.slot, x.quadros);
       inicioChute = 0.7;
       alturaChute = porCima ? 0.5 : 0.04;
       break;
@@ -650,30 +680,74 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
    * Ligação direta interceptada (ADR-0044): o zagueiro que lança fica atrás; a bola longa sai
    * para o ataque e o 1º zagueiro rival corta no ar, no meio do caminho.
    */
-  /** T4: o ponta vai até a linha de fundo e cruza; o zagueiro sobe e corta de cabeça. */
+  /**
+   * T4: quem entra na área num cruzamento, além dos que já estão na jogada: os atacantes, o ponta
+   * do outro lado e um meia na sobra, com os zagueiros livres na marcação. Sem isso, a bola era
+   * cruzada para uma área vazia.
+   */
+  function invadirArea(ponta: number, emCena: readonly SlotRef[], chegada: number): Plano['atores'] {
+    const usado = (lado: Lado, indice: number) => emCena.some((x) => x.lado === lado && x.indice === indice);
+    const longe = ponta < 0.5 ? 1 : -1;
+    const lugares: Record<'ATA' | 'PON' | 'MEI', [number, number][]> = {
+      ATA: [[0.5 - longe * 0.03, 0.07], [0.5 + longe * 0.09, 0.08]],
+      PON: [[0.5 + longe * 0.19, 0.085]],
+      MEI: [[0.5 + longe * 0.03, 0.15]],
+    };
+    const marcas: [number, number][] = [];
+    const r: Plano['atores'] = [];
+    const corre = (slot: SlotRef, x: number, prof: number) =>
+      r.push({ slot, quadros: [[0, null], [0.1, null], [chegada * 0.65, P(x, prof + 0.12)], [chegada, P(x, prof)], [chegada + 0.08, P(x, prof)], [1, null]] });
+    escalacoes[atq].jogadores.forEach((j, indice) => {
+      if (usado(atq, indice) || (j.posicao !== 'ATA' && j.posicao !== 'PON' && j.posicao !== 'MEI')) return;
+      // Ponta do lado da jogada fica para o apoio; só o do outro lado fecha na segunda trave.
+      if (j.posicao === 'PON' && (bases[atq][indice]!.x - 0.5) * longe < 0) return;
+      const lugar = lugares[j.posicao].shift();
+      if (!lugar) return;
+      corre({ lado: atq, indice }, ...lugar);
+      if (j.posicao !== 'MEI') marcas.push(lugar);
+    });
+    escalacoes[def].jogadores.forEach((j, indice) => {
+      if (usado(def, indice) || j.posicao !== 'ZAG') return;
+      const m = marcas.shift();
+      if (m) corre({ lado: def, indice }, m[0] - longe * 0.035, m[1] - 0.02);
+    });
+    return r;
+  }
+
+  /** T4: o ponta vai até a linha de fundo e cruza; o zagueiro sobe e corta de cabeça, com gente na área. */
   function planoCruzamentoCortado(l: Lance, Pt: typeof P, x: number, sorte: number): Plano {
     const D = l.defensor;
     const ponta = x < 0.5 ? 0.08 : 0.92;
     const linhaDeFundo = Pt(ponta, 0.14);
-    const corte = Pt(0.5 + (x < 0.5 ? -1 : 1) * (0.02 + sorte * 0.06), 0.1);
-    const R = F_RESOLUCAO_CHUTE;
+    const corteX = 0.5 + (x < 0.5 ? -1 : 1) * (0.02 + sorte * 0.06);
+    const corte = Pt(corteX, 0.065);
+    // Perdeu a disputa no alto (DESARME) resolve antes do cruzamento cortado (BLOQUEIO).
+    // Na disputa perdida no alto (DESARME) a jogada resolve antes: os tempos até o corte encolhem.
+    const R = l.tipo === 'DESARME' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
+    const f = (x: number) => (x * R) / F_RESOLUCAO_CHUTE;
+    const Fc = l.finalizador;
+    const emCena = [l.criador, D, ...(Fc ? [Fc] : [])];
     return {
       estilo: 'DESARME',
       atores: [
-        { slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.48)], [0.32, Pt(lerp(x, ponta, 0.6), 0.32)], [0.56, linhaDeFundo], [0.62, linhaDeFundo], [0.85, null]] },
-        { slot: D, quadros: [[0, null], [0.4, null], [0.62, Pt(corte.x, corte.y + 0.02)], [R, corte], [0.9, Pt(corte.x, 0.16)], [1, null]] },
+        { slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.48)], [f(0.32), Pt(lerp(x, ponta, 0.6), 0.32)], [f(0.56), linhaDeFundo], [f(0.62), linhaDeFundo], [0.85, null]] },
+        { slot: D, quadros: [[0, null], [f(0.4), null], [f(0.62), Pt(corteX, 0.085)], [R, corte], [0.9, Pt(corteX, 0.12)], [1, null]] },
+        // Quem disputa no alto chega junto, por trás do zagueiro.
+        ...(Fc ? [{ slot: Fc, quadros: [[0, null], [f(0.25), null], [f(0.5), Pt(corteX, 0.2)], [R, Pt(corteX + (x < 0.5 ? 0.03 : -0.03), 0.085)], [0.88, Pt(corteX, 0.1)], [1, null]] as QuadroAtor[] }] : []),
+        ...invadirArea(ponta, emCena, R - 0.04),
       ],
       bola: [
         { de: 0, ate: 0.08, tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: l.criador }, altura: 0 },
-        { de: 0.08, ate: 0.6, tipo: 'POSSE', ator: l.criador },
-        { de: 0.6, ate: R, tipo: 'VOO', origem: { ator: l.criador }, destino: { ator: D }, altura: 0.5 },
+        { de: 0.08, ate: f(0.6), tipo: 'POSSE', ator: l.criador },
+        { de: f(0.6), ate: R, tipo: 'VOO', origem: { ator: l.criador }, destino: { ator: D }, altura: 0.5 },
         // Desviou para a linha de fundo: o escanteio do próximo lance.
         { de: R, ate: 0.95, tipo: 'VOO', origem: { ator: D }, destino: { ponto: cont.escanteio ?? saida }, altura: 0.5 },
         { de: 0.95, ate: 1, tipo: 'PARADA', ponto: cont.escanteio ?? saida },
       ],
       acoes: [
-        { slot: l.criador, de: 0.59, ate: 0.62, acao: 'PASSE' },
+        { slot: l.criador, de: f(0.6) - 0.01, ate: f(0.6) + 0.02, acao: 'PASSE' },
         { slot: D, de: R - 0.03, ate: R + 0.03, acao: 'CABECEIO' },
+        ...(Fc ? [{ slot: Fc, de: R - 0.03, ate: R + 0.02, acao: 'CABECEIO' as const }] : []),
       ],
     };
   }
@@ -681,12 +755,13 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
   function planoInterceptacao(l: Lance, Pt: typeof P, x: number, sorte: number): Plano {
     const D = l.defensor;
     const lancador = Pt(x, 0.68);
-    const corte = Pt(lerp(x, 0.5, 0.5) + (sorte - 0.5) * 0.14, 0.33);
+    const corteX = lerp(x, 0.5, 0.5) + (sorte - 0.5) * 0.14;
+    const corte = Pt(corteX, 0.33);
     return {
       estilo: 'DESARME',
       atores: [
         { slot: l.criador, quadros: [[0, null], [0.1, lancador], [0.4, lancador], [0.6, null]] },
-        { slot: D, quadros: [[0, null], [0.3, null], [0.5, Pt(corte.x, corte.y - 0.02)], [F_RESOLUCAO_DESARME, corte], [0.75, Pt(corte.x, 0.38)], [1, null]] },
+        { slot: D, quadros: [[0, null], [0.3, null], [0.5, Pt(corteX, 0.31)], [F_RESOLUCAO_DESARME, corte], [0.75, Pt(corteX, 0.38)], [1, null]] },
       ],
       bola: [
         { de: 0, ate: 0.08, tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: l.criador }, altura: 0 },
@@ -714,7 +789,8 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     const Fe = lance.finalizador!;
     const Z = lance.marcador ?? lance.defensor;
     const Ge = goleiroDe(escalacoes[def], def);
-    const cobranca: Ponto = pontoDoCobrador(lance, bases);
+    // Na falta cruzada, de onde ela foi (a bola já está lá); no escanteio, ao lado da bandeirinha.
+    const cobranca: Ponto = lance.bolaParada === 'FALTA_CRUZADA' ? canto : pontoDoCobrador(lance, bases);
     const cabeca = P(0.5 + lado * (0.05 + rng.next() * 0.06), 0.09);
     const fx0 = bases[Fe.lado][Fe.indice]!.x;
     // A bola só é cobrada depois de o cobrador chegar à bandeirinha (na velocidade da física).
@@ -761,6 +837,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     if (lance.tipo === 'DESARME') {
       // A zaga chega antes e afasta de cabeça.
       const corte: Ponto = { x: cabeca.x, y: cabeca.y + dir * 0.025 };
+      ator(Ge, [[0, null], [ida, null], [pronto, P(0.5 + lado * 0.02, 0.03)], [0.8, P(0.5, 0.03)], [1, null]]);
       ator(Z, [[0, null], [0.2, P(cabeca.x + lado * 0.03, 0.12)], [F_RESOLUCAO_DESARME, corte], [0.8, corte], [1, null]]);
       bola.push({ de: cobra, ate: F_RESOLUCAO_DESARME, tipo: 'VOO', origem: { ponto: canto }, destino: { ator: Z }, altura: 0.55 });
       bola.push({ de: F_RESOLUCAO_DESARME, ate: 0.85, tipo: 'VOO', origem: { ator: Z }, destino: { ponto: saida }, altura: 0.6 });
@@ -781,7 +858,9 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     acao(Fe, 0.68, 0.74, 'CABECEIO');
     const linhaG = P(0.5, 0.03);
     const mergulho: Ponto = lance.tipo === 'DEFESA' ? alvoCabeceio : { x: lerp(linhaG.x, alvoCabeceio.x, lance.tipo === 'GOL' ? 0.5 : 0.35), y: linhaG.y };
-    ator(Ge, [[0, null], [0.68, null], [F_RESOLUCAO_CHUTE, mergulho], [0.9, lance.tipo === 'DEFESA' ? P(0.5, 0.06) : mergulho], [1, null]]);
+    // O goleiro espera a cobrança perto da linha, entre as traves, e só sai para defender.
+    const espera = P(0.5 + lado * 0.02, 0.03);
+    ator(Ge, [[0, null], [ida, null], [pronto, espera], [0.68, espera], [F_RESOLUCAO_CHUTE, mergulho], [0.9, lance.tipo === 'DEFESA' ? P(0.5, 0.06) : mergulho], [1, null]]);
     acao(Ge, 0.72, F_RESOLUCAO_CHUTE + 0.06, 'MERGULHO');
     if (lance.tipo === 'GOL') {
       bola.push({ de: F_RESOLUCAO_CHUTE, ate: 0.9, tipo: 'PARADA', ponto: alvoCabeceio });
@@ -818,17 +897,18 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
    * O bote da falta (T2): acontece onde o simulador marcou a falta (na área, na entrada da
    * área ou longe), para o pênalti e a cobrança saírem de onde o lance foi parado.
    */
-  function planoDoBote(l: Lance, Pt: typeof P, x: number, b: Record<Lado, Ponto[]>, sorte: number): Plano {
-    const local = l.falta?.local ?? 'LONGE';
-    const prof = local === 'AREA' ? 0.12 : local === 'ENTRADA' ? 0.23 : 0.34;
+  function planoDoBote(l: Lance, Pt: typeof P, x: number, b: Record<Lado, Ponto[]>): Plano {
+    // Quem sofre cai aqui, e é daqui que a falta é cobrada.
+    const queda = localDaFalta(l, b);
+    const prof = Math.abs(queda.y - golAlvo(l.ataque));
     const V = l.finalizador ?? l.criador;
     const D = l.defensor;
     const vx = b[V.lado][V.indice]!.x;
-    const bote = Pt(lerp(vx, 0.5, local === 'AREA' ? 0.55 : 0.3) + (sorte - 0.5) * 0.1, prof);
     const lat = vx < 0.5 ? -1 : 1;
+    const bote = Pt(queda.x + lat * 0.02, prof + 0.01);
     const passe = l.finalizador !== null && l.finalizador !== undefined;
     const atores: Plano['atores'] = [
-      { slot: V, quadros: [[0, null], [passe ? 0.3 : 0.08, Pt(vx, passe ? prof + 0.12 : 0.5)], [F_RESOLUCAO_DESARME, Pt(bote.x - lat * 0.02, prof - 0.01)], [0.75, Pt(bote.x - lat * 0.03, prof)], [0.9, null]] },
+      { slot: V, quadros: [[0, null], [passe ? 0.3 : 0.08, Pt(vx, passe ? prof + 0.12 : 0.5)], [F_RESOLUCAO_DESARME, queda], [0.75, queda], [0.9, null]] },
       { slot: D, quadros: [[0, null], [0.36, null], [F_RESOLUCAO_DESARME, bote], [0.75, Pt(bote.x + lat * 0.02, prof + 0.02)], [1, null]] },
     ];
     if (passe) atores.unshift({ slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.5)], [0.3, Pt(x, 0.42)], [0.6, null]] });

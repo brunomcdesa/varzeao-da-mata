@@ -71,3 +71,90 @@ describe('Onze em campo no desenho (ADR-0148/0160)', () => {
     expect(textos.some((t) => /pela (esquerda|direita)/.test(t))).toBe(true);
   });
 });
+
+describe('Cruzamento com gente na área (T4)', () => {
+  it('a bola cruzada chega perto do gol, com atacantes na área, para os dois lados do campo', () => {
+    const vistos = { mandante: 0, visitante: 0 };
+    for (let seed = 1; seed <= 12; seed++) {
+      const { r, escalacoes, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        if (!l.cruzamento) return;
+        vistos[l.ataque]++;
+        const j = tl.janelas[i]!;
+        // O instante do cabeceio: a resolução no corte, um pouco antes dela quando sai o chute.
+        const t = l.tipo === 'DESARME' || (l.tipo === 'BLOQUEIO' && !l.finalizador) ? j.resolucao : j.inicio + 0.7 * (j.fim - j.inicio);
+        const prof = (y: number) => Math.abs(y - (l.ataque === 'mandante' ? 0 : 1));
+        expect(prof(tl.bolaNoInstante(t).pos.y)).toBeLessThan(0.2);
+        const naArea = escalacoes[l.ataque].jogadores.filter((_, indice) => {
+          if (indice === l.criador.indice) return false;
+          const p = tl.posicaoNoInstante({ lado: l.ataque, indice }, t);
+          return prof(p.y) < 0.2 && Math.abs(p.x - 0.5) < 0.32;
+        });
+        expect(naArea.length).toBeGreaterThanOrEqual(1);
+      });
+    }
+    expect(vistos.mandante).toBeGreaterThan(5);
+    expect(vistos.visitante).toBeGreaterThan(5);
+  });
+});
+
+describe('Cabeceio e goleiro (T4)', () => {
+  it('a bola chega e sai na altura da cabeça de quem cabeceia, e no chão quando não há cabeceio', () => {
+    let vistos = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { r, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        const j = tl.janelas[i]!;
+        const em = (f: number) => tl.bolaNoInstante(j.inicio + f * (j.fim - j.inicio));
+        if (l.cruzamento && l.finalizador && l.tipo !== 'DESARME') {
+          vistos++;
+          expect(em(0.699).cabeca).toBeGreaterThan(0.95);
+          expect(em(0.702).cabeca).toBeGreaterThan(0.9);
+          expect(em(0.777).cabeca).toBeLessThan(0.1);
+        }
+        if (l.rota === 'MEIO' && l.finalizador) for (const f of [0.2, 0.4, 0.6, 0.7]) expect(em(f).cabeca).toBe(0);
+      });
+    }
+    expect(vistos).toBeGreaterThan(5);
+  });
+
+  it('no escanteio o goleiro espera entre as traves, perto da linha', () => {
+    let escanteios = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const { r, escalacoes, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        if (l.bolaParada !== 'ESCANTEIO') return;
+        escanteios++;
+        const def = l.ataque === 'mandante' ? 'visitante' : 'mandante';
+        const indice = escalacoes[def].jogadores.findIndex((x) => x.posicao === 'GOL');
+        const j = tl.janelas[i]!;
+        for (const f of [0.35, 0.45, 0.55]) {
+          const p = tl.posicaoNoInstante({ lado: def, indice }, j.inicio + f * (j.fim - j.inicio));
+          expect(Math.abs(p.x - 0.5)).toBeLessThan(0.09);
+          expect(Math.abs(p.y - (l.ataque === 'mandante' ? 0 : 1))).toBeLessThan(0.06);
+        }
+      });
+    }
+    expect(escanteios).toBeGreaterThan(5);
+  });
+});
+
+describe('Falta cobrada de onde foi (T4)', () => {
+  it('a bola da cobrança fica onde a falta foi feita, do mesmo lado do campo', () => {
+    const lados = { esquerda: 0, direita: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      const { r, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        const cobranca = r.lances[i + 1];
+        if (l.tipo !== 'FALTA' || !cobranca || cobranca.bolaParada === 'PENALTI') return;
+        const foi = tl.posicaoNoInstante(l.criador, tl.janelas[i]!.resolucao);
+        const bola = tl.bolaNoInstante(tl.janelas[i + 1]!.inicio + 1).pos;
+        expect(Math.hypot(foi.x - bola.x, foi.y - bola.y)).toBeLessThan(0.04);
+        if (bola.x < 0.5) lados.esquerda++;
+        else lados.direita++;
+      });
+    }
+    expect(lados.esquerda).toBeGreaterThan(5);
+    expect(lados.direita).toBeGreaterThan(5);
+  });
+});
