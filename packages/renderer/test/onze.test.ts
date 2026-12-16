@@ -71,3 +71,29 @@ describe('Onze em campo no desenho (ADR-0148/0160)', () => {
     expect(textos.some((t) => /pela (esquerda|direita)/.test(t))).toBe(true);
   });
 });
+
+describe('Cruzamento com gente na área (T4)', () => {
+  it('a bola cruzada chega perto do gol, com atacantes na área, para os dois lados do campo', () => {
+    const vistos = { mandante: 0, visitante: 0 };
+    for (let seed = 1; seed <= 12; seed++) {
+      const { r, escalacoes, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        if (!l.cruzamento) return;
+        vistos[l.ataque]++;
+        const j = tl.janelas[i]!;
+        // O instante do cabeceio: a resolução no corte, um pouco antes dela quando sai o chute.
+        const t = l.tipo === 'DESARME' || (l.tipo === 'BLOQUEIO' && !l.finalizador) ? j.resolucao : j.inicio + 0.7 * (j.fim - j.inicio);
+        const prof = (y: number) => Math.abs(y - (l.ataque === 'mandante' ? 0 : 1));
+        expect(prof(tl.bolaNoInstante(t).pos.y)).toBeLessThan(0.2);
+        const naArea = escalacoes[l.ataque].jogadores.filter((_, indice) => {
+          if (indice === l.criador.indice) return false;
+          const p = tl.posicaoNoInstante({ lado: l.ataque, indice }, t);
+          return prof(p.y) < 0.2 && Math.abs(p.x - 0.5) < 0.32;
+        });
+        expect(naArea.length).toBeGreaterThanOrEqual(1);
+      });
+    }
+    expect(vistos.mandante).toBeGreaterThan(5);
+    expect(vistos.visitante).toBeGreaterThan(5);
+  });
+});

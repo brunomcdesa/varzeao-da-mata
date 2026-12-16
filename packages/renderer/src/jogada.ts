@@ -457,6 +457,8 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       ator(F, [[0, null], [0.3, P(fx, 0.3)], [0.56, P(lerp(fx, cabeca, 0.6), 0.2)], [0.7, finalizacao], [0.78, finalizacao], [0.95, P(cabeca, 0.12)], [1, null]]);
       posse(0.08, 0.56, C);
       passe(0.56, 0.7, C, F, 0.5); // cruzamento
+      // T4: os companheiros também entram na área, e não só quem cabeceia.
+      if (t4.cruzamento) for (const x of invadirArea(ponta, [C, F, ...(lance.marcador ? [lance.marcador] : []), lance.defensor], 0.68)) ator(x.slot, x.quadros);
       inicioChute = 0.7;
       alturaChute = porCima ? 0.5 : 0.04;
       break;
@@ -650,30 +652,74 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
    * Ligação direta interceptada (ADR-0044): o zagueiro que lança fica atrás; a bola longa sai
    * para o ataque e o 1º zagueiro rival corta no ar, no meio do caminho.
    */
-  /** T4: o ponta vai até a linha de fundo e cruza; o zagueiro sobe e corta de cabeça. */
+  /**
+   * T4: quem entra na área num cruzamento, além dos que já estão na jogada: os atacantes, o ponta
+   * do outro lado e um meia na sobra, com os zagueiros livres na marcação. Sem isso, a bola era
+   * cruzada para uma área vazia.
+   */
+  function invadirArea(ponta: number, emCena: readonly SlotRef[], chegada: number): Plano['atores'] {
+    const usado = (lado: Lado, indice: number) => emCena.some((x) => x.lado === lado && x.indice === indice);
+    const longe = ponta < 0.5 ? 1 : -1;
+    const lugares: Record<'ATA' | 'PON' | 'MEI', [number, number][]> = {
+      ATA: [[0.5 - longe * 0.03, 0.07], [0.5 + longe * 0.09, 0.08]],
+      PON: [[0.5 + longe * 0.19, 0.085]],
+      MEI: [[0.5 + longe * 0.03, 0.15]],
+    };
+    const marcas: [number, number][] = [];
+    const r: Plano['atores'] = [];
+    const corre = (slot: SlotRef, x: number, prof: number) =>
+      r.push({ slot, quadros: [[0, null], [0.1, null], [chegada * 0.65, P(x, prof + 0.12)], [chegada, P(x, prof)], [chegada + 0.08, P(x, prof)], [1, null]] });
+    escalacoes[atq].jogadores.forEach((j, indice) => {
+      if (usado(atq, indice) || (j.posicao !== 'ATA' && j.posicao !== 'PON' && j.posicao !== 'MEI')) return;
+      // Ponta do lado da jogada fica para o apoio; só o do outro lado fecha na segunda trave.
+      if (j.posicao === 'PON' && (bases[atq][indice]!.x - 0.5) * longe < 0) return;
+      const lugar = lugares[j.posicao].shift();
+      if (!lugar) return;
+      corre({ lado: atq, indice }, ...lugar);
+      if (j.posicao !== 'MEI') marcas.push(lugar);
+    });
+    escalacoes[def].jogadores.forEach((j, indice) => {
+      if (usado(def, indice) || j.posicao !== 'ZAG') return;
+      const m = marcas.shift();
+      if (m) corre({ lado: def, indice }, m[0] - longe * 0.035, m[1] - 0.02);
+    });
+    return r;
+  }
+
+  /** T4: o ponta vai até a linha de fundo e cruza; o zagueiro sobe e corta de cabeça, com gente na área. */
   function planoCruzamentoCortado(l: Lance, Pt: typeof P, x: number, sorte: number): Plano {
     const D = l.defensor;
     const ponta = x < 0.5 ? 0.08 : 0.92;
     const linhaDeFundo = Pt(ponta, 0.14);
-    const corte = Pt(0.5 + (x < 0.5 ? -1 : 1) * (0.02 + sorte * 0.06), 0.1);
-    const R = F_RESOLUCAO_CHUTE;
+    const corteX = 0.5 + (x < 0.5 ? -1 : 1) * (0.02 + sorte * 0.06);
+    const corte = Pt(corteX, 0.065);
+    // Perdeu a disputa no alto (DESARME) resolve antes do cruzamento cortado (BLOQUEIO).
+    // Na disputa perdida no alto (DESARME) a jogada resolve antes: os tempos até o corte encolhem.
+    const R = l.tipo === 'DESARME' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
+    const f = (x: number) => (x * R) / F_RESOLUCAO_CHUTE;
+    const Fc = l.finalizador;
+    const emCena = [l.criador, D, ...(Fc ? [Fc] : [])];
     return {
       estilo: 'DESARME',
       atores: [
-        { slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.48)], [0.32, Pt(lerp(x, ponta, 0.6), 0.32)], [0.56, linhaDeFundo], [0.62, linhaDeFundo], [0.85, null]] },
-        { slot: D, quadros: [[0, null], [0.4, null], [0.62, Pt(corte.x, corte.y + 0.02)], [R, corte], [0.9, Pt(corte.x, 0.16)], [1, null]] },
+        { slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.48)], [f(0.32), Pt(lerp(x, ponta, 0.6), 0.32)], [f(0.56), linhaDeFundo], [f(0.62), linhaDeFundo], [0.85, null]] },
+        { slot: D, quadros: [[0, null], [f(0.4), null], [f(0.62), Pt(corteX, 0.085)], [R, corte], [0.9, Pt(corteX, 0.12)], [1, null]] },
+        // Quem disputa no alto chega junto, por trás do zagueiro.
+        ...(Fc ? [{ slot: Fc, quadros: [[0, null], [f(0.25), null], [f(0.5), Pt(corteX, 0.2)], [R, Pt(corteX + (x < 0.5 ? 0.03 : -0.03), 0.085)], [0.88, Pt(corteX, 0.1)], [1, null]] as QuadroAtor[] }] : []),
+        ...invadirArea(ponta, emCena, R - 0.04),
       ],
       bola: [
         { de: 0, ate: 0.08, tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: l.criador }, altura: 0 },
-        { de: 0.08, ate: 0.6, tipo: 'POSSE', ator: l.criador },
-        { de: 0.6, ate: R, tipo: 'VOO', origem: { ator: l.criador }, destino: { ator: D }, altura: 0.5 },
+        { de: 0.08, ate: f(0.6), tipo: 'POSSE', ator: l.criador },
+        { de: f(0.6), ate: R, tipo: 'VOO', origem: { ator: l.criador }, destino: { ator: D }, altura: 0.5 },
         // Desviou para a linha de fundo: o escanteio do próximo lance.
         { de: R, ate: 0.95, tipo: 'VOO', origem: { ator: D }, destino: { ponto: cont.escanteio ?? saida }, altura: 0.5 },
         { de: 0.95, ate: 1, tipo: 'PARADA', ponto: cont.escanteio ?? saida },
       ],
       acoes: [
-        { slot: l.criador, de: 0.59, ate: 0.62, acao: 'PASSE' },
+        { slot: l.criador, de: f(0.6) - 0.01, ate: f(0.6) + 0.02, acao: 'PASSE' },
         { slot: D, de: R - 0.03, ate: R + 0.03, acao: 'CABECEIO' },
+        ...(Fc ? [{ slot: Fc, de: R - 0.03, ate: R + 0.02, acao: 'CABECEIO' as const }] : []),
       ],
     };
   }
@@ -681,12 +727,13 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
   function planoInterceptacao(l: Lance, Pt: typeof P, x: number, sorte: number): Plano {
     const D = l.defensor;
     const lancador = Pt(x, 0.68);
-    const corte = Pt(lerp(x, 0.5, 0.5) + (sorte - 0.5) * 0.14, 0.33);
+    const corteX = lerp(x, 0.5, 0.5) + (sorte - 0.5) * 0.14;
+    const corte = Pt(corteX, 0.33);
     return {
       estilo: 'DESARME',
       atores: [
         { slot: l.criador, quadros: [[0, null], [0.1, lancador], [0.4, lancador], [0.6, null]] },
-        { slot: D, quadros: [[0, null], [0.3, null], [0.5, Pt(corte.x, corte.y - 0.02)], [F_RESOLUCAO_DESARME, corte], [0.75, Pt(corte.x, 0.38)], [1, null]] },
+        { slot: D, quadros: [[0, null], [0.3, null], [0.5, Pt(corteX, 0.31)], [F_RESOLUCAO_DESARME, corte], [0.75, Pt(corteX, 0.38)], [1, null]] },
       ],
       bola: [
         { de: 0, ate: 0.08, tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: l.criador }, altura: 0 },
