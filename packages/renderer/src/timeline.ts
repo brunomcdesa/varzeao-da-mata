@@ -119,6 +119,8 @@ export interface EstadoQuadro {
   bola: Ponto;
   /** Altura da bola, 0 (no chão) a 1 (bem alta). */
   bolaAltura: number;
+  /** Cabeceio: de 0 (no pé) a 1 (na altura da cabeça de quem cabeceia). */
+  bolaNaCabeca?: number;
   jogadores: JogadorNoQuadro[];
   destaque: Destaque | null;
   /** Lance em andamento (índice em `lances`), ou -1. */
@@ -435,7 +437,7 @@ export class Timeline {
   }
 
   /** Onde a bola está em t (s de jogo, só os 90 minutos) e a altura dela. Usado pela câmera e pelo rastro do Reels. */
-  bolaNoInstante(t: number): { pos: Ponto; altura: number } {
+  bolaNoInstante(t: number): { pos: Ponto; altura: number; cabeca: number } {
     const tt = limitar(t, 0, this.duracaoDoJogo);
     return this.bolaEm(tt, this.faixaEm(tt));
   }
@@ -613,7 +615,7 @@ export class Timeline {
     const t = limitar(tBruto, 0, this.duracaoDoJogo);
     const k = this.faixaEm(t);
     const indice = k >= 0 ? this.faixas[k]!.indiceLance : -1;
-    const { pos: bola, altura } = this.bolaEm(t, k);
+    const { pos: bola, altura, cabeca } = this.bolaEm(t, k);
     const agora = this.posicoesEm(t);
     const antes = this.posicoesEm(Math.max(0, t - DT_VEL));
     const plano = k >= 0 ? this.faixas[k]!.plano : null;
@@ -660,6 +662,7 @@ export class Timeline {
       placar: this.placarEm(t),
       bola,
       bolaAltura: altura,
+      ...(cabeca > 0 ? { bolaNaCabeca: cabeca } : {}),
       jogadores,
       destaque,
       lanceAtual: indice,
@@ -910,7 +913,7 @@ export class Timeline {
     let pos: Ponto = { x: base.x + balanco, y: base.y + Math.cos(t / 11 + slot.indice) * 0.008 };
     if (slot.lado === posse) return posicao === 'GOL' ? pos : { x: pos.x, y: pos.y + sentido(posse) * 0.03 };
     if (!bola) return pos;
-    if (posicao === 'GOL') return { x: lerp(base.x, bola.x, 0.4), y: pos.y };
+    if (posicao === 'GOL') return { x: entreAsTraves(lerp(base.x, bola.x, 0.4)), y: pos.y };
     pos = lerpP(pos, bola, posicao === 'ATA' ? 0.3 : posicao === 'MEI' ? 0.2 : 0.08);
     return pos;
   }
@@ -935,7 +938,7 @@ export class Timeline {
       y: base.y + sentido(slot.lado) * deslocamento + Math.cos(t / 11 + slot.indice) * 0.008,
     };
     if (bola && lance) {
-      if (posicao === 'GOL' && lance.ataque !== slot.lado) pos = { x: lerp(base.x, bola.x, 0.55), y: pos.y };
+      if (posicao === 'GOL' && lance.ataque !== slot.lado) pos = { x: entreAsTraves(lerp(base.x, bola.x, 0.55)), y: pos.y };
       // Quem defende fecha um pouco na direção da bola.
       else if (lance.ataque !== slot.lado && posicao !== 'GOL') {
         pos = lerpP(pos, bola, 0.12 * avanco);
@@ -991,8 +994,8 @@ export class Timeline {
   }
 
   /** `bruta`: sem a física (só na integração das corridas, que precisa da bola antes). */
-  private bolaEm(t: number, indice: number, bruta = false): { pos: Ponto; altura: number } {
-    if (indice < 0) return { pos: MEIO, altura: 0 };
+  private bolaEm(t: number, indice: number, bruta = false): { pos: Ponto; altura: number; cabeca: number } {
+    if (indice < 0) return { pos: MEIO, altura: 0, cabeca: 0 };
     const f = this.fracao(indice, t);
     const plano = this.faixas[indice]!.plano;
     // O trecho em andamento; num intervalo sem trecho, vale o último que começou.
@@ -1004,7 +1007,7 @@ export class Timeline {
       return bruta ? this.posicaoDe(s, tx, indice, fx, null) : this.corridaEm(s, tx);
     };
     const resolver = (a: Alvo, fx: number): Ponto => ('ponto' in a ? a.ponto : ator(a.ator, fx));
-    const noChao = (p: Ponto) => ({ pos: { x: limitar(p.x), y: limitar(p.y) }, altura: 0 });
+    const noChao = (p: Ponto) => ({ pos: { x: limitar(p.x), y: limitar(p.y) }, altura: 0, cabeca: 0 });
 
     if (trecho.tipo === 'PARADA') return noChao(trecho.ponto);
     if (trecho.tipo === 'POSSE') {
@@ -1015,7 +1018,7 @@ export class Timeline {
     const s = limitar((f - trecho.de) / (trecho.ate - trecho.de));
     const andamento = trecho.chute ? 1 - (1 - s) * (1 - s) : s;
     const p = lerpP(resolver(trecho.origem, trecho.de), resolver(trecho.destino, trecho.ate), andamento);
-    return { pos: { x: limitar(p.x), y: limitar(p.y) }, altura: trecho.altura * 4 * s * (1 - s) };
+    return { pos: { x: limitar(p.x), y: limitar(p.y) }, altura: trecho.altura * 4 * s * (1 - s), cabeca: lerp(trecho.saiDaCabeca ? 1 : 0, trecho.chegaNaCabeca ? 1 : 0, s) };
   }
 
   private destaqueEm(t: number): Destaque | null {
@@ -1131,6 +1134,9 @@ export const definirLinhasDoOnze = (frente: number, defesa: number): void => {
   FRENTE_DO_ONZE = frente;
   DEFESA_DO_ONZE = defesa;
 };
+
+/** O goleiro acompanha a bola de lado sem largar o gol (as traves ficam em 0,41 e 0,59). */
+const entreAsTraves = (x: number): number => Math.min(0.58, Math.max(0.42, x));
 
 export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
   const usados: Record<Posicao, number> = { GOL: 0, ZAG: 0, LAT: 0, VOL: 0, MEI: 0, PON: 0, ATA: 0 };
