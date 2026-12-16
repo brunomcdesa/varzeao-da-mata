@@ -1,116 +1,143 @@
 /**
- * Comemorações da T5 (segunda fase da Loja, Rodada 4): surfe, selfie, nana neném e pescaria. Cada
- * quadro é a grade do boneco mais o que aparece em volta, nas cores de COR_DO_EFEITO.
+ * Comemorações da T5 (ADR-0190, Rodada 4): surfe, selfie, "Que frio!" e meditação. Cada uma tem
+ * 6 quadros no cerca de 1 s da comemoração: a grade do boneco mais o que aparece atrás e na
+ * frente, nas cores de COR_DO_EFEITO, e quanto o boneco sobe ou anda de lado.
  */
 import type { QuadroDoBicho } from './comemoracoesT4.js';
 
 type Ponto = readonly [number, number, string];
+export interface QuadroDaT5 extends QuadroDoBicho {
+  /** Pixels do boneco que o conjunto sobe. */
+  pulo?: number;
+}
 /** Desenho em texto a partir de (x, y): '.' é vazio. */
-const pontos = (x: number, y: number, linhas: string[]): Ponto[] => linhas.flatMap((l, j) => [...l].flatMap((c, i) => (c === '.' ? [] : [[x + i, y + j, c] as const])));
+const pontos = (x: number, y: number, linhas: readonly string[]): Ponto[] => linhas.flatMap((l, j) => [...l].flatMap((c, i) => (c === '.' ? [] : [[x + i, y + j, c] as const])));
 
 const CABECA = ['....KKKK....', '...KHHHHK...', '..KHHHHHHK..', '..KHSSSSHK..', '..KSKSSKSK..', '..KSSSSSSK..', '...KSSSSK...'];
 const PERNAS = ['...KMKKMK...', '...KMKKMK...', '...KKKKKK...'];
 const QUADRIL = ['..KKBBBBKK..', '...KBBBBK...'];
 
-/** Braços abertos para equilibrar, joelhos afastados. */
-const EQUILIBRIO = (esq: boolean) => [
-  ...CABECA,
-  ...(esq ? ['S.KCCCCCCK..', 'KCCCCccCCCKK', '.KKCCccCCCCS', '..KCCCCCCKK.'] : ['..KCCCCCCK.S', 'KKCCCccCCCCK', 'SCCCCccCCKK.', '.KKCCCCCCK..']),
-  ...QUADRIL,
-  '..KMK..KMK..',
-  '..KMK..KMK..',
-  '..KKK..KKK..',
-];
-const PRANCHA = ['.kkkkkkkkkkkkkk.', 'kOOOOwwwwOOOOOOk', '.kkkkkkkkkkkkkk.'];
-const ONDA_A = ['....................aa..', '..ww..............aaww..', '.aaaaww..wwww..wwaaaaaa.', 'AAAAAAAAAAAAAAAAAAAAAAAA'];
-const ONDA_B = ['..aa....................', '..wwaa..............ww..', '.aaaaaaww..wwww..wwaaaa.', 'AAAAAAAAAAAAAAAAAAAAAAAA'];
-const surfe = (esq: boolean): QuadroDoBicho => ({ grade: EQUILIBRIO(esq), atras: [], frente: [...pontos(-2, 15, PRANCHA), ...pontos(-6, 16, esq ? ONDA_A : ONDA_B)] });
+// ---------------------------------------------------------------- surfe
 
-/** Braço da direita da tela esticado para cima, com o celular. */
-const SELFIE = [
-  '....KKKK....',
+/** De lado, agachado na base, com os braços abertos: um sobe enquanto o outro desce. */
+const CABECA_DE_LADO = ['....KKKKK...', '...KHHHHHK..', '..KHHHHHHHK.', '..KHHHSSSSK.', '..KHHSSSKSK.', '..KHHSSSSSSK', '...KKSSSKK..'];
+const BASE_DO_SURFE = ['..KBBBBBBK..', '.KBBKKKKBBK.', '.KMK....KMK.', '.KMMK...KMMK', '.KKKK...KKKK'];
+const NA_PRANCHA = [
+  [...CABECA_DE_LADO, 'SK.KCCCCK...', 'KCCCCCCCCKK.', '.KKCCCCCCCCS', '...KCCCCKKK.', ...BASE_DO_SURFE],
+  [...CABECA_DE_LADO, '.KKKCCCCKKK.', 'SCCCCCCCCCCS', '.KKCCCCCCKK.', '...KCCCCK...', ...BASE_DO_SURFE],
+  [...CABECA_DE_LADO, '...KCCCCK.KS', '.KKCCCCCCCCK', 'SCCCCCCCCKK.', '.KKKCCCCK...', ...BASE_DO_SURFE],
+];
+const PRANCHA = ['.................kk.', '.kkkkkkkkkkkkkkkkYk.', 'kYYRRRYYYYYYRRRYYYk.', '.kYYYYYYYYYYYYYYkk..', '..kkkkkkkkkkkkkk....'];
+/** A onda que quebra atrás do boneco: a crista de espuma anda um pouco a cada quadro. */
+const ONDA = [
+  '........wwwww...........',
+  '......wwaaaaaww.........',
+  '....wwaaAAAAaaaw........',
+  '...waaAAAAAAAAaaw.......',
+  '..waaAAAAAAAAAAaww......',
+  '.waaAAAAAAAAa.waaw......',
+  '.waAAAAAAAAa....ww......',
+  'waaAAAAAAAa......w......',
+  'waAAAAAAAa..............',
+  'waAAAAAAAa..............',
+  'aaAAAAAAAa..............',
+  'aAAAAAAAAAa.............',
+  'aAAAAAAAAAAa............',
+  'aAAAAAAAAAAAaa..........',
+  'aAAAAAAAAAAAAAaaa.......',
+  'aAAAAAAAAAAAAAAAAaaaa...',
+  'aAAAAAAAAAAAAAAAAAAAAaa.',
+  'aAAAAAAAAAAAAAAAAAAAAAAa',
+  '.AAAAAAAAAAAAAAAAAAAAAA.',
+];
+const ESPUMA = [
+  ['.ww...aaa...www...aa...ww...', 'aaaawwaaaawwaaaawwaaaawwaaa.', '.AAAAAAAAAAAAAAAAAAAAAAAAA..'],
+  ['...ww...aa...www...aaa...ww.', '.aaawwaaaawwaaaawwaaaawwaaaa', '..AAAAAAAAAAAAAAAAAAAAAAAAA.'],
+];
+const RESPINGO = [['.w..w', 'w..w.'], ['w..w.', '..w.w']];
+const surfe = (k: number, braco: number, pulo: number): QuadroDaT5 => ({
+  grade: NA_PRANCHA[braco]!,
+  atras: pontos(-13 + (k % 2), -1, ONDA),
+  frente: [...pontos(-4, 13, PRANCHA), ...pontos(-11, 17, ESPUMA[k % 2]!), ...pontos(16, 13, RESPINGO[k % 2]!)],
+  pulo,
+});
+
+// ---------------------------------------------------------------- selfie
+
+/** Tira o celular, levanta, faz o V com a outra mão, o clarão e as curtidas subindo. */
+const PEGA_CELULAR = [...CABECA, '..KCCCCCCK..', '.KCCCccCCCK.', '.KSCCccCCCS.', '.KSKCCCCKKS.', ...QUADRIL, ...PERNAS];
+const FAZ_POSE = [
+  '....KKKK...S',
   '...KHHHHK.SS',
-  '..KHHHHHHKS.',
-  '..KHSSSSHCK.',
-  '..KSKSSKSCK.',
-  '..KSSKKSSKK.',
-  '...KSSSSKCK.',
-  '..KCCCCCCCK.',
-  '.KCCCccCCK..',
-  '.KSCCccCCK..',
-  '.KSKCCCCKK..',
+  '..KHHHHHHKCK',
+  '..KHSSSSHKCK',
+  'S.KSKSSKSKCK',
+  'S.KSwwwwSKCK',
+  'SSKKSSSSKCCK',
+  'KCKCCCCCCCK.',
+  'KCCCCccCCK..',
+  '.KKCCccCCK..',
+  '..KCCCCCCK..',
   ...QUADRIL,
   ...PERNAS,
 ];
-const CELULAR = ['kkkk', 'kaak', 'kaak', 'kaak', 'kkkk'];
-const CLARAO = ['...w...', '.w.w.w.', '..www..', 'wwwwwww', '..www..', '.w.w.w.', '...w...'];
+const CELULAR = ['kkkkk', 'kaAAk', 'kAaAk', 'kAAak', 'kAAAk', 'kkmkk'];
+const CELULAR_BAIXO = ['kkkk', 'kmkk', 'kAAk', 'kkkk'];
+const CLARAO = ['......w......', '......w......', '..w...w...w..', '...w.www.w...', '....wwwww....', '...wwwwwww...', 'wwwwwwwwwwwww', '...wwwwwww...', '....wwwww....', '...w.www.w...', '..w...w...w..', '......w......', '......w......'];
+const CURTIDA = ['.RR.RR.', 'RwRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'];
+const CURTIDINHA = ['R.R', 'RRR', '.R.'];
 
-/** Braços dobrados na frente do peito, segurando a trouxinha. */
-const NANA = [...CABECA, '..KCCCCCCK..', '.KCCCccCCCK.', '.KCCCCCCCCK.', '..SSCCCCSS..', ...QUADRIL, ...PERNAS];
-const NENE = ['..kkkkkk..', '.kssswwwk.', '.kskswwwwk', '..kkkkkkk.'];
+// ---------------------------------------------------------------- que frio!
 
-/** Vara nas duas mãos, à frente do corpo. */
-const PESCANDO = [...CABECA, '..KCCCCCCK..', '.KCCCccCCCK.', '..KCCccCCSS.', '..KCCCCCSS..', ...QUADRIL, ...PERNAS];
-const PUXANDO = [...CABECA, '..KCCCCCCKS.', '.KCCCccCCCS.', '..KCCccCCS..', '..KCCCCCCK..', ...QUADRIL, ...PERNAS];
-const LEVANTA = ['.S..KKKK..S.', '.SKKHHHHKKS.', '.CKHHHHHHKC.', '.CKHSSSSHKC.', '.CKSKSSKSKC.', '.CKSSKKSSKC.', '.KKKSSSSKKK.', '..KCCCCCCK..', '..KCCccCCK..', '..KCCccCCK..', '..KCCCCCCK..', ...QUADRIL, ...PERNAS];
-const linhaReta = (x0: number, y0: number, x1: number, y1: number, cor: string): Ponto[] => {
-  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-  return Array.from({ length: n + 1 }, (_, k) => [Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), cor] as const);
-};
-const AGUA = ['..aa..aa..', 'aAAaaAAaaA', 'AAAAAAAAAA'];
-const PEIXE = ['..kkkkk...k.', '.kOOOOOk.kOk', 'kOwOOOOOkOOk', 'kOkOOOOOOOOk', 'kOOOOOOOkOOk', '.kOOOOOk.kOk', '..kkkkk...k.'];
+/** Mãos nos ombros trocados e os dentes batendo; o corpo treme de um lado para o outro. */
+const ABRACADO = (boca: string) => [...CABECA.slice(0, 5), `..KSS${boca}SSK..`, CABECA[6]!, '..KCCCCCCK..', '.KSSKCCKSSK.', '.KSSSKKSSSK.', '.KCCSSSSCCK.', '..KKCSSCKK..', '...KBBBBK...', '...KKMMKK...', '...KMKKMK...', '...KKKKKK...'];
+const FLOCO = ['.w.', 'www', '.w.'];
+/** Neve caindo em volta: cada floco desce um pouco a cada quadro e volta para cima. */
+const NEVE = (k: number): Ponto[] => ([[-6, 0], [-4, 8], [-8, 13], [15, 9], [17, -2], [14, 14]] as const).flatMap(([x, y], i) => pontos(x + ((k + i) % 2), -4 + ((y + 4 + k * 2) % 19), i % 3 ? ['w'] : FLOCO));
+const BAFO = [['.z', 'zz'], ['.zz.', 'zzzz', '.zz.'], ['..zzz.', '.zzwzz', 'zzwwz.', '..zz..']];
+const GELO = ['zzzzzzzzzzzzzzzzzz', '.zwwzzzwwwzzzwwzz.'];
+const frio = (k: number): QuadroDaT5 => ({ grade: ABRACADO(k % 2 ? 'KK' : 'ww'), atras: pontos(-3, 15, GELO), frente: [...NEVE(k), ...pontos(11, 4 - (k % 3), BAFO[k % 3]!)] });
 
-/** "Que frio!": abraça o próprio corpo e treme. */
-const FRIO = (dentes: boolean) => [...CABECA.slice(0, 5), dentes ? '..KSSwwSSK..' : '..KSSKKSSK..', CABECA[6]!, '..SCCCCCCS..', '.KSSCCCCSSK.', '.KCSSKKSSCK.', '.KCKSSSSKCK.', ...QUADRIL, ...PERNAS];
-/** Flauta: as duas mãos para o lado da boca, tocando. */
-const FLAUTA = [...CABECA.slice(0, 5), '..KSSKSSSSSS', '...KSSSSKCCK', '..KCCCCCCCK.', '.KCCCccCCK..', '..KCCccCCK..', '..KCCCCCCK..', ...QUADRIL, ...PERNAS];
-const CANO = ['tttOttOttOt'];
-const NOTA = ['..k.', '..kk', '..k.', 'kk..', 'kk..'];
-/** Braços cruzados no peito, parado, encarando a torcida. */
-const CRUZADOS = [...CABECA, '..KCCCCCCK..', '.KCKKKKKKCK.', '.KCSSSSSSSK.', '.KSSKKKKKKK.', '..KKBBBBKK..', '...KBBBBK...', ...PERNAS];
-/** Sentado de pernas cruzadas (a cabeça e os ombros vestidos vêm de sprites.ts, quatro linhas mais baixos). */
-export const PERNAS_DA_MEDITACAO = ['.KSCCccCCSK.', 'KSKBBBBBBKSK', 'KMMMMKKMMMMK'];
+// ---------------------------------------------------------------- meditação
+
+/** Sentado de pernas cruzadas (a cabeça e o tronco vestidos vêm de sprites.ts, três linhas mais baixos). */
+export const PERNAS_DA_MEDITACAO = ['KSKBBBBBBKSK', 'KMMMBKKBMMMK', '.KKKMMMMKKK.'];
 const VAZIA: readonly string[] = Array.from({ length: 16 }, () => '............');
-const TREMOR = (x: number): Ponto[] => [...pontos(-3 + x, 3, ['a', '.', 'a', '.', 'a']), ...pontos(14 - x, 3, ['a', '.', 'a', '.', 'a'])];
+/** Anel de luz atrás do boneco. */
+const anel = (raio: number): Ponto[] => {
+  const p: Ponto[] = [];
+  for (let y = -raio; y <= raio; y++) for (let x = -raio; x <= raio; x++) if (Math.abs(Math.sqrt(x * x + y * y) - raio) < 0.5) p.push([5 + x, 8 + y, 'l']);
+  return p;
+};
+/** Doze raios em volta do anel: os longos e os curtos trocam de lugar a cada quadro. */
+const raios = (de: number, k: number): Ponto[] =>
+  Array.from({ length: 12 }, (_, i) => i).flatMap((i) => Array.from({ length: (i + k) % 2 ? 3 : 1 }, (_, n) => [5 + Math.round(Math.cos((i * Math.PI) / 6) * (de + n)), 8 + Math.round(Math.sin((i * Math.PI) / 6) * (de + n)), 'Y'] as const));
+const SOMBRA = ['.nnnnnnnn.'];
+const medita = (k: number, sobe: number): QuadroDaT5 => ({
+  grade: VAZIA,
+  atras: [...(k > 0 ? anel(8 + Math.min(2, k - 1)) : []), ...(k > 1 ? raios(12, k) : []), ...pontos(1, 16 + sobe, SOMBRA)],
+  frente: [],
+  pulo: sobe,
+});
 
-export type ComemoracaoDaT5 = 'SURFE' | 'SELFIE' | 'NANA' | 'PESCARIA' | 'FRIO' | 'FLAUTA' | 'CRUZADOS' | 'MEDITACAO';
-export const QUADROS_DA_T5: Readonly<Record<ComemoracaoDaT5, readonly QuadroDoBicho[]>> = {
-  SURFE: [surfe(true), surfe(false)],
+export type ComemoracaoDaT5 = 'SURFE' | 'SELFIE' | 'FRIO' | 'MEDITACAO';
+export const QUADROS_DA_T5: Readonly<Record<ComemoracaoDaT5, readonly QuadroDaT5[]>> = {
+  SURFE: [surfe(0, 1, 0), surfe(1, 0, 1), surfe(2, 1, 2), surfe(3, 2, 2), surfe(4, 1, 1), surfe(5, 0, 0)],
   SELFIE: [
-    { grade: SELFIE, atras: [], frente: pontos(11, -4, CELULAR) },
-    { grade: SELFIE, atras: [], frente: [...pontos(11, -4, CELULAR), ...pontos(10, -5, CLARAO)] },
+    { grade: PEGA_CELULAR, atras: [], frente: pontos(9, 8, CELULAR_BAIXO) },
+    { grade: FAZ_POSE, atras: [], frente: pontos(9, -5, CELULAR) },
+    { grade: FAZ_POSE, atras: [], frente: [...pontos(9, -5, CELULAR), ...pontos(5, -8, CLARAO)] },
+    { grade: FAZ_POSE, atras: [], frente: [...pontos(9, -5, CELULAR), ...pontos(-5, 2, CURTIDINHA)] },
+    { grade: FAZ_POSE, atras: [], frente: [...pontos(9, -5, CELULAR), ...pontos(-7, -3, CURTIDA), ...pontos(16, 5, CURTIDINHA)] },
+    { grade: FAZ_POSE, atras: [], frente: [...pontos(9, -5, CELULAR), ...pontos(-7, -6, CURTIDA), ...pontos(17, 1, CURTIDINHA), ...pontos(-6, 5, CURTIDINHA)] },
   ],
-  NANA: [
-    { grade: NANA, atras: [], frente: pontos(0, 8, NENE) },
-    { grade: NANA, atras: [], frente: [...pontos(2, 8, NENE), ...pontos(12, 1, ['..k.', '..kk', '..k.', 'kk..', 'kk..'])] },
-  ],
-  FRIO: [
-    { grade: FRIO(true), atras: [], frente: TREMOR(0) },
-    { grade: FRIO(false), atras: [], frente: TREMOR(1) },
-  ],
-  FLAUTA: [
-    { grade: FLAUTA, atras: [], frente: [...pontos(6, 5, CANO), ...pontos(13, -2, NOTA)] },
-    { grade: FLAUTA, atras: [], frente: [...pontos(6, 5, CANO), ...pontos(17, -4, NOTA), ...pontos(-5, 0, NOTA)] },
-  ],
-  CRUZADOS: [{ grade: CRUZADOS, atras: [], frente: [] }],
-  MEDITACAO: [
-    { grade: VAZIA, atras: [], frente: [] },
-    { grade: VAZIA, atras: [], frente: [...pontos(-3, 6, ['l', '.', '.', 'l']), ...pontos(14, 6, ['l', '.', '.', 'l']), ...pontos(3, 1, ['l....l'])] },
-  ],
-  PESCARIA: [
-    { grade: PESCANDO, atras: [], frente: [...linhaReta(9, 10, 17, 2, 't'), ...linhaReta(17, 3, 17, 13, 'm'), ...pontos(13, 13, AGUA)] },
-    { grade: PUXANDO, atras: [], frente: [...linhaReta(9, 9, 13, -1, 't'), ...linhaReta(14, -2, 18, 2, 't'), ...linhaReta(18, 3, 18, 12, 'm'), ...pontos(13, 13, AGUA), ...pontos(15, 10, ['a.....a', '..a.a..'])] },
-    { grade: LEVANTA, atras: [], frente: [...pontos(0, -7, PEIXE), ...pontos(-3, -3, ['a', '.', 'a']), ...pontos(13, -4, ['a', '.', '.', 'a'])] },
-  ],
+  FRIO: [0, 1, 2, 3, 4, 5].map(frio),
+  MEDITACAO: [medita(0, 0), medita(1, 0), medita(2, 1), medita(3, 2), medita(4, 3), medita(5, 3)],
 };
 /** Área de cada comemoração (pixels do boneco), para caber inteira na Loja. */
 export const CAIXA_DA_T5: Readonly<Record<ComemoracaoDaT5, { x: number; y: number; w: number; h: number }>> = {
-  SURFE: { x: -6, y: 0, w: 24, h: 20 },
-  SELFIE: { x: -2, y: -6, w: 20, h: 22 },
-  NANA: { x: -2, y: 0, w: 18, h: 16 },
-  FRIO: { x: -4, y: 0, w: 20, h: 16 },
-  FLAUTA: { x: -5, y: -4, w: 26, h: 20 },
-  CRUZADOS: { x: -2, y: 0, w: 16, h: 16 },
-  MEDITACAO: { x: -4, y: 0, w: 20, h: 16 },
-  PESCARIA: { x: -4, y: -7, w: 28, h: 23 },
+  SURFE: { x: -13, y: -3, w: 34, h: 24 },
+  SELFIE: { x: -8, y: -8, w: 29, h: 24 },
+  FRIO: { x: -8, y: -5, w: 27, h: 22 },
+  MEDITACAO: { x: -10, y: -10, w: 31, h: 31 },
 };

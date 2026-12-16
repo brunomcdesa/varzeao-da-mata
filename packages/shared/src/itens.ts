@@ -38,7 +38,7 @@ export const NOME_DO_ENCAIXE: Record<Encaixe, string> = {
   BEIRA: 'Na beira do campo',
 };
 
-/** Épico (ADR-0155): o Rastro de fogo e os Itens de Conquista. */
+/** Épico (ADR-0155): o Rastro de fogo, os Itens de Conquista e, na T5, as comemorações do futebol de verdade (ADR-0190). */
 export type Raridade = 'BASICO' | 'RARO' | 'EPICO';
 export const PRECO_DO_ITEM: Record<Raridade, number> = { BASICO: 20, RARO: 100, EPICO: 200 };
 
@@ -95,7 +95,7 @@ const ITENS_DE_COR: readonly Item[] = (['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUV
 /** Segunda fase (ADR-0101): cortes e barbas básicos, comemorações raras. */
 export type CorteDaLoja = 'LONGO' | 'RASPADO' | 'TRANCAS' | 'TOPETE' | CorteDaT4;
 export type BarbaDaLoja = 'BIGODE' | 'CAVANHAQUE' | 'CHEIA' | BarbaDaT4;
-export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO' | 'SURFE' | 'SELFIE' | 'NANA' | 'PESCARIA' | 'FRIO' | 'FLAUTA' | 'CRUZADOS' | 'MEDITACAO';
+export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO' | 'SURFE' | 'SELFIE' | 'FRIO' | 'MEDITACAO';
 const deDesenho = (encaixe: Encaixe, estilo: string, nome: string, raridade: Raridade): Item => ({
   codigo: `${encaixe}_${estilo}`,
   encaixe,
@@ -227,8 +227,9 @@ export const ITENS_DA_T4_2: readonly Item[] = [
 ];
 
 /**
- * Abertura da T5 (fase 5): Itens de verão, só à venda em janeiro, Faixa da T5 e o que o Técnico
- * põe na beira do campo. Segunda fase (6, Rodada 4): comemorações novas e os Itens de Conquista.
+ * Abertura da T5 (ADR-0190, fase 5): Itens de verão, só à venda em janeiro, Faixa da T5 e o que o Técnico
+ * põe na beira do campo. Segunda fase (6, Rodada 4): duas comemorações raras, duas épicas (as que
+ * existem no futebol de verdade) e a Coroa, que é Item de Conquista.
  */
 export type RostoDaLoja = 'OCULOS' | 'PROTETOR';
 export type BeiraDaLoja = 'GUARDA_SOL' | 'COOLER';
@@ -242,12 +243,8 @@ export const ITENS_DA_T5: readonly Item[] = [
   daT5(5, 'BEIRA', 'COOLER', 'Cooler', '#2F6FE0', 'BASICO', { tecnico: true }),
   daT5(6, 'COMEMORACAO', 'SURFE', 'Surfe', DOURADO, 'RARO'),
   daT5(6, 'COMEMORACAO', 'SELFIE', 'Selfie', DOURADO, 'RARO'),
-  daT5(6, 'COMEMORACAO', 'NANA', 'Nana neném', DOURADO, 'RARO'),
-  daT5(6, 'COMEMORACAO', 'PESCARIA', 'Pescaria', DOURADO, 'RARO'),
-  daT5(6, 'COMEMORACAO', 'FRIO', 'Que frio!', DOURADO, 'RARO'),
-  daT5(6, 'COMEMORACAO', 'FLAUTA', 'Flauta', DOURADO, 'RARO'),
-  daT5(6, 'COMEMORACAO', 'CRUZADOS', 'Braços cruzados', DOURADO, 'RARO'),
-  daT5(6, 'COMEMORACAO', 'MEDITACAO', 'Meditação', DOURADO, 'RARO'),
+  daT5(6, 'COMEMORACAO', 'FRIO', 'Que frio!', DOURADO, 'EPICO'),
+  daT5(6, 'COMEMORACAO', 'MEDITACAO', 'Meditação', DOURADO, 'EPICO'),
   daT5(6, 'CHAPEU', 'COROA', 'Coroa do Colecionador', DOURADO, 'EPICO', { conquista: 'TRES_TITULOS' }),
 ];
 

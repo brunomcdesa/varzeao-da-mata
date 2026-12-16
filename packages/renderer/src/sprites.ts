@@ -472,7 +472,7 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 /** Cortes (por cima da grade, nas 7 linhas da cabeça) e barbas (na cor do cabelo, de frente e de lado) da Loja, segunda fase (ADR-0101). */
 
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
-  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
+  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') || pose.startsWith('T4_SURFE') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
 
 /**
  * Quadros das comemorações da T4 (ADR-0155): "T4_CORACAO_2" é o 3º quadro do Coraçãozinho e
@@ -782,15 +782,12 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
     }
     case 'SURFE':
     case 'SELFIE':
-    case 'NANA':
-    case 'PESCARIA':
     case 'FRIO':
-    case 'FLAUTA':
-    case 'CRUZADOS':
     case 'MEDITACAO': {
-      // T5: o surfe e o nana neném balançam; a selfie tem o clarão; a pescaria fisga e levanta o peixe.
-      const i = c === 'PESCARIA' ? (x < 0.3 ? 0 : x < 0.55 ? 1 : 2) : c === 'SELFIE' ? (x > 0.45 && x < 0.6 ? 1 : 0) : c === 'CRUZADOS' ? 0 : c === 'FRIO' ? Math.floor(x * 12) % 2 : Math.floor(x * 4) % 2;
-      return { pose: `T4_${c}_${i}`, angulo: 0, pulo: 0, espelhar: false, efeito: QUADROS_DA_T5[c][i]! };
+      // T5 (ADR-0190): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
+      const i = Math.min(5, Math.floor(x * 6));
+      const q = QUADROS_DA_T5[c][i]!;
+      return { pose: `T4_${c}_${i}`, angulo: 0, pulo: q.pulo ?? 0, espelhar: false, efeito: q };
     }
     case 'BICHO': {
       // Imitar o bicho (ADR-0155): o gesto do Time de quem marcou, com o efeito em volta. Sem Time
@@ -902,13 +899,13 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
   // Quadros da T4: a cabeça só é vestida (corte, barba) quando está no alto da grade, como no boneco de sempre.
   const daT4 = gradeDaT4(base);
   const bruta = daT4 ? [...daT4] : gradeDaPose(base, v.boneco);
-  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...' || base.startsWith('T4_PRESENTE') || /^T4_(PESCARIA|SELFIE)/.test(base);
+  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...' || base.startsWith('T4_PRESENTE') || /^T4_SELFIE/.test(base);
   const feminino = v.boneco === 'FEMININO';
   let grade = bruta;
   if (cabecaNoAlto) {
     grade = comCorte(comPenteado(bruta, v.corte ? 'CURTO' : v.penteado, base), v.corte, base);
     // O Boneco feminino ganha cílios e boca e não usa a Barba (ADR-0156).
-    grade = feminino ? (/^T4_(FLAUTA|FRIO)/.test(base) ? grade : comRostoFeminino(grade, base)) : comBarba(grade, v.barba, base);
+    grade = feminino ? (/^T4_FRIO/.test(base) ? grade : comRostoFeminino(grade, base)) : comBarba(grade, v.barba, base);
   }
   if (cabecaNoAlto) grade = comRosto(grade, v.rosto, base);
   grade = comItens(grade, v.itens, base, v.detalhesDosItens);
@@ -919,7 +916,13 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
   if (pose === 'JOELHADA') grade = ['............', '............', ...grade.slice(0, 12), '.KMMKBBKMMK.', '.KKKK..KKKK.'];
   // Agachado: a cabeça e o tronco descem dois pixels e as pernas dobram para os lados.
   // Meditação (T5): sentado de pernas cruzadas, com as mãos nos joelhos.
-  if (pose.startsWith('T4_MEDITACAO')) grade = [...Array.from({ length: 4 }, () => '............'), ...grade.slice(0, 9), ...PERNAS_DA_MEDITACAO];
+  if (pose.startsWith('T4_MEDITACAO')) {
+    // Olhos fechados: no lugar das pupilas, a pele mais escura.
+    if (!v.rosto) grade = grade.map((l, y) => (y === 4 ? [...l].map((c, x) => (c === 'K' && (x === 4 || x === 7) ? 'h' : c)).join('') : l));
+    grade = [...Array.from({ length: 3 }, () => '............'), ...grade.slice(0, 10), ...PERNAS_DA_MEDITACAO];
+  }
+  // Que frio! (T5): o corpo inteiro treme um pixel para cada lado.
+  if (/^T4_FRIO_[135]$/.test(pose)) grade = grade.map((l) => `.${l.slice(0, 11)}`);
   if (pose === 'AGACHADO') grade = ['............', '............', ...grade.slice(0, 12), '..KMMKKMMK..', '..KKKKKKKK..'];
   // Grupado: a cabeça e, logo abaixo, os joelhos no peito com as mãos segurando. Fica no meio
   // da grade, para girar em volta do próprio centro.

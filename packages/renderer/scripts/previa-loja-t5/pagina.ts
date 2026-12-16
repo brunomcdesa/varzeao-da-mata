@@ -52,45 +52,34 @@ function tecnico(c: CanvasRenderingContext2D) {
     c.drawImage(cena, (COLUNAS - 33) * px, y0 * px, 33 * px, alto * px, x + 33 * px + 16, 260, 33 * px, alto * px);
   });
 }
-const COMEMORA: ComemoracaoDaT5[] = ['SURFE', 'SELFIE', 'NANA', 'PESCARIA'];
+/** Quem mostra cada comemoração. */
+const DE_QUEM: Record<ComemoracaoDaT5, number> = { SURFE: 0, SELFIE: 1, FRIO: 3, MEDITACAO: 2 };
+const COMEMORA: ComemoracaoDaT5[] = ['SURFE', 'SELFIE', 'FRIO', 'MEDITACAO'];
 function comemoracao(c: CanvasRenderingContext2D, qual: ComemoracaoDaT5, f: number, v: Visual, x: number, y: number, s: number) {
   const q = quadroDaComemoracao(qual, f);
-  c.drawImage(sprite(q.pose, v) as CanvasImageSource, x, y, 12 * s, 16 * s);
-  for (const [px, py, cor] of q.efeito!.frente) { c.fillStyle = COR_DO_EFEITO[cor]!; c.fillRect(x + px * s, y + py * s, s, s); }
+  const pintar = (ps: typeof q.efeito extends undefined ? never : NonNullable<typeof q.efeito>['frente']) => { for (const [px, py, cor] of ps) { c.fillStyle = COR_DO_EFEITO[cor]!; c.fillRect(x + px * s, y + (py - q.pulo) * s, s, s); } };
+  pintar(q.efeito!.atras);
+  c.drawImage(sprite(q.pose, v) as CanvasImageSource, x, y - q.pulo * s, 12 * s, 16 * s);
+  pintar(q.efeito!.frente);
 }
-const REAIS: ComemoracaoDaT5[] = ['FRIO', 'FLAUTA', 'CRUZADOS', 'MEDITACAO'];
-const VIAJADAS: ComemoracaoDaT5[] = ['SURFE', 'PESCARIA', 'SELFIE', 'NANA'];
-/** As oito candidatas em loop: em cima as reais, embaixo as viajadas. */
-function escolha(c: CanvasRenderingContext2D, t: number) {
-  if (c.canvas.width !== 1600) { c.canvas.width = 1600; c.canvas.height = 1060; }
-  c.imageSmoothingEnabled = false;
-  c.fillStyle = '#132a1c'; c.fillRect(0, 0, 1600, 1060);
-  ([['Reais: escolha 2', REAIS], ['Viajadas: escolha 2', VIAJADAS]] as const).forEach(([titulo, lista], l) => {
-    texto(c, titulo, 24, 60 + l * 530, 52, '#f2b705', 'left');
-    lista.forEach((k, i) => {
-      const x = 20 + i * 395;
-      const y = 84 + l * 530;
-      placa(c, x, y, 380, 430);
-      texto(c, ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!.nome, x + 190, y + 56, 42, '#ffffff');
-      const b = CAIXA_DA_T5[k];
-      const s = k === 'FLAUTA' ? 13 : l ? 12 : 15;
-      comemoracao(c, k, Math.min(1, (t % 2) / 1.5), JOGADORES[k === 'CRUZADOS' ? 3 : k === 'MEDITACAO' ? 2 : i]!, x + 190 - (b.x + b.w / 2) * s, y + 250 - (b.y + b.h / 2) * s, s);
-    });
-  });
-}
+const preco = (k: ComemoracaoDaT5) => { const i = ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!; return `${i.raridade === 'EPICO' ? 'Épica' : 'Rara'} · ${PRECO_DO_ITEM[i.raridade]} Moedas`; };
+/** Os 6 quadros de cada uma. */
 function comemoracoes(c: CanvasRenderingContext2D) {
-  fundo(c, 1240, 130 + 4 * 350, 'Comemorações novas (Rodada 4)');
+  fundo(c, 1880, 130 + 4 * 340, 'Comemorações da T5: os 6 quadros');
   COMEMORA.forEach((k, i) => {
-    const y = 120 + i * 350;
-    placa(c, 40, y, 1160, 330);
-    const item = ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!;
-    texto(c, item.nome, 70, y + 160, 50, '#ffffff', 'left');
-    texto(c, `${PRECO_DO_ITEM[item.raridade]} Moedas`, 70, y + 205, 36, '#f2d35a', 'left');
-    const fs = k === 'PESCARIA' ? [0.1, 0.4, 0.9] : k === 'SELFIE' ? [0.1, 0.5] : [0.1, 0.3];
-    fs.forEach((f, n) => comemoracao(c, k, f, JOGADORES[i]!, 400 + n * 285, y + 100, 11));
+    const y = 115 + i * 340;
+    texto(c, `${ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!.nome}  ·  ${preco(k)}`, 40, y + 34, 40, '#ffffff', 'left');
+    const b = CAIXA_DA_T5[k];
+    for (let n = 0; n < 6; n++) {
+      const x = 40 + n * 302;
+      placa(c, x, y + 50, 292, 270);
+      c.save(); c.beginPath(); c.rect(x + 5, y + 55, 282, 260); c.clip();
+      comemoracao(c, k, (n + 0.5) / 6, JOGADORES[DE_QUEM[k]]!, x + 146 - Math.round((b.x + b.w / 2) * 8), y + 188 - Math.round((b.y + b.h / 2) * 8), 8);
+      c.restore();
+    }
   });
 }
-/** Um quadro do vídeo: as quatro em loop. */
+/** Um quadro do vídeo: as quatro em loop, na velocidade do jogo e com uma pausa. */
 function animacao(c: CanvasRenderingContext2D, t: number) {
   if (c.canvas.width !== 1080) { c.canvas.width = 1080; c.canvas.height = 1080; }
   c.imageSmoothingEnabled = false;
@@ -99,10 +88,13 @@ function animacao(c: CanvasRenderingContext2D, t: number) {
     const x = 20 + (i % 2) * 525;
     const y = 20 + Math.floor(i / 2) * 525;
     placa(c, x, y, 515, 515);
-    texto(c, ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!.nome, x + 257, y + 62, 48, '#ffffff');
     const b = CAIXA_DA_T5[k];
-    const s = 15;
-    comemoracao(c, k, Math.min(1, (t % 2) / 1.5), JOGADORES[i]!, x + 257 - (b.x + b.w / 2) * s, y + 290 - (b.y + b.h / 2) * s, s);
+    const s = 14;
+    c.save(); c.beginPath(); c.rect(x + 5, y + 5, 505, 505); c.clip();
+    comemoracao(c, k, Math.min(0.999, (t % 1.5) / 1.2), JOGADORES[DE_QUEM[k]]!, x + 257 - Math.round((b.x + b.w / 2) * s), y + 300 - Math.round((b.y + b.h / 2) * s), s);
+    c.restore();
+    texto(c, ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!.nome, x + 257, y + 56, 46, '#ffffff');
+    texto(c, preco(k), x + 257, y + 92, 30, '#f2d35a');
   });
 }
-Object.assign(globalThis, { itens, tecnico, comemoracoes, animacao, escolha, QUADROS_DA_T5, spriteDoTecnico, desenharQuadro });
+Object.assign(globalThis, { itens, tecnico, comemoracoes, animacao, QUADROS_DA_T5, spriteDoTecnico, desenharQuadro });

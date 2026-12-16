@@ -124,7 +124,7 @@ function desenharGrade(ctx: CanvasRenderingContext2D, grade: string[], cor: stri
 }
 
 /** Momento da comemoração que melhor a resume parada. */
-const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2, CORACAO: 0.7, SILENCIO: 0.7, CONTINENCIA: 0.7, ARQUEIRO: 0.5, BICHO: 0.8, PRESENTE: 0.8, SURFE: 0.3, SELFIE: 0.2, NANA: 0.3, PESCARIA: 0.8, FRIO: 0.3, FLAUTA: 0.3, CRUZADOS: 0.5, MEDITACAO: 0.3 };
+const PARADA: Record<string, number> = { AVIAOZINHO: 0.12, MORTAL: 0.45, JOELHADA: 0.6, DANCINHA: 0.2, CORACAO: 0.7, SILENCIO: 0.7, CONTINENCIA: 0.7, ARQUEIRO: 0.5, BICHO: 0.8, PRESENTE: 0.8, SURFE: 0.4, SELFIE: 0.9, FRIO: 0.3, MEDITACAO: 0.8 };
 
 /** Desenha o ícone de uma peça. `base` é o boneco do dono (ou o de exemplo). */
 /** Linhas do boneco que o ícone mostra, por Encaixe (T4, ADR-0154): cabeça, tronco ou pernas. */
@@ -171,7 +171,7 @@ export function desenharIcone(canvas: HTMLCanvasElement, item: Item, base: Visua
     const q = quadroDaComemoracao(item.estilo as never, PARADA[item.estilo!] ?? 0.5, 'ONC');
     const img = sprite(q.pose, base) as CanvasImageSource;
     if (item.estilo === 'PRESENTE' && q.efeito) return desenharPresente(ctx, img, q.efeito, w, h);
-    if (item.estilo! in CAIXA_DA_T5 && q.efeito) return desenharPresente(ctx, img, q.efeito, w, h, CAIXA_DA_T5[item.estilo as ComemoracaoDaT5]);
+    if (item.estilo! in CAIXA_DA_T5 && q.efeito) return desenharPresente(ctx, img, q.efeito, w, h, CAIXA_DA_T5[item.estilo as ComemoracaoDaT5], q.pulo);
     const esc = Math.floor(h / 16);
     ctx.save();
     ctx.translate(w / 2, h / 2);
