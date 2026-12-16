@@ -122,10 +122,25 @@ export function pontoDoEscanteio(lance: Lance): Ponto {
 export const COBRANCAS_DE_FALTA: ReadonlySet<string> = new Set(['PENALTI', 'FALTA_DIRETA', 'FALTA_CRUZADA', 'FALTA_CURTA']);
 
 /**
- * Onde a falta foi (e é cobrada), a partir do lance da cobrança: marca do pênalti, entrada da
- * área ou mais longe. O lado sai do número do lance, então é sempre o mesmo.
+ * Onde quem sofreu a falta cai: do lado do campo em que ele joga, na área, na entrada dela ou
+ * longe, como a simulação marcou. O bote e a cobrança usam este mesmo ponto.
  */
-export function pontoDaFalta(cobranca: Lance): Ponto {
+export function localDaFalta(falta: Lance, bases: Record<Lado, Ponto[]>): Ponto {
+  const local = falta.falta?.local ?? 'LONGE';
+  const V = falta.finalizador ?? falta.criador;
+  // Um desvio pequeno, sempre o mesmo para o lance, para as faltas não caírem todas no mesmo lugar.
+  const desvio = (((falta.numero * 7) % 5) - 2) * 0.02;
+  const x = lerp(bases[V.lado][V.indice]!.x, 0.5, local === 'AREA' ? 0.55 : 0.3) + desvio;
+  const prof = local === 'AREA' ? 0.12 : local === 'ENTRADA' ? 0.21 : 0.33;
+  return { x: Math.min(0.94, Math.max(0.06, x)), y: golAlvo(falta.ataque) - sentido(falta.ataque) * prof };
+}
+
+/**
+ * Onde a falta é cobrada: a marca, no pênalti; nas outras, exatamente onde ela foi (`falta`, o
+ * lance anterior). Sem o lance da falta, um ponto fixo pelo número do lance.
+ */
+export function pontoDaFalta(cobranca: Lance, falta?: Lance, bases?: Record<Lado, Ponto[]>): Ponto {
+  if (cobranca.bolaParada !== 'PENALTI' && falta?.tipo === 'FALTA' && bases) return localDaFalta(falta, bases);
   const alvo = golAlvo(cobranca.ataque);
   const dir = sentido(cobranca.ataque);
   const lado = cobranca.numero % 3 === 0 ? 0.5 : cobranca.numero % 2 === 0 ? 0.36 : 0.64;
@@ -163,10 +178,10 @@ export function cobradorDaBolaParada(lance: Lance, bases: Record<Lado, Ponto[]>,
 }
 
 /** Onde o cobrador fica para cobrar (ao lado da bola). */
-export function pontoDoCobrador(lance: Lance, bases: Record<Lado, Ponto[]>): Ponto {
+export function pontoDoCobrador(lance: Lance, bases: Record<Lado, Ponto[]>, falta?: Lance): Ponto {
   // T2: pênalti e faltas. O cobrador espera atrás da bola, do lado oposto ao gol.
   if (lance.bolaParada && COBRANCAS_DE_FALTA.has(lance.bolaParada)) {
-    const p = pontoDaFalta(lance);
+    const p = pontoDaFalta(lance, falta, bases);
     if (lance.bolaParada === 'FALTA_CRUZADA') return p;
     return { x: p.x - (p.x < 0.5 ? -1 : 1) * 0.01, y: p.y - sentido(lance.ataque) * 0.035 };
   }
@@ -271,7 +286,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     return lance.drible && lance.finalizador ? planoDesarmeNoDrible(lance, P, cx, bases, rng.next()) : planoDesarme(lance, P, cx, rng.next());
   }
   // Temporada 2: a falta (a jogada para, a bola fica no lugar da cobrança) e as cobranças.
-  if (lance.tipo === 'FALTA') return planoFalta(lance, planoDoBote(lance, P, cx, bases, rng.next()), saida);
+  if (lance.tipo === 'FALTA') return planoFalta(lance, planoDoBote(lance, P, cx, bases), saida);
   if (lance.bolaParada === 'PENALTI' || lance.bolaParada === 'FALTA_DIRETA' || lance.bolaParada === 'FALTA_CURTA') {
     return planoCobranca(lance, bases, escalacoes, entrada, saida, rng.next(), cont);
   }
@@ -774,7 +789,8 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     const Fe = lance.finalizador!;
     const Z = lance.marcador ?? lance.defensor;
     const Ge = goleiroDe(escalacoes[def], def);
-    const cobranca: Ponto = pontoDoCobrador(lance, bases);
+    // Na falta cruzada, de onde ela foi (a bola já está lá); no escanteio, ao lado da bandeirinha.
+    const cobranca: Ponto = lance.bolaParada === 'FALTA_CRUZADA' ? canto : pontoDoCobrador(lance, bases);
     const cabeca = P(0.5 + lado * (0.05 + rng.next() * 0.06), 0.09);
     const fx0 = bases[Fe.lado][Fe.indice]!.x;
     // A bola só é cobrada depois de o cobrador chegar à bandeirinha (na velocidade da física).
@@ -881,17 +897,18 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
    * O bote da falta (T2): acontece onde o simulador marcou a falta (na área, na entrada da
    * área ou longe), para o pênalti e a cobrança saírem de onde o lance foi parado.
    */
-  function planoDoBote(l: Lance, Pt: typeof P, x: number, b: Record<Lado, Ponto[]>, sorte: number): Plano {
-    const local = l.falta?.local ?? 'LONGE';
-    const prof = local === 'AREA' ? 0.12 : local === 'ENTRADA' ? 0.23 : 0.34;
+  function planoDoBote(l: Lance, Pt: typeof P, x: number, b: Record<Lado, Ponto[]>): Plano {
+    // Quem sofre cai aqui, e é daqui que a falta é cobrada.
+    const queda = localDaFalta(l, b);
+    const prof = Math.abs(queda.y - golAlvo(l.ataque));
     const V = l.finalizador ?? l.criador;
     const D = l.defensor;
     const vx = b[V.lado][V.indice]!.x;
-    const bote = Pt(lerp(vx, 0.5, local === 'AREA' ? 0.55 : 0.3) + (sorte - 0.5) * 0.1, prof);
     const lat = vx < 0.5 ? -1 : 1;
+    const bote = Pt(queda.x + lat * 0.02, prof + 0.01);
     const passe = l.finalizador !== null && l.finalizador !== undefined;
     const atores: Plano['atores'] = [
-      { slot: V, quadros: [[0, null], [passe ? 0.3 : 0.08, Pt(vx, passe ? prof + 0.12 : 0.5)], [F_RESOLUCAO_DESARME, Pt(bote.x - lat * 0.02, prof - 0.01)], [0.75, Pt(bote.x - lat * 0.03, prof)], [0.9, null]] },
+      { slot: V, quadros: [[0, null], [passe ? 0.3 : 0.08, Pt(vx, passe ? prof + 0.12 : 0.5)], [F_RESOLUCAO_DESARME, queda], [0.75, queda], [0.9, null]] },
       { slot: D, quadros: [[0, null], [0.36, null], [F_RESOLUCAO_DESARME, bote], [0.75, Pt(bote.x + lat * 0.02, prof + 0.02)], [1, null]] },
     ];
     if (passe) atores.unshift({ slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.5)], [0.3, Pt(x, 0.42)], [0.6, null]] });

@@ -320,7 +320,7 @@ export class Timeline {
       if (!proximo || lances[i]!.tipo === 'GOL') return MEIO;
       if (proximo.bolaParada === 'ESCANTEIO') return pontoDoEscanteio(proximo);
       if (proximo.bolaParada === 'LATERAL') return pontoDoLateral(proximo, this.bases);
-      if (proximo.bolaParada && COBRANCAS_DE_FALTA.has(proximo.bolaParada)) return pontoDaFalta(proximo);
+      if (proximo.bolaParada && COBRANCAS_DE_FALTA.has(proximo.bolaParada)) return pontoDaFalta(proximo, lances[i], this.bases);
       // T3: antes do Rebote, a bola fica solta na frente do gol.
       if (proximo.rebote) return pontoDoRebote(proximo);
       return this.bases[proximo.criador.lado][proximo.criador.indice]!;
@@ -334,7 +334,7 @@ export class Timeline {
         saida: saida(i),
         ...(proximo?.bolaParada === 'ESCANTEIO' ? { escanteio: pontoDoEscanteio(proximo) } : {}),
         ...(proximo?.bolaParada && l.tipo !== 'GOL'
-          ? { cobrancaSeguinte: { slot: cobradorDaBolaParada(proximo, this.bases, escalacoes), ponto: pontoDoCobrador(proximo, this.bases) } }
+          ? { cobrancaSeguinte: { slot: cobradorDaBolaParada(proximo, this.bases, escalacoes), ponto: pontoDoCobrador(proximo, this.bases, l) } }
           : {}),
         // Ritmo novo: depois do gol a bola fica na rede; quem sofreu vai buscá-la no toque de bola.
         ...(this.novo && l.tipo === 'GOL' ? { golFicaNaRede: true } : {}),

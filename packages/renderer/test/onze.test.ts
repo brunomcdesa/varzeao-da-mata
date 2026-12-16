@@ -138,3 +138,23 @@ describe('Cabeceio e goleiro (T4)', () => {
     expect(escanteios).toBeGreaterThan(5);
   });
 });
+
+describe('Falta cobrada de onde foi (T4)', () => {
+  it('a bola da cobrança fica onde a falta foi feita, do mesmo lado do campo', () => {
+    const lados = { esquerda: 0, direita: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      const { r, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        const cobranca = r.lances[i + 1];
+        if (l.tipo !== 'FALTA' || !cobranca || cobranca.bolaParada === 'PENALTI') return;
+        const foi = tl.posicaoNoInstante(l.criador, tl.janelas[i]!.resolucao);
+        const bola = tl.bolaNoInstante(tl.janelas[i + 1]!.inicio + 1).pos;
+        expect(Math.hypot(foi.x - bola.x, foi.y - bola.y)).toBeLessThan(0.04);
+        if (bola.x < 0.5) lados.esquerda++;
+        else lados.direita++;
+      });
+    }
+    expect(lados.esquerda).toBeGreaterThan(5);
+    expect(lados.direita).toBeGreaterThan(5);
+  });
+});
