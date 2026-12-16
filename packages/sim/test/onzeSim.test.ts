@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
-import { notaOnze, simularPartidaT4 } from '../src/partidaT4.js';
+import type { FormacaoT4, PosicaoT4, TimeId } from '@liga/shared';
+import { PARAMETROS_ONZE } from '../src/parametrosOnze.js';
+import { notaOnze, ritmoDoOnze, simularPartidaT4 } from '../src/partidaT4.js';
 import { VERSAO_SIM_T4 } from '../src/parametros.js';
 import type { EntradaPartidaT4, ResultadoPartidaT4 } from '../src/tiposT4.js';
 import { escalacaoT4 } from './fabricasT4.js';
 
 const neutra = { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } as const;
-const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?: FormacaoT4; fase?: 'LIGA' | 'MATA_MATA' } = {}): EntradaPartidaT4 => {
+const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?: FormacaoT4; fase?: 'LIGA' | 'MATA_MATA'; rival?: TimeId } = {}): EntradaPartidaT4 => {
   const fa = o.fa ?? '4-4-2', fb = o.fb ?? '4-4-2';
-  return { mandante: escalacaoT4('CAP', o.a ?? 70, fa), visitante: escalacaoT4('ONC', o.b ?? 70, fb, 'R'), seed, fase: o.fase ?? 'LIGA', formacao: { mandante: fa, visitante: fb }, postura: neutra, juiz: 'NORMAL' };
+  return { mandante: escalacaoT4('CAP', o.a ?? 70, fa), visitante: escalacaoT4(o.rival ?? 'ONC', o.b ?? 70, fb, 'R'), seed, fase: o.fase ?? 'LIGA', formacao: { mandante: fa, visitante: fb }, postura: neutra, juiz: 'NORMAL' };
 };
 const varias = (n: number, o: Parameters<typeof entrada>[1] = {}): ResultadoPartidaT4[] => Array.from({ length: n }, (_, i) => simularPartidaT4(entrada(i + 1, o)));
 const media = (rs: ResultadoPartidaT4[], f: (r: ResultadoPartidaT4) => number) => rs.reduce((s, r) => s + f(r), 0) / rs.length;
@@ -36,10 +37,13 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
     expect(meio).toBeGreaterThan(lado);
     expect(lado).toBeGreaterThan(lanc);
     expect(lanc).toBeGreaterThan(2);
-    expect(media(rs, (r) => r.gols.mandante + r.gols.visitante)).toBeGreaterThan(3.1);
-    expect(media(rs, (r) => r.gols.mandante + r.gols.visitante)).toBeLessThan(3.9);
-    expect(media(rs, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeGreaterThan(1.6);
-    expect(media(rs, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeLessThan(2.5);
+    // Num jogo comum: Capivara × Onça é Clássico, que tem mais lances (ADR-0193).
+    const comuns = varias(1500, { rival: 'LOB' });
+    const gols = media(comuns, (r) => r.gols.mandante + r.gols.visitante);
+    expect(gols).toBeGreaterThan(3.1);
+    expect(gols).toBeLessThan(3.9);
+    expect(media(comuns, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeGreaterThan(1.6);
+    expect(media(comuns, (r) => r.lances.filter((l) => l.tipo === 'FALTA').length)).toBeLessThan(2.5);
   });
 
   it('Lado tem corrida, cruzamento com cabeceio e corte; Lançamento tem corrida do atacante', () => {
@@ -206,5 +210,41 @@ describe('Postura, Bônus tático e Ritmo com onze em campo (ADR-0191)', () => {
 
   it('não há mais Partida vazia: pelo menos 20 lances', () => {
     expect(Math.min(...rodar('EQUILIBRADA', 'EQUILIBRADA').map((r) => r.lances.length))).toBeGreaterThanOrEqual(20);
+  }, 60_000);
+});
+
+describe('Ritmo pelo jeito dos Times (ADR-0193)', () => {
+  type P = 'OFENSIVA' | 'EQUILIBRADA' | 'DEFENSIVA';
+  const SEEDS = Array.from({ length: 4000 }, (_, i) => i + 1);
+  const ritmos = (m: P, v: P, fm: FormacaoT4 = '4-4-2', fv: FormacaoT4 = '4-4-2', classico = false) =>
+    SEEDS.map((s) => ritmoDoOnze(s, { mandante: m, visitante: v }, { mandante: fm, visitante: fv }, classico));
+  const med = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+  it('sorteia de 14 a 28, sem acumular no mínimo', () => {
+    const r = ritmos('EQUILIBRADA', 'EQUILIBRADA');
+    expect(Math.min(...r)).toBe(PARAMETROS_ONZE.ritmoMinimo);
+    expect(Math.max(...r)).toBeLessThanOrEqual(28);
+    expect(med(r)).toBeGreaterThan(20.5);
+    expect(med(r)).toBeLessThan(21.5);
+    expect(r.filter((x) => x === PARAMETROS_ONZE.ritmoMinimo).length / r.length).toBeLessThan(0.02);
+  });
+
+  it('dois Ofensivos abrem o jogo e dois Defensivos travam; Formação e Clássico também contam, dos dois lados', () => {
+    const base = med(ritmos('EQUILIBRADA', 'EQUILIBRADA'));
+    expect(med(ritmos('OFENSIVA', 'OFENSIVA')) - base).toBeCloseTo(4, 1);
+    expect(med(ritmos('OFENSIVA', 'EQUILIBRADA'))).toBe(med(ritmos('EQUILIBRADA', 'OFENSIVA')));
+    expect(med(ritmos('DEFENSIVA', 'DEFENSIVA'))).toBeLessThan(base - 2.5);
+    expect(med(ritmos('EQUILIBRADA', 'EQUILIBRADA', '4-3-3', '4-3-3')) - base).toBeCloseTo(2, 1);
+    expect(med(ritmos('EQUILIBRADA', 'EQUILIBRADA', '5-3-2', '5-3-2'))).toBeLessThan(base - 1.5);
+    expect(med(ritmos('EQUILIBRADA', 'EQUILIBRADA', '4-4-2', '4-4-2', true)) - base).toBeCloseTo(2, 1);
+  });
+
+  it('nunca sai da faixa, e dois Ofensivos não viram chuva de gols', () => {
+    expect(Math.min(...ritmos('DEFENSIVA', 'DEFENSIVA', '5-3-2', '5-3-2'))).toBe(PARAMETROS_ONZE.ritmoMinimo);
+    expect(Math.max(...ritmos('OFENSIVA', 'OFENSIVA', '4-3-3', '4-3-3', true))).toBeLessThanOrEqual(PARAMETROS_ONZE.ritmoMaximo);
+    const gols = (p: P) => media(Array.from({ length: 800 }, (_, i) => simularPartidaT4({ ...entrada(i + 1), postura: { mandante: p, visitante: p } })), (r) => r.gols.mandante + r.gols.visitante);
+    const [aberto, travado] = [gols('OFENSIVA'), gols('DEFENSIVA')];
+    expect(aberto).toBeGreaterThan(travado + 1.5);
+    expect(aberto).toBeLessThan(6.2);
   }, 60_000);
 });

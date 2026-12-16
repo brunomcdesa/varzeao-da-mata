@@ -21,12 +21,13 @@ import {
   type HabilidadeT4,
   type HabilidadesT4,
   type PosicaoT4,
+  type Postura,
 } from '@liga/shared';
 import { duelo } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
 import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4, VERSAO_SIM_T5 } from './parametros.js';
 import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
-import { chanceDeDriblar, chanceDeFora, chanceDePenalti, ritmoDaPartida } from './partida.js';
+import { chanceDeDriblar, chanceDeFora, chanceDePenalti } from './partida.js';
 import { criarRng, type Rng } from './rng.js';
 import type { Cobranca, Lado, SlotRef } from './tipos.js';
 import type { DesempenhoT4, EntradaPartidaT4, JogadorT4, LanceT4, ResultadoPartidaT4, RotaT4, SubstituicaoT4 } from './tiposT4.js';
@@ -98,6 +99,14 @@ export function chancesDasRotas(temPontas: boolean, losango: boolean, tresZaguei
   return r;
 }
 
+/** Ritmo da Partida com onze em campo (ADR-0193): o sorteio e o jeito dos dois Times. */
+export function ritmoDoOnze(seed: number, postura: Record<Lado, Postura>, formacao: Record<Lado, FormacaoT4>, classico: boolean): number {
+  const r = criarRng(((seed >>> 0) ^ 0x2545f491) >>> 0);
+  const sorteio = P.ritmoDe + Math.round(((r.next() + r.next()) / 2) * (P.ritmoAte - P.ritmoDe));
+  const jeito = LADOS.reduce((s, l) => s + P.ritmoDaPostura[postura[l]] + P.ritmoDaFormacao[formacao[l]], 0);
+  return limitar(sorteio + jeito + (classico ? P.ritmoNoClassico : 0), P.ritmoMinimo, P.ritmoMaximo);
+}
+
 export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 {
   const rng = criarRng(entrada.seed >>> 0);
   const rngBP = criarRng(((entrada.seed >>> 0) ^ 0x5bd1e995) >>> 0);
@@ -164,7 +173,9 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
 
   const postura = entrada.postura;
-  const ataqueP = (lado: Lado) => P.posturaAtaque[postura[lado]] + P.posturaDefesa[postura[outro(lado)]];
+  // Posturas iguais já aparecem no Ritmo: aqui somam menos, para dois Ofensivos não virarem chuva de gols (ADR-0193).
+  const ataqueP = (lado: Lado) =>
+    postura.mandante === postura.visitante ? P.posturaIgual[postura[lado]] : P.posturaAtaque[postura[lado]] + P.posturaDefesa[postura[outro(lado)]];
   const gols: Record<Lado, number> = { mandante: 0, visitante: 0 };
   const golsEmOrdem: { lado: Lado; autor: SlotRef; jogadorId: string | null }[] = [];
   const lances: LanceT4[] = [];
@@ -609,10 +620,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
 
   // ── Ritmo, Acréscimos e o jogo ─────────────────────────────────────────────────────────
-  const ritmoBase = Math.min(
-    PARAMETROS.ritmoMaximo,
-    Math.max(P.ritmoMinimo, ritmoDaPartida(entrada.seed) + PARAMETROS_T2.posturaRitmo[postura.mandante] + PARAMETROS_T2.posturaRitmo[postura.visitante]),
-  );
+  const ritmoBase = ritmoDoOnze(entrada.seed, postura, entrada.formacao, classico);
   const total = Math.round(ritmoBase * P.fatorLances);
   const rngA = criarRng(((entrada.seed >>> 0) ^ 0x7feb352d) >>> 0);
   const acrescimos = 1 + rngA.int(PARAMETROS_T3.acrescimosMaximo);
