@@ -561,7 +561,7 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
       cenas = [
         c('abertura', 5, 'A Liga é de vocês! O que falta no Varzeão? Manda sua ideia nos comentários.', { cartela: 'IDEIAS_ABERTURA' }, 'animado'),
         c('3d', 9, 'A gente testou a Liga em três dê. É só um teste, nada decidido. Você prefere três dê ou o pixel de sempre? Comenta!', { cartela: 'IDEIAS_3D' }),
-        c('comemora', 9, 'E as comemorações? Até onde dá pra viajar? Foguete, disco voador, onça montada, churrasco no campo... Qual você queria fazer no gol?', { cartela: 'IDEIAS_COMEMORA' }, 'animado'),
+        c('comemora', 9, 'E as comemorações? Já pensamos em surfar e até meditar depois do gol. Até onde dá pra viajar? Foguete, disco voador, onça montada, churrasco no campo... Qual você queria fazer no gol?', { cartela: 'IDEIAS_COMEMORA' }, 'animado'),
         c('outras', 10, 'Tem mais ideia na mesa: Copa das Regiões, desafio de pênaltis no site e ranking de torcidas. Nada disso está prometido. Qual você quer primeiro?', { cartela: 'IDEIAS_OUTRAS' }),
         c('chamada', 9, 'Então comenta a sua ideia, curte as que você apoia e, se discordar, responde com respeito. Bora discutir!', { cartela: 'IDEIAS_CHAMADA' }, 'animado'),
       ];
@@ -863,10 +863,19 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     case 'IDEIAS_COMEMORA': {
       titulo('Comemorações viajadas', 40);
       linha('Até onde a gente pode ir?', 94);
-      const gestos = ['AVIAOZINHO', 'MORTAL', 'CORACAO', 'DANCINHA'] as const;
+      // Em cima duas da Loja; embaixo o surfe e a meditação, com o efeito em volta.
+      const gestos = ['AVIAOZINHO', 'MORTAL', 'SURFE', 'MEDITACAO'] as const;
       (['ONC', 'ARA', 'JAC', 'SAG'] as const).forEach((time, i) => {
         const g = quadroDaComemoracao(gestos[i]!, (t / 2) % 1, time);
-        boneco(pin, g.pose, uniforme(time, 'ATA', 'b' + i), 45 + (i % 2) * 130, 130 + Math.floor(i / 2) * 85 - g.pulo, 4);
+        const x = 45 + (i % 2) * 130;
+        const y = i < 2 ? 122 : 222;
+        const sobe = y - g.pulo * (i < 2 ? 1 : 4);
+        const efeito = (pontos: readonly (readonly [number, number, string])[]) => {
+          for (const [px, py, cor] of pontos) pin.r(x + px * 4, sobe + py * 4, 4, 4, COR_DO_EFEITO[cor]!);
+        };
+        if (g.efeito) efeito(g.efeito.atras);
+        boneco(pin, g.pose, uniforme(time, 'ATA', 'b' + i), x, sobe, 4);
+        if (g.efeito) efeito(g.efeito.frente);
       });
       caixa(1, 310, 'Foguete? Disco voador?', 'Onça montada? Churrasco no campo?');
       frase('Qual você queria fazer no gol?', 410, 15, COR.amarelo);
