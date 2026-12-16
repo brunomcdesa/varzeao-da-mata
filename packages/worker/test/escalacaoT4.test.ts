@@ -104,4 +104,35 @@ describe('Plano do Time na T4 (ADR-0148)', () => {
     const lado = p.mandante_id === 'ONC' ? 'mandante' : 'visitante';
     expect(job.dados.escalacoes[lado].jogadores.map((j) => j.posicao)).toEqual(posicoesDaFormacaoT4('4-3-3'));
   });
+
+  it('só fixa quem joga: respeita as vagas da Formação e barra quem chegou com a Copa em andamento', async () => {
+    const { aplicarEscolha, proximaPartidaDoTime } = await import('../src/temporada2.js');
+    const { painelDoTime } = await import('../src/painel.js');
+    const { aprovarTecnico } = await import('../src/tecnico.js');
+    await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    const a1 = await inscrever('ONC', 'ATA');
+    const a2 = await inscrever('ONC', 'ATA');
+    const novato = await inscrever('ONC', 'ZAG');
+    const agora = new Date('2027-01-02T12:00:00Z');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
+    const vinc = async () => new Set([tec.jogadorId]);
+    const escolher = (tipo: 'FIXADOS' | 'FORMACAO', valor: unknown) => aplicarEscolha(banco, tec.jogadorId, { tipo, valor } as never, agora, vinc);
+
+    // 4-4-2 (padrão) tem 2 vagas de atacante; a 4-3-3, só 1: avisa na troca e recusa ao fixar de novo.
+    expect((await escolher('FIXADOS', [a1, a2])).ok).toBe(true);
+    const troca = await escolher('FORMACAO', '4-3-3');
+    expect(troca.ok).toBe(true);
+    expect(troca.mensagem).toContain('A 4-3-3 tem 1 vaga de atacante e você fixou 2 atacantes');
+    expect(await escolher('FIXADOS', [a1, a2])).toMatchObject({ ok: false, mensagem: expect.stringContaining('tem 1 vaga de atacante') });
+    expect((await escolher('FIXADOS', [a1])).ok).toBe(true);
+
+    // O próximo jogo vira da Copa, que começou antes de o zagueiro chegar.
+    const { RODADA_DA_COPA } = await import('@liga/shared');
+    const prox = (await proximaPartidaDoTime(banco, 'ONC', agora))!;
+    await banco.query(`UPDATE rodada SET fase = 'MATA_MATA', numero = $2 WHERE id = (SELECT rodada_id FROM partida WHERE id = $1)`, [prox.id, RODADA_DA_COPA.OITAVAS]);
+    await banco.query(`UPDATE partida SET copa_etapa = 'OITAVAS' WHERE id = $1`, [prox.id]);
+    await banco.query(`UPDATE jogador SET inscrito_em = $2 WHERE id = $1`, [novato, prox.apito.toISOString()]);
+    expect(await escolher('FIXADOS', [novato])).toMatchObject({ ok: false, mensagem: expect.stringContaining('estreia na Fase de Liga') });
+    expect((await painelDoTime(banco, tec.jogadorId, agora, await vinc()))!.plano).toMatchObject({ novatos: [novato], estreia: 'LIGA', fixados: [a1] });
+  });
 });

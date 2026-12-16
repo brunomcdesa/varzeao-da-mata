@@ -406,6 +406,16 @@ export async function fimDaInscricaoNoMataMata(b: Banco, temporadaId: number, ti
   return r?.apito ? new Date(new Date(r.apito).getTime() - CORTE_MINUTOS * 60_000) : null;
 }
 
+/**
+ * Até quando a inscrição vale para uma Partida: null na Fase de Liga (vale o Corte dela). A mesma
+ * conta serve à Escalação e ao painel do Técnico, para ninguém fixar quem não pode jogar.
+ */
+export async function fimDaInscricaoNaPartida(b: Banco, p: { temporada_id: number; rodada: number; fase: 'LIGA' | 'MATA_MATA' }, time: TimeId): Promise<Date | null> {
+  if (p.fase !== 'MATA_MATA') return null;
+  if (ehRodadaDaSupercopa(p.rodada)) return fimDaInscricaoNaSupercopa(b, p.temporada_id);
+  return ehRodadaDaCopa(p.rodada) ? fimDaInscricaoNaCopa(b, p.temporada_id) : fimDaInscricaoNoMataMata(b, p.temporada_id, time);
+}
+
 export async function escalarPartida(banco: Banco, partidaId: number, o: { craque?: string | null; vinculos?: ReadonlySet<string> } = {}): Promise<PartidaEscalada> {
   return banco.transacao(async (b) => {
     const p = (
@@ -457,14 +467,7 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
     // Mata-mata (ADR-0057): quem chegou depois do último jogo do Time na Fase de Liga estreia na próxima Temporada.
     // A Copa (ADR-0088): só joga quem se inscreveu até a Janela fechar; quem chega durante a Copa estreia na Liga.
     // A Supercopa (ADR-0118): só o Elenco da Final da Série A da Temporada anterior.
-    const limite = async (time: TimeId) =>
-      p.fase !== 'MATA_MATA'
-        ? null
-        : ehRodadaDaSupercopa(p.rodada)
-          ? await fimDaInscricaoNaSupercopa(b, p.temporada_id)
-          : ehRodadaDaCopa(p.rodada)
-            ? await fimDaInscricaoNaCopa(b, p.temporada_id)
-            : await fimDaInscricaoNoMataMata(b, p.temporada_id, time);
+    const limite = (time: TimeId) => fimDaInscricaoNaPartida(b, p, time);
     const limiteM = await limite(p.mandante_id);
     const limiteV = await limite(p.visitante_id);
     // Onze em campo (T4, ADR-0148): 11 nas vagas da Formação de 11; sem Formação da T4, a 4-4-2.

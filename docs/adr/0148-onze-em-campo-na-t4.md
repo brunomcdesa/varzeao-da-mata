@@ -55,7 +55,7 @@ Posições e Formações novas.
   de linha, e por último o Jogador da Base. Goleiro continua só no gol.
 - **Banco e Substituição**: todos os que sobram da Escalação ficam no Banco, como hoje. São até
   **5 trocas** por Time, no intervalo e em duas janelas do 2º tempo (60' e 75').
-- **Titulares fixados** pelo Técnico: até **5** (eram 3).
+- **Titulares fixados** pelo Técnico: até **5** (eram 3). Só conta quem pode jogar: o site e o worker barram quem chegou depois do prazo da Copa ou do Mata-mata (aparece com "estreia na Fase de Liga" ou "na próxima Temporada") e mais fixados numa Posição do que as vagas da Formação. Trocar a Formação com fixados sobrando é aceito, com aviso (16/12/2026).
 - **Especializações**: 3 para cada Posição nova. LAT: Ala, Lateral Fixo e Construtor. VOL: Cabeça
   de Área, Volante Passador e Carregador. PON: Driblador, Cruzador e Ponta Artilheiro. Os efeitos
   saem na calibração.
