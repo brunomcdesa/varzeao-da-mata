@@ -8,7 +8,7 @@ import { DESENHO_DA_BEIRA } from '../src/tecnico.js';
 const base: Visual = { camisa: '#111111', detalhe: '#222222', calcao: '#333333', meiao: '#444444', pele: '#555555', cabelo: '#666666' };
 const COMEMORA = Object.keys(QUADROS_DA_T5) as ComemoracaoDaT5[];
 
-describe('Loja da T5 (ADR-0191)', () => {
+describe('Loja da T5 (ADR-0192)', () => {
   it('preços: verão, Faixa e cooler básicos; guarda-sol, surfe e selfie raros; frio, meditação e Coroa épicos', () => {
     const de = (p: number) => ITENS_DA_T5.filter((i) => PRECO_DO_ITEM[i.raridade] === p).map((i) => i.codigo);
     expect(de(20)).toEqual(['ROSTO_OCULOS', 'ROSTO_PROTETOR', 'CHAPEU_PESCADOR', 'FAIXA_T5', 'BEIRA_COOLER']);

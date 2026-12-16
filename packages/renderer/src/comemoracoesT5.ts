@@ -1,5 +1,5 @@
 /**
- * Comemorações da T5 (ADR-0191, Rodada 4): surfe, selfie, "Que frio!" e meditação. Cada uma tem
+ * Comemorações da T5 (ADR-0192, Rodada 4): surfe, selfie, "Que frio!" e meditação. Cada uma tem
  * 6 quadros no cerca de 1 s da comemoração: a grade do boneco mais o que aparece atrás e na
  * frente, nas cores de COR_DO_EFEITO, e quanto o boneco sobe ou anda de lado.
  */

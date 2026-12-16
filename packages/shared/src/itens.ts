@@ -38,7 +38,7 @@ export const NOME_DO_ENCAIXE: Record<Encaixe, string> = {
   BEIRA: 'Na beira do campo',
 };
 
-/** Épico (ADR-0155): o Rastro de fogo, os Itens de Conquista e, na T5, as comemorações do futebol de verdade (ADR-0191). */
+/** Épico (ADR-0155): o Rastro de fogo, os Itens de Conquista e, na T5, as comemorações do futebol de verdade (ADR-0192). */
 export type Raridade = 'BASICO' | 'RARO' | 'EPICO';
 export const PRECO_DO_ITEM: Record<Raridade, number> = { BASICO: 20, RARO: 100, EPICO: 200 };
 
@@ -227,7 +227,7 @@ export const ITENS_DA_T4_2: readonly Item[] = [
 ];
 
 /**
- * Abertura da T5 (ADR-0191, fase 5): Itens de verão, só à venda em janeiro, Faixa da T5 e o que o Técnico
+ * Abertura da T5 (ADR-0192, fase 5): Itens de verão, só à venda em janeiro, Faixa da T5 e o que o Técnico
  * põe na beira do campo. Segunda fase (6, Rodada 4): duas comemorações raras, duas épicas (as que
  * existem no futebol de verdade) e a Coroa, que é Item de Conquista.
  */

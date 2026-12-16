@@ -1,4 +1,4 @@
-# ADR-0191: Loja da T5
+# ADR-0192: Loja da T5
 
 - **Situação:** aceita (16/12/2026). Fases 5 (abertura) e 6 (Rodada 4) da Loja, no esquema do
   ADR-0154. Nada muda na T4.
