@@ -6144,3 +6144,21 @@ body.com-folha .abas-app {
 .destaque-confronto .destaque-time {
   align-self: end;
 }
+
+/* Conta da Liga (ADR-0190) */
+.conta { max-width: 420px; margin-inline: auto; }
+.meu-personagem .largo { width: 100%; justify-content: center; }
+.meu-personagem .centro { text-align: center; }
+.meu-personagem .form-entrar label { display: grid; gap: 4px; }
+.meu-personagem input[type='email'] { font: inherit; padding: 10px; border: 2px solid var(--contorno); background: #fffaf0; color: var(--tinta); }
+.aviso-instagram { background: #ffe9a8; border-left: 4px solid var(--amarelo); padding: 8px; color: var(--tinta); }
+.aviso-instagram a { color: var(--tinta); }
+.lista-jogadores-conta { list-style: none; padding: 0; display: grid; gap: 8px; }
+.lista-jogadores-conta li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 8px; border: 2px solid var(--placa-sombra); }
+.lista-jogadores-conta li.ativo { border-color: var(--folha); }
+.lista-jogadores-conta a { color: var(--tinta); }
+.selo-ativo { background: var(--folha); color: #fff; padding: 2px 6px; font-size: 0.85em; }
+.lista-jogadores-conta a { display: grid; text-decoration: none; }
+.lista-jogadores-conta a strong { text-decoration: underline; }
+.lista-jogadores-conta small { color: var(--tinta-fraca); }
+.meu-personagem a.botao.largo { text-align: center; display: block; }

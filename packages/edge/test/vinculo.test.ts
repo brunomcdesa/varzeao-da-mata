@@ -48,6 +48,7 @@ function r2(objs: Record<string, unknown>) {
 
 
 const agora = new Date('2026-11-08T20:00:00Z');
+
 function montar(mensagens: { de: string; texto: string; em?: string }[]) {
   const AGENDA = kv();
   void AGENDA.put('ig/token', JSON.stringify({ token: 'EAAteste' }));
@@ -72,8 +73,10 @@ function montar(mensagens: { de: string; texto: string; em?: string }[]) {
     if (u.hostname === 'api.github.com') return new Response(null, { status: 204 });
     return new Response('?', { status: 404 });
   }) as typeof fetch;
-  const post = async (caminho: string, corpo: unknown, quando = agora) =>
-    responder(new Request(`https://borda${caminho}`, { method: 'POST', body: JSON.stringify(corpo), headers: { 'cf-connecting-ip': '1.2.3.4' } }), env, quando, f);
+  // Sem liga.json da T5: o Vínculo segue como sempre, sem Conta (ADR-0190).
+  const post = async (caminho: string, corpo: unknown, quando = agora) => {
+    return responder(new Request(`https://borda${caminho}`, { method: 'POST', body: JSON.stringify(corpo), headers: { 'cf-connecting-ip': '1.2.3.4' } }), env, quando, f);
+  };
   return { env, AGENDA, post, chamadas };
 }
 

@@ -79,8 +79,12 @@ O Jogador passa inteiro (mesmo Time, Posição, OVR e todo o histórico) da cont
 _Avoid_: transferência de conta, migração de conta
 
 **Vínculo**:
-Ligação entre um navegador e um Jogador, feita pelo dono, que manda um código na DM da Liga. Com ele, o dono pede a Transferência pelo site. ADR-0013.
-_Avoid_: login, conta, cadastro
+Ligação entre um navegador e um Jogador, feita pelo dono, que manda um código na DM da Liga. Com ele, o dono pede a Transferência pelo site. ADR-0013. A partir da T5, o Vínculo novo mora na Conta da Liga: a DM prova o @ uma vez só e ele vale em todo aparelho com a Conta (ADR-0190).
+_Avoid_: login, cadastro
+
+**Conta da Liga**:
+A partir da T5 (já na Pré-temporada), onde o Vínculo mora. Entra-se com Google ou com um link mágico no e-mail, sem senha. Cada @ entra numa Conta só, provado pela DM uma vez; uma Conta pode ter vários Jogadores e troca o Jogador em uso com um toque. Quem já tinha Vínculo no navegador leva o Jogador para a Conta ao entrar, sem nova DM. A Conta não prova o @ sozinha. ADR-0190.
+_Avoid_: cadastro, usuário, login (no texto para o seguidor, "entrar na Liga")
 
 **Link de Vínculo**:
 Link de uso único, válido por 24 horas, que a Liga manda na DM de um Jogador quando o dono roda o workflow link-de-vinculo. Abrir o link faz o Vínculo daquele navegador com o Jogador, no lugar de qualquer Vínculo anterior. ADR-0082.

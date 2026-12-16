@@ -32,11 +32,12 @@ import { rotaDoWebhook, type EnvWebhook } from './webhook.js';
 import { rodarAvisos, rotaDosAvisos } from './avisos.js';
 import { CABECALHO_FIM, CABECALHO_PARTIDA } from './salaAoVivo.js';
 import { rotaDoApoie, type EnvApoie } from './apoie.js';
+import { rotaDaConta, type EnvConta } from './conta.js';
 import { avisosPendentes, decidirApoioAvulso } from '../../worker/src/apoioAvulso.js';
 
 export { SalaAoVivo } from './salaAoVivo.js';
 
-export interface Env extends EnvWebhook, EnvAdmin, EnvApoie {
+export interface Env extends EnvWebhook, EnvAdmin, EnvApoie, EnvConta {
   AGENDA: KVNamespace;
   PUBLICO: R2Bucket;
   PRIVADO: R2Bucket;
@@ -179,6 +180,9 @@ export async function responder(req: Request, env: Env, agora = new Date(), f: F
   if (webhook) return webhook;
   const { pathname } = new URL(req.url);
   if (pathname === '/votos' && req.method === 'POST') return votar(req, env, agora, f);
+  // Conta da Liga (ADR-0190): Google, link mágico e troca de Jogador.
+  const conta = await rotaDaConta(req, env, agora, f).catch((e: Error) => json({ erro: `Não deu agora: ${e.message.slice(0, 200)}` }, 502));
+  if (conta) return conta;
   const apoie = await rotaDoApoie(req, env, env.AGENDA, env.DATABASE_URL ? (fn) => comBanco(env.DATABASE_URL!, fn) : null, json, agora, f).catch((e: Error) => json({ ok: false, mensagem: `Não deu agora: ${e.message.slice(0, 200)}` }, 502));
   if (apoie) return apoie;
   const avisos = await rotaDosAvisos(req, env, (fn) => comBanco(env.DATABASE_URL!, fn), CORS, async (s) => (await sessaoDe(env, s))?.jogadorId ?? null).catch((e: Error) => json({ erro: `Não deu agora: ${e.message.slice(0, 200)}` }, 502));

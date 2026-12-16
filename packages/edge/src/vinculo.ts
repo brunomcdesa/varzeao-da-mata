@@ -20,6 +20,7 @@
  */
 import { FIXADOS_T4, FORMATO_DO_CODIGO_DO_UNIFORME, POSICOES_T4, TIMES } from '@liga/shared';
 import { marcarPendencia } from './pendencias.js';
+import { contaDaSessao, contaLigada, contaPorId, ligarJogador } from './conta.js';
 
 export interface EnvVinculo {
   AGENDA: KVNamespace;
@@ -120,6 +121,8 @@ interface CodigoPendente {
   username: string;
   sessao: string; // hash
   criadoEm: string;
+  /** Conta da Liga que pediu o código (ADR-0190): o @ entra nela quando a DM confirmar. */
+  contaId?: string;
 }
 
 export interface SessaoVinculada {
@@ -155,12 +158,12 @@ const CORS = { 'access-control-allow-origin': '*' };
 const json = (dados: unknown, status = 200) =>
   new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
 
-async function hash(texto: string): Promise<string> {
+export async function hash(texto: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function aleatorio(bytes: number): string {
+export function aleatorio(bytes: number): string {
   const a = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -177,9 +180,9 @@ export function codigoNaMensagem(texto: string): string | null {
   return m ? `VZ-${m[1]}` : null;
 }
 
-const sessaoValida = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{30,60}$/.test(s);
+export const sessaoValida = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{30,60}$/.test(s);
 
-async function corpo<T>(req: Request): Promise<Partial<T> | null> {
+export async function corpo<T>(req: Request): Promise<Partial<T> | null> {
   try {
     return (await req.json()) as Partial<T>;
   } catch {
@@ -198,7 +201,7 @@ async function jogadorPublico(env: EnvVinculo, id: string): Promise<{ id: string
  * Grava a sessão com o `jogadorId` também nos metadados da chave (ADR-0094): assim a lista de
  * quem tem Vínculo sai de uma listagem só, sem ler sessão por sessão.
  */
-async function gravarSessao(agenda: KVNamespace, hashDaSessao: string, s: SessaoVinculada) {
+export async function gravarSessao(agenda: KVNamespace, hashDaSessao: string, s: SessaoVinculada) {
   await agenda.put(`vinculo/sessao/${hashDaSessao}`, JSON.stringify(s), { metadata: { jogadorId: s.jogadorId } });
 }
 
@@ -302,9 +305,13 @@ export async function rotasDoVinculo(
   }
 
   if (pathname === '/vinculo') {
-    const c = await corpo<{ jogadorId: string }>(req);
+    const c = await corpo<{ jogadorId: string; contaSessao: string }>(req);
     const jogadorId = String(c?.jogadorId ?? '');
     if (!/^\d{1,12}$/.test(jogadorId)) return json({ erro: 'Jogador inválido' }, 400);
+    // Vínculo novo só com Conta, a partir da T5 (ADR-0190).
+    const ligada = await contaLigada(env);
+    const conta = ligada ? await contaDaSessao(env.AGENDA, c?.contaSessao) : null;
+    if (ligada && !conta) return json({ erro: 'Entre na Liga primeiro.', precisaConta: true }, 401);
     const j = await jogadorPublico(env, jogadorId);
     if (!j) return json({ erro: 'Jogador não encontrado' }, 404);
     // Limite por rede, para ninguém gerar códigos sem parar.
@@ -317,7 +324,7 @@ export async function rotasDoVinculo(
     let codigo = novoCodigo();
     for (let i = 0; i < 5 && (await env.AGENDA.get(`vinculo/codigo/${codigo}`)); i++) codigo = novoCodigo();
     const sessao = aleatorio(32);
-    const pendente: CodigoPendente = { jogadorId, username: j.username, sessao: await hash(sessao), criadoEm: agora.toISOString() };
+    const pendente: CodigoPendente = { jogadorId, username: j.username, sessao: await hash(sessao), criadoEm: agora.toISOString(), ...(conta ? { contaId: conta.id } : {}) };
     await env.AGENDA.put(`vinculo/codigo/${codigo}`, JSON.stringify(pendente), { expirationTtl: VALIDADE_CODIGO_S });
     return json({ codigo, sessao, username: j.username, expiraEm: new Date(agora.getTime() + VALIDADE_CODIGO_S * 1000).toISOString() });
   }
@@ -352,12 +359,14 @@ export async function rotasDoVinculo(
 
     const sessao: SessaoVinculada = { jogadorId: pendente.jogadorId, username: pendente.username, vinculadoEm: agora.toISOString() };
     await gravarSessao(env.AGENDA, h, sessao);
+    const conta = pendente.contaId ? await contaPorId(env.AGENDA, pendente.contaId) : null;
+    if (conta) await ligarJogador(env.AGENDA, conta, sessao, agora);
     await marcarPendencia(env.AGENDA, 'vinculos', agora);
     await env.AGENDA.delete(`vinculo/codigo/${codigo}`);
     // Confirmação na DM (se a API não deixar, o site já mostra que deu certo).
     await graph('POST', `${env.IG_USER_ID}/messages`, {
       recipient: JSON.stringify({ id: remetente }),
-      message: JSON.stringify({ text: `Pronto, @${pendente.username}! Seu personagem está vinculado neste navegador. Agora dá para cuidar dele pelo site. ⚽` }),
+      message: JSON.stringify({ text: `Pronto, @${pendente.username}! ${conta ? 'Seu personagem está vinculado à sua Conta da Liga. Agora dá para cuidar dele pelo site e pelo App, em qualquer aparelho.' : 'Seu personagem está vinculado neste navegador. Agora dá para cuidar dele pelo site.'} ⚽` }),
     }).catch(() => {});
     return json({ vinculado: true, jogadorId: sessao.jogadorId, username: sessao.username });
   }
@@ -367,7 +376,7 @@ export async function rotasDoVinculo(
   // O navegador do Instagram pré-carrega links da DM e roda a página sozinho: só olhar não gasta
   // o link; ele só é gasto quando a pessoa toca em Vincular.
   if (pathname === '/vinculo/link' || pathname === '/vinculo/link/ver') {
-    const c = await corpo<{ token: string; sessaoAntiga?: string }>(req);
+    const c = await corpo<{ token: string; sessaoAntiga?: string; contaSessao?: string }>(req);
     if (!sessaoValida(c?.token)) return json({ erro: 'Link inválido' }, 400);
     const chave = chaveDoLink(await hash(c.token));
     const link = await env.AGENDA.get<LinkDeVinculo>(chave, 'json');
@@ -376,7 +385,12 @@ export async function rotasDoVinculo(
       return json({ erro: 'Este link já foi usado ou venceu.' }, 410);
     }
     if (pathname === '/vinculo/link/ver') return json({ jogadorId: link.jogadorId, username: link.username });
+    // Vínculo novo só com Conta, a partir da T5 (ADR-0190); sem ela, o link não é gasto.
+    const ligada = await contaLigada(env);
+    const conta = ligada ? await contaDaSessao(env.AGENDA, c.contaSessao) : null;
+    if (ligada && !conta) return json({ erro: 'Entre na Liga primeiro.', precisaConta: true }, 401);
     await env.AGENDA.delete(chave);
+    if (conta) await ligarJogador(env.AGENDA, conta, link, agora);
     if (sessaoValida(c.sessaoAntiga)) await env.AGENDA.delete(`vinculo/sessao/${await hash(c.sessaoAntiga)}`);
     const sessao = aleatorio(32);
     const vinculada: SessaoVinculada = { jogadorId: link.jogadorId, username: link.username, vinculadoEm: agora.toISOString() };

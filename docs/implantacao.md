@@ -249,3 +249,21 @@ O Painel fica em `https://admin.varzeaodamata.com.br`, servido pela borda, com o
    - salve e copie a **Application Audience (AUD) Tag**, na aba *Overview* do app.
 5. **Borda:** no `packages/edge/wrangler.toml`, preencha `ACCESS_EQUIPE` (por exemplo `varzeao.cloudflareaccess.com`) e `ACCESS_AUD` (a tag). Nenhum dos dois é segredo. O deploy sai pelo workflow **borda** no push.
 6. **Conferir:** abra `https://admin.varzeaodamata.com.br`. Ele pede o e-mail, manda o código e mostra o Painel. Depois abra `<borda>.workers.dev/admin`: tem que dar 404.
+
+## Conta da Liga (ADR-0190, a partir da T5)
+
+Fica desligada até a T5 (a borda confere o `liga.json`). Antes do deploy que traz a Conta:
+
+1. **E-mail (link mágico):** no painel da Cloudflare, em Email Service → Email Sending, ligue o
+   domínio `varzeaodamata.com.br` (a Cloudflare cria os registros SPF/DKIM). O remetente é
+   `entrar@varzeaodamata.com.br` (`EMAIL_REMETENTE` no `wrangler.toml`) e o binding `EMAIL` já está
+   lá. No plano grátis do Workers só sai para endereços verificados; no Workers Paid, para qualquer um.
+2. **Google:** no Google Cloud da conta do Varzeão, crie um "ID do cliente OAuth" do tipo
+   *Aplicativo da Web*, com o URI de redirecionamento `https://<LIGA_EDGE_URL>/conta/google/volta`
+   (o mesmo endereço `*.workers.dev` da borda). Tela de consentimento com o escopo `email` só.
+   No painel da Cloudflare (Workers → varzeao-edge → Configurações → Variáveis e segredos), crie
+   `GOOGLE_CLIENT_ID` como **Texto** e `GOOGLE_CLIENT_SECRET` como **Segredo**. O `wrangler.toml`
+   tem `keep_vars = true`, então o deploy não apaga o ID do painel.
+   Sem os dois, o botão do Google some e só o e-mail fica.
+3. Conferir: `GET <LIGA_EDGE_URL>/conta/opcoes` responde `{ligada, google, email}` (`ligada` só
+   vira `true` na Pré-temporada da T5).
