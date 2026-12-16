@@ -175,6 +175,8 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           },
           postura: t2.postura,
           juiz: perfilDoJuiz(partidaId),
+          // Bônus tático (ADR-0158): vale para qualquer Postura, dos dois lados.
+          tecnicoDecidiu: await tecnicoDecidiuPostura(b, partidaId, p.mandante_id, p.visitante_id),
           ...(p.amistoso ? { amistoso: true } : {}),
           // Pontos corridos (ADR-0187): o dobro de jogos com metade do ganho em cada um.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),

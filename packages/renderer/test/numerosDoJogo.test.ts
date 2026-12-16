@@ -55,6 +55,7 @@ describe('Estatísticas da Partida (ADR-0158)', () => {
     const e = { mandante: esc('JAC', 70), visitante: esc('PRE', 66) };
     let explicou = 0;
     let calado = 0;
+    let iguais = 0;
     for (let seed = 1; seed < 40; seed++) {
       const r = simularPartida({ ...e, seed, fase: 'LIGA' });
       const chance = { mandante: 57, empate: 24, visitante: 19 };
@@ -67,6 +68,12 @@ describe('Estatísticas da Partida (ADR-0158)', () => {
       } else {
         expect(fala!.texto).toContain('O Jacaré era o favorito, com 57 por cento');
         expect(fala!.texto).toContain(String(n.mandante.chutes));
+        // "Criou mais" só quando criou mesmo; com chutes iguais, diz que foi igual (ADR-0191).
+        expect(fala!.texto.includes('quem criou mais')).toBe(n.visitante.chutes > n.mandante.chutes);
+        if (n.mandante.chutes === n.visitante.chutes) {
+          expect(fala!.texto).toContain('chutaram igual');
+          iguais++;
+        }
         explicou++;
       }
       // Sem a cartela, nunca há essa fala (o Narrador só comenta o que aparece na tela).
@@ -74,5 +81,6 @@ describe('Estatísticas da Partida (ADR-0158)', () => {
     }
     expect(explicou).toBeGreaterThan(0);
     expect(calado).toBeGreaterThan(0);
+    expect(iguais).toBeGreaterThan(0);
   });
 });
