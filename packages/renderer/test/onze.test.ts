@@ -97,3 +97,44 @@ describe('Cruzamento com gente na área (T4)', () => {
     expect(vistos.visitante).toBeGreaterThan(5);
   });
 });
+
+describe('Cabeceio e goleiro (T4)', () => {
+  it('a bola chega e sai na altura da cabeça de quem cabeceia, e no chão quando não há cabeceio', () => {
+    let vistos = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { r, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        const j = tl.janelas[i]!;
+        const em = (f: number) => tl.bolaNoInstante(j.inicio + f * (j.fim - j.inicio));
+        if (l.cruzamento && l.finalizador && l.tipo !== 'DESARME') {
+          vistos++;
+          expect(em(0.699).cabeca).toBeGreaterThan(0.95);
+          expect(em(0.702).cabeca).toBeGreaterThan(0.9);
+          expect(em(0.777).cabeca).toBeLessThan(0.1);
+        }
+        if (l.rota === 'MEIO' && l.finalizador) for (const f of [0.2, 0.4, 0.6, 0.7]) expect(em(f).cabeca).toBe(0);
+      });
+    }
+    expect(vistos).toBeGreaterThan(5);
+  });
+
+  it('no escanteio o goleiro espera entre as traves, perto da linha', () => {
+    let escanteios = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const { r, escalacoes, tl } = partida(seed);
+      (r.lances as LanceT4[]).forEach((l, i) => {
+        if (l.bolaParada !== 'ESCANTEIO') return;
+        escanteios++;
+        const def = l.ataque === 'mandante' ? 'visitante' : 'mandante';
+        const indice = escalacoes[def].jogadores.findIndex((x) => x.posicao === 'GOL');
+        const j = tl.janelas[i]!;
+        for (const f of [0.35, 0.45, 0.55]) {
+          const p = tl.posicaoNoInstante({ lado: def, indice }, j.inicio + f * (j.fim - j.inicio));
+          expect(Math.abs(p.x - 0.5)).toBeLessThan(0.09);
+          expect(Math.abs(p.y - (l.ataque === 'mandante' ? 0 : 1))).toBeLessThan(0.06);
+        }
+      });
+    }
+    expect(escanteios).toBeGreaterThan(5);
+  });
+});

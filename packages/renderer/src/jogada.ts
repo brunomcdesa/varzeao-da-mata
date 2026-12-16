@@ -26,7 +26,8 @@ export type Alvo = { ponto: Ponto } | { ator: SlotRef };
 
 export type TrechoBola =
   | { de: number; ate: number; tipo: 'POSSE'; ator: SlotRef }
-  | { de: number; ate: number; tipo: 'VOO'; origem: Alvo; destino: Alvo; altura: number; chute?: boolean }
+  /** `saiDaCabeca` e `chegaNaCabeca`: numa ponta do voo a bola está na cabeça de quem cabeceia, e não no pé. */
+  | { de: number; ate: number; tipo: 'VOO'; origem: Alvo; destino: Alvo; altura: number; chute?: boolean; saiDaCabeca?: true; chegaNaCabeca?: true }
   | { de: number; ate: number; tipo: 'PARADA'; ponto: Ponto };
 
 /** Quadro-chave de um Jogador; `null` = a posição normal dele na formação naquele instante. */
@@ -189,7 +190,19 @@ export function montarPlano(lance: Lance, bases: Record<Lado, Ponto[]>, escalaco
     quadros.push([1, c.ponto]);
     plano = { ...plano, atores: [...plano.atores.filter((a) => a !== atual), { slot: c.slot, quadros }] };
   }
-  return plano;
+  return comBolaNaCabeca(plano);
+}
+
+/** Cabeceio: o voo que chega a quem está cabeceando (ou sai dele) toca na cabeça, e não no pé. */
+function comBolaNaCabeca(plano: Plano): Plano {
+  const cabeceia = (a: Alvo, f: number) =>
+    'ator' in a && plano.acoes.some((x) => x.acao === 'CABECEIO' && x.slot.lado === a.ator.lado && x.slot.indice === a.ator.indice && f >= x.de - 1e-6 && f <= x.ate + 1e-6);
+  return {
+    ...plano,
+    bola: plano.bola.map((b): TrechoBola =>
+      b.tipo !== 'VOO' ? b : { ...b, ...(cabeceia(b.origem, b.de) ? { saiDaCabeca: true as const } : {}), ...(cabeceia(b.destino, b.ate) ? { chegaNaCabeca: true as const } : {}) },
+    ),
+  };
 }
 
 /**
@@ -808,6 +821,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     if (lance.tipo === 'DESARME') {
       // A zaga chega antes e afasta de cabeça.
       const corte: Ponto = { x: cabeca.x, y: cabeca.y + dir * 0.025 };
+      ator(Ge, [[0, null], [ida, null], [pronto, P(0.5 + lado * 0.02, 0.03)], [0.8, P(0.5, 0.03)], [1, null]]);
       ator(Z, [[0, null], [0.2, P(cabeca.x + lado * 0.03, 0.12)], [F_RESOLUCAO_DESARME, corte], [0.8, corte], [1, null]]);
       bola.push({ de: cobra, ate: F_RESOLUCAO_DESARME, tipo: 'VOO', origem: { ponto: canto }, destino: { ator: Z }, altura: 0.55 });
       bola.push({ de: F_RESOLUCAO_DESARME, ate: 0.85, tipo: 'VOO', origem: { ator: Z }, destino: { ponto: saida }, altura: 0.6 });
@@ -828,7 +842,9 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     acao(Fe, 0.68, 0.74, 'CABECEIO');
     const linhaG = P(0.5, 0.03);
     const mergulho: Ponto = lance.tipo === 'DEFESA' ? alvoCabeceio : { x: lerp(linhaG.x, alvoCabeceio.x, lance.tipo === 'GOL' ? 0.5 : 0.35), y: linhaG.y };
-    ator(Ge, [[0, null], [0.68, null], [F_RESOLUCAO_CHUTE, mergulho], [0.9, lance.tipo === 'DEFESA' ? P(0.5, 0.06) : mergulho], [1, null]]);
+    // O goleiro espera a cobrança perto da linha, entre as traves, e só sai para defender.
+    const espera = P(0.5 + lado * 0.02, 0.03);
+    ator(Ge, [[0, null], [ida, null], [pronto, espera], [0.68, espera], [F_RESOLUCAO_CHUTE, mergulho], [0.9, lance.tipo === 'DEFESA' ? P(0.5, 0.06) : mergulho], [1, null]]);
     acao(Ge, 0.72, F_RESOLUCAO_CHUTE + 0.06, 'MERGULHO');
     if (lance.tipo === 'GOL') {
       bola.push({ de: F_RESOLUCAO_CHUTE, ate: 0.9, tipo: 'PARADA', ponto: alvoCabeceio });

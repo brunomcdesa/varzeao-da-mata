@@ -41,7 +41,7 @@ export interface OpcoesDesenho {
   /** Reels (ADR-0072): câmera que segue a jogada. No site (ADR-0095), parada no campo inteiro, só para o tremor. Sem ela, nada de efeito de momento. */
   camera?: Camera;
   /** Reels (ADR-0072): posições anteriores da bola (da mais antiga à mais nova), para o rastro. */
-  rastro?: { pos: Ponto; altura: number }[];
+  rastro?: { pos: Ponto; altura: number; cabeca?: number }[];
   /** Reels (ADR-0074): sem o letreiro do lance (o cartão gigante já está na tela). */
   semLetreiro?: boolean;
   /** Grito da Temporada de cada lado (ADR-0112). Sem ele, o Grito de guerra de sempre. */
@@ -138,7 +138,8 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
     desenharRastro(pin, o.rastro, !!autor && !!visualDe(autor, o, estado).rastroDeFogo);
   }
 
-  const bolaAlta = estado.bolaAltura > 0.08;
+  const naCabeca = estado.bolaNaCabeca ?? 0;
+  const bolaAlta = estado.bolaAltura > 0.08 || naCabeca > 0.1;
   if (!bolaAlta) desenharBola(pin, bolaChao, 0);
   let juizDesenhado = !juiz;
   for (const j of ordem) {
@@ -153,7 +154,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   // Na disputa de pênaltis, só o nome de quem está na área (cobrador e goleiro): a roda fica limpa.
   const comNome = ordem.filter((j) => !estado.penaltis || j.pos.y < 0.3);
   if (!cam) for (const j of comNome) desenharNome(pin, j, o, texto, noCampo(j.pos), 6, estado.cartoes);
-  if (bolaAlta) desenharBola(pin, bolaChao, estado.bolaAltura);
+  if (bolaAlta) desenharBola(pin, { x: bolaChao.x, y: bolaChao.y - naCabeca * ALTURA_DO_CABECEIO * escalaAtual }, estado.bolaAltura);
   if (juiz) desenharCartaoDoJuiz(pin, juiz);
   if (estado.t2) desenharCartao(pin, estado, noCampo);
   ctx.restore();
@@ -422,12 +423,12 @@ function desenharCartoesNoPlacar(pin: Pincel, e: EstadoQuadro): void {
 /** Reels (ADR-0072): rastro curto da bola quando ela anda rápido (passe longo, chute). */
 /** Do mais velho (rabo, vermelho-escuro) ao mais novo (perto da bola, amarelo-claro). */
 const FOGO = ['#7A1F2B', '#D8322A', '#F08A1C', '#F7C531', '#FFF2A8'];
-function desenharRastro(pin: Pincel, rastro: { pos: Ponto; altura: number }[], fogo = false): void {
+function desenharRastro(pin: Pincel, rastro: { pos: Ponto; altura: number; cabeca?: number }[], fogo = false): void {
   for (let k = 1; k < rastro.length; k++) {
     const a = noCampo(rastro[k - 1]!.pos);
     const b = noCampo(rastro[k]!.pos);
     if (Math.hypot(b.x - a.x, b.y - a.y) < 2.5) continue;
-    const h = rastro[k]!.altura * 34;
+    const h = rastro[k]!.altura * 34 + (rastro[k]!.cabeca ?? 0) * ALTURA_DO_CABECEIO * escalaAtual;
     if (fogo) {
       // Rastro de fogo: maior e cheio, com uma brasa no meio do caminho.
       const cor = FOGO[Math.min(FOGO.length - 1, Math.floor((k * FOGO.length) / rastro.length))]!;
@@ -477,6 +478,9 @@ function desenharRedeBalancando(pin: Pincel, e: EstadoQuadro): void {
 }
 
 const BOLA = [' WW ', 'WKWW', 'WWKW', ' WW '];
+
+/** Altura da testa de quem pula para cabecear, em pixels do boneco. */
+const ALTURA_DO_CABECEIO = 15.5;
 
 export function desenharBola(pin: Pincel, chao: Ponto, altura: number): void {
   const s = 1.5 * (1 + altura * 0.6);
