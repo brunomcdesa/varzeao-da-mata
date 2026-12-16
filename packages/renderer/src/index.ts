@@ -12,7 +12,7 @@ export { RoteiroRebalanceamentoT2, desenharQuadroRebalanceamentoT2, narracaoDoRe
 export { visualDoJogador, definirUniformes, uniformeAgora, FONTE_DISPLAY, FONTE_TEXTO } from './desenho.js';
 export { escudo, estrelasDoEscudo, definirEstrelas, filaDeEstrelas, larguraDasEstrelas, LARGURA_ESCUDO, ALTURA_ESCUDO, ALTURA_DAS_ESTRELAS } from './escudos.js';
 export { sprite, definirAparencias, definirItens, itensDe, vestir, quadroDaComemoracao, aparencia, LARGURA_SPRITE, ALTURA_SPRITE, type Pose, type Visual } from './sprites.js';
-export { spriteDoTecnico, type GestoDoTecnico, type TecnicoNoJogo } from './tecnico.js';
+export { desenharBeira, spriteDoTecnico, type GestoDoTecnico, type TecnicoNoJogo } from './tecnico.js';
 export { COR } from './pixel.js';
 export * from './penaltis.js';
 export { NARRADORES, narradorDa, type Narrador } from './narradores.js';
@@ -29,3 +29,4 @@ export { cartaoSuspende, penduradosDaEscalacao, type SuspensaoNaPartida } from '
 export type { JogoDoDia, StoryDoDia, VagasDoTime } from './storiesDoDia.js';
 export { desenharCenaDoTreino, NOME_DO_TREINO, LARGURA_DA_CENA, ALTURA_DA_CENA, type HabilidadeDoTreino, type ToqueNaCena, type QuemTreina } from './treino.js';
 export { desenharPresente } from './presente.js';
+export { CAIXA_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';

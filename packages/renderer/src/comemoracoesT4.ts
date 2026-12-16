@@ -3989,4 +3989,6 @@ export const COR_DO_EFEITO: Readonly<Record<string, string>> = {
   p: "#F06AB0",
   k: "#15110E",
   n: "#4A2E19",
+  t: "#8B5A2B",
+  s: "#E0A878",
 };

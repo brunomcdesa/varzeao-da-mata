@@ -32,8 +32,7 @@ export const QUADROS_DO_PRESENTE: readonly QuadroDoBicho[] = [
 export const CAIXA_DO_PRESENTE = { x: -6, y: -7, w: 24, h: 24 } as const;
 
 /** Desenha a comemoração inteira (boneco, caixa e taça) numa área da Loja, centralizada. */
-export function desenharPresente(c: CanvasRenderingContext2D, boneco: CanvasImageSource, efeito: QuadroDoBicho, w: number, h: number): void {
-  const b = CAIXA_DO_PRESENTE;
+export function desenharPresente(c: CanvasRenderingContext2D, boneco: CanvasImageSource, efeito: QuadroDoBicho, w: number, h: number, b: { x: number; y: number; w: number; h: number } = CAIXA_DO_PRESENTE): void {
   const s = Math.max(1, Math.floor(Math.min(w / b.w, h / b.h)));
   const x0 = Math.round((w - b.w * s) / 2) - b.x * s;
   const y0 = Math.round((h - b.h * s) / 2) - b.y * s;
