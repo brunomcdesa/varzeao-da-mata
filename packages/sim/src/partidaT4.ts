@@ -23,7 +23,7 @@ import {
   type PosicaoT4,
   type Postura,
 } from '@liga/shared';
-import { duelo } from './duelo.js';
+import { duelo as dueloDe } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
 import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4, VERSAO_SIM_T5 } from './parametros.js';
 import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
@@ -33,6 +33,9 @@ import type { Cobranca, Lado, SlotRef } from './tipos.js';
 import type { DesempenhoT4, EntradaPartidaT4, JogadorT4, LanceT4, ResultadoPartidaT4, RotaT4, SubstituicaoT4 } from './tiposT4.js';
 
 const LADOS: readonly Lado[] = ['mandante', 'visitante'];
+
+/** Duelo com onze em campo: a Habilidade pesa mais que no motor de 7 (ADR-0200). */
+const duelo = (rng: Rng, ataque: number, defesa: number, base: number) => dueloDe(rng, ataque, defesa, base, P.forcaHabilidade);
 const outro = (l: Lado): Lado => (l === 'mandante' ? 'visitante' : 'mandante');
 const limitar = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const umaCasa = (x: number) => Math.round(x * 10) / 10;

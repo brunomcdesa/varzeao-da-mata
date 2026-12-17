@@ -8,6 +8,8 @@ import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
 export const PARAMETROS_ONZE = {
   /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
   fatorLances: 1.6,
+  /** Peso da Habilidade contra a sorte em cada Duelo (ADR-0200). O motor de 7 segue com 0,35. */
+  forcaHabilidade: 0.45,
   /**
    * Ritmo com onze em campo (ADR-0193): sorteio de `ritmoDe` a `ritmoAte` (o meio sai mais), mais o
    * jeito dos dois Times (Postura e Formação) e o Clássico, entre `ritmoMinimo` e `ritmoMaximo`.

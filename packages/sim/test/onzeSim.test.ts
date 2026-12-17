@@ -5,6 +5,7 @@ import { notaOnze, ritmoDoOnze, simularPartidaT4 } from '../src/partidaT4.js';
 import { VERSAO_SIM_T4 } from '../src/parametros.js';
 import type { EntradaPartidaT4, ResultadoPartidaT4 } from '../src/tiposT4.js';
 import { escalacaoT4 } from './fabricasT4.js';
+import { chanceDeVitoriaT4 } from '../src/chanceDeVitoria.js';
 
 const neutra = { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } as const;
 const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?: FormacaoT4; fase?: 'LIGA' | 'MATA_MATA'; rival?: TimeId } = {}): EntradaPartidaT4 => {
@@ -247,4 +248,12 @@ describe('Ritmo pelo jeito dos Times (ADR-0193)', () => {
     expect(aberto).toBeGreaterThan(travado + 1.5);
     expect(aberto).toBeLessThan(6.2);
   }, 60_000);
+});
+
+describe('Menos sorte com onze em campo (ADR-0200)', () => {
+  it('o Time 10 de OVR acima vence mais de 8 em cada 10 sem mudar o jogo entre iguais', () => {
+    const vitorias = (a: number, b: number) => { const { seed: _, ...e } = entrada(1, { a, b }); return chanceDeVitoriaT4(e, 2000).mandante; };
+    expect(vitorias(65, 55)).toBeGreaterThanOrEqual(80);
+    expect(vitorias(55, 55)).toBeLessThanOrEqual(40);
+  });
 });
