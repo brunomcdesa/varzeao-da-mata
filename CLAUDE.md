@@ -3,7 +3,7 @@
 Mapa curto para não precisar explorar o repositório a cada sessão. Leia só o arquivo da tarefa.
 
 ## Economia de tokens
-- Sempre carregar e seguir a skill `modo-caverna` no início de qualquer tarefa.
+- Sempre carregar e seguir a skill `modo-caverna` (caveman) no início de qualquer tarefa e em toda resposta.
 - Respostas curtas e diretas, em português do Brasil. Sem introdução, sem recapitular passos.
 - Não leia arquivos grandes inteiros: use `grep -n` e leia só o trecho (`sed -n A,Bp`).
 - Testes: durante o trabalho, só o arquivo de teste ligado ao que mudou
@@ -13,7 +13,7 @@ Mapa curto para não precisar explorar o repositório a cada sessão. Leia só o
 - Saída de comandos: filtre (`| tail`, `| grep -E "✓|×|Error"`).
 
 ## Onde fica cada coisa
-- `GLOSSARY.md`: termos oficiais. `docs/adr/NNNN-*.md`: decisões (próximo número = último + 1).
+- `GLOSSARY.md`: termos oficiais. `docs/adr/NNNN-*.md`: decisões (próximo número = último + 1; hoje o último é 0201).
 - `packages/shared/src`: tipos e regras puras (Times, OVR, Habilidades, cartões, Moedas, Copa).
 - `packages/sim/src`: motor da Partida (`partida.ts`, `duelo.ts`, `evolucao.ts`, `nota.ts`,
   `parametros.ts`). Mudou a simulação → sobe `VERSAO_SIM`; vale só para o próximo jogo escalado.
@@ -25,10 +25,11 @@ Mapa curto para não precisar explorar o repositório a cada sessão. Leia só o
   - `escalacao.ts`, `partida.ts`, `resumo.ts`, `site.ts` (exporta dados do site), `calendario.ts`.
   - Ferramentas do dono: `aMao.ts` (Capitão/OVR à mão), `trocaDeConta.ts`, `apoiador.ts`,
     `tecnico.ts`, `rebalanceamento.ts`, `linkDeVinculo.ts`.
-  - `migracoes/NNN_*.sql`: rodam em ordem; nova migração = próximo número.
+  - `packages/worker/migracoes/NNN_*.sql` (fora de `src/`): rodam em ordem; nova = próximo número (hoje 054).
   - `scripts/liga.ts`: um `case` por comando `pnpm liga X` (lista no topo do arquivo).
   - `test/`: Vitest com PGlite em memória (`bancoDeTeste()`); inscrever via `processarComentario`.
 - `packages/edge/src`: Worker da Cloudflare (Vínculo, Avisos, Ao Vivo, webhook, painel).
+- `packages/admin/src`: Worker do painel de audiência (só leitura, atrás do Cloudflare Access).
 - `packages/site/src`: site/App (PWA); páginas em `paginas/`.
 - `.github/workflows/*.yml`: um workflow por ação do dono; padrão = `pnpm liga X` com
   `--gravar` opcional e depois `pnpm job coletar` para republicar o site.
