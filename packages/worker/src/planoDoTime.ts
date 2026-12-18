@@ -125,8 +125,8 @@ export async function fixadosNoJogoAnterior(b: Banco, time: TimeId, partidaId: n
 /** Do Elenco, quem chegou depois do limite da Partida (Copa ou Mata-mata) e onde estreia. */
 export async function novatosDaPartida(b: Banco, time: TimeId, partidaId: number): Promise<{ ids: Set<string>; estreia: EstreiaDoNovato }> {
   const p = (
-    await b.query<{ temporada_id: number; rodada: number; fase: 'LIGA' | 'MATA_MATA' }>(
-      `SELECT r.temporada_id, r.numero AS rodada, r.fase FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`,
+    await b.query<{ temporada_id: number; rodada: number; fase: 'LIGA' | 'MATA_MATA'; amistoso: boolean }>(
+      `SELECT r.temporada_id, r.numero AS rodada, r.fase, p.amistoso FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`,
       [partidaId],
     )
   ).rows[0];

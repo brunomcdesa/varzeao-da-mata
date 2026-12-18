@@ -250,7 +250,7 @@ Quando nenhum resultado que falta tira o 1º lugar de um Time. Ele já é chamad
 _Avoid_: campeão antecipado, campeão matemático
 
 **Mata-mata**:
-A parte final da Temporada, disputada em cada Série, com semifinais (1º × 4º e 2º × 3º) e final entre os 4 melhores da Fase de Liga. Na Série B, os dois finalistas ganham o Acesso. Empate vai para a Disputa de pênaltis. Só joga o Mata-mata quem já podia jogar o último jogo do Time na Fase de Liga; quem se inscreve depois entra no Elenco e estreia na próxima Temporada. ADR-0057.
+A parte final da Temporada, disputada em cada Série, com semifinais (1º × 4º e 2º × 3º) e final entre os 4 melhores da Fase de Liga. Na Série B, os dois finalistas ganham o Acesso. Empate vai para a Disputa de pênaltis. Só joga o Mata-mata quem já podia jogar o último jogo do Time na Fase de Liga; quem se inscreve depois entra no Elenco e estreia na próxima Temporada, ou antes, no Amistoso do Time (ADR-0201). ADR-0057.
 _Avoid_: playoffs, eliminatórias
 
 **Amistoso**:

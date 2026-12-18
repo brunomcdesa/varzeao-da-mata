@@ -152,6 +152,17 @@ describe('Copa A+B na Pré-temporada (ADR-0088)', () => {
     expect(escalados).not.toContain(tarde);
   });
 
+  it('no Amistoso do dia da Copa o novato estreia (ADR-0201)', async () => {
+    const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
+    await processarComentario(banco, { igCommentId: 'c-novato', igMediaId: 'm', igUserId: 'novato', username: 'novato', texto: 'ENTRO TUCANO ATA', comentadoEm: new Date('2026-11-30T15:00:00Z') }, { rodadaEmVotacao: null });
+    const novato = (await banco.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE ig_user_id = 'novato'`)).rows[0]!.id;
+    const jogo = (await jogosDaCopa(t)).find((j) => j.mandante === 'TUC')!;
+    await banco.query(`UPDATE partida SET amistoso = true WHERE id = $1`, [jogo.id]);
+    await jogar([jogo]);
+    const escalados = (await banco.query<{ id: string }>(`SELECT jogador_id::text AS id FROM escalacao WHERE partida_id = $1 AND jogador_id IS NOT NULL`, [jogo.id])).rows.map((r) => r.id);
+    expect(escalados).toContain(novato);
+  });
+
   it('Título da Série e Craque da Temporada só com jogos da Série: quem só jogou a Copa pelo campeão não leva', async () => {
     const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
     const ids: string[] = [];

@@ -410,7 +410,9 @@ export async function fimDaInscricaoNoMataMata(b: Banco, temporadaId: number, ti
  * Até quando a inscrição vale para uma Partida: null na Fase de Liga (vale o Corte dela). A mesma
  * conta serve à Escalação e ao painel do Técnico, para ninguém fixar quem não pode jogar.
  */
-export async function fimDaInscricaoNaPartida(b: Banco, p: { temporada_id: number; rodada: number; fase: 'LIGA' | 'MATA_MATA' }, time: TimeId): Promise<Date | null> {
+export async function fimDaInscricaoNaPartida(b: Banco, p: { temporada_id: number; rodada: number; fase: 'LIGA' | 'MATA_MATA'; amistoso?: boolean }, time: TimeId): Promise<Date | null> {
+  // Amistoso (ADR-0201): fora de Tabela, então o novato estreia nele, mesmo com o Time ainda na Copa ou no Mata-mata.
+  if (p.amistoso) return null;
   if (p.fase !== 'MATA_MATA') return null;
   if (ehRodadaDaSupercopa(p.rodada)) return fimDaInscricaoNaSupercopa(b, p.temporada_id);
   return ehRodadaDaCopa(p.rodada) ? fimDaInscricaoNaCopa(b, p.temporada_id) : fimDaInscricaoNoMataMata(b, p.temporada_id, time);
