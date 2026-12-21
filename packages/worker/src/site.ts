@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
+import { RODADA_DA_SUPERCOPA, RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA, timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -674,7 +674,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       }
     }
     // Supercopa (ADR-0118): o Título é de quem entrou em campo pelo campeão nela.
-    const jogoDaSupercopa = ps.find((p) => p.copa_etapa === 'SUPERCOPA');
+    // Supercopa de 4 (ADR-0202): o jogo do Título é a Final (Rodada 100).
+    const jogoDaSupercopa = ps.find((p) => p.copa_etapa === 'SUPERCOPA' && p.rodada === RODADA_DA_SUPERCOPA);
     const rfSupercopa = jogoDaSupercopa && encerrada(jogoDaSupercopa) ? jogoDaSupercopa.resultado : null;
     const campeaoSupercopa = rfSupercopa?.vencedor ? rfSupercopa.times[rfSupercopa.vencedor] : null;
     if (campeaoSupercopa && rfSupercopa) {
@@ -837,7 +838,13 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ? { trocasFechadasNaCopa: true }
       : {}),
     // Antes da Supercopa terminar (ADR-0118): a Janela ainda não abriu.
-    ...(todas.some((p) => p.copa_etapa === 'SUPERCOPA' && agora.getTime() < apito(p).getTime() + duracaoAoVivoMs('MATA_MATA', numeroDa.get(p.temporada_id)))
+    // Na de 4 (ADR-0202), também entre as Semifinais e a criação da Final.
+    ...(todas.some(
+      (p) =>
+        p.copa_etapa === 'SUPERCOPA' &&
+        (agora.getTime() < apito(p).getTime() + duracaoAoVivoMs('MATA_MATA', numeroDa.get(p.temporada_id)) ||
+          (p.rodada === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA && !todas.some((f) => f.temporada_id === p.temporada_id && f.copa_etapa === 'SUPERCOPA' && f.rodada === RODADA_DA_SUPERCOPA))),
+    )
       ? { trocasFechadasAteASupercopa: true }
       : {}),
     // Ranking de Palpites (ADR-0089): só Partidas já encerradas (o fim do Ao Vivo passou).

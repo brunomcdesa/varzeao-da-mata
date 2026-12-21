@@ -2,7 +2,7 @@
  * Números da Temporada atual para a página da Temporada (regras testáveis fora do navegador).
  * Tudo sai do que o site já recebe (liga.json e jogadores.json), sem nada novo do worker.
  */
-import { NOME_DA_ETAPA_DA_COPA, ehRodadaDaSupercopa, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TemporadaNaHistoria, type TimeId } from '@liga/shared';
+import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_SUPERCOPA, RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA, ehRodadaDaSupercopa, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TemporadaNaHistoria, type TimeId } from '@liga/shared';
 import { situacaoAgora } from './calendario.js';
 
 /** Goleiro só entra na disputa com pelo menos 3 jogos (a mesma regra da História). */
@@ -152,10 +152,12 @@ export function tacasDaTemporada(l: LigaPublica, agora = Date.now()): TacaDaTemp
     return { competicao, etapa: daVez ? nome(daVez) : null, campeao: null, vice: null, final: null, daVez: daVez ?? null };
   };
   const copa = l.calendario.filter((p) => p.copa);
-  const supercopa = l.calendario.filter((p) => ehRodadaDaSupercopa(p.rodada));
+  // Supercopa de 4 (ADR-0202): Semifinais na Rodada 99 e Final na 100; sem os Amistosos dos dias dela.
+  const supercopa = l.calendario.filter((p) => ehRodadaDaSupercopa(p.rodada) && !p.amistoso);
+  const deQuatro = supercopa.some((p) => p.rodada === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA);
   return [
     taca('COPA', copa, copa.find((p) => p.copa === 'FINAL'), (p) => NOME_DA_ETAPA_DA_COPA[p.copa!]),
-    taca('SUPERCOPA', supercopa, supercopa[0], () => 'Jogo único'),
+    taca('SUPERCOPA', supercopa, supercopa.find((p) => p.rodada === RODADA_DA_SUPERCOPA), (p) => (!deQuatro ? 'Jogo único' : p.rodada === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA ? 'Semifinais' : 'Final')),
   ].filter((t): t is TacaDaTemporada => t !== null);
 }
 

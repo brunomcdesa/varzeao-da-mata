@@ -137,7 +137,20 @@ export const ehRodadaDaCopa = (numero: number): boolean => numero >= RODADA_DA_C
  */
 export const RODADA_DA_SUPERCOPA = 100;
 export const ETAPA_SUPERCOPA = 'SUPERCOPA' as const;
-export const ehRodadaDaSupercopa = (numero: number): boolean => numero === RODADA_DA_SUPERCOPA;
+/**
+ * Supercopa de 4 (ADR-0202): da T6 em diante, Semifinais na Rodada 99 (o sábado, dia seguinte ao
+ * nascimento da Temporada) e a Final na 100 (o domingo). Os três jogos têm `copa_etapa = 'SUPERCOPA'`.
+ */
+export const RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA = 99;
+export const PRIMEIRA_TEMPORADA_COM_SUPERCOPA_DE_QUATRO = 6;
+export function temSupercopaDeQuatro(numeroDaTemporada: number): boolean {
+  return numeroDaTemporada >= PRIMEIRA_TEMPORADA_COM_SUPERCOPA_DE_QUATRO;
+}
+/** Semifinais da Supercopa de 4: a Semi 2 (campeão da B × vice da Copa) às 17h e a Semi 1 (campeão da Copa × campeão da A) às 18h. */
+export const HORARIOS_DAS_SEMIFINAIS_DA_SUPERCOPA = { semi1: 18, semi2: 17 } as const;
+export const DIAS_DAS_SEMIFINAIS_DA_SUPERCOPA_ANTES_DA_COPA = 3;
+export const ehRodadaDaSupercopa = (numero: number): boolean => numero === RODADA_DA_SUPERCOPA || numero === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA;
+export const ehRodadaDasSemifinaisDaSupercopa = (numero: number): boolean => numero === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA;
 /** Horário da Supercopa (Brasília) e quantos dias antes do primeiro dia da Copa ela cai (o domingo). */
 export const HORA_DA_SUPERCOPA = 18;
 export const DIAS_DA_SUPERCOPA_ANTES_DA_COPA = 2;

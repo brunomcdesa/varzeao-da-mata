@@ -717,6 +717,12 @@ export function aberturaDoMataMata(m: MataMataDaPartida, mandante: TimeId, visit
   const confronto = `${FALA_DO_TIME[mandante].curto} contra ${FALA_DO_TIME[visitante].curto}`;
   const classico = nomeDoClassico(mandante, visitante);
   // Supercopa (ADR-0118): o campeão da Série A contra o campeão da Copa, abrindo a Temporada.
+  // Supercopa de 4 (ADR-0202): nas Semifinais, vale a vaga na Final.
+  if (m.supercopa && m.etapa === 'SEMIFINAL') {
+    return classico
+      ? `É o ${classico} na semifinal da Supercopa! ${confronto}, valendo vaga na final!`
+      : rng.pick([`Semifinal da Supercopa! ${confronto}, valendo vaga na final!`, `Campeão contra campeão! Semifinal da Supercopa: ${confronto}!`]);
+  }
   if (m.supercopa) {
     return classico
       ? `É o ${classico} na Supercopa! ${confronto}, abrindo a Temporada ${m.temporada} valendo taça!`
@@ -897,7 +903,7 @@ export function desfechoDaBriga(b: BrigaPeloMataMata, times: Times, placar: Plac
 /** O que a vitória vale, no fim da Partida do Mata-mata: vaga na Final ou o Título. */
 export function desfechoDoMataMata(m: MataMataDaPartida, vencedor: TimeId, lado?: Lado | null): string {
   const quem = `${cap(artigoDe(vencedor))} ${FALA_DO_TIME[vencedor].curto}`;
-  if (m.supercopa) return `${quem} é campeão da Supercopa do Varzeão da Mata!`;
+  if (m.supercopa) return m.etapa === 'SEMIFINAL' ? `${quem} está na final da Supercopa!` : `${quem} é campeão da Supercopa do Varzeão da Mata!`;
   // Copa de 20 (ADR-0182): direto às Quartas, Repescagem ou ainda depende dos Clássicos seguintes.
   const destino = destinoDoVencedor(m, lado);
   if (m.copa === 'REPESCAGEM' && destino) return `${quem} está nas Quartas da Copa!`;

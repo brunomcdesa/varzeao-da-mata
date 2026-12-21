@@ -8,14 +8,14 @@
  * (8 Times) faz turno e returno em 14 Rodadas, para as duas terminarem juntas.
  * O Mata-mata é criado depois, quando a Fase de Liga termina.
  */
-import { temPontosCorridos, diasDaCopa, DIAS_DA_SUPERCOPA_ANTES_DA_COPA, GRUPOS, HORA_DA_SUPERCOPA, RODADA_DA_SUPERCOPA, TIMES_FUNDADORES, temCopa, temMoedas, type Serie, type TimeId } from '@liga/shared';
+import { temPontosCorridos, diasDaCopa, DIAS_DA_SUPERCOPA_ANTES_DA_COPA, DIAS_DAS_SEMIFINAIS_DA_SUPERCOPA_ANTES_DA_COPA, HORARIOS_DAS_SEMIFINAIS_DA_SUPERCOPA, RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA, temSupercopaDeQuatro, GRUPOS, HORA_DA_SUPERCOPA, RODADA_DA_SUPERCOPA, TIMES_FUNDADORES, temCopa, temMoedas, type Serie, type TimeId } from '@liga/shared';
 import { criarRng } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { gravarSeries, gruposPara, seriesDaProximaTemporada, seriesComTimes, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
 import { tabela } from './tabela.js';
 import { cabeACopa, criarOitavas, formatoDaCopa } from './copa.js';
 import { pagarBonusDeLargada } from './moedas.js';
-import { timesDaSupercopa } from './supercopa.js';
+import { timesDaSupercopa, vagasDaSupercopaNoBanco } from './supercopa.js';
 
 export const HORARIOS = [12, 14, 16, 18] as const;
 /** Com duas Séries (ADR-0050): a B joga antes, a A fecha o dia. */
@@ -241,6 +241,30 @@ export async function mudarInicioDaLiga(banco: Banco, temporadaId: number, inici
  * antes do primeiro dia da Copa, às 18h. O campeão da Série A manda o jogo.
  */
 export async function criarSupercopa(b: Banco, temporadaId: number, numero: number, primeiroDiaDaCopa: string): Promise<boolean> {
+  // Supercopa de 4 (ADR-0202): só as Semifinais nascem aqui (Rodada 99, o sábado); a Final sai delas.
+  if (temSupercopaDeQuatro(numero)) {
+    const vagas = await vagasDaSupercopaNoBanco(b, numero);
+    if (!vagas) return false;
+    const dia = somarDias(primeiroDiaDaCopa, -DIAS_DAS_SEMIFINAIS_DA_SUPERCOPA_ANTES_DA_COPA);
+    const rodadaId = (
+      await b.query<{ id: number }>(`INSERT INTO rodada (temporada_id, numero, fase, data) VALUES ($1, $2, 'MATA_MATA', $3) RETURNING id`, [temporadaId, RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA, dia])
+    ).rows[0]!.id;
+    const jogos = [
+      [vagas.campeaoB, vagas.viceCopa, HORARIOS_DAS_SEMIFINAIS_DA_SUPERCOPA.semi2],
+      [vagas.campeaoA, vagas.campeaoCopa, HORARIOS_DAS_SEMIFINAIS_DA_SUPERCOPA.semi1],
+    ] as const;
+    for (const [m, v, hora] of jogos) {
+      const serie = (await b.query<{ serie: 'A' | 'B' }>(`SELECT serie FROM serie_do_time WHERE temporada_id = $1 AND time_id = $2`, [temporadaId, m])).rows[0]?.serie ?? 'A';
+      await b.query(`INSERT INTO partida (rodada_id, mandante_id, visitante_id, apito_inicial, serie, copa_etapa) VALUES ($1, $2, $3, $4, $5, 'SUPERCOPA')`, [
+        rodadaId,
+        m,
+        v,
+        apitoInicial(dia, hora).toISOString(),
+        serie,
+      ]);
+    }
+    return true;
+  }
   const times = await timesDaSupercopa(b, numero);
   if (!times) return false;
   const dia = somarDias(primeiroDiaDaCopa, -DIAS_DA_SUPERCOPA_ANTES_DA_COPA);
