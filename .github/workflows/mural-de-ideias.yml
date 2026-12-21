@@ -1,0 +1,21 @@
+# Lê os comentários e as curtidas do Reels de ideias (ADR-0196). Só leitura: nada é gravado nem
+# respondido. O resultado sai no resumo do job, em tabela pronta para docs/ideias-da-comunidade.md.
+name: mural-de-ideias
+on:
+  workflow_dispatch:
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_APP_ID: ${{ vars.IG_APP_ID }}
+      IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - run: pnpm liga ideias | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
