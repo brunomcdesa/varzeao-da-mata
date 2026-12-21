@@ -63,4 +63,25 @@ describe('Movimento de quem está fora do lance (T5)', () => {
     }
     expect(vistos).toBeGreaterThan(0);
   });
+
+  it('quando o volante vence o duelo do Meio, ele corta a bola no meio da tabela, só na T5', () => {
+    let vistos = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const r5 = jogo(seed, true);
+      const r4 = { ...r5, versaoSim: VERSAO_SIM_T4 } as ResultadoPartida;
+      const t5 = new Timeline(r5, escalacoes);
+      const t4 = new Timeline(r4, escalacoes);
+      r5.lances.forEach((l, i) => {
+        const t = l as LanceT4;
+        if (t.rota !== 'MEIO' || !t.volante || l.tipo !== 'DESARME' || l.finalizador || l.drible) return;
+        vistos++;
+        expect(t5.planos[i]!.atores.length).toBe(3);
+        expect(t4.planos[i]!.atores.length).toBe(2);
+        // A bola sai do criador direto para o ponto do corte, e só depois fica com o volante.
+        const voos = t5.planos[i]!.bola.filter((b) => b.tipo === 'VOO');
+        expect(voos.some((b) => 'ator' in b.origem && b.origem.ator.indice === l.criador.indice && 'ponto' in b.destino)).toBe(true);
+      });
+    }
+    expect(vistos).toBeGreaterThan(0);
+  });
 });

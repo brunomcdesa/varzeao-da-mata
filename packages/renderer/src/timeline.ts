@@ -917,7 +917,7 @@ export class Timeline {
 
   /**
    * Quem não está na jogada também joga (T5): na tabela, no drible, no chute de longe e no lançamento,
-   * o adversário mais perto do portador pressiona e o segundo faz a cobertura; dois companheiros se
+   * os três adversários mais perto do portador pressionam, fecham a linha e cobrem; três companheiros se
    * oferecem para receber (ou, na bola longa, atacam a área). Quem tem trilha na coreografia não entra.
    */
   private comMovimentoSemBola(slot: SlotRef, pos: Ponto, faixa: Faixa, lance: Lance, f: number, bola: Ponto): Ponto {
@@ -926,7 +926,7 @@ export class Timeline {
     if (faixa.trilhas.has(chave(slot))) return pos;
     const jogadores = this.escalacoes[slot.lado].jogadores;
     if (jogadores[slot.indice]!.posicao === 'GOL') return pos;
-    const a = trapezio(f, 0.1, 0.35, 0.8, 0.98);
+    const a = trapezio(f, 0.04, 0.22, 0.85, 0.98);
     if (a <= 0) return pos;
     // Quem está mais perto de quem conduz, entre os que ficaram de fora (a base não muda: ninguém troca de lugar no meio do lance).
     const referencia = this.bases[lance.ataque][(lance.finalizador ?? lance.criador).indice] ?? bola;
@@ -936,21 +936,22 @@ export class Timeline {
       .filter((x) => x.posicao !== 'GOL' && !faixa.trilhas.has(chave({ lado: slot.lado, indice: x.indice })))
       .sort((x, y) => Math.hypot(bases[x.indice]!.x - referencia.x, bases[x.indice]!.y - referencia.y) - Math.hypot(bases[y.indice]!.x - referencia.x, bases[y.indice]!.y - referencia.y));
     const ordem = livres.findIndex((x) => x.indice === slot.indice);
-    if (ordem < 0 || ordem > 1) return pos;
+    if (ordem < 0 || ordem > 2) return pos;
     const base = bases[slot.indice]!;
     if (lance.ataque !== slot.lado) {
       // Defende: o mais perto vai na bola; o segundo fecha atrás dele, entre a bola e o gol.
       const gol: Ponto = { x: 0.5, y: golAlvo(lance.ataque === 'mandante' ? 'visitante' : 'mandante') };
-      if (ordem === 0) return lerpP(pos, lerpP(bola, gol, 0.05), (estilo === 'INDIVIDUAL' ? 0.85 : 0.7) * a);
-      return lerpP(pos, lerpP(bola, gol, 0.22), (estilo === 'INDIVIDUAL' ? 0.6 : 0.45) * a);
+      if (ordem === 0) return lerpP(pos, lerpP(bola, gol, 0.04), (estilo === 'INDIVIDUAL' ? 0.95 : 0.85) * a);
+      if (ordem === 1) return lerpP(pos, lerpP(bola, gol, 0.18), (estilo === 'INDIVIDUAL' ? 0.75 : 0.6) * a);
+      return lerpP(pos, lerpP(bola, gol, 0.32), 0.4 * a);
     }
     // Ataca: bola longa, vai à área; nas outras, oferece o passe à frente e ao lado, longe do portador.
     if (estilo === 'CHUTE_DE_LONGE' || estilo === 'LANCAMENTO') {
       const area: Ponto = { x: 0.5 + (base.x < 0.5 ? -0.09 : 0.09), y: golAlvo(slot.lado) - sentido(slot.lado) * 0.12 };
-      return lerpP(pos, area, 0.5 * a);
+      return lerpP(pos, area, (ordem === 2 ? 0.35 : 0.6) * a);
     }
     const opcao: Ponto = { x: limitar(bola.x + (base.x < bola.x ? -0.15 : 0.15), 0.06, 0.94), y: bola.y + sentido(slot.lado) * 0.1 };
-    return lerpP(pos, opcao, (ordem === 0 ? 0.65 : 0.45) * a);
+    return lerpP(pos, opcao, (ordem === 0 ? 0.8 : ordem === 1 ? 0.6 : 0.4) * a);
   }
 
   /** Posição no toque de bola: quem tem a bola sobe um pouco; quem defende fecha na bola e pressiona. */

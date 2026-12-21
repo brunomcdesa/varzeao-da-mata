@@ -22,12 +22,12 @@ const tlDepois = new Timeline(depois, escalacoes);
 const tlAntes = new Timeline(antes, escalacoes);
 const nomes = { mandante: e.mandante.jogadores.map((j) => `@${j.posicao.toLowerCase()}_onca`), visitante: e.visitante.jogadores.map((j) => `@${j.posicao.toLowerCase()}_capi`) };
 
-const ROTULO: Record<string, string> = { TABELA: 'Tabela', INDIVIDUAL: 'Drible', CHUTE_DE_LONGE: 'Chute de longe', LANCAMENTO: 'Lançamento' };
+const ROTULO: Record<string, string> = { TABELA: 'Tabela', INDIVIDUAL: 'Drible', CHUTE_DE_LONGE: 'Chute de longe', LANCAMENTO: 'Lançamento', DESARME: 'Volante corta a tabela' };
 const g = globalThis as unknown as Record<string, unknown>;
 const escolhidos: { estilo: string; segundos: number; de: number; ate: number }[] = [];
 for (const estilo of Object.keys(ROTULO)) {
   // Na tabela, de preferência uma criação do Meio com volante: é o duelo de Passe × Marcação que a sim já faz (ADR-0203).
-  const doMeio = (k: number) => estilo !== 'TABELA' || ((tlDepois.janelas[k]!.lance as LanceT4).rota === 'MEIO' && !!(tlDepois.janelas[k]!.lance as LanceT4).volante && tlDepois.janelas[k]!.lance.tipo !== 'DESARME');
+  const doMeio = (k: number) => (estilo !== 'TABELA' && estilo !== 'DESARME') || ((tlDepois.janelas[k]!.lance as LanceT4).rota === 'MEIO' && !!(tlDepois.janelas[k]!.lance as LanceT4).volante && (tlDepois.janelas[k]!.lance.tipo === 'DESARME') === (estilo === 'DESARME'));
   const i = tlDepois.planos.findIndex((p, k) => p.estilo === estilo && tlDepois.janelas[k]!.lance.tipo !== 'FALTA' && doMeio(k));
   if (i < 0) continue;
   const j = tlDepois.janelas[i]!;

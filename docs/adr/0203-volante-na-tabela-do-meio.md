@@ -13,4 +13,10 @@ No plano da Entrega 2 do ADR-0202 havia um novo duelo no passe da tabela. Ao olh
 - Só no desenho, na T5 com onze em campo (`temMovimentoDaT5`, ADR-0202): na tabela do Meio com criação bem-sucedida, o volante que a sim já sorteou (`lance.volante`) vai no criador para cortar a tabela, chega atrasado e fica para trás.
 - Quando o volante vence, o lance já é DESARME e continua com o desenho do desarme.
 - Só aparece com um volante em campo (4-3-3, por exemplo); formações sem VOL não têm esse jogador.
+- **Segunda versão da prévia (a pedido do Bruno):**
+  - Tentativa visível: na tabela que passa, o volante estica o pé (carrinho) e erra a bola.
+  - Mais gente: um segundo adversário fecha a linha de passe, e agora são os três mais perto de quem conduz, dos dois lados (ADR-0202).
+  - Mais ritmo: o movimento começa mais cedo e com mais força.
+  - Volante no drible: na criação do Meio, quem tenta o bote é o volante que a sim já sorteou.
+  - Corte visível: quando o volante vence (DESARME do Meio), o criador toca para o apoio e o volante pega a bola no meio do passe.
 - Prévia: `packages/renderer/scripts/previa-movimento-video.ts`.
