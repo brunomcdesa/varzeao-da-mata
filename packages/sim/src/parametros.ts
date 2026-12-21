@@ -112,7 +112,7 @@ export const VERSAO_SIM_T3 = 24;
  * Formação e desarme do zagueiro valendo mais (ADR-0189). 30 com o Bônus tático (faltava no motor
  * do onze), a Postura mexendo na posse e nos contra-ataques e o Ritmo mínimo maior (ADR-0191).
  * 32 com o Ritmo pela Postura, pela Formação e pelo Clássico (ADR-0193). 34 com mais peso da
- * Habilidade no onze (ADR-0200). 36 com o goleiro ganhando menos Habilidade por jogo (ADR-0203).
+ * Habilidade no onze (ADR-0200). 36 com o goleiro ganhando menos Habilidade por jogo (ADR-0205).
  */
 export const VERSAO_SIM_T4 = 36;
 
@@ -136,7 +136,7 @@ export const PARAMETROS_T4 = {
   fatorFalta: 0.5,
   /** Na Nota, cada desarme vale esta fração (a criação mais difícil dá mais desarmes ao zagueiro). */
   pesoDoDesarmeNaNota: 0.5,
-  /** Multiplica o ganho de Habilidade da Partida, pela Posição em campo (ganho por jogo igual ao da T3; goleiro 0,6, ADR-0203). */
+  /** Multiplica o ganho de Habilidade da Partida, pela Posição em campo (ganho por jogo igual ao da T3; goleiro 0,6, ADR-0205). */
   escalaDoGanho: { GOL: 0.6, ZAG: 0.28, MEI: 1.33, ATA: 0.98 } as Readonly<Record<Posicao, number>>,
 } as const;
 

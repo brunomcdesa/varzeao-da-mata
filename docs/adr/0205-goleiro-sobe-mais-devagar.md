@@ -1,4 +1,4 @@
-# 0203 — Goleiro sobe mais devagar
+# 0205 — Goleiro sobe mais devagar
 
 ## Contexto
 Em 21/12/2026 a Liga tinha 12 Jogadores com OVR 80 ou mais (o maior, 86), e 5 eram goleiros. Pelo

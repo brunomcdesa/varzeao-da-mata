@@ -258,7 +258,7 @@ describe('Menos sorte com onze em campo (ADR-0200)', () => {
   });
 });
 
-describe('Goleiro não sobe mais rápido que o zagueiro (ADR-0203)', () => {
+describe('Goleiro não sobe mais rápido que o zagueiro (ADR-0205)', () => {
   it('com Times de 75, o ganho de OVR por jogo do goleiro fica perto do zagueiro', () => {
     const g: Record<string, number[]> = {};
     for (let s = 1; s <= 600; s++) {
