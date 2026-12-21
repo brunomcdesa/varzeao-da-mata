@@ -341,6 +341,7 @@ export class Timeline {
         duracao: this.janelas[i]!.fim - this.janelas[i]!.inicio,
         entrada: i === 0 ? MEIO : saida(i - 1),
         saida: saida(i),
+        ...(this.movimentoDaT5 ? { movimentoDaT5: true } : {}),
         ...(proximo?.bolaParada === 'ESCANTEIO' ? { escanteio: pontoDoEscanteio(proximo) } : {}),
         ...(proximo?.bolaParada && l.tipo !== 'GOL'
           ? { cobrancaSeguinte: { slot: cobradorDaBolaParada(proximo, this.bases, escalacoes), ponto: pontoDoCobrador(proximo, this.bases, l) } }

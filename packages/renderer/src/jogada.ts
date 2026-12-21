@@ -90,6 +90,8 @@ export interface Continuidade {
   duracao?: number;
   entrada?: Ponto;
   saida?: Ponto;
+  /** T5 (ADR-0203): o volante que a sim já sorteou na criação do Meio entra na jogada. */
+  movimentoDaT5?: boolean;
   /** O próximo lance é escanteio: a defesa ou o bloqueio manda a bola para a linha de fundo, aqui. */
   escanteio?: Ponto;
   /** Ritmo novo (ADR-0045): no gol, a bola fica na rede (quem sofreu vai buscá-la no toque de bola). */
@@ -416,6 +418,12 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       if (A !== F) {
         const ax = bases[A.lado][A.indice]!.x;
         ator(A, [[0, null], [0.14, P(lerp(ax, cx, 0.3), 0.4)], [0.3, P(lerp(ax, cx, 0.35), 0.35)], [0.42, P(ax, 0.34)], [0.6, null]]);
+      }
+      // T5 (ADR-0203): o volante da criação (o duelo de Passe × Marcação que a sim já fez) vai no criador
+      // para cortar a tabela, chega atrasado e fica para trás. Se tivesse vencido, o lance seria DESARME.
+      if (cont.movimentoDaT5 && t4.rota === 'MEIO' && t4.volante && lance.tipo !== 'DESARME') {
+        const lado = cx < 0.5 ? 1 : -1;
+        ator(t4.volante, [[0, null], [0.12, P(cx + lado * 0.1, 0.46)], [0.3, P(cx + lado * 0.03, 0.38)], [0.46, P(lerp(cx, 0.5, 0.2) + lado * 0.06, 0.35)], [0.72, null]]);
       }
       posse(0.08, 0.22, C);
       passe(0.22, 0.3, C, A);
