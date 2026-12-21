@@ -1,7 +1,7 @@
 # ADR-0202: Supercopa de 4 campeões, a partir da T6
 
-- **Situação:** aceita (21/12/2026). Regras no worker prontas; telas em prévia (Abertura da T6,
-  Reels e Resumo das Semifinais: `scripts/previa-supercopa-de-quatro.ts`), aguardando aprovação.
+- **Situação:** aceita (21/12/2026). Regras e telas prontas; telas aprovadas em prévia
+  (`scripts/previa-supercopa-de-quatro.ts`). O resto da Abertura da T6 fica para quando ela for montada.
 
 ## Contexto
 
@@ -47,5 +47,6 @@ da A × campeão da Copa) poucos dias depois, então o dono decidiu ampliar a Su
   chamada nos jobs `escalar` e `resumo`) cria a Final quando as duas Semifinais têm vencedor.
 - `fecharSupercopaPendente`, os títulos da Carreira e a Supercopa do site olham só a Final.
 - O Resumo da Temporada anterior anuncia as duas Semifinais e o dia delas.
-- Fica para depois, com prévia: a cartela da Supercopa na Abertura da T6 e as cartelas dos
-  Finalistas no Reels e no Resumo das Semifinais.
+- Telas: a cartela da Supercopa na Abertura recebe `supercopa.semis`; o Resumo das Semifinais
+  ganha `semisDaSupercopa` e a cartela da Final de amanhã; o Narrador e o Ao Vivo tratam a
+  Semifinal como vaga na Final, não como Título.
