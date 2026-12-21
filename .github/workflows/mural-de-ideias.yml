@@ -3,6 +3,9 @@
 name: mural-de-ideias
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/wizardly-goodall-t671jn]
+    paths: [.github/workflows/mural-de-ideias.yml]
 jobs:
   ler:
     runs-on: ubuntu-latest
