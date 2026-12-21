@@ -2697,6 +2697,24 @@ a.jogo:hover {
   text-decoration: underline;
   cursor: pointer;
 }
+.meu-personagem button.link.perigo {
+  color: #b3261e;
+}
+.divisor-conta {
+  border: 0;
+  border-top: 2px dashed var(--placa-sombra);
+  margin: 20px 0 8px;
+}
+.caixa-apagar {
+  border: 2px solid #b3261e;
+  padding: 10px;
+  background: #fff3f1;
+  color: var(--tinta);
+}
+.botao.perigo {
+  background: #b3261e;
+  color: #fff;
+}
 .form-apelido {
   display: grid;
   gap: 10px;

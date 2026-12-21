@@ -207,7 +207,10 @@ function desenharConta(caixa: HTMLElement, c: ContaGuardada, aviso = '') {
     <p><a class="botao largo" href="#/jogadores">Vincular ${c.jogadores.length ? 'outro' : 'meu'} @ pela DM</a></p>
     <p class="legenda">Abra a página do seu Jogador e toque em Vincular. Cada @ é vinculado uma vez só, pela DM daquela conta do Instagram. Depois vale em todo aparelho em que você entrar.</p>
     <p class="estado-conta erro" role="status" aria-live="polite"></p>
-    <p><button type="button" class="link" data-acao="sair">Sair da conta</button></p>`.s;
+    <p><button type="button" class="link" data-acao="sair">Sair da conta</button></p>
+    <hr class="divisor-conta" />
+    <div class="apagar-conta"><p><button type="button" class="link perigo" data-acao="apagar">Apagar minha conta</button></p></div>`.s;
+  caixa.querySelector('[data-acao="apagar"]')!.addEventListener('click', () => confirmarApagar(caixa, c));
   for (const b of caixa.querySelectorAll<HTMLButtonElement>('[data-usar]')) {
     b.addEventListener('click', async () => {
       b.disabled = true;
@@ -225,6 +228,39 @@ function desenharConta(caixa: HTMLElement, c: ContaGuardada, aviso = '') {
     gravar(CHAVE_CONTA, null);
     gravar(CHAVE_VINCULO, null);
     void desenharEntrada(caixa);
+  });
+}
+
+/** Apagar a Conta a pedido (LGPD, ADR-0190): pede confirmação antes de chamar a borda. */
+function confirmarApagar(caixa: HTMLElement, c: ContaGuardada) {
+  const area = caixa.querySelector<HTMLElement>('.apagar-conta')!;
+  area.innerHTML = html`<div class="caixa-apagar" role="alertdialog">
+    <h2 class="secao">Apagar a conta?</h2>
+    <p>Isso apaga o seu e-mail e a ligação desta conta com os seus @. Dá para entrar de novo depois, com uma conta nova.</p>
+    <p><strong>Seu Jogador, o Time e o histórico ficam na Liga.</strong> Só deixam de abrir sozinhos neste e em outros aparelhos, até você vincular o @ de novo pela DM.</p>
+    <p class="estado-apagar erro" role="status" aria-live="polite"></p>
+    <p><button type="button" class="botao perigo largo" data-acao="apagar-sim">Sim, apagar minha conta</button></p>
+    <p><button type="button" class="botao secundario largo" data-acao="apagar-nao">Cancelar</button></p>
+  </div>`.s;
+  area.querySelector('[data-acao="apagar-nao"]')!.addEventListener('click', () => desenharConta(caixa, c));
+  const sim = area.querySelector<HTMLButtonElement>('[data-acao="apagar-sim"]')!;
+  sim.addEventListener('click', async () => {
+    sim.disabled = true;
+    const r = await api<{ ok?: boolean; erro?: string }>('conta/apagar', { contaSessao: c.contaSessao, confirmar: 'APAGAR' }).catch(() => null);
+    if (!r?.dados.ok) {
+      // Sessão já vencida: a Conta nem existe mais para apagar.
+      if (r?.status !== 401) {
+        area.querySelector('.estado-apagar')!.textContent = r?.dados.erro ?? 'Sem conexão com a Liga agora. Tente de novo.';
+        sim.disabled = false;
+        return;
+      }
+    }
+    gravar(CHAVE_CONTA, null);
+    gravar(CHAVE_VINCULO, null);
+    caixa.innerHTML = html`<h1 class="secao">Conta apagada</h1>
+      <p class="sucesso">Pronto! Apagamos o seu e-mail e as ligações da conta.</p>
+      <p>Seu Jogador continua na Liga. Quando quiser, é só entrar de novo.</p>
+      <p><a class="botao largo" href="#/entrar">Entrar na Liga</a></p>`.s;
   });
 }
 
