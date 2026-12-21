@@ -16,6 +16,7 @@ import {
   FORMACAO_PADRAO,
   ehFormacao,
   ehFormacaoT4,
+  formacaoValeNaTemporada,
   onzeEmCampo,
   temRegrasT2,
   temRegrasT3, temTecnicoObrigatorio,
@@ -408,7 +409,7 @@ async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha
       // Onze em campo (T4, ADR-0148): as Formações de 11; até a T3, as de 7.
       const proxima = await proximaPartidaDoTime(b, j.time_id, agora);
       const numero = proxima ? ((await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [proxima.id])).rows[0]?.numero ?? 0) : 0;
-      if (!(onzeEmCampo(numero) ? ehFormacaoT4(e.valor) : ehFormacao(e.valor))) return { ok: false, mensagem: 'Formação desconhecida.' };
+      if (!(onzeEmCampo(numero) ? formacaoValeNaTemporada(e.valor, numero) : ehFormacao(e.valor))) return { ok: false, mensagem: 'Formação desconhecida.' };
       // Da T4 em diante (ADR-0158), só o Técnico decide; sem Técnico, vale o padrão.
       if (temTecnicoObrigatorio(t.numero) || (await tecnicoDoTime(b, j.time_id))) return decidirPlano(b, jogadorId, 'formacao', e.valor, agora, await comVinculo());
       const p = await proximaPartidaDoTime(b, j.time_id, agora);

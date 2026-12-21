@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COBERTURA_DA_VAGA_T4, FORMACAO_PADRAO_T4, FORMACOES_T4, HABILIDADES_T4, LIMITE_POR_POSICAO_T4, PESOS_OVR_T4, POSICOES, POSICOES_T4,
+  COBERTURA_DA_VAGA_T4, FORMACAO_PADRAO_T4, FORMACOES_T4, FORMACOES_T5, formacoesDoOnze, formacaoValeNaTemporada, formacaoDasPosicoesT4, desenhoDaFormacaoT4, DESCRICAO_DA_FORMACAO_T4, HABILIDADES_T4, LIMITE_POR_POSICAO_T4, PESOS_OVR_T4, POSICOES, POSICOES_T4,
   VAGAS_DA_FORMACAO_T4, VAGAS_POR_TIME_T4, habilidadesDoPerfil, habilidadesDoPerfilT4, habilidadesNaViradaT4, onzeEmCampo, ovrDasHabilidades,
   ovrExato, ovrExatoT4, ovrT4, posicoesDaFormacaoT4, familiaDaPosicao, ESPECIALIZACOES, NOME_DA_ESPECIALIZACAO, DESCRICAO_DA_ESPECIALIZACAO,
   destaquesDaRodada, DESTAQUE_DA_POSICAO, posicoesDaFormacao, type Posicao,
@@ -19,7 +19,7 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
 
   it('toda Formação tem 11, com 1 goleiro, e a padrão é o 4-4-2', () => {
     expect(FORMACAO_PADRAO_T4).toBe('4-4-2');
-    for (const f of FORMACOES_T4) {
+    for (const f of FORMACOES_T5) {
       expect(posicoesDaFormacaoT4(f)).toHaveLength(11);
       expect(VAGAS_DA_FORMACAO_T4[f].GOL).toBe(1);
     }
@@ -27,8 +27,27 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
   });
 
   it('nenhuma Formação repete as vagas de outra', () => {
-    const chaves = FORMACOES_T4.map((f) => JSON.stringify(VAGAS_DA_FORMACAO_T4[f]));
-    expect(new Set(chaves).size).toBe(FORMACOES_T4.length);
+    const chaves = FORMACOES_T5.map((f) => JSON.stringify(VAGAS_DA_FORMACAO_T4[f]));
+    expect(new Set(chaves).size).toBe(FORMACOES_T5.length);
+    for (const f of FORMACOES_T5) expect(formacaoDasPosicoesT4(posicoesDaFormacaoT4(f))).toBe(f);
+  });
+
+  it('as 4 Formações do Mural de ideias só valem da T5 em diante (ADR-0203)', () => {
+    expect(formacoesDoOnze(4)).toEqual(FORMACOES_T4);
+    expect(formacoesDoOnze(5)).toEqual([...FORMACOES_T4, '4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4']);
+    expect(formacaoValeNaTemporada('3-4-3', 4)).toBe(false);
+    expect(formacaoValeNaTemporada('3-4-3', 5)).toBe(true);
+    expect(formacaoValeNaTemporada('4-5-1', 5)).toBe(false);
+    expect(posicoesDaFormacaoT4('4-3-3 (2)')).toEqual(['GOL', 'ZAG', 'ZAG', 'LAT', 'LAT', 'MEI', 'MEI', 'MEI', 'PON', 'PON', 'ATA']);
+    expect(DESCRICAO_DA_FORMACAO_T4['4-3-3 (2)'].nome).toBe('4-3-3 (2)');
+  });
+
+  it('o desenho de toda Formação tem as 10 de linha, cada uma no campo', () => {
+    for (const f of FORMACOES_T5) {
+      const d = desenhoDaFormacaoT4(f);
+      expect(d.map((v) => v.posicao).sort()).toEqual(posicoesDaFormacaoT4(f).filter((p) => p !== 'GOL').sort());
+      for (const v of d) expect(v.x >= 0 && v.x <= 1 && v.y >= -0.1 && v.y <= 1.1).toBe(true);
+    }
   });
 
   it('Limite por Posição é o dobro da maior vaga: 30 por Time', () => {

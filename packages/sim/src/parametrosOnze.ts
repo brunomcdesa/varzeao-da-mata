@@ -19,7 +19,7 @@ export const PARAMETROS_ONZE = {
   ritmoMinimo: 14,
   ritmoMaximo: 34,
   ritmoDaPostura: { OFENSIVA: 2, EQUILIBRADA: 0, DEFENSIVA: -2 },
-  ritmoDaFormacao: { '4-4-2': 0, '4-3-3': 1, '3-5-2': 0, '4-2-3-1': 0, '5-3-2': -1, '4-1-2-1-2': 0 } as Readonly<Record<FormacaoT4, number>>,
+  ritmoDaFormacao: { '4-4-2': 0, '4-3-3': 1, '3-5-2': 0, '4-2-3-1': 0, '5-3-2': -1, '4-1-2-1-2': 0, '4-3-3 (2)': 1, '3-4-3': 1, '5-4-1': -1, '4-2-4': 1 } as Readonly<Record<FormacaoT4, number>>,
   ritmoNoClassico: 2,
   /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
   rotas: { MEIO: 0.55, LADO: 0.3, LANCAMENTO: 0.15 },
@@ -223,4 +223,9 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
   '4-1-2-1-2': { GOL: 0, ZAG: 0.34, LAT: 0.1, VOL: 0.41, MEI: -0.29, ATA: -0.27 },
   '3-5-2': { GOL: 0.04, ZAG: -0.03, LAT: 0.26, VOL: 0.44, MEI: -0.27, ATA: -0.35 },
   '5-3-2': { GOL: 0.02, ZAG: -0.01, LAT: 0.29, VOL: -0.76, MEI: 0.15, ATA: -0.13 },
+  // As 4 da T5 (ADR-0203), acertadas do mesmo jeito.
+  '4-3-3 (2)': { GOL: 0.06, ZAG: 0.9, LAT: -0.27, MEI: 0.21, PON: -0.07, ATA: 0.65 },
+  '3-4-3': { GOL: 0.01, ZAG: 0.39, LAT: -0.39, MEI: 0.72, PON: -0.08, ATA: 0.63 },
+  '5-4-1': { GOL: -0.01, ZAG: -0.03, LAT: -0.31, VOL: 0.33, MEI: 0.07, PON: -0.03, ATA: 0.83 },
+  '4-2-4': { GOL: 0.03, ZAG: 0.37, LAT: -0.29, VOL: 0.61, MEI: 0.17, PON: 0.02, ATA: -0.34 },
 };

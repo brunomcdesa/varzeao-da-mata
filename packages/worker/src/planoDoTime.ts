@@ -4,7 +4,7 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId } from '@liga/shared';
+import { ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, formacaoValeNaTemporada, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { fimDaInscricaoNaPartida } from './escalacao.js';
@@ -177,8 +177,10 @@ export async function decidirPlano(
   let v: unknown = valor;
   if (campo === 'postura' && !(POSTURAS as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Postura desconhecida.' };
   // Onze em campo (T4, ADR-0148): Formações de 11 e até 5 fixados; até a T3, as de 7 e 3.
-  const onze = onzeEmCampo((await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [papel.partidaId])).rows[0]?.numero ?? 0);
-  if (campo === 'formacao' && !(onze ? ehFormacaoT4(String(valor)) : ehFormacao(String(valor)))) return { ok: false, mensagem: 'Formação desconhecida.' };
+  const numero = (await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [papel.partidaId])).rows[0]?.numero ?? 0;
+  const onze = onzeEmCampo(numero);
+  // As 4 Formações novas só da T5 em diante (ADR-0203).
+  if (campo === 'formacao' && !(onze ? formacaoValeNaTemporada(String(valor), numero) : ehFormacao(String(valor)))) return { ok: false, mensagem: 'Formação desconhecida.' };
   if (campo === 'fixados') {
     const ids = Array.isArray(valor) ? [...new Set(valor.map(String))] : [];
     const maximo = onze ? FIXADOS_T4 : MAXIMO_DE_FIXADOS;

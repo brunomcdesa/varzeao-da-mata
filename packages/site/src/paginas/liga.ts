@@ -284,7 +284,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
   const inscritosAte = limite?.ate ?? null;
   const naCopa = limite?.estreia === 'LIGA';
   const onze = onzeEmCampo(temporadaDoApp(l) ?? 0);
-  definirOnzeNoSite(onze);
+  definirOnzeNoSite(onze, temporadaDoApp(l) ?? 0);
   const novatos = elenco.filter((j) => foraDoMataMata(j, inscritosAte));
   // Com o Plano do Capitão (ADR-0086), a escalação provável sai na Formação escolhida.
   const provavel = (formacao: Formacao | FormacaoT4 | null, fixados: readonly string[] = []) =>

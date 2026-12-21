@@ -139,8 +139,8 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
     expect(ganho('ZAG')).toBeGreaterThan(ganho('LAT') + 0.5);
   });
 
-  it('a Formação não muda a Nota média da Posição (ADR-0189)', () => {
-    const FORMS: FormacaoT4[] = ['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '5-3-2'];
+  it('a Formação não muda a Nota média da Posição, também nas 4 da T5 (ADR-0189, ADR-0203)', () => {
+    const FORMS: FormacaoT4[] = ['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '5-3-2', '4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4'];
     const porForma = FORMS.map((f) => varias(500, { fa: f }).flatMap((r) => r.desempenhos).filter((d) => d.slot.lado === 'mandante' && d.substituicao !== 'ENTROU'));
     for (const pos of ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'] as const) {
       const ms = porForma.map((ds) => ds.filter((d) => d.posicao === pos)).filter((l) => l.length).map((l) => l.reduce((x, d) => x + d.nota, 0) / l.length);

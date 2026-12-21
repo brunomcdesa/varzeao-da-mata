@@ -128,7 +128,7 @@ void ligarAvisosPessoais().catch(() => undefined);
 // Loja (ADR-0101): a sacola no canto do topo, a partir da T3; com Vínculo, o saldo junto.
 void liga()
   .then(async (l) => {
-    definirOnzeNoSite(onzeEmCampo(temporadaDoApp(l) ?? 0));
+    definirOnzeNoSite(onzeEmCampo(temporadaDoApp(l) ?? 0), temporadaDoApp(l) ?? 0);
     if (!temMoedas(temporadaDoApp(l) ?? 0)) return;
     mostrarCarteiraDoTopo(null);
     if (!jogadorVinculado()) return;

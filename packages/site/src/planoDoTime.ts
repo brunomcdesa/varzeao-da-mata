@@ -3,7 +3,7 @@
  * Formação e a Postura que o Capitão escolheu para o próximo jogo. Os outros não veem: o
  * adversário não pode saber antes do Corte.
  */
-import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, FORMACOES_T4, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, formacoesDoOnze, formacaoValeNaTemporada, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { contraO, quandoDoJogo } from './presenca.js';
 import { html } from './ui.js';
@@ -31,16 +31,19 @@ export function capitaniaAindaVale(c: Capitania | null | undefined, agora = Date
 
 /** A Temporada atual tem 11 em campo (T4 em diante)? O site liga isto ao carregar a Liga. */
 let onzeNoSite = false;
-export const definirOnzeNoSite = (onze: boolean) => {
+let temporadaNoSite = 0;
+/** `numero`: a Temporada (as 4 Formações novas valem da T5, ADR-0203); sem ele, conta como a T4. */
+export const definirOnzeNoSite = (onze: boolean, numero?: number) => {
   onzeNoSite = onze;
+  temporadaNoSite = numero ?? (onze ? 4 : 0);
 };
 
-/** As Formações que o Capitão pode escolher: as 6 de 11 na T4, as 4 de 7 até a T3. */
-export const formacoesDaTemporada = (): readonly (Formacao | FormacaoT4)[] => (onzeNoSite ? FORMACOES_T4 : FORMACOES);
+/** As Formações que o Técnico pode escolher: 10 de 11 da T5, as 6 de 11 na T4, as 4 de 7 até a T3. */
+export const formacoesDaTemporada = (): readonly (Formacao | FormacaoT4)[] => (onzeNoSite ? formacoesDoOnze(temporadaNoSite) : FORMACOES);
 export const descricaoDaFormacao = (f: Formacao | FormacaoT4) => (ehFormacaoT4(f) ? DESCRICAO_DA_FORMACAO_T4[f] : DESCRICAO_DA_FORMACAO[f]);
 /** A Formação guardada se valer na Temporada; senão a padrão (4-4-2 na T4, 2-2-2 antes). */
 export function formacaoValendo(f: unknown): Formacao | FormacaoT4 {
-  if (onzeNoSite) return ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4;
+  if (onzeNoSite) return formacaoValeNaTemporada(f, temporadaNoSite) ? f : FORMACAO_PADRAO_T4;
   return ehFormacao(f) ? f : FORMACAO_PADRAO;
 }
 
