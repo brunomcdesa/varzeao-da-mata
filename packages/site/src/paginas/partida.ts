@@ -1,5 +1,5 @@
 /** Partida: escalações a partir do Corte, transmissão ao vivo ou replay, lances e Notas. */
-import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, temPacoteDoReplay, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
+import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, ehFormacao, ehFormacaoT4, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, temPacoteDoReplay, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Desempenho, Lado, ResultadoPartida } from '@liga/sim';
 import { contagem, diaLongo, hora, jogadores, liga, partida, situacaoAgora } from '../dados.js';
 import { narradorDa, resultadoDaCobranca, todosDaEscalacao } from '@liga/renderer';
@@ -15,6 +15,7 @@ import type { Pagina } from './tipos.js';
 import { abas, mostrarAba } from '../abas.js';
 import { barraDaChance } from './comum.js';
 import { numerosDoJogo } from './numerosDoJogo.js';
+import { NOME_DA_POSTURA, descricaoDaFormacao } from '../planoDoTime.js';
 
 const CORTE_MIN = 30;
 
@@ -46,11 +47,19 @@ function linhaDoTempo(r: ResultadoPartida, timeline: Timeline): Html {
   </section>`;
 }
 
-/** Técnico e Marcação individual da cartela (ADRs 0111 e 0112). */
+/** Técnico, Formação, Postura e Marcação individual da cartela (ADRs 0111, 0112 e 0203). */
 interface ExtrasDaCartela {
+  plano?: NonNullable<PartidaPublica['planos']>['mandante'];
   tecnico?: { nome: string; apelido: string | null } | undefined;
   marcacao?: { marcador: string; alvo: string } | undefined;
   rival?: EscalacaoPublica;
+}
+
+/** Nome da Formação (com o apelido, se tiver); a que o site não conhece sai como veio. */
+function nomeDaFormacao(f: string): string {
+  if (!ehFormacao(f) && !ehFormacaoT4(f)) return f;
+  const d = descricaoDaFormacao(f);
+  return d.jogada ? `${d.nome} (${d.jogada})` : d.nome;
 }
 
 function escalacao(e: EscalacaoPublica, lado: Lado, r: ResultadoPartida | null, camisas: Map<string, number>, x: ExtrasDaCartela = {}): Html {
@@ -78,6 +87,7 @@ function escalacao(e: EscalacaoPublica, lado: Lado, r: ResultadoPartida | null, 
   return html`<section class="escalacao placa" aria-labelledby="esc-${lado}">
     <h3 id="esc-${lado}">${escudoImg(e.time, 1.5)} ${curto(e.time)}</h3>
     ${x.tecnico ? html`<p class="tecnico-da-escalacao"><span>Técnico</span> <strong>${x.tecnico.apelido ?? `@${x.tecnico.nome}`}</strong></p>` : ''}
+    ${x.plano ? html`<p class="plano-da-escalacao"><span>Formação</span> <strong>${nomeDaFormacao(x.plano.formacao)}</strong> <span>Postura</span> <strong>${NOME_DA_POSTURA[x.plano.postura]}</strong></p>` : ''}
     ${marcador && alvo ? html`<p class="marcacao-da-escalacao"><span>Marcação</span> ${NOME_DA_POSICAO[marcador.posicao].toLowerCase()} ${nomeDe(marcador)} em cima do ${NOME_DA_POSICAO[alvo.posicao].toLowerCase()} ${nomeDe(alvo)}</p>` : ''}
     <ol>${[...e.jogadores]
       .sort((a, b) => a.lugar - b.lugar)
@@ -215,7 +225,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
               p.escalacoes.mandante.jogadores.map((j) => ({ posicao: j.posicao, time: p.mandante, username: j.username, apelido: j.apelido ?? null, ovr: j.ovr, ...(j.jogadorId ? { href: `#/jogador/${j.jogadorId}` } : {}) })),
               p.escalacoes.visitante.jogadores.map((j) => ({ posicao: j.posicao, time: p.visitante, username: j.username, apelido: j.apelido ?? null, ovr: j.ovr, ...(j.jogadorId ? { href: `#/jogador/${j.jogadorId}` } : {}) })),
             )}
-            <div class="escalacoes">${escalacao(p.escalacoes.mandante, 'mandante', mostrarFinal ? r : null, camisas, { tecnico: p.tecnicos?.mandante, marcacao: p.marcacoes?.mandante, rival: p.escalacoes.visitante })}${escalacao(p.escalacoes.visitante, 'visitante', mostrarFinal ? r : null, camisas, { tecnico: p.tecnicos?.visitante, marcacao: p.marcacoes?.visitante, rival: p.escalacoes.mandante })}</div>
+            <div class="escalacoes">${escalacao(p.escalacoes.mandante, 'mandante', mostrarFinal ? r : null, camisas, { tecnico: p.tecnicos?.mandante, plano: p.planos?.mandante, marcacao: p.marcacoes?.mandante, rival: p.escalacoes.visitante })}${escalacao(p.escalacoes.visitante, 'visitante', mostrarFinal ? r : null, camisas, { tecnico: p.tecnicos?.visitante, plano: p.planos?.visitante, marcacao: p.marcacoes?.visitante, rival: p.escalacoes.mandante })}</div>
             ${p.juiz ? html`<p class="juiz-da-partida juiz-${p.juiz.toLowerCase()}">Juiz: <strong>${NOME_DO_PERFIL_DO_JUIZ[p.juiz]}</strong> <small>${p.juiz === 'RIGOROSO' ? 'marca mais faltas e dá mais cartões' : p.juiz === 'DEIXA_JOGAR' ? 'deixa o jogo correr: menos faltas e cartões' : 'arbitragem normal'}</small></p>` : ''}
             ${mostrarFinal ? html`<p class="legenda">● gol · ▲▼ OVR depois do jogo · Nota de 0 a 10, comparada ao que se espera do OVR.</p>` : html`<p class="legenda">OVR antes do jogo. Vaga sem inscrito é completada pela Base (OVR 55).</p>`}`
         : html`<section class="placa vazio"><p>A escalação sai no Corte, ${CORTE_MIN} minutos antes do apito: quem tem menos jogos entra primeiro.</p></section>`}` },

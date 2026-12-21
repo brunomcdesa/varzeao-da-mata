@@ -10,6 +10,7 @@ export * from './tabela.js';
 export * from './vocabulario.js';
 export * from './site.js';
 export * from './instagram.js';
+export * from './muralDeIdeias.js';
 export * from './nuvem.js';
 export * from './jobs.js';
 export * from './mataMata.js';

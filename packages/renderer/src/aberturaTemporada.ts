@@ -52,7 +52,18 @@ export interface DadosDaAberturaDaTemporada {
    */
   copa?: { oitavas: readonly (readonly [TimeId, TimeId])[]; estreiaDaLiga: string; moedas: number };
   /** T4 (ADR-0118): a Supercopa abre a temporada; a Janela só abre quando ela termina. */
-  supercopa?: { mandante: TimeId; visitante: TimeId; dia: string; estreiaDaCopa: string; estreiaDaLiga: string };
+  supercopa?: {
+    mandante: TimeId;
+    visitante: TimeId;
+    dia: string;
+    estreiaDaCopa: string;
+    estreiaDaLiga: string;
+    /**
+     * Supercopa de 4 (ADR-0204), da T6 em diante: as Semifinais em `dia` (Semi 1 primeiro), com a
+     * vaga de cada Time; a Final é no dia seguinte às 18h. `mandante`/`visitante` ficam os da Semi 1.
+     */
+    semis?: readonly { mandante: TimeId; visitante: TimeId; hora: number; vagas: readonly [string, string] }[];
+  };
   /** Quando saem os Reels de cada novidade ("Amanhã", "Hoje"). Padrão: amanhã. */
   quandoSaemAsNovidades?: 'Hoje' | 'Amanhã';
 }
@@ -217,7 +228,12 @@ export function narracaoDaAbertura(roteiro: RoteiroAberturaDaTemporada): Fala[] 
     const liga = dataDa({ estreia: s.estreiaDaLiga });
     return {
       ABERTURA: `Acabou a Temporada 3. E já vem aí a Temporada 4 do Varzeão da Mata!`,
-      SUPERCOPA: `A Supercopa é ${supercopa.semana}, dia ${NUMERO_FALADO[supercopa.dia] ?? supercopa.dia}, às ${horaComPeriodo(HORA_DA_SUPERCOPA)}. O campeão da Série A, ${curto(s.mandante)}, contra o campeão da Copa, ${curto(s.visitante)}.`,
+      SUPERCOPA: s.semis?.length
+        ? `A Supercopa agora tem quatro campeões! ${supercopa.semana === 'sábado' || supercopa.semana === 'domingo' ? 'No' : 'Na'} ${supercopa.semana}, dia ${NUMERO_FALADO[supercopa.dia] ?? supercopa.dia}, as semifinais: ${[...s.semis]
+            .sort((a, b) => a.hora - b.hora)
+            .map((j) => `${curto(j.mandante)} contra ${curto(j.visitante)}, ${horaComPeriodo(j.hora)}`)
+            .join('; e ')}. E a final é no dia seguinte, ${horaComPeriodo(HORA_DA_SUPERCOPA)}.`
+        : `A Supercopa é ${supercopa.semana}, dia ${NUMERO_FALADO[supercopa.dia] ?? supercopa.dia}, às ${horaComPeriodo(HORA_DA_SUPERCOPA)}. O campeão da Série A, ${curto(s.mandante)}, contra o campeão da Copa, ${curto(s.visitante)}.`,
       JANELA: 'Atenção: a Janela de Transferências fica fechada até o fim da Supercopa. Trocas, Convites e pedidos de transferência só depois do apito final.',
       ONZE: 'A T4 já começa com onze contra onze. E a Supercopa tem jogo único, com pênaltis no empate.',
       AGENDA: `A Copa começa ${copa.semana === 'sábado' || copa.semana === 'domingo' ? 'no' : 'na'} ${copa.semana}, dia ${NUMERO_FALADO[copa.dia] ?? copa.dia}. A Fase de Liga, ${liga.semana === 'sábado' || liga.semana === 'domingo' ? 'no' : 'na'} ${liga.semana}, dia ${NUMERO_FALADO[liga.dia] ?? liga.dia}.`,
@@ -551,6 +567,33 @@ export function desenharQuadroAbertura(ctx: CanvasRenderingContext2D, roteiro: R
       const s = d.supercopa!;
       const data = dataDa({ estreia: s.dia });
       titulo('Supercopa');
+      // Supercopa de 4 (ADR-0204): as duas Semifinais, uma tábua cada, e a Final no dia seguinte.
+      if (s.semis?.length) {
+        s.semis.forEach((j, k) => {
+          surge(entre(t, 0.2 + k * 0.6, 0.6 + k * 0.6), () => {
+            const y = 82 + k * 128;
+            pin.tabua(12, y, 246, 118);
+            pin.texto(`Semifinal ${k + 1} · ${j.hora}h`, COLUNAS / 2, y + 16, 12, display, COR.amarelo, { contorno: COR.contorno });
+            desenharEscudo(pin, j.mandante, 72 - 20 * 1.8 / 2, y + 30, 1.8);
+            desenharEscudo(pin, j.visitante, 198 - 20 * 1.8 / 2, y + 30, 1.8);
+            pin.texto('×', COLUNAS / 2, y + 52, 24, display, COR.placa);
+            pin.texto(curto(j.mandante), 72, y + 84, pin.caber(curto(j.mandante), 100, 12, display), display, COR.placa, { contorno: COR.contorno });
+            pin.texto(curto(j.visitante), 198, y + 84, pin.caber(curto(j.visitante), 100, 12, display), display, COR.placa, { contorno: COR.contorno });
+            pin.texto(j.vagas[0], 72, y + 102, pin.caber(j.vagas[0], 110, 9, texto, 700), texto, COR.placaSombra, { peso: 700 });
+            pin.texto(j.vagas[1], 198, y + 102, pin.caber(j.vagas[1], 110, 9, texto, 700), texto, COR.placaSombra, { peso: 700 });
+          });
+        });
+        surge(entre(t, 1.6, 2.0), () => {
+          const semis = `Semis: ${data.semana}, ${data.dia} de ${data.mes}`;
+          const [a, m, dd] = s.dia.split('-').map(Number) as [number, number, number];
+          const dFinal = dataDa({ estreia: new Date(Date.UTC(a, m - 1, dd + 1)).toISOString().slice(0, 10) });
+          const final = `Final: ${dFinal.semana}, ${dFinal.dia} de ${dFinal.mes} · ${HORA_DA_SUPERCOPA}h`;
+          pin.tabua(22, 346, 226, 62);
+          pin.texto(semis, COLUNAS / 2, 368, pin.caber(semis, 210, 14, display), display, COR.amarelo, { contorno: COR.contorno });
+          pin.texto(final, COLUNAS / 2, 390, pin.caber(final, 210, 12, texto, 700), texto, COR.placa, { peso: 700 });
+        });
+        break;
+      }
       surge(entre(t, 0.2, 0.6), () => {
         pin.tabua(12, 88, 246, 190);
         pin.texto('Campeão da Série A', COLUNAS / 2, 108, 12, texto, COR.placa, { peso: 700 });
