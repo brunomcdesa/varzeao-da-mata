@@ -40,3 +40,41 @@ describe('visual da T5 (ADR-0203)', () => {
     for (const pose of ['LADO_CHUTE_PREPARA', 'LADO_CHUTE_SEGUE'] as const) expect(gradeDaPose(pose, 'FEMININO')).not.toEqual(gradeDaPose(pose, 'MASCULINO'));
   });
 });
+
+describe('física da bola da T5 (ADR-0203)', () => {
+  it('a bola sai e chega no mesmo lugar e na mesma hora', async () => {
+    const { vooDaT5 } = await import('../src/timeline.js');
+    for (const trecho of [{ altura: 0 }, { altura: 0.05, chute: true }, { altura: 0.55 }, { altura: 0.3, chegaNaCabeca: true as const }]) {
+      expect(vooDaT5(trecho, 0)).toEqual({ andamento: 0, altura: 0 });
+      expect(vooDaT5(trecho, 1).andamento).toBe(1);
+      expect(vooDaT5(trecho, 1).altura).toBeCloseTo(0);
+    }
+  });
+
+  it('no chute, o ponto mais alto fica no meio do caminho', async () => {
+    const { vooDaT5 } = await import('../src/timeline.js');
+    let maior = { altura: -1, andamento: 0 };
+    for (let s = 0; s <= 1; s += 0.01) {
+      const v = vooDaT5({ altura: 0.4, chute: true }, s);
+      if (v.altura > maior.altura) maior = v;
+    }
+    expect(maior.andamento).toBeCloseTo(0.5, 1);
+  });
+
+  it('a bola alta cai, quica baixo e chega', async () => {
+    const { vooDaT5, QUIQUE_EM } = await import('../src/timeline.js');
+    expect(vooDaT5({ altura: 0.55 }, QUIQUE_EM).altura).toBeCloseTo(0);
+    const quique = vooDaT5({ altura: 0.55 }, (1 + QUIQUE_EM) / 2).altura;
+    expect(quique).toBeGreaterThan(0);
+    expect(quique).toBeLessThan(0.55 * 0.2);
+    // De cabeça não quica: chega no alto.
+    expect(vooDaT5({ altura: 0.55, chegaNaCabeca: true }, QUIQUE_EM).altura).toBeGreaterThan(0.1);
+  });
+
+  it('o passe rasteiro sai forte e chega mais devagar', async () => {
+    const { vooDaT5 } = await import('../src/timeline.js');
+    const inicio = vooDaT5({ altura: 0 }, 0.1).andamento - vooDaT5({ altura: 0 }, 0).andamento;
+    const fim = vooDaT5({ altura: 0 }, 1).andamento - vooDaT5({ altura: 0 }, 0.9).andamento;
+    expect(inicio).toBeGreaterThan(fim * 2);
+  });
+});

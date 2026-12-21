@@ -73,6 +73,37 @@ export const temMovimentoDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>, escalac
  * com 7 ou com 11 em campo. Só visual: o resultado do jogo não muda.
  */
 export const temVisualDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean => r.versaoSim >= 29 && r.versaoSim % 2 === 1;
+/** Altura do quique, em relação à altura do voo (a bola perde energia ao bater no chão). */
+const ALTURA_DO_QUIQUE = 0.12;
+/**
+ * Física da bola da T5 (ADR-0203): parte do voo em que a bola alta cai antes do quique. Na queda
+ * livre o tempo de voo vai com a raiz da altura, então o quique dura √0,12 ≈ 0,35 do voo principal.
+ */
+export const QUIQUE_EM = 1 / (1 + Math.sqrt(ALTURA_DO_QUIQUE));
+/** Quanto o passe rasteiro sai mais rápido do que chega (atrito com o gramado). */
+const ATRITO_DO_PASSE = 0.5;
+
+/**
+ * Física da bola da T5 (ADR-0203), em `s` de 0 a 1 do voo. Origem e destino não mudam (a bola
+ * chega no mesmo lugar e na mesma hora); muda só o caminho:
+ * - chute: freia no ar, e o ponto mais alto fica no meio do caminho, não perto do fim;
+ * - bola alta (passe longo, lançamento): cai em `QUIQUE_EM` e dá um quique baixo antes de chegar;
+ * - passe rasteiro: sai forte e chega mais devagar.
+ */
+export function vooDaT5(trecho: { altura: number; chute?: boolean; chegaNaCabeca?: true }, s: number): { andamento: number; altura: number } {
+  const h = trecho.altura;
+  if (trecho.chute) {
+    const andamento = 1 - (1 - s) * (1 - s);
+    return { andamento, altura: h * 4 * andamento * (1 - andamento) };
+  }
+  if (h <= 0) return { andamento: s + ATRITO_DO_PASSE * s * (1 - s), altura: 0 };
+  if (h < 0.15 || trecho.chegaNaCabeca || s < QUIQUE_EM) {
+    const u = h < 0.15 || trecho.chegaNaCabeca ? s : s / QUIQUE_EM;
+    return { andamento: s, altura: h * 4 * u * (1 - u) };
+  }
+  const u = (s - QUIQUE_EM) / (1 - QUIQUE_EM);
+  return { andamento: s, altura: h * ALTURA_DO_QUIQUE * 4 * u * (1 - u) };
+}
 /** Duração de uma jogada no ritmo novo (s de jogo): ~7,5 s no Ao Vivo, como no Reels. */
 export const DURACAO_JOGADA = 150;
 /** Depois de gol (e no Apito Inicial), tempo mínimo para a comemoração e a saída de bola. */
@@ -1093,9 +1124,9 @@ export class Timeline {
       return noChao({ x: p.x, y: p.y + sentido(trecho.ator.lado) * 0.014 });
     }
     const s = limitar((f - trecho.de) / (trecho.ate - trecho.de));
-    const andamento = trecho.chute ? 1 - (1 - s) * (1 - s) : s;
+    const { andamento, altura } = this.visualT5 ? vooDaT5(trecho, s) : { andamento: trecho.chute ? 1 - (1 - s) * (1 - s) : s, altura: trecho.altura * 4 * s * (1 - s) };
     const p = lerpP(resolver(trecho.origem, trecho.de), resolver(trecho.destino, trecho.ate), andamento);
-    return { pos: { x: limitar(p.x), y: limitar(p.y) }, altura: trecho.altura * 4 * s * (1 - s), cabeca: lerp(trecho.saiDaCabeca ? 1 : 0, trecho.chegaNaCabeca ? 1 : 0, s) };
+    return { pos: { x: limitar(p.x), y: limitar(p.y) }, altura, cabeca: lerp(trecho.saiDaCabeca ? 1 : 0, trecho.chegaNaCabeca ? 1 : 0, s) };
   }
 
   private destaqueEm(t: number): Destaque | null {

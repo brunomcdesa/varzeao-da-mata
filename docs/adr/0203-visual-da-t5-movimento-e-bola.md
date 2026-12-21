@@ -20,10 +20,14 @@ A troca para 3D não agradou; o caminho é melhorar o 2D em pixel art sem mudar 
 - **Cabeceio em arco:** pulo de `5·sen(π·progresso)` px do boneco.
 - **Bola:** 4 quadros de giro na velocidade dela (parada, 6, 10 ou 14 quadros/s); tamanho em degraus inteiros ao subir (1,5, 2 e 2,5); rastro de 2 "bolas fantasma" quando passa de 150 px/s (chute forte).
 - **Sombras:** oval de 3 linhas no boneco, que encolhe e clareia no pulo; a da bola encolhe de 6 para 3 px e clareia com a altura.
+- **Física da bola** (`vooDaT5`), com origem, destino e horários iguais (só o caminho muda):
+  - chute: a altura segue o caminho já freado, e o ponto mais alto fica no meio, não perto do fim;
+  - bola alta (sem chegar de cabeça): cai em `QUIQUE_EM` ≈ 74% do voo e dá um quique com 12% da altura; o tempo segue a queda livre (o quique dura √0,12 ≈ 0,35 do voo principal);
+  - passe rasteiro: sai 1,5× mais rápido que a média e chega a 0,5× (atrito com o gramado).
 - `EstadoQuadro` ganha `t5`, `bolaVel` e, por Jogador, `progressoAcao`, só nas Partidas da T5.
 
 ## Consequências
 
 - Vale no Ao Vivo, no Replay e no Reels (mesma `Timeline` e mesmo `desenharQuadro`).
 - Próximos pacotes, com prévia própria: impacto dos lances (congelamento no chute ao gol, partículas, poeira na arrancada) e cor e luz (sombreado por rampa do uniforme, contorno seletivo, mata balançando).
-- Prévia: `packages/renderer/scripts/previa-visual-t5.ts` (vídeo antes e depois na câmera do Reels).
+- Prévias: `packages/renderer/scripts/previa-visual-t5.ts` (jogadas inteiras na câmera do Reels) e `previa-visual-t5-close.ts` (close de cada mudança, normal e em câmera lenta; `FILTRO="Física"` só a bola).
