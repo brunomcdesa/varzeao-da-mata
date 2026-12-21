@@ -12,8 +12,8 @@ import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
 import { COLUNAS, COR, LINHAS, Pincel, contraste, ruido } from './pixel.js';
 import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, LARGURA_ESCUDO, escudo, estrelasDoEscudo } from './escudos.js';
-import { ALTURA_SPRITE, LARGURA_SPRITE, MAO_DO_APITO, aparencia, escolherPose, espelharNoSprite, itensDe, quadroDaComemoracao, sprite, vestir, type Pose, type Visual } from './sprites.js';
-import type { CartaoNoJogo, EstadoQuadro, JogadorNoQuadro, Ponto } from './timeline.js';
+import { ALTURA_SPRITE, LARGURA_SPRITE, MAO_DO_APITO, aparencia, escolherPose, escolherPoseT5, espelharNoSprite, passosPorSegundo, itensDe, quadroDaComemoracao, sprite, vestir, type Pose, type Visual } from './sprites.js';
+import { VELOCIDADE_AO_VIVO, type CartaoNoJogo, type EstadoQuadro, type JogadorNoQuadro, type Ponto } from './timeline.js';
 import { visualDoJuiz, type JuizNoQuadro } from './juiz.js';
 import { desenharArquibancada, desenharCartao, desenharClimaNoAr, desenharClimaNoChao, desenharCloseDaTorcida } from './arquibancada.js';
 import { segundoUniforme } from './clima.js';
@@ -124,13 +124,21 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   const ordem = [...estado.jogadores].sort((a, b) => a.pos.y - b.pos.y);
   // O juiz (T2, ADR-0054) entra na mesma ordem de profundidade, com a sua sombra.
   const juiz = estado.juiz;
-  for (const p of [...ordem.map((j) => noCampo(j.pos)), ...(juiz ? [noCampo(juiz.pos)] : [])]) {
-    pin.r(p.x - 6 * k, p.y - k, 12 * k, 3 * k, 'rgba(0,0,0,0.28)');
+  if (estado.t5) {
+    // T5 (ADR-0203): sombra oval que encolhe e clareia quando o boneco sobe.
+    for (const j of ordem) desenharSombraT5(pin, noCampo(j.pos), k, puloT5(j));
+    if (juiz) desenharSombraT5(pin, noCampo(juiz.pos), k, 0);
+  } else {
+    for (const p of [...ordem.map((j) => noCampo(j.pos)), ...(juiz ? [noCampo(juiz.pos)] : [])]) {
+      pin.r(p.x - 6 * k, p.y - k, 12 * k, 3 * k, 'rgba(0,0,0,0.28)');
+    }
   }
   const seguido = o.seguindo ? ordem.find((j) => ehOSeguido(j, o)) : undefined;
   if (seguido) desenharMarcaDoSeguido(pin, noCampo(seguido.pos), k);
   const bolaChao = noCampo(estado.bola);
-  pin.r(bolaChao.x - 3, bolaChao.y, 6, 2, 'rgba(0,0,0,0.35)');
+  const giro = estado.t5 ? giroDaBola(estado) : undefined;
+  if (giro) desenharSombraDaBolaT5(pin, bolaChao, Math.max(estado.bolaAltura, estado.bolaNaCabeca ?? 0));
+  else pin.r(bolaChao.x - 3, bolaChao.y, 6, 2, 'rgba(0,0,0,0.35)');
   if (cam) for (const j of ordem) if (j.acao === 'CARRINHO') desenharPoeira(pin, j, estado.t);
   if (o.rastro) {
     // Rastro de fogo (ADR-0155): só no chute que vira gol, de quem tem o Item.
@@ -140,7 +148,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
 
   const naCabeca = estado.bolaNaCabeca ?? 0;
   const bolaAlta = estado.bolaAltura > 0.08 || naCabeca > 0.1;
-  if (!bolaAlta) desenharBola(pin, bolaChao, 0);
+  if (!bolaAlta) desenharBola(pin, bolaChao, 0, giro);
   let juizDesenhado = !juiz;
   for (const j of ordem) {
     if (!juizDesenhado && juiz!.pos.y < j.pos.y) {
@@ -154,7 +162,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   // Na disputa de pênaltis, só o nome de quem está na área (cobrador e goleiro): a roda fica limpa.
   const comNome = ordem.filter((j) => !estado.penaltis || j.pos.y < 0.3);
   if (!cam) for (const j of comNome) desenharNome(pin, j, o, texto, noCampo(j.pos), 6, estado.cartoes);
-  if (bolaAlta) desenharBola(pin, { x: bolaChao.x, y: bolaChao.y - naCabeca * ALTURA_DO_CABECEIO * escalaAtual }, estado.bolaAltura);
+  if (bolaAlta) desenharBola(pin, { x: bolaChao.x, y: bolaChao.y - naCabeca * ALTURA_DO_CABECEIO * escalaAtual }, estado.bolaAltura, giro);
   if (juiz) desenharCartaoDoJuiz(pin, juiz);
   if (estado.t2) desenharCartao(pin, estado, noCampo);
   ctx.restore();
@@ -270,7 +278,7 @@ function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase
   const gol = e?.destaque?.tipo === 'GOL' && !e.destaque.penalti ? e.destaque : null;
   const comemora = visual.comemoracao && gol && j.acao === 'COMEMORANDO' && gol.protagonista.lado === j.slot.lado && gol.protagonista.indice === j.slot.indice && gol.progresso < FIM_DA_COMEMORACAO;
   if (comemora) return desenharComemoracao(pin, j, visual, gol.progresso / FIM_DA_COMEMORACAO, o.times[j.slot.lado]);
-  const escolha = escolherPose(j.acao, j.vel, olhar, fase + j.slot.indice);
+  const escolha = e?.t5 ? escolherPoseT5(j.acao, j.vel, olhar, passoDaCorrida(j.vel, e.t, j.slot.indice * 0.37 + (j.slot.lado === 'visitante' ? 0.5 : 0)), j.progressoAcao) : escolherPose(j.acao, j.vel, olhar, fase + j.slot.indice);
   const { pose, pulo } = escolha;
   // De costas, com número, o sprite já vem virado: espelhar o canvas inverteria o número.
   const noSprite = espelharNoSprite(pose, visual.numero, escolha.espelhar);
@@ -333,7 +341,9 @@ function desenharJuiz(pin: Pincel, j: JuizNoQuadro, o: OpcoesDesenho, fase: numb
   const olhar = { x: j.olhar.x - j.pos.x, y: j.olhar.y - j.pos.y };
   const { pose, espelhar, pulo } = gesto
     ? { pose: 'FRENTE_APITO' as Pose, espelhar: false, pulo: 0 }
-    : escolherPose(j.acao === 'CORRENDO' ? 'CORRENDO' : 'PARADO', j.vel, olhar, fase + 3);
+    : e.t5
+      ? escolherPoseT5(j.acao === 'CORRENDO' ? 'CORRENDO' : 'PARADO', j.vel, olhar, passoDaCorrida(j.vel, e.t, 0.21))
+      : escolherPose(j.acao === 'CORRENDO' ? 'CORRENDO' : 'PARADO', j.vel, olhar, fase + 3);
   const img = sprite(pose, visual);
   const { x, y, s } = cantoDoBoneco(pin, p, pulo);
   const c = pin.ctx;
@@ -482,7 +492,97 @@ const BOLA = [' WW ', 'WKWW', 'WWKW', ' WW '];
 /** Altura da testa de quem pula para cabecear, em pixels do boneco. */
 const ALTURA_DO_CABECEIO = 15.5;
 
-export function desenharBola(pin: Pincel, chao: Ponto, altura: number): void {
+/** Velocidade na tela (pixels lógicos por s de Ao Vivo) de um deslocamento por s de jogo. */
+const naTelaPorSegundo = (vel: Ponto): number => Math.hypot(vel.x * CAMPO.w, vel.y * CAMPO.h) * VELOCIDADE_AO_VIVO;
+
+/** T5 (ADR-0203): fase da corrida em passos, no ritmo da velocidade; `desvio` separa os Jogadores. */
+function passoDaCorrida(vel: Ponto, t: number, desvio: number): number {
+  return (t / VELOCIDADE_AO_VIVO) * passosPorSegundo(naTelaPorSegundo(vel)) + desvio;
+}
+
+/** T5: altura do pulo (em pixels do boneco) só para a sombra: o cabeceio em arco. */
+function puloT5(j: JogadorNoQuadro): number {
+  return j.acao === 'CABECEIO' && j.progressoAcao !== undefined ? Math.round(5 * Math.sin(Math.PI * j.progressoAcao)) : 0;
+}
+
+/** T5: sombra oval em pixel (3 linhas), menor e mais clara com o boneco no alto. */
+function desenharSombraT5(pin: Pincel, p: Ponto, k: number, pulo: number): void {
+  const f = 1 - Math.min(0.4, pulo * 0.07);
+  const cor = `rgba(0,0,0,${(0.3 * f).toFixed(3)})`;
+  const meio = Math.round(6 * k * f);
+  const ponta = Math.round(4 * k * f);
+  const lin = Math.max(1, Math.round(k));
+  pin.r(Math.round(p.x) - ponta, Math.round(p.y) - lin, ponta * 2, lin, cor);
+  pin.r(Math.round(p.x) - meio, Math.round(p.y), meio * 2, lin, cor);
+  pin.r(Math.round(p.x) - ponta, Math.round(p.y) + lin, ponta * 2, lin, cor);
+}
+
+/** T5: sombra da bola, que encolhe e clareia com a altura (ajuda a ler o lance alto). */
+function desenharSombraDaBolaT5(pin: Pincel, chao: Ponto, altura: number): void {
+  const a = Math.min(1, Math.max(0, altura));
+  const w = Math.round(6 - 3 * a);
+  const cor = `rgba(0,0,0,${(0.35 * (1 - 0.5 * a)).toFixed(3)})`;
+  const x = Math.round(chao.x);
+  const y = Math.round(chao.y);
+  pin.r(x - Math.floor(w / 2) + 1, y, w - 2, 1, cor);
+  pin.r(x - Math.floor(w / 2), y + 1, w, 1, cor);
+}
+
+/** T5: giro da bola (quadro de 0 a 3, ou null parada) e rastro no chute forte. */
+interface GiroDaBola {
+  quadro: number | null;
+  /** Direção do rastro (unitária, na tela) quando a bola vai forte. */
+  rastro: Ponto | null;
+}
+
+function giroDaBola(e: EstadoQuadro): GiroDaBola {
+  const v = e.bolaVel ?? { x: 0, y: 0 };
+  const tela = naTelaPorSegundo(v);
+  const giros = tela < 8 ? 0 : tela < 60 ? 6 : tela < 150 ? 10 : 14;
+  const quadro = giros ? Math.floor((e.t / VELOCIDADE_AO_VIVO) * giros) % 4 : null;
+  const d = { x: v.x * CAMPO.w, y: v.y * CAMPO.h };
+  const n = Math.hypot(d.x, d.y);
+  return { quadro, rastro: tela >= 150 && n > 0 ? { x: d.x / n, y: d.y / n } : null };
+}
+
+/** Quadros do giro da bola (T5): a mancha preta passa de cima para baixo e troca de diagonal. */
+const BOLA_GIRANDO = [
+  [' WW ', 'WKKW', 'WWWW', ' WW '],
+  [' WW ', 'WKWW', 'WWKW', ' WW '],
+  [' WW ', 'WWWW', 'WKKW', ' WW '],
+  [' WW ', 'WWKW', 'WKWW', ' WW '],
+];
+
+/** Bola da T5: tamanho em degraus inteiros (o pixel não fica torto ao subir), giro e rastro. */
+function desenharBolaT5(pin: Pincel, chao: Ponto, altura: number, giro: GiroDaBola): void {
+  const passo = altura > 0.7 ? 2.5 : altura > 0.35 ? 2 : 1.5;
+  const S = Math.max(1, Math.round(passo * pin.px));
+  const X = Math.round(chao.x * pin.px) - 2 * S;
+  const Y = Math.round((chao.y - altura * 34) * pin.px) - 3 * S;
+  const c = pin.ctx;
+  if (giro.rastro) {
+    // Duas "bolas fantasma" atrás, cada vez mais fracas: o chute forte.
+    for (const [d, a] of [[2.2, 0.4], [4.4, 0.18]] as const) {
+      c.fillStyle = `rgba(255,255,255,${a})`;
+      const rx = X - Math.round(giro.rastro.x * d * S);
+      const ry = Y - Math.round(giro.rastro.y * d * S);
+      c.fillRect(rx + S, ry, 2 * S, 4 * S);
+      c.fillRect(rx, ry + S, 4 * S, 2 * S);
+    }
+  }
+  const desenho = BOLA_GIRANDO[giro.quadro ?? 1]!;
+  desenho.forEach((linha, y) => {
+    for (let x = 0; x < 4; x++) {
+      const ch = linha[x];
+      if (ch === ' ') continue;
+      c.fillStyle = ch === 'K' ? COR.contorno : '#FFFFFF';
+      c.fillRect(X + x * S, Y + y * S, S, S);
+    }
+  });
+}
+
+export function desenharBola(pin: Pincel, chao: Ponto, altura: number, giro?: GiroDaBola): void {
+  if (giro) return desenharBolaT5(pin, chao, altura, giro);
   const s = 1.5 * (1 + altura * 0.6);
   const x0 = chao.x - 2 * s;
   const y0 = chao.y - 3 * s - altura * 34;

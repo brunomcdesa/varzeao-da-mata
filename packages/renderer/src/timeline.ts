@@ -67,6 +67,12 @@ export const ritmoNovo = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean => r.
  */
 export const temMovimentoDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>, escalacoes: Record<Lado, Escalacao>): boolean =>
   r.versaoSim >= 29 && r.versaoSim % 2 === 1 && escalacoes.mandante.jogadores.length === 11 && escalacoes.visitante.jogadores.length === 11;
+/**
+ * Visual da T5 (ADR-0203): corrida no ritmo da velocidade, chute em 3 tempos, bola girando e
+ * sombras que mudam com a altura. Mesma paridade do motor (T5 em versão ímpar a partir da 29),
+ * com 7 ou com 11 em campo. Só visual: o resultado do jogo não muda.
+ */
+export const temVisualDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean => r.versaoSim >= 29 && r.versaoSim % 2 === 1;
 /** Duração de uma jogada no ritmo novo (s de jogo): ~7,5 s no Ao Vivo, como no Reels. */
 export const DURACAO_JOGADA = 150;
 /** Depois de gol (e no Apito Inicial), tempo mínimo para a comemoração e a saída de bola. */
@@ -112,6 +118,8 @@ export interface JogadorNoQuadro {
   /** Para onde o Jogador olha quando está parado (normalmente a bola). */
   olhar: Ponto;
   acao: AcaoJogador;
+  /** Visual da T5 (ADR-0203): de 0 a 1 dentro da ação especial (chute, passe...), para os 3 tempos. */
+  progressoAcao?: number;
   /** Substituição (ADR-0061): quem está no lugar (índice em titulares + Banco); sem ele, o titular. */
   ocupante?: number;
   /** Quem acabou de ser substituído, caminhando para fora do campo (não está mais no lugar). */
@@ -127,6 +135,10 @@ export interface EstadoQuadro {
   bolaAltura: number;
   /** Cabeceio: de 0 (no pé) a 1 (na altura da cabeça de quem cabeceia). */
   bolaNaCabeca?: number;
+  /** Visual da T5 (ADR-0203): corrida, chute, bola e sombras novas. */
+  t5?: true;
+  /** Visual da T5 (ADR-0203): deslocamento da bola por s de jogo (giro e rastro). Ausente antes da T5. */
+  bolaVel?: Ponto;
   jogadores: JogadorNoQuadro[];
   destaque: Destaque | null;
   /** Lance em andamento (índice em `lances`), ou -1. */
@@ -281,6 +293,8 @@ export class Timeline {
 
   /** Temporada 2: Clima, uniformes e Arquibancada; null nas Partidas da T1. */
   readonly t2: InfoT2 | null;
+  /** Visual da T5 (ADR-0203). */
+  readonly visualT5: boolean;
   /** Temporada 2: instante (s de jogo) em que cada expulso deixa o campo. */
   private readonly saidas: Map<string, number>;
   /** Os cartões da Partida, na ordem (ADR-0074). */
@@ -378,6 +392,7 @@ export class Timeline {
     this.disputa = montarDisputa(resultado, this.duracaoDoJogo);
     this.corridas = this.simularCorridas();
     const torcidaPadrao = (lado: Lado) => 4 + 2 * escalacoes[lado].jogadores.filter((j) => j.jogadorId !== null).length;
+    this.visualT5 = temVisualDaT5(resultado);
     this.t2 = ehT2(resultado)
       ? {
           clima: climaDaPartida(resultado.seed),
@@ -636,7 +651,8 @@ export class Timeline {
         const vel = { x: (j.pos.x - a.x) / DT_VEL, y: (j.pos.y - a.y) / DT_VEL };
         const especial = plano?.acoes.find((x) => x.slot.lado === j.slot.lado && x.slot.indice === j.slot.indice && f >= x.de && f < x.ate);
         const correndo = Math.hypot(vel.x, vel.y) > 0.0016;
-        return { ...j, vel, olhar: bola, acao: especial?.acao ?? (correndo ? 'CORRENDO' : 'PARADO') };
+        const progressoAcao = especial && this.visualT5 ? limitar((f - especial.de) / Math.max(1e-6, especial.ate - especial.de)) : undefined;
+        return { ...j, vel, olhar: bola, acao: especial?.acao ?? (correndo ? 'CORRENDO' : 'PARADO'), ...(progressoAcao !== undefined ? { progressoAcao } : {}) };
       })
       // T2: o expulso não volta mais ao campo.
       .filter((j) => t < (this.saidas.get(chave(j.slot)) ?? Infinity));
@@ -672,6 +688,7 @@ export class Timeline {
       bola,
       bolaAltura: altura,
       ...(cabeca > 0 ? { bolaNaCabeca: cabeca } : {}),
+      ...(this.visualT5 ? { bolaVel: this.velDaBola(t, bola) } : {}),
       jogadores,
       destaque,
       lanceAtual: indice,
@@ -680,6 +697,7 @@ export class Timeline {
       encerrada: t >= this.duracaoDoJogo && !this.disputa,
       penaltis: null,
       t2: this.t2,
+      ...(this.visualT5 ? { t5: true as const } : {}),
       juiz: this.juizNoQuadro(t, bola, destaque, jogadores),
       ...(this.cartoes?.length ? { cartoes: this.cartoes.filter((c) => c.t <= t) } : {}),
       ...(() => {
@@ -747,10 +765,18 @@ export class Timeline {
       encerrada: t >= d.fim,
       penaltis: pen,
       t2: this.t2,
+      ...(this.visualT5 ? { t5: true as const } : {}),
       // Na disputa de pênaltis, o juiz fica parado ao lado da área, olhando a cobrança.
       juiz: this.t2 ? { pos: JUIZ_NOS_PENALTIS, vel: { x: 0, y: 0 }, seed, olhar: agora.bola, acao: 'PARADO' } : null,
       ...(this.cartoes?.length ? { cartoes: this.cartoes } : {}),
     };
+  }
+
+  /** Visual da T5: deslocamento da bola por s de jogo, medido num passo curto para trás. */
+  private velDaBola(t: number, bola: Ponto): Ponto {
+    const dt = 0.25;
+    const a = this.bolaEm(Math.max(0, t - dt), this.faixaEm(Math.max(0, t - dt))).pos;
+    return { x: (bola.x - a.x) / dt, y: (bola.y - a.y) / dt };
   }
 
   /** Faixa (jogada ou toque de bola) em andamento em t, ou -1 (antes do 1º lance ou depois do último, nas partidas antigas). */

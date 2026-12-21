@@ -20,6 +20,8 @@ export type Pose =
   | 'FRENTE_PARADO' | 'FRENTE_CORRE_A' | 'FRENTE_CORRE_B' | 'FRENTE_COMEMORA'
   | 'COSTAS_PARADO' | 'COSTAS_CORRE_A' | 'COSTAS_CORRE_B'
   | 'LADO_PARADO' | 'LADO_CORRE_A' | 'LADO_CORRE_B' | 'LADO_CHUTE'
+  /** Chute em 3 tempos da T5 (ADR-0203): perna atrás antes do toque e perna no alto depois. */
+  | 'LADO_CHUTE_PREPARA' | 'LADO_CHUTE_SEGUE'
   | 'MERGULHO'
   | 'FRENTE_APITO'
   | 'FRENTE_AVIAO' | 'JOELHADA' | 'AGACHADO' | 'GRUPADO'
@@ -117,6 +119,30 @@ const POSES: Record<Pose, string[]> = {
     '...KBBBBKK..',
     '...KBBKKMMK.',
     '...KMK..KKKK',
+    '..KMK.......',
+    '.KKK........',
+  ],
+  LADO_CHUTE_PREPARA: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '...KCCCCSK..',
+    '...KCCCCSK..',
+    '...KCCCCK...',
+    '..KKBBBBK...',
+    '.KMMKBBK....',
+    '.KKK.KMK....',
+    '.....KMK....',
+    '.....KKKK...',
+  ],
+  LADO_CHUTE_SEGUE: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '..KSCCCCK...',
+    '..KSCCCCK...',
+    '...KCCCCK...',
+    '...KBBBBKKKK',
+    '...KBBKKMMMK',
+    '...KMK..KKK.',
     '..KMK.......',
     '.KKK........',
   ],
@@ -242,6 +268,8 @@ const POSES_FEMININAS: Partial<Record<Pose, string[]>> = {
   LADO_CORRE_A: [...LADO_CABECA, ...LADO_CORPO_F, ...POSES.LADO_CORRE_A.slice(13)],
   LADO_CORRE_B: [...LADO_CABECA, ...LADO_CORPO_F, ...POSES.LADO_CORRE_B.slice(13)],
   LADO_CHUTE: [...LADO_CABECA, '....KCCCK...', ...POSES.LADO_CHUTE.slice(8, 10), '....KCCCK...', ...POSES.LADO_CHUTE.slice(11)],
+  LADO_CHUTE_PREPARA: [...LADO_CABECA, '....KCCCK...', ...POSES.LADO_CHUTE_PREPARA.slice(8, 10), '....KCCCK...', ...POSES.LADO_CHUTE_PREPARA.slice(11)],
+  LADO_CHUTE_SEGUE: [...LADO_CABECA, '....KCCCK...', ...POSES.LADO_CHUTE_SEGUE.slice(8, 10), '....KCCCK...', ...POSES.LADO_CHUTE_SEGUE.slice(11)],
   FRENTE_AVIAO: [
     ...CABECA_FRENTE,
     '...KCCCCK...',
@@ -1011,6 +1039,37 @@ export function escolherPose(acao: AcaoJogador, vel: { x: number; y: number }, o
       return { pose: `${direcao}_${sufixo}` as Pose, espelhar, pulo: quadro % 2 === 1 ? 1 : 0 };
     }
   }
+}
+
+/**
+ * Passos por segundo de Ao Vivo na T5 (ADR-0203), pela velocidade na tela (pixels lógicos por
+ * segundo de Ao Vivo): trote, corrida e disparada. Em degraus, para o passo não pular a cada quadro.
+ */
+export function passosPorSegundo(velocidadeNaTela: number): number {
+  return velocidadeNaTela < 25 ? 3 : velocidadeNaTela < 50 ? 4 : 5.5;
+}
+
+/** Tempo do chute da T5 pelo progresso da ação: perna atrás, toque, perna no alto. */
+export function tempoDoChute(progresso: number): 'LADO_CHUTE_PREPARA' | 'LADO_CHUTE' | 'LADO_CHUTE_SEGUE' {
+  return progresso < 0.3 ? 'LADO_CHUTE_PREPARA' : progresso < 0.6 ? 'LADO_CHUTE' : 'LADO_CHUTE_SEGUE';
+}
+
+/**
+ * Pose da T5 (ADR-0203). `passo` é a fase contínua da corrida, em passos (cada passo = 2 quadros:
+ * perna à frente e passagem). O resto é como em `escolherPose`.
+ */
+export function escolherPoseT5(acao: AcaoJogador, vel: { x: number; y: number }, olhar: { x: number; y: number }, passo: number, progresso?: number): { pose: Pose; espelhar: boolean; pulo: number } {
+  if ((acao === 'CHUTE' || acao === 'PASSE') && progresso !== undefined) {
+    const { espelhar } = escolherPose(acao, vel, olhar, 0);
+    return { pose: tempoDoChute(progresso), espelhar, pulo: 0 };
+  }
+  if (acao === 'CABECEIO' && progresso !== undefined) {
+    // Salto em arco: sobe rápido, para no alto e desce (em vez de 4 px parados).
+    const base = escolherPose(acao, vel, olhar, 0);
+    return { ...base, pulo: Math.round(5 * Math.sin(Math.PI * progresso)) };
+  }
+  const quadro = ((Math.floor(passo * 2) % 4) + 4) % 4;
+  return escolherPose(acao, vel, olhar, quadro);
 }
 
 /** Pixel (coluna, linha) da mão levantada na pose FRENTE_APITO: onde o cartão aparece. */
