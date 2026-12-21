@@ -276,6 +276,7 @@ describe('Antes da T5 nada muda (ADR-0190)', () => {
     const t = montar({ temporada: 4 });
     expect(await (await t.get('/conta/opcoes')).json()).toEqual({ ligada: false, google: false, email: false });
     expect((await t.post('/conta/email', { email: 'dono@gmail.com' })).status).toBe(404);
+    expect((await t.post('/conta/apagar', { contaSessao: 'x'.repeat(43), confirmar: 'APAGAR' })).status).toBe(404);
     expect(t.enviados).toHaveLength(0);
     expect((await t.get('/conta/google')).headers.get('location')).toBe('https://varzeaodamata.com.br/#/');
     const r = (await (await t.post('/vinculo', { jogadorId: '7' })).json()) as { codigo: string };
