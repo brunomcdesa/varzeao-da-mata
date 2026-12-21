@@ -61,6 +61,12 @@ export const VELOCIDADE_AO_VIVO = 20;
  * do tempo entre os lances (e até o apito) é toque de bola. Partidas antigas ficam como eram.
  */
 export const ritmoNovo = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean => r.versaoSim >= 12;
+/**
+ * Movimento de quem está fora do lance: só nas Partidas de onze da T5. A T4 e a T5 sobem de versão
+ * juntas, a T4 em número par e a T5 em ímpar (28/29, 30/31, 32/33, 34/35...), e a T5 começa na 29.
+ */
+export const temMovimentoDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>, escalacoes: Record<Lado, Escalacao>): boolean =>
+  r.versaoSim >= 29 && r.versaoSim % 2 === 1 && escalacoes.mandante.jogadores.length === 11 && escalacoes.visitante.jogadores.length === 11;
 /** Duração de uma jogada no ritmo novo (s de jogo): ~7,5 s no Ao Vivo, como no Reels. */
 export const DURACAO_JOGADA = 150;
 /** Depois de gol (e no Apito Inicial), tempo mínimo para a comemoração e a saída de bola. */
@@ -268,6 +274,8 @@ export class Timeline {
   private readonly faixas: Faixa[];
   /** Ritmo novo (ADR-0045): jogada de duração fixa e toque de bola entre os lances. */
   readonly novo: boolean;
+  /** Movimento de quem está fora do lance (pressão, apoio, cobertura): só no motor de onze da T5. */
+  private readonly movimentoDaT5: boolean;
   /** Posições depois da física, a cada FISICA.dt (x, y intercalados), por slot. */
   private readonly corridas: Map<string, Float32Array>;
 
@@ -299,6 +307,7 @@ export class Timeline {
       visitante: posicoesBase(escalacoes.visitante, 'visitante'),
     };
     this.novo = ritmoNovo(resultado);
+    this.movimentoDaT5 = temMovimentoDaT5(resultado, escalacoes);
     this.duracaoDoJogo = duracaoDoJogo(resultado);
     this.segundosPorMinuto = this.duracaoDoJogo / 90;
     const lances = resultado.lances;
@@ -905,6 +914,44 @@ export class Timeline {
     return fechar();
   }
 
+  /**
+   * Quem não está na jogada também joga (T5): na tabela, no drible, no chute de longe e no lançamento,
+   * o adversário mais perto do portador pressiona e o segundo faz a cobertura; dois companheiros se
+   * oferecem para receber (ou, na bola longa, atacam a área). Quem tem trilha na coreografia não entra.
+   */
+  private comMovimentoSemBola(slot: SlotRef, pos: Ponto, faixa: Faixa, lance: Lance, f: number, bola: Ponto): Ponto {
+    const estilo = faixa.plano.estilo;
+    if (estilo !== 'TABELA' && estilo !== 'INDIVIDUAL' && estilo !== 'CHUTE_DE_LONGE' && estilo !== 'LANCAMENTO') return pos;
+    if (faixa.trilhas.has(chave(slot))) return pos;
+    const jogadores = this.escalacoes[slot.lado].jogadores;
+    if (jogadores[slot.indice]!.posicao === 'GOL') return pos;
+    const a = trapezio(f, 0.1, 0.35, 0.8, 0.98);
+    if (a <= 0) return pos;
+    // Quem está mais perto de quem conduz, entre os que ficaram de fora (a base não muda: ninguém troca de lugar no meio do lance).
+    const referencia = this.bases[lance.ataque][(lance.finalizador ?? lance.criador).indice] ?? bola;
+    const bases = this.bases[slot.lado];
+    const livres = jogadores
+      .map((j, indice) => ({ indice, posicao: j.posicao }))
+      .filter((x) => x.posicao !== 'GOL' && !faixa.trilhas.has(chave({ lado: slot.lado, indice: x.indice })))
+      .sort((x, y) => Math.hypot(bases[x.indice]!.x - referencia.x, bases[x.indice]!.y - referencia.y) - Math.hypot(bases[y.indice]!.x - referencia.x, bases[y.indice]!.y - referencia.y));
+    const ordem = livres.findIndex((x) => x.indice === slot.indice);
+    if (ordem < 0 || ordem > 1) return pos;
+    const base = bases[slot.indice]!;
+    if (lance.ataque !== slot.lado) {
+      // Defende: o mais perto vai na bola; o segundo fecha atrás dele, entre a bola e o gol.
+      const gol: Ponto = { x: 0.5, y: golAlvo(lance.ataque === 'mandante' ? 'visitante' : 'mandante') };
+      if (ordem === 0) return lerpP(pos, lerpP(bola, gol, 0.05), (estilo === 'INDIVIDUAL' ? 0.85 : 0.7) * a);
+      return lerpP(pos, lerpP(bola, gol, 0.22), (estilo === 'INDIVIDUAL' ? 0.6 : 0.45) * a);
+    }
+    // Ataca: bola longa, vai à área; nas outras, oferece o passe à frente e ao lado, longe do portador.
+    if (estilo === 'CHUTE_DE_LONGE' || estilo === 'LANCAMENTO') {
+      const area: Ponto = { x: 0.5 + (base.x < 0.5 ? -0.09 : 0.09), y: golAlvo(slot.lado) - sentido(slot.lado) * 0.12 };
+      return lerpP(pos, area, 0.5 * a);
+    }
+    const opcao: Ponto = { x: limitar(bola.x + (base.x < bola.x ? -0.15 : 0.15), 0.06, 0.94), y: bola.y + sentido(slot.lado) * 0.1 };
+    return lerpP(pos, opcao, (ordem === 0 ? 0.65 : 0.45) * a);
+  }
+
   /** Posição no toque de bola: quem tem a bola sobe um pouco; quem defende fecha na bola e pressiona. */
   private posicaoNoToque(slot: SlotRef, t: number, posse: Lado, bola: Ponto | null): Ponto {
     const base = this.bases[slot.lado][slot.indice]!;
@@ -960,7 +1007,11 @@ export class Timeline {
   private alvoDe(slot: SlotRef, t: number, indice: number, f: number, bola: Ponto | null): { pos: Ponto; naJogada: boolean } {
     const faixa = indice >= 0 ? this.faixas[indice]! : undefined;
     const lance = faixa?.lance;
-    const normal = () => (faixa?.toque ? this.posicaoNoToque(slot, t, faixa.toque.posse, bola) : this.posicaoNormal(slot, t, lance, f, bola, faixa?.proximo));
+    const normal = () => {
+      if (faixa?.toque) return this.posicaoNoToque(slot, t, faixa.toque.posse, bola);
+      const p = this.posicaoNormal(slot, t, lance, f, bola, faixa?.proximo);
+      return faixa && lance && bola && this.movimentoDaT5 ? this.comMovimentoSemBola(slot, p, faixa, lance, f, bola) : p;
+    };
     const trilha = faixa?.trilhas.get(chave(slot));
     if (!trilha) return { pos: normal(), naJogada: false };
     if (f <= trilha[0]![0] || f >= trilha[trilha.length - 1]![0]) return { pos: normal(), naJogada: false };
