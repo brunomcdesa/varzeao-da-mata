@@ -208,7 +208,7 @@ interface LinhaDaConquista {
   temporada_id: number;
   temporada: number;
   copa_etapa: string | null;
-  /** Supercopa de 4 (ADR-0202): só a Final vale o Título. */
+  /** Supercopa de 4 (ADR-0204): só a Final vale o Título. */
   final_da_supercopa: boolean;
   etapa_final: boolean;
   serie: Serie;

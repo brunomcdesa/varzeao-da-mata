@@ -1,4 +1,4 @@
-# ADR-0202: Supercopa de 4 campeões, a partir da T6
+# ADR-0204: Supercopa de 4 campeões, a partir da T6
 
 - **Situação:** aceita (21/12/2026). Regras e telas prontas; telas aprovadas em prévia
   (`scripts/previa-supercopa-de-quatro.ts`). O resto da Abertura da T6 fica para quando ela for montada.

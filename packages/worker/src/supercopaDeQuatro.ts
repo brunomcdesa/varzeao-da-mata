@@ -1,5 +1,5 @@
 /**
- * Supercopa de 4 (ADR-0202): a Final nasce das Semifinais, e a legenda do fim da Temporada as
+ * Supercopa de 4 (ADR-0204): a Final nasce das Semifinais, e a legenda do fim da Temporada as
  * anuncia. Fora de `supercopa.ts` para ele não puxar o calendário (o Worker da Cloudflare usa ele).
  */
 import { HORA_DA_SUPERCOPA, RODADA_DA_SUPERCOPA, RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA, type Serie, type TimeId } from '@liga/shared';

@@ -1,5 +1,5 @@
 /**
- * Prévia da Supercopa de 4 (ADR-0202), sem voz: a cartela da Abertura da T6, o Resumo do dia das
+ * Prévia da Supercopa de 4 (ADR-0204), sem voz: a cartela da Abertura da T6, o Resumo do dia das
  * Semifinais (placares e Final de amanhã) e o fim do Reels de uma Semifinal. Dados de exemplo.
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-supercopa-de-quatro.ts <pasta>

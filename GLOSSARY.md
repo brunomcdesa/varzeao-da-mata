@@ -290,7 +290,7 @@ Na Copa com 20 Times, os 2 jogos entre os 4 últimos do Ranking da Copa; os 2 ve
 _Avoid_: playoff, preliminar
 
 **Supercopa**:
-Abre a Temporada com os campeões da anterior. Na T4 e na T5, jogo único entre o campeão da Série A e o campeão da Copa (ADR-0118). Da T6 em diante, com 4 Times (campeão da A, campeão da B, campeão e vice da Copa): Semifinais no sábado (campeão da A × campeão da Copa, campeão da B × vice da Copa) e Final no domingo, às 18h. Quem ocupa duas vagas deixa uma para o melhor da tabela da sua Série que ainda está fora. O vermelho na Semifinal tira da Final, e o Craque da Supercopa sai só no Resumo da Final (ADR-0202).
+Abre a Temporada com os campeões da anterior. Na T4 e na T5, jogo único entre o campeão da Série A e o campeão da Copa (ADR-0118). Da T6 em diante, com 4 Times (campeão da A, campeão da B, campeão e vice da Copa): Semifinais no sábado (campeão da A × campeão da Copa, campeão da B × vice da Copa) e Final no domingo, às 18h. Quem ocupa duas vagas deixa uma para o melhor da tabela da sua Série que ainda está fora. O vermelho na Semifinal tira da Final, e o Craque da Supercopa sai só no Resumo da Final (ADR-0204).
 _Avoid_: superfinal, desafio dos campeões, Copa dos Campeões, mundial
 
 **Briga pelo Mata-mata**:

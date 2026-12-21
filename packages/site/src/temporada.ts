@@ -152,7 +152,7 @@ export function tacasDaTemporada(l: LigaPublica, agora = Date.now()): TacaDaTemp
     return { competicao, etapa: daVez ? nome(daVez) : null, campeao: null, vice: null, final: null, daVez: daVez ?? null };
   };
   const copa = l.calendario.filter((p) => p.copa);
-  // Supercopa de 4 (ADR-0202): Semifinais na Rodada 99 e Final na 100; sem os Amistosos dos dias dela.
+  // Supercopa de 4 (ADR-0204): Semifinais na Rodada 99 e Final na 100; sem os Amistosos dos dias dela.
   const supercopa = l.calendario.filter((p) => ehRodadaDaSupercopa(p.rodada) && !p.amistoso);
   const deQuatro = supercopa.some((p) => p.rodada === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA);
   return [

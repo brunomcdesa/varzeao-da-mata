@@ -241,7 +241,7 @@ export async function mudarInicioDaLiga(banco: Banco, temporadaId: number, inici
  * antes do primeiro dia da Copa, às 18h. O campeão da Série A manda o jogo.
  */
 export async function criarSupercopa(b: Banco, temporadaId: number, numero: number, primeiroDiaDaCopa: string): Promise<boolean> {
-  // Supercopa de 4 (ADR-0202): só as Semifinais nascem aqui (Rodada 99, o sábado); a Final sai delas.
+  // Supercopa de 4 (ADR-0204): só as Semifinais nascem aqui (Rodada 99, o sábado); a Final sai delas.
   if (temSupercopaDeQuatro(numero)) {
     const vagas = await vagasDaSupercopaNoBanco(b, numero);
     if (!vagas) return false;

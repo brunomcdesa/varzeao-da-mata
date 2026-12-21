@@ -675,7 +675,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       }
     }
     // Supercopa (ADR-0118): o Título é de quem entrou em campo pelo campeão nela.
-    // Supercopa de 4 (ADR-0202): o jogo do Título é a Final (Rodada 100).
+    // Supercopa de 4 (ADR-0204): o jogo do Título é a Final (Rodada 100).
     const jogoDaSupercopa = ps.find((p) => p.copa_etapa === 'SUPERCOPA' && p.rodada === RODADA_DA_SUPERCOPA);
     const rfSupercopa = jogoDaSupercopa && encerrada(jogoDaSupercopa) ? jogoDaSupercopa.resultado : null;
     const campeaoSupercopa = rfSupercopa?.vencedor ? rfSupercopa.times[rfSupercopa.vencedor] : null;
@@ -839,7 +839,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ? { trocasFechadasNaCopa: true }
       : {}),
     // Antes da Supercopa terminar (ADR-0118): a Janela ainda não abriu.
-    // Na de 4 (ADR-0202), também entre as Semifinais e a criação da Final.
+    // Na de 4 (ADR-0204), também entre as Semifinais e a criação da Final.
     ...(todas.some(
       (p) =>
         p.copa_etapa === 'SUPERCOPA' &&

@@ -138,7 +138,7 @@ export const ehRodadaDaCopa = (numero: number): boolean => numero >= RODADA_DA_C
 export const RODADA_DA_SUPERCOPA = 100;
 export const ETAPA_SUPERCOPA = 'SUPERCOPA' as const;
 /**
- * Supercopa de 4 (ADR-0202): da T6 em diante, Semifinais na Rodada 99 (o sábado, dia seguinte ao
+ * Supercopa de 4 (ADR-0204): da T6 em diante, Semifinais na Rodada 99 (o sábado, dia seguinte ao
  * nascimento da Temporada) e a Final na 100 (o domingo). Os três jogos têm `copa_etapa = 'SUPERCOPA'`.
  */
 export const RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA = 99;

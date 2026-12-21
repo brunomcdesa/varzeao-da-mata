@@ -59,7 +59,7 @@ export interface DadosDoResumo {
   campeaoCopa?: TimeId;
   /** Supercopa (ADR-0118): o campeão dela ganha a cartela de campeão. */
   campeaoSupercopa?: TimeId;
-  /** Supercopa de 4 (ADR-0202): o dia das Semifinais; `final` é a Final da Supercopa, amanhã. */
+  /** Supercopa de 4 (ADR-0204): o dia das Semifinais; `final` é a Final da Supercopa, amanhã. */
   semisDaSupercopa?: true;
   /** Na Final os Candidatos são da Temporada inteira (nota = nota média). */
   votacao?: 'RODADA' | 'TEMPORADA';

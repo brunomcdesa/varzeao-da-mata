@@ -24,7 +24,7 @@ export const MOEDAS = {
   TITULO_COPA: 40,
   /** Supercopa (ADR-0118): jogo único, metade da Copa. */
   TITULO_SUPERCOPA: 20,
-  /** Supercopa de 4 (ADR-0202), da T6 em diante: Semifinais e Final. */
+  /** Supercopa de 4 (ADR-0204), da T6 em diante: Semifinais e Final. */
   TITULO_SUPERCOPA_DE_QUATRO: 30,
   /** Técnico (ADR-0111): por vitória do Time dele. */
   VITORIA_DO_TECNICO: 3,

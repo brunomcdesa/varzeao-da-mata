@@ -59,7 +59,7 @@ export interface DadosDaAberturaDaTemporada {
     estreiaDaCopa: string;
     estreiaDaLiga: string;
     /**
-     * Supercopa de 4 (ADR-0202), da T6 em diante: as Semifinais em `dia` (Semi 1 primeiro), com a
+     * Supercopa de 4 (ADR-0204), da T6 em diante: as Semifinais em `dia` (Semi 1 primeiro), com a
      * vaga de cada Time; a Final é no dia seguinte às 18h. `mandante`/`visitante` ficam os da Semi 1.
      */
     semis?: readonly { mandante: TimeId; visitante: TimeId; hora: number; vagas: readonly [string, string] }[];
@@ -567,7 +567,7 @@ export function desenharQuadroAbertura(ctx: CanvasRenderingContext2D, roteiro: R
       const s = d.supercopa!;
       const data = dataDa({ estreia: s.dia });
       titulo('Supercopa');
-      // Supercopa de 4 (ADR-0202): as duas Semifinais, uma tábua cada, e a Final no dia seguinte.
+      // Supercopa de 4 (ADR-0204): as duas Semifinais, uma tábua cada, e a Final no dia seguinte.
       if (s.semis?.length) {
         s.semis.forEach((j, k) => {
           surge(entre(t, 0.2 + k * 0.6, 0.6 + k * 0.6), () => {

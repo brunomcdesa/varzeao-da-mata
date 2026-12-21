@@ -455,7 +455,7 @@ export async function jobEscalar(c: ContextoDoJob, o: { janelaMin?: number; espe
   // Copa (ADR-0088): a etapa seguinte nasce assim que a anterior termina (Semifinais no mesmo dia das Quartas).
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') logDe(c)(`Copa: ${copa}.`);
-  // Supercopa de 4 (ADR-0202): a Final nasce quando as duas Semifinais acabam.
+  // Supercopa de 4 (ADR-0204): a Final nasce quando as duas Semifinais acabam.
   if (await avancarSupercopaPendente(c.banco)) logDe(c)('Supercopa: Final criada.');
   // Amistosos (ADR-0129): o dia novo da Copa ou do Mata-mata ganha os seus.
   const amistosos = await criarAmistososPendentes(c.banco, agoraDe(c));
@@ -794,7 +794,7 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
   await lerVotosAteOFechamento(c, t.final_id, fechaEm);
   // A próxima Temporada já nasce aqui: Rodada 1 dois dias depois deste anúncio. Com Supercopa
   // (ADR-0118), ela é no dia seguinte (domingo) e a Copa começa um dia depois (terça). Na de 4
-  // (ADR-0202), Semifinais no dia seguinte (sábado), Final no domingo e a Copa na terça.
+  // (ADR-0204), Semifinais no dia seguinte (sábado), Final no domingo e a Copa na terça.
   const proxima = await garantirProximaTemporada(c.banco, t.numero, somarDias(dia, (await haveraSupercopa(c.banco, t.numero + 1)) ? (temSupercopaDeQuatro(t.numero + 1) ? 5 : 4) : 3));
   // Ao abrir a Pré-temporada da T2, sozinhos: Rebalanceamento dentro da Série A (ADR-0058:
   // ninguém desce para a B) e Recompensa da Temporada 1 (ADR-0047), antes do Reels de
@@ -928,7 +928,7 @@ export function legendaDoFimDaTemporada(
   expansao = false,
   /** A Supercopa que abre a próxima (ADR-0118): o jogo e o dia. */
   supercopa: { mandante: TimeId; visitante: TimeId; dia: string } | null = null,
-  /** Supercopa de 4 (ADR-0202): as Semifinais (Semi 1 primeiro), no lugar do jogo único. */
+  /** Supercopa de 4 (ADR-0204): as Semifinais (Semi 1 primeiro), no lugar do jogo único. */
   semisDaSupercopa: readonly { mandante: TimeId; visitante: TimeId; dia: string; hora: number }[] = [],
 ): string {
   const nome = (t: TimeId) => FALA_DO_TIME[t].curto;

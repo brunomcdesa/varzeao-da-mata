@@ -76,7 +76,7 @@ const golsNaRodada = (jogador: string) => `(SELECT coalesce(sum((d->>'gols')::in
  */
 export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void> {
   const { final, copa, temporadaId, semisDaSupercopaDeQuatro, finalDaSupercopaDeQuatro } = await ehFinal(banco, rodadaId);
-  // Supercopa de 4 (ADR-0202): um Craque só, no Resumo da Final, com os jogos dos dois dias.
+  // Supercopa de 4 (ADR-0204): um Craque só, no Resumo da Final, com os jogos dos dois dias.
   if (semisDaSupercopaDeQuatro) return;
   if (copa) {
     await banco.query(
@@ -232,7 +232,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
       )
     ).rows[0]?.t ?? null;
   const campeaoCopa = copa && !supercopa ? await vencedorDa('FINAL') : null;
-  // Supercopa de 4 (ADR-0202): no dia das Semifinais ainda não há campeão.
+  // Supercopa de 4 (ADR-0204): no dia das Semifinais ainda não há campeão.
   const campeaoSupercopa = supercopa && !ehRodadaDasSemifinaisDaSupercopa(r.numero) ? await vencedorDa('SUPERCOPA') : null;
   // Anúncio do Craque da Rodada anterior, um por Série (ADR-0017).
   const craqueAnterior = await anuncioDoCraque(banco, r.temporada_id, r.numero, 'A');
@@ -261,7 +261,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
         ).rows
       : [];
   const etapaSeguinte = proximosDaCopa.length && proximosDaCopa.every((p) => p.copa_etapa === proximosDaCopa[0]!.copa_etapa) ? proximosDaCopa[0]!.copa_etapa : null;
-  // Supercopa de 4 (ADR-0202): o Resumo das Semifinais ganha a cartela da Final de amanhã.
+  // Supercopa de 4 (ADR-0204): o Resumo das Semifinais ganha a cartela da Final de amanhã.
   const semisDaSupercopa = supercopa && ehRodadaDasSemifinaisDaSupercopa(r.numero);
   if (semisDaSupercopa) {
     const f = (

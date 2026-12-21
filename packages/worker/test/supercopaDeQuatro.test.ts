@@ -12,7 +12,7 @@ import { avancarSupercopaPendente, semifinaisDaSupercopa } from '../src/supercop
 import { penduradosAntesDa, suspensos } from '../src/temporada2.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
-describe('Vagas da Supercopa de 4 (ADR-0202)', () => {
+describe('Vagas da Supercopa de 4 (ADR-0204)', () => {
   const serieDe = (t: TimeId) => (TIMES_FUNDADORES.includes(t) ? 'A' : 'B') as 'A' | 'B';
   const tabelaDa = (s: 'A' | 'B') => (s === 'A' ? TIMES_FUNDADORES : TIMES_NOVOS);
   const vagas = (campeaoA: TimeId, campeaoB: TimeId, campeaoCopa: TimeId, viceCopa: TimeId) => vagasDaSupercopa({ campeaoA, campeaoB, campeaoCopa, viceCopa, serieDe, tabelaDa });
@@ -48,7 +48,7 @@ describe('Vagas da Supercopa de 4 (ADR-0202)', () => {
   });
 });
 
-describe('Supercopa de 4 no banco (ADR-0202)', () => {
+describe('Supercopa de 4 no banco (ADR-0204)', () => {
   let banco: Banco;
   beforeEach(async () => {
     banco = await bancoDeTeste();

@@ -5,7 +5,7 @@
  * quem estava no Elenco na Final da Série A da Temporada anterior. Empate vai para os pênaltis;
  * Cartões não valem nada fora dela. O campeão leva o Título da Supercopa e 20 Moedas.
  *
- * Supercopa de 4 (ADR-0202), da T6 em diante: campeões da A e da B, campeão e vice da Copa;
+ * Supercopa de 4 (ADR-0204), da T6 em diante: campeões da A e da B, campeão e vice da Copa;
  * Semifinais no sábado (Rodada 99) e Final no domingo (Rodada 100); 30 Moedas ao campeão.
  */
 import {
@@ -27,7 +27,7 @@ import { SQL_RODADA_DA_FINAL } from './series.js';
 import { tabela } from './tabela.js';
 
 /**
- * As 4 vagas da Supercopa de 4 (ADR-0202), da Temporada anterior. Semi 1: campeão da A (manda) ×
+ * As 4 vagas da Supercopa de 4 (ADR-0204), da Temporada anterior. Semi 1: campeão da A (manda) ×
  * campeão da Copa; Semi 2: campeão da B (manda) × vice da Copa.
  */
 export interface VagasDaSupercopa {
@@ -129,7 +129,7 @@ export async function antesDoFimDaSupercopa(b: Banco, temporadaId: number, quand
     )
   ).rows;
   if (!ps.length) return false;
-  // Supercopa de 4 (ADR-0202): com as Semifinais e ainda sem a Final, a Janela segue fechada.
+  // Supercopa de 4 (ADR-0204): com as Semifinais e ainda sem a Final, a Janela segue fechada.
   if (!ps.some((p) => p.rodada === RODADA_DA_SUPERCOPA)) return true;
   const p = ps[0]!;
   return quando.getTime() < new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA', p.numero);

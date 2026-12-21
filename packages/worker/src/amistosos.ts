@@ -134,7 +134,7 @@ export async function criarAmistososDoDia(b: Banco, rodadaId: number, agora: Dat
       [rodadaId],
     )
   ).rows[0];
-  // Supercopa de 4 (ADR-0202): os dias dela também têm Amistosos; a de jogo único, não.
+  // Supercopa de 4 (ADR-0204): os dias dela também têm Amistosos; a de jogo único, não.
   if (!r || r.fase !== 'MATA_MATA' || !temRegrasT3(r.temporada) || (ehRodadaDaSupercopa(r.numero) && !temSupercopaDeQuatro(r.temporada))) return 0;
   const jogos = (
     await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null; amistoso: boolean }>(

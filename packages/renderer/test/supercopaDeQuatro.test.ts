@@ -3,7 +3,7 @@ import type { MataMataDaPartida } from '@liga/shared';
 import { aberturaDoMataMata, desfechoDoMataMata } from '../src/narracao.js';
 import { RoteiroResumo, narracaoDoResumo, type DadosDoResumo } from '../src/resumo.js';
 
-describe('Supercopa de 4 (ADR-0202)', () => {
+describe('Supercopa de 4 (ADR-0204)', () => {
   const semi: MataMataDaPartida = { etapa: 'SEMIFINAL', temporada: 6, serie: null, supercopa: true };
   const final: MataMataDaPartida = { etapa: 'FINAL', temporada: 6, serie: null, supercopa: true };
 

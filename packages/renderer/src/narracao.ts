@@ -717,7 +717,7 @@ export function aberturaDoMataMata(m: MataMataDaPartida, mandante: TimeId, visit
   const confronto = `${FALA_DO_TIME[mandante].curto} contra ${FALA_DO_TIME[visitante].curto}`;
   const classico = nomeDoClassico(mandante, visitante);
   // Supercopa (ADR-0118): o campeão da Série A contra o campeão da Copa, abrindo a Temporada.
-  // Supercopa de 4 (ADR-0202): nas Semifinais, vale a vaga na Final.
+  // Supercopa de 4 (ADR-0204): nas Semifinais, vale a vaga na Final.
   if (m.supercopa && m.etapa === 'SEMIFINAL') {
     return classico
       ? `É o ${classico} na semifinal da Supercopa! ${confronto}, valendo vaga na final!`

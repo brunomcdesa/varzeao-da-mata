@@ -80,7 +80,7 @@ export const destinoDoVencedor = (m: MataMataDaPartida, lado: 'mandante' | 'visi
 export function mataMataDaPartida(o: { fase: 'LIGA' | 'MATA_MATA'; rodada: number; temporada: number; serie: 'A' | 'B'; comSeries: boolean; copa?: EtapaDaCopa | 'SUPERCOPA' | null }): MataMataDaPartida | null {
   const etapa = etapaDa(o.fase, o.rodada);
   if (etapa === 'LIGA') return null;
-  // Supercopa de 4 (ADR-0202): as Semifinais dela não valem taça.
+  // Supercopa de 4 (ADR-0204): as Semifinais dela não valem taça.
   if (etapa === 'SUPERCOPA' || o.copa === 'SUPERCOPA') return { etapa: ehRodadaDasSemifinaisDaSupercopa(o.rodada) ? 'SEMIFINAL' : 'FINAL', temporada: o.temporada, serie: null, supercopa: true };
   if (etapa === 'COPA') {
     const copa = (o.copa as EtapaDaCopa | null | undefined) ?? (ehRodadaDaFinalDaCopa(o.rodada) ? 'FINAL' : o.rodada === RODADA_DA_COPA.OITAVAS ? 'OITAVAS' : 'QUARTAS');
