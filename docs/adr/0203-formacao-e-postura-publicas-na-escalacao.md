@@ -1,6 +1,6 @@
 # 0203 — Formação e Postura públicas na Escalação
 
-- Status: proposto (aguarda prévia aprovada pelo Bruno)
+- Status: aceito (prévia aprovada pelo Bruno em 21/12/2026)
 - Data: 2026-12-21
 
 ## Contexto
