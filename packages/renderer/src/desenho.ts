@@ -12,7 +12,7 @@ import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
 import { COLUNAS, COR, LINHAS, Pincel, contraste, ruido } from './pixel.js';
 import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, LARGURA_ESCUDO, escudo, estrelasDoEscudo } from './escudos.js';
-import { ALTURA_SPRITE, LARGURA_SPRITE, MAO_DO_APITO, aparencia, escolherPose, escolherPoseT5, espelharNoSprite, passosPorSegundo, itensDe, quadroDaComemoracao, sprite, vestir, type Pose, type Visual } from './sprites.js';
+import { ALTURA_SPRITE, LARGURA_SPRITE, MAO_DO_APITO, aparencia, escolherPose, escolherPoseT5, espelharNoSprite, passosPorSegundo, SALTO_DO_CABECEIO, itensDe, quadroDaComemoracao, sprite, vestir, type Pose, type Visual } from './sprites.js';
 import { VELOCIDADE_AO_VIVO, type CartaoNoJogo, type EstadoQuadro, type JogadorNoQuadro, type Ponto } from './timeline.js';
 import { visualDoJuiz, type JuizNoQuadro } from './juiz.js';
 import { desenharArquibancada, desenharCartao, desenharClimaNoAr, desenharClimaNoChao, desenharCloseDaTorcida } from './arquibancada.js';
@@ -126,7 +126,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   const juiz = estado.juiz;
   if (estado.t5) {
     // T5 (ADR-0203): sombra oval que encolhe e clareia quando o boneco sobe.
-    for (const j of ordem) desenharSombraT5(pin, noCampo(j.pos), k, puloT5(j));
+    for (const j of ordem) desenharSombraT5(pin, noCampo(j.pos), k, puloT5(j, estado.t));
     if (juiz) desenharSombraT5(pin, noCampo(juiz.pos), k, 0);
   } else {
     for (const p of [...ordem.map((j) => noCampo(j.pos)), ...(juiz ? [noCampo(juiz.pos)] : [])]) {
@@ -139,7 +139,8 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   const giro = estado.t5 ? giroDaBola(estado) : undefined;
   if (giro) desenharSombraDaBolaT5(pin, bolaChao, Math.max(estado.bolaAltura, estado.bolaNaCabeca ?? 0));
   else pin.r(bolaChao.x - 3, bolaChao.y, 6, 2, 'rgba(0,0,0,0.35)');
-  if (cam) for (const j of ordem) if (j.acao === 'CARRINHO') desenharPoeira(pin, j, estado.t);
+  if (estado.t5) for (const j of ordem) desenharPoeiraT5(pin, j, estado.t);
+  else if (cam) for (const j of ordem) if (j.acao === 'CARRINHO') desenharPoeira(pin, j, estado.t);
   if (o.rastro) {
     // Rastro de fogo (ADR-0155): só no chute que vira gol, de quem tem o Item.
     const autor = estado.golDe ? estado.jogadores.find((j) => j.slot.lado === estado.golDe!.lado && j.slot.indice === estado.golDe!.indice) : undefined;
@@ -162,7 +163,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   // Na disputa de pênaltis, só o nome de quem está na área (cobrador e goleiro): a roda fica limpa.
   const comNome = ordem.filter((j) => !estado.penaltis || j.pos.y < 0.3);
   if (!cam) for (const j of comNome) desenharNome(pin, j, o, texto, noCampo(j.pos), 6, estado.cartoes);
-  if (bolaAlta) desenharBola(pin, { x: bolaChao.x, y: bolaChao.y - naCabeca * ALTURA_DO_CABECEIO * escalaAtual }, estado.bolaAltura, giro);
+  if (bolaAlta) desenharBola(pin, { x: bolaChao.x, y: bolaChao.y - naCabeca * (estado.t5 ? ALTURA_DO_CABECEIO_T5 : ALTURA_DO_CABECEIO) * escalaAtual }, estado.bolaAltura, giro);
   if (juiz) desenharCartaoDoJuiz(pin, juiz);
   if (estado.t2) desenharCartao(pin, estado, noCampo);
   ctx.restore();
@@ -278,7 +279,7 @@ function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase
   const gol = e?.destaque?.tipo === 'GOL' && !e.destaque.penalti ? e.destaque : null;
   const comemora = visual.comemoracao && gol && j.acao === 'COMEMORANDO' && gol.protagonista.lado === j.slot.lado && gol.protagonista.indice === j.slot.indice && gol.progresso < FIM_DA_COMEMORACAO;
   if (comemora) return desenharComemoracao(pin, j, visual, gol.progresso / FIM_DA_COMEMORACAO, o.times[j.slot.lado]);
-  const escolha = e?.t5 ? escolherPoseT5(j.acao, j.vel, olhar, passoDaCorrida(j.vel, e.t, j.slot.indice * 0.37 + (j.slot.lado === 'visitante' ? 0.5 : 0)), j.progressoAcao) : escolherPose(j.acao, j.vel, olhar, fase + j.slot.indice);
+  const escolha = e?.t5 ? poseT5(j, e.t) : escolherPose(j.acao, j.vel, olhar, fase + j.slot.indice);
   const { pose, pulo } = escolha;
   // De costas, com número, o sprite já vem virado: espelhar o canvas inverteria o número.
   const noSprite = espelharNoSprite(pose, visual.numero, escolha.espelhar);
@@ -342,7 +343,7 @@ function desenharJuiz(pin: Pincel, j: JuizNoQuadro, o: OpcoesDesenho, fase: numb
   const { pose, espelhar, pulo } = gesto
     ? { pose: 'FRENTE_APITO' as Pose, espelhar: false, pulo: 0 }
     : e.t5
-      ? escolherPoseT5(j.acao === 'CORRENDO' ? 'CORRENDO' : 'PARADO', j.vel, olhar, passoDaCorrida(j.vel, e.t, 0.21))
+      ? escolherPoseT5(j.acao === 'CORRENDO' ? 'CORRENDO' : 'PARADO', j.vel, olhar, passoDaCorrida(j.vel, e.t, 0.21), undefined, { velocidadeNaTela: naTelaPorSegundo(j.vel) })
       : escolherPose(j.acao === 'CORRENDO' ? 'CORRENDO' : 'PARADO', j.vel, olhar, fase + 3);
   const img = sprite(pose, visual);
   const { x, y, s } = cantoDoBoneco(pin, p, pulo);
@@ -491,6 +492,8 @@ const BOLA = [' WW ', 'WKWW', 'WWKW', ' WW '];
 
 /** Altura da testa de quem pula para cabecear, em pixels do boneco. */
 const ALTURA_DO_CABECEIO = 15.5;
+/** T5: o salto do cabeceio vai mais alto (SALTO_DO_CABECEIO), e a bola encontra a testa lá em cima. */
+const ALTURA_DO_CABECEIO_T5 = 11.5 + SALTO_DO_CABECEIO;
 
 /** Velocidade na tela (pixels lógicos por s de Ao Vivo) de um deslocamento por s de jogo. */
 const naTelaPorSegundo = (vel: Ponto): number => Math.hypot(vel.x * CAMPO.w, vel.y * CAMPO.h) * VELOCIDADE_AO_VIVO;
@@ -500,9 +503,31 @@ function passoDaCorrida(vel: Ponto, t: number, desvio: number): number {
   return (t / VELOCIDADE_AO_VIVO) * passosPorSegundo(naTelaPorSegundo(vel)) + desvio;
 }
 
-/** T5: altura do pulo (em pixels do boneco) só para a sombra: o cabeceio em arco. */
-function puloT5(j: JogadorNoQuadro): number {
-  return j.acao === 'CABECEIO' && j.progressoAcao !== undefined ? Math.round(5 * Math.sin(Math.PI * j.progressoAcao)) : 0;
+/** T5: a pose do Jogador (ADR-0203), a mesma para o boneco e para a sombra. */
+function poseT5(j: JogadorNoQuadro, t: number): ReturnType<typeof escolherPoseT5> {
+  const olhar = { x: j.olhar.x - j.pos.x, y: j.olhar.y - j.pos.y };
+  const passo = passoDaCorrida(j.vel, t, j.slot.indice * 0.37 + (j.slot.lado === 'visitante' ? 0.5 : 0));
+  return escolherPoseT5(j.acao, j.vel, olhar, passo, j.progressoAcao, { velocidadeNaTela: naTelaPorSegundo(j.vel), goleiro: j.posicao === 'GOL' });
+}
+
+/** T5: altura do pulo (em pixels do boneco) só para a sombra. */
+function puloT5(j: JogadorNoQuadro, t: number): number {
+  return Math.max(0, poseT5(j, t).pulo);
+}
+
+/** T5: poeira do carrinho (o deslize inteiro) e da queda do goleiro (logo que bate no chão). */
+function desenharPoeiraT5(pin: Pincel, j: JogadorNoQuadro, t: number): void {
+  const p = j.progressoAcao;
+  if (p === undefined) return;
+  if (j.acao === 'CARRINHO' && p >= 0.15) desenharPoeira(pin, j, t);
+  if (j.acao === 'MERGULHO' && j.posicao === 'GOL' && p >= 0.72 && p < 0.9) {
+    const c = noCampo(j.pos);
+    for (let k = 0; k < 6; k++) {
+      const n = ruido(k, 7, j.slot.indice);
+      const abre = (p - 0.72) / 0.18;
+      pin.r(c.x + (k - 2.5) * 3 * (0.6 + abre), c.y - 1 - n * 3 * abre, 2, 2, k % 2 ? 'rgba(168,93,55,0.5)' : 'rgba(214,170,120,0.45)');
+    }
+  }
 }
 
 /** T5: sombra oval em pixel (3 linhas), menor e mais clara com o boneco no alto. */

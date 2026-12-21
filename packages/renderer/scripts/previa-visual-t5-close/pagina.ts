@@ -49,6 +49,13 @@ const jog = (q: EstadoQuadro, f: (j: EstadoQuadro['jogadores'][number]) => boole
 achar('Chute em 3 tempos', (q) => jog(q, (j) => j.acao === 'CHUTE' && (j.progressoAcao ?? 1) < 0.05), 12, 20, 3.5);
 achar('Passe em 3 tempos', (q) => jog(q, (j) => j.acao === 'PASSE' && (j.progressoAcao ?? 1) < 0.05), 12, 20, 3.5);
 achar('Cabeceio em arco', (q) => jog(q, (j) => j.acao === 'CABECEIO' && (j.progressoAcao ?? 1) < 0.05), 15, 20, 3.5);
+achar('Defesa do goleiro', (q) => jog(q, (j) => j.acao === 'MERGULHO' && j.posicao === 'GOL' && (j.progressoAcao ?? 1) < 0.05), 10, 30, 3);
+achar('Carrinho', (q) => jog(q, (j) => j.acao === 'CARRINHO' && (j.progressoAcao ?? 1) < 0.05), 10, 25, 3);
+{
+  // Começo da jogada: os bonecos ajustando a posição (antes viravam de costas por um instante).
+  const jan = (partidas[0]!.depois as unknown as { janelas: { inicio: number }[] }).janelas[5]!;
+  momentos.push({ nome: 'Começo da jogada', partida: 0, t: jan.inicio, foco: { tipo: 'BOLA' }, antes: 20, depois: 40, zoom: 1.5 });
+}
 achar('Corrida: disparada', (q) => jog(q, (j) => j.acao === 'CORRENDO' && tela(j.vel) > 70), 4, 30, 3);
 achar('Corrida: trote', (q) => jog(q, (j) => j.acao === 'CORRENDO' && tela(j.vel) > 12 && tela(j.vel) < 20), 4, 30, 3);
 achar('Bola alta: tamanho e sombra', (q) => (q.bolaAltura > 0.45 ? { tipo: 'BOLA' } : null), 25, 25, 2.5);
