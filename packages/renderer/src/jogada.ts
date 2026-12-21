@@ -966,27 +966,32 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     const ax = A ? b[A.lado][A.indice]!.x : lerp(x, 0.5, 0.5);
     const lado = x < ax ? 1 : -1;
     const corte = Pt(lerp(x, ax, 0.55) + (sorte - 0.5) * 0.04, 0.33);
-    const longe = Pt(corte.x, 0.42);
+    // A bola bate no pé dele e sai desviada para o lado de dentro; ele a domina e sai conduzindo.
+    const desvio = Pt(corte.x + lado * 0.045, 0.36);
+    const longe = Pt(desvio.x, 0.43);
     const f = F_RESOLUCAO_DESARME;
     return {
       estilo: 'DESARME',
       atores: [
         { slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.5)], [0.3, Pt(x, 0.44)], [0.7, null]] },
-        ...(A ? [{ slot: A, quadros: [[0, null], [0.18, Pt(ax, 0.34)], [f, Pt(ax, 0.31)], [0.8, null]] as QuadroAtor[] }] : []),
-        { slot: D, quadros: [[0, null], [0.18, Pt(corte.x + lado * 0.1, 0.44)], [f, corte], [0.75, longe], [1, null]] },
+        ...(A ? [{ slot: A, quadros: [[0, null], [0.18, Pt(ax, 0.34)], [f - 0.04, Pt(lerp(ax, corte.x, 0.3), 0.33)], [0.8, null]] as QuadroAtor[] }] : []),
+        // Antecipação: ele lê o passe, solta a marcação cedo, entra na linha de passe e chega na frente do apoio.
+        { slot: D, quadros: [[0, null], [0.1, Pt(corte.x + lado * 0.12, 0.47)], [0.3, Pt(corte.x + lado * 0.04, 0.38)], [0.48, corte], [f, corte], [0.68, desvio], [0.82, longe], [1, null]] },
       ],
       bola: [
         { de: 0, ate: 0.08, tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: l.criador }, altura: 0 },
         { de: 0.08, ate: 0.4, tipo: 'POSSE', ator: l.criador },
         { de: 0.4, ate: f, tipo: 'VOO', origem: { ator: l.criador }, destino: { ponto: corte }, altura: 0 },
-        { de: f, ate: 0.75, tipo: 'POSSE', ator: D },
-        { de: 0.75, ate: 0.95, tipo: 'VOO', origem: { ator: D }, destino: { ponto: saida }, altura: 0.45 },
-        { de: 0.95, ate: 1, tipo: 'PARADA', ponto: saida },
+        { de: f, ate: 0.68, tipo: 'VOO', origem: { ponto: corte }, destino: { ponto: desvio }, altura: 0.06 },
+        { de: 0.68, ate: 0.8, tipo: 'POSSE', ator: D },
+        { de: 0.8, ate: 0.96, tipo: 'VOO', origem: { ator: D }, destino: { ponto: saida }, altura: 0.45 },
+        { de: 0.96, ate: 1, tipo: 'PARADA', ponto: saida },
       ],
       acoes: [
         { slot: l.criador, de: 0.39, ate: 0.42, acao: 'PASSE' },
-        { slot: D, de: f - 0.05, ate: f + 0.04, acao: 'CARRINHO' },
-        { slot: D, de: 0.74, ate: 0.77, acao: 'PASSE' },
+        // Corta de pé, sem carrinho: o toque na bola é um pequeno chute.
+        { slot: D, de: f - 0.02, ate: f + 0.03, acao: 'CHUTE' },
+        { slot: D, de: 0.79, ate: 0.82, acao: 'PASSE' },
       ],
     };
   }

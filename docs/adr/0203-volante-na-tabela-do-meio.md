@@ -18,5 +18,5 @@ No plano da Entrega 2 do ADR-0202 havia um novo duelo no passe da tabela. Ao olh
   - Mais gente: um segundo adversário fecha a linha de passe, e agora são os três mais perto de quem conduz, dos dois lados (ADR-0202).
   - Mais ritmo: o movimento começa mais cedo e com mais força.
   - Volante no drible: na criação do Meio, quem tenta o bote é o volante que a sim já sorteou.
-  - Corte visível: quando o volante vence (DESARME do Meio), o criador toca para o apoio e o volante pega a bola no meio do passe.
+  - Corte visível: quando o volante vence (DESARME do Meio), o criador toca para o apoio e o volante pega a bola no meio do passe. Ele antecipa (sai da marcação cedo e entra na linha de passe antes da bola), corta de pé, sem carrinho, e a bola sai desviada para o lado antes de ele dominar e sair jogando.
 - Prévia: `packages/renderer/scripts/previa-movimento-video.ts`.
