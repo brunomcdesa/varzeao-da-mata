@@ -459,6 +459,10 @@ _Avoid_: tabelinha, parede, um-dois
 Jogada da Formação do 3-2-1: quando o atacante dribla o marcador, o zagueiro da sobra (o terceiro zagueiro) chega para mais um desarme.
 _Avoid_: sobra, segundo homem
 
+**Movimento sem bola**:
+A partir da T5, com 11 em campo, quem não está na jogada também joga na tabela, no drible e na bola longa: o adversário mais perto pressiona o portador, o segundo faz a cobertura e dois companheiros se oferecem para o passe ou atacam a área. Só muda o desenho, nunca o resultado (ADR-0202).
+_Avoid_: animação extra, marcação
+
 **Ligação direta**:
 Jogada da Formação do 3-1-2: um zagueiro lança direto para os atacantes, sem passar pela criação do meia. Ele leva a assistência; se o rival corta, é desarme.
 _Avoid_: chutão, bola longa, lançamento (o lançamento é só um estilo do desenho)
