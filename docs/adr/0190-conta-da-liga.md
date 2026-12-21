@@ -33,7 +33,7 @@ O Vínculo (ADR-0013 e ADR-0082) mora no localStorage do navegador. Cada navegad
 
 ## Consequências
 
-- O e-mail fica guardado na Conta (só para mandar o link). Apagar a Conta a pedido da pessoa (LGPD) ainda é à mão; fica como pendência.
+- O e-mail fica guardado na Conta (só para mandar o link). Apagar a Conta a pedido da pessoa (LGPD) é a rota `POST /conta/apagar` (`confirmar: 'APAGAR'`): some a Conta, o e-mail, as sessões e o pedido de entrada em aberto, a ligação com cada @ e as sessões dos Jogadores dela. Os Jogadores ficam na Liga. Falta o botão no site, que pede prévia.
 
 - Precisa criar o cliente OAuth no Google Cloud (na conta do Varzeão) e liberar o envio de e-mail no domínio varzeaodamata.com.br.
 - O GLOSSARY ganha **Conta** (onde o Vínculo mora). "Vínculo" continua sendo a prova de que o @ é seu.

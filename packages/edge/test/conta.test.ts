@@ -175,6 +175,20 @@ describe('Conta da Liga (ADR-0190)', () => {
     expect((await t.post('/conta/eu', { contaSessao: r.contaSessao })).status).toBe(401);
   });
 
+  it('apagar a Conta (LGPD): pede confirmação e some e-mail, sessões e ligações dos @', async () => {
+    const t = montar();
+    const r = await t.entrar('dono@gmail.com', { sessoesAntigas: [await t.sessaoAntiga('7', 'Fulano_10')] });
+    const s = (await (await t.post('/conta/usar', { contaSessao: r.contaSessao, jogadorId: '7' })).json()) as { sessao: string };
+    expect((await t.post('/conta/apagar', { contaSessao: r.contaSessao })).status).toBe(400);
+    expect((await t.post('/conta/eu', { contaSessao: r.contaSessao })).status).toBe(200);
+    expect(await (await t.post('/conta/apagar', { contaSessao: r.contaSessao, confirmar: 'APAGAR' })).json()).toEqual({ ok: true });
+    expect((await t.post('/conta/eu', { contaSessao: r.contaSessao })).status).toBe(401);
+    expect(await sessaoDe(t.env, s.sessao)).toBeNull();
+    expect([...t.AGENDA.m.keys()].filter((c) => c.startsWith('conta/') && !c.startsWith('conta/limite/'))).toEqual([]);
+    // Entrar de novo com o mesmo e-mail cria uma Conta nova, vazia.
+    expect((await t.entrar('dono@gmail.com')).conta.jogadores).toEqual([]);
+  });
+
   it('Google: manda ao Google e, na volta, abre a entrada no site', async () => {
     const t = montar();
     const ida = await t.get('/conta/google?volta=%23%2Fjogador%2F7');

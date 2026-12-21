@@ -135,6 +135,32 @@ async function revogarSessoesDoJogador(agenda: KVNamespace, jogadorId: string) {
   } while (cursor);
 }
 
+/** Apaga todas as chaves de um prefixo cujo valor passa no teste (usado para sessões e entradas da Conta). */
+async function apagarDoPrefixo(agenda: KVNamespace, prefixo: string, deveApagar: (valor: unknown) => boolean) {
+  let cursor: string | undefined;
+  do {
+    const lista = await agenda.list({ prefix: prefixo, ...(cursor ? { cursor } : {}) });
+    for (const chave of lista.keys) if (deveApagar(await agenda.get(chave.name, 'json'))) await agenda.delete(chave.name);
+    cursor = lista.list_complete ? undefined : lista.cursor;
+  } while (cursor);
+}
+
+/**
+ * Apaga a Conta a pedido da pessoa (LGPD): o e-mail, as sessões da Conta, o pedido de entrada
+ * em aberto e a ligação com cada @. Os @ e os Jogadores ficam na Liga; só caem as sessões de
+ * Jogador, e o Vínculo antigo do navegador volta a valer só entrando de novo.
+ */
+export async function apagarConta(agenda: KVNamespace, conta: Conta): Promise<void> {
+  for (const j of conta.jogadores) {
+    await agenda.delete(k.doJogador(j.jogadorId));
+    await revogarSessoesDoJogador(agenda, j.jogadorId);
+  }
+  await apagarDoPrefixo(agenda, 'conta/sessao/', (v) => (v as SessaoDaConta | null)?.contaId === conta.id);
+  await apagarDoPrefixo(agenda, 'conta/entrada/', (v) => (v as Entrada | null)?.email === conta.email);
+  await agenda.delete(k.email(await hash(conta.email)));
+  await agenda.delete(k.conta(conta.id));
+}
+
 /**
  * Põe o @ na Conta (já provado pela DM ou por uma sessão de Jogador válida). Um @ fica numa
  * Conta só: se estava em outra, sai dela e as sessões antigas dele caem.
@@ -348,6 +374,14 @@ export async function rotaDaConta(req: Request, env: EnvConta, agora: Date, f: t
     await revogarSessoesDoJogador(agenda, jogadorId);
     await marcarPendencia(agenda, 'vinculos', agora);
     return json({ conta: contaPublica(nova) });
+  }
+
+  if (pathname === '/conta/apagar') {
+    // Pedido explícito: o site manda `confirmar: 'APAGAR'` depois de a pessoa confirmar na tela.
+    if ((c as { confirmar?: string } | null)?.confirmar !== 'APAGAR') return json({ erro: 'Confirme para apagar a conta.' }, 400);
+    await apagarConta(agenda, conta);
+    await marcarPendencia(agenda, 'vinculos', agora);
+    return json({ ok: true });
   }
 
   return null;

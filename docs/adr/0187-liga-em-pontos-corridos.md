@@ -1,6 +1,6 @@
 # ADR-0187: Liga em pontos corridos, turno e returno, a partir da T5
 
-- **Situação:** aceita (15/12/2026). Regras, telas do site e Resumo prontos; faltam o Ao Vivo e o Narrador das Partidas. Vale da T5 em diante; as Temporadas
+- **Situação:** aceita (15/12/2026). Regras, telas do site, Resumo, Briga, Ao Vivo e Narrador prontos. Vale da T5 em diante; as Temporadas
   anteriores não mudam.
 
 ## Contexto
