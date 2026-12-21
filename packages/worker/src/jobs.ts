@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, ehRodadaDasSemifinaisDaSupercopa, temSupercopaDeQuatro, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { acessoEQueda, momentosDoAoVivo, ocupanteNoLance, titularesDoResultado } from '@liga/renderer';
@@ -33,6 +33,7 @@ import { ajustarUltimaRodada, avancarMataMata, estrelasNoBanco, estruturaDaTempo
 import { avancarCopaPendente } from './copa.js';
 import { criarAmistososPendentes } from './amistosos.js';
 import { fecharSupercopaPendente, haveraSupercopa, supercopaDaTemporada } from './supercopa.js';
+import { avancarSupercopaPendente, semifinaisDaSupercopa } from './supercopaDeQuatro.js';
 import { pagarRodada, pagarTitulos } from './moedas.js';
 import { rebalancear } from './rebalanceamento.js';
 import { destaquesDaTemporadaNoBanco } from './destaques.js';
@@ -454,6 +455,8 @@ export async function jobEscalar(c: ContextoDoJob, o: { janelaMin?: number; espe
   // Copa (ADR-0088): a etapa seguinte nasce assim que a anterior termina (Semifinais no mesmo dia das Quartas).
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') logDe(c)(`Copa: ${copa}.`);
+  // Supercopa de 4 (ADR-0202): a Final nasce quando as duas Semifinais acabam.
+  if (await avancarSupercopaPendente(c.banco)) logDe(c)('Supercopa: Final criada.');
   // Amistosos (ADR-0129): o dia novo da Copa ou do Mata-mata ganha os seus.
   const amistosos = await criarAmistososPendentes(c.banco, agoraDe(c));
   if (amistosos) logDe(c)(`Amistosos: ${amistosos} criados.`);
@@ -703,7 +706,7 @@ export function legendaDoResumo(d: DadosDoResumo): string {
   const placares = comSeries && !copa ? series.flatMap((serie) => [`Série ${serie}`, ...daSerie(d.placares, serie).map(placar)]) : d.placares.map(placar);
   // No último dia da Copa, o campeão da Copa (a votação do Craque do dia segue).
   const campeaoDaCopa = d.campeaoCopa ?? (copa && !supercopa && ehRodadaDaFinalDaCopa(d.rodada) && d.placares.length ? vencedor(d.placares[d.placares.length - 1]!) : null);
-  const campeaoDaSupercopa = d.campeaoSupercopa ?? (supercopa && d.placares.length ? vencedor(d.placares[0]!) : null);
+  const campeaoDaSupercopa = d.campeaoSupercopa ?? (supercopa && !ehRodadaDasSemifinaisDaSupercopa(d.rodada) && d.placares.length ? vencedor(d.placares[0]!) : null);
   // Sem @: a lista não marca ninguém (ADR-0011).
   const candidato = (c: DadosDoResumo['candidatos'][number], i: number) => `${c.rotulo ?? c.numero ?? i + 1} · ${c.username} (${FALA_DO_TIME[c.time].curto})`;
   const candidatos = comSeries
@@ -790,8 +793,9 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
   // Os votos comentados desde a última coleta (ela roda de hora em hora) entram antes de contar.
   await lerVotosAteOFechamento(c, t.final_id, fechaEm);
   // A próxima Temporada já nasce aqui: Rodada 1 dois dias depois deste anúncio. Com Supercopa
-  // (ADR-0118), ela é no dia seguinte (domingo) e a Copa começa um dia depois (terça).
-  const proxima = await garantirProximaTemporada(c.banco, t.numero, somarDias(dia, (await haveraSupercopa(c.banco, t.numero + 1)) ? 4 : 3));
+  // (ADR-0118), ela é no dia seguinte (domingo) e a Copa começa um dia depois (terça). Na de 4
+  // (ADR-0202), Semifinais no dia seguinte (sábado), Final no domingo e a Copa na terça.
+  const proxima = await garantirProximaTemporada(c.banco, t.numero, somarDias(dia, (await haveraSupercopa(c.banco, t.numero + 1)) ? (temSupercopaDeQuatro(t.numero + 1) ? 5 : 4) : 3));
   // Ao abrir a Pré-temporada da T2, sozinhos: Rebalanceamento dentro da Série A (ADR-0058:
   // ninguém desce para a B) e Recompensa da Temporada 1 (ADR-0047), antes do Reels de
   // agradecimento (Programado, ADR-0051).
@@ -857,7 +861,7 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
         ref: t.id,
         videoUrl: c.armazenamento.urlPublica(chave),
         capaEmMs: CAPA_DO_RESUMO_MS,
-        legenda: legendaDoFimDaTemporada(t.numero, historia, { username: s.username, time: s.time_id, jogos: Number(s.jogos), gols, media: Number(s.media), votos: Number(s.votos) }, proxima, craqueB, await temExpansao(c.banco, t.id), await supercopaDaTemporada(c.banco, proxima.numero)),
+        legenda: legendaDoFimDaTemporada(t.numero, historia, { username: s.username, time: s.time_id, jogos: Number(s.jogos), gols, media: Number(s.media), votos: Number(s.votos) }, proxima, craqueB, await temExpansao(c.banco, t.id), await supercopaDaTemporada(c.banco, proxima.numero), await semifinaisDaSupercopa(c.banco, proxima.numero)),
         containerAtual: null,
         publicarEm,
         salvarContainer: async () => {},
@@ -924,6 +928,8 @@ export function legendaDoFimDaTemporada(
   expansao = false,
   /** A Supercopa que abre a próxima (ADR-0118): o jogo e o dia. */
   supercopa: { mandante: TimeId; visitante: TimeId; dia: string } | null = null,
+  /** Supercopa de 4 (ADR-0202): as Semifinais (Semi 1 primeiro), no lugar do jogo único. */
+  semisDaSupercopa: readonly { mandante: TimeId; visitante: TimeId; dia: string; hora: number }[] = [],
 ): string {
   const nome = (t: TimeId) => FALA_DO_TIME[t].curto;
   const [, mes, dia] = proxima.inicio.split('-');
@@ -940,10 +946,15 @@ export function legendaDoFimDaTemporada(
       ? `🐾 A Liga cresceu! Na Temporada ${proxima.numero} entram 4 Times novos na Série B: ${TIMES_DA_EXPANSAO.map((t) => IDENTIDADE[t].nome).join(', ').replace(/, ([^,]*)$/, ' e $1')}. Desta vez ninguém cai da A, 2 sobem da B, e as duas Séries ficam com 10 Times. Quem começar num Time novo vira Fundador, e quem já joga pode trocar para eles de graça na Janela.`
       : '',
     '',
-    supercopa
+    semisDaSupercopa.length
+      ? `⚡ Supercopa com 4 campeões, abrindo a Temporada ${proxima.numero}: Semifinais no sábado ${semisDaSupercopa[0]!.dia.slice(8, 10)}/${semisDaSupercopa[0]!.dia.slice(5, 7)}, ${[...semisDaSupercopa]
+          .sort((a, b) => a.hora - b.hora)
+          .map((x) => `${nome(x.mandante)} × ${nome(x.visitante)} às ${x.hora}h`)
+          .join(' e ')}. A Final é no domingo às 18h, e a Janela de Transferências abre depois dela.`
+      : supercopa
       ? `⚡ Supercopa: ${nome(supercopa.mandante)} × ${nome(supercopa.visitante)}, domingo ${supercopa.dia.slice(8, 10)}/${supercopa.dia.slice(5, 7)} às 18h, abrindo a Temporada ${proxima.numero}. A Janela de Transferências abre depois dela.`
       : '',
-    `🏁 A Temporada ${proxima.numero} começa em ${dia}/${mes}${supercopa ? ', com a Copa' : ''}. Quer jogar? Comente ENTRO + Time + posição.`,
+    `🏁 A Temporada ${proxima.numero} começa em ${dia}/${mes}${supercopa || semisDaSupercopa.length ? ', com a Copa' : ''}. Quer jogar? Comente ENTRO + Time + posição.`,
     O_QUE_E,
     '',
     '#varzeaodamata #craquedatemporada',
@@ -1007,6 +1018,7 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   // Copa (ADR-0088): avança antes de escolher a Rodada, para o Resumo do dia das Quartas sair com as Semifinais.
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') log(`Copa: ${copa}.`);
+  if (await avancarSupercopaPendente(c.banco)) log('Supercopa: Final criada.');
   const supercopa = await c.banco.transacao((b) => fecharSupercopaPendente(b));
   if (supercopa) log(`Supercopa: campeão ${supercopa}.`);
   // A Rodada mais recente com todas as Partidas simuladas e o Resumo ainda não agendado.

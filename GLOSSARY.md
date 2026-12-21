@@ -290,8 +290,8 @@ Na Copa com 20 Times, os 2 jogos entre os 4 últimos do Ranking da Copa; os 2 ve
 _Avoid_: playoff, preliminar
 
 **Supercopa**:
-Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Temporada. Planejado para a T4 (ADR-0092).
-_Avoid_: superfinal, desafio dos campeões
+Abre a Temporada com os campeões da anterior. Na T4 e na T5, jogo único entre o campeão da Série A e o campeão da Copa (ADR-0118). Da T6 em diante, com 4 Times (campeão da A, campeão da B, campeão e vice da Copa): Semifinais no sábado (campeão da A × campeão da Copa, campeão da B × vice da Copa) e Final no domingo, às 18h. Quem ocupa duas vagas deixa uma para o melhor da tabela da sua Série que ainda está fora. O vermelho na Semifinal tira da Final, e o Craque da Supercopa sai só no Resumo da Final (ADR-0202).
+_Avoid_: superfinal, desafio dos campeões, Copa dos Campeões, mundial
 
 **Briga pelo Mata-mata**:
 Na **Reta final** (as 3 últimas Rodadas da Fase de Liga, ADR-0141), a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.
