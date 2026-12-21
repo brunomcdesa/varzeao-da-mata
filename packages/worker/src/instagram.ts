@@ -90,6 +90,7 @@ export interface ComentarioBruto {
   timestamp: string;
   username?: string;
   from?: { id: string; username?: string };
+  like_count?: number;
   replies?: { data: ComentarioBruto[] };
 }
 
@@ -188,7 +189,7 @@ export class Instagram {
 
   /** Comentários como a API devolve (com respostas), para diagnóstico. */
   async comentariosCrus(mediaId: string): Promise<ComentarioBruto[]> {
-    const campos = 'id,text,timestamp,username,hidden,from{id,username}';
+    const campos = 'id,text,timestamp,username,hidden,like_count,from{id,username}';
     const lista: ComentarioBruto[] = [];
     let pagina = await this.chamar<Pagina<ComentarioBruto>>('GET', `${mediaId}/comments`, { fields: `${campos},replies{${campos}}`, limit: '50' });
     for (;;) {
