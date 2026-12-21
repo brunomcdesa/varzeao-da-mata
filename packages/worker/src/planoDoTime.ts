@@ -62,6 +62,24 @@ export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<
   return r;
 }
 
+/**
+ * Formação e Postura que valem em cada lado (ADR-0203), públicas a partir da Escalação. Iguais às
+ * da simulação: sem escolha, Equilibrada e a Formação padrão (4-4-2 com 11 em campo).
+ */
+export async function planoPublicoDaPartida(
+  b: Banco,
+  p: { id: number; mandante: TimeId; visitante: TimeId; temporada: number },
+): Promise<Record<'mandante' | 'visitante', { formacao: Formacao | FormacaoT4; postura: Postura }>> {
+  const planos = await planosDaPartida(b, p.id);
+  const de = (t: TimeId) => {
+    const pl = planos.get(t);
+    const f = pl?.formacao;
+    const formacao = onzeEmCampo(p.temporada) ? (ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4) : ehFormacao(f) ? f : FORMACAO_PADRAO;
+    return { formacao, postura: pl?.postura ?? 'EQUILIBRADA' };
+  };
+  return { mandante: de(p.mandante), visitante: de(p.visitante) };
+}
+
 const iso = (d: Date) => d.toISOString();
 
 /** Quem pode mexer no Plano do Time e em quais campos, no próximo jogo. */

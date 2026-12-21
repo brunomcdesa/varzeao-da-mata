@@ -30,6 +30,7 @@ import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, temTecnicoObrigatorio, t
 import { resumoDosTreinos, type ResumoDoTreino } from './treino.js';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
+import { planoPublicoDaPartida } from './planoDoTime.js';
 
 /** Duração do Ao Vivo de uma Partida (5 min; 7 no Mata-mata, por causa dos pênaltis). */
 export const DURACAO_AO_VIVO_MS = duracaoAoVivoMs('LIGA');
@@ -911,6 +912,12 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // Beira do campo (ADR-0111): o Técnico congelado em cada Partida escalada da T3.
   const beiras = await beirasDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   const uniformesDe = await uniformesDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
+  // Formação e Postura (ADR-0203): públicas desde a Escalação, a partir da T2.
+  const planosDe = new Map<number, Awaited<ReturnType<typeof planoPublicoDaPartida>>>();
+  for (const p of todas) {
+    const numero = numeroDa.get(p.temporada_id) ?? 0;
+    if (escalacoesDe.has(p.id) && temRegrasT2(numero)) planosDe.set(p.id, await planoPublicoDaPartida(banco, { id: p.id, mandante: p.mandante_id, visitante: p.visitante_id, temporada: numero }));
+  }
   // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas)
   // Copa de 20 (ADR-0182): para onde vai o vencedor de cada jogo.
   const destinos: Awaited<ReturnType<typeof destinosNaCopa>> = new Map();
@@ -1005,6 +1012,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ...(linhas && temRegrasT3(temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0) ? { juiz: perfilDoJuiz(p.id) } : {}),
       ...(beiras.get(p.id) ? { tecnicos: beiras.get(p.id)!.tecnicos } : {}),
       ...(uniformesDe.get(p.id) ? { uniformes: uniformesDe.get(p.id)! } : {}),
+      ...(planosDe.get(p.id) ? { planos: planosDe.get(p.id)! } : {}),
       ...(revelada(p) ? marcacoesDaPartida(p, linhas) : {}),
       // Arquibancada (T2): só nas Partidas simuladas com as regras da Temporada 2.
       ...(revelada(p) && (p.resultado as { postura?: unknown } | null)?.postura != null
