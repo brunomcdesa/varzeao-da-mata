@@ -1,4 +1,4 @@
-import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_COPA, ehRodadaDaCopa, ehRodadaDaFinalDaCopa, ehRodadaDaSupercopa, nomeDaRodadaDaCopa, type DestinoNaCopa, type EtapaDaCopa } from './copa.js';
+import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_COPA, ehRodadaDaCopa, ehRodadaDaFinalDaCopa, ehRodadaDaSupercopa, ehRodadaDasSemifinaisDaSupercopa, nomeDaRodadaDaCopa, type DestinoNaCopa, type EtapaDaCopa } from './copa.js';
 
 /**
  * A Temporada tem uma Rodada por dia: a Fase de Liga, depois as Semifinais e a Final, cada uma
@@ -45,14 +45,14 @@ export function etapaDa(fase: 'LIGA' | 'MATA_MATA', numero: number): Etapa {
 export function nomeDaRodada(fase: 'LIGA' | 'MATA_MATA', numero: number, copaDeVinte = false): string {
   const e = etapaDa(fase, numero);
   if (e === 'COPA') return nomeDaRodadaDaCopa(numero, copaDeVinte);
-  if (e === 'SUPERCOPA') return 'Supercopa';
+  if (e === 'SUPERCOPA') return ehRodadaDasSemifinaisDaSupercopa(numero) ? 'Supercopa · Semifinais' : 'Supercopa';
   return e === 'LIGA' ? `Rodada ${numero}` : e === 'SEMIFINAL' ? 'Semifinais' : 'Final';
 }
 
 /** "Rodada 3", "Semifinal", "Final", "Copa · Quartas de final" (uma Partida; a da Copa diz a etapa). */
 export function nomeDaEtapa(fase: 'LIGA' | 'MATA_MATA', numero: number, copa?: EtapaDaCopa | 'SUPERCOPA' | null): string {
   const e = etapaDa(fase, numero);
-  if (e === 'SUPERCOPA' || copa === 'SUPERCOPA') return 'Supercopa';
+  if (e === 'SUPERCOPA' || copa === 'SUPERCOPA') return ehRodadaDasSemifinaisDaSupercopa(numero) ? 'Supercopa · Semifinal' : 'Supercopa';
   if (e === 'COPA') return copa ? `Copa · ${NOME_DA_ETAPA_DA_COPA[copa]}` : nomeDaRodadaDaCopa(numero);
   return e === 'LIGA' ? `Rodada ${numero}` : e === 'SEMIFINAL' ? 'Semifinal' : 'Final';
 }
@@ -80,7 +80,8 @@ export const destinoDoVencedor = (m: MataMataDaPartida, lado: 'mandante' | 'visi
 export function mataMataDaPartida(o: { fase: 'LIGA' | 'MATA_MATA'; rodada: number; temporada: number; serie: 'A' | 'B'; comSeries: boolean; copa?: EtapaDaCopa | 'SUPERCOPA' | null }): MataMataDaPartida | null {
   const etapa = etapaDa(o.fase, o.rodada);
   if (etapa === 'LIGA') return null;
-  if (etapa === 'SUPERCOPA' || o.copa === 'SUPERCOPA') return { etapa: 'FINAL', temporada: o.temporada, serie: null, supercopa: true };
+  // Supercopa de 4 (ADR-0204): as Semifinais dela não valem taça.
+  if (etapa === 'SUPERCOPA' || o.copa === 'SUPERCOPA') return { etapa: ehRodadaDasSemifinaisDaSupercopa(o.rodada) ? 'SEMIFINAL' : 'FINAL', temporada: o.temporada, serie: null, supercopa: true };
   if (etapa === 'COPA') {
     const copa = (o.copa as EtapaDaCopa | null | undefined) ?? (ehRodadaDaFinalDaCopa(o.rodada) ? 'FINAL' : o.rodada === RODADA_DA_COPA.OITAVAS ? 'OITAVAS' : 'QUARTAS');
     return { etapa: copa === 'FINAL' ? 'FINAL' : 'SEMIFINAL', temporada: o.temporada, serie: null, copa };
