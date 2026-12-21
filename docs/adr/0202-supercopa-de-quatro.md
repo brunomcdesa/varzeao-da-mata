@@ -1,7 +1,7 @@
 # ADR-0202: Supercopa de 4 campeões, a partir da T6
 
-- **Situação:** aceita (21/12/2026). Regras no worker prontas. Faltam as telas (Abertura da T6,
-  cartelas do Reels e do Resumo das Semifinais), com prévia antes.
+- **Situação:** aceita (21/12/2026). Regras no worker prontas; telas em prévia (Abertura da T6,
+  Reels e Resumo das Semifinais: `scripts/previa-supercopa-de-quatro.ts`), aguardando aprovação.
 
 ## Contexto
 

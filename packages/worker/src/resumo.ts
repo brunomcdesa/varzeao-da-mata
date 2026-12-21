@@ -261,6 +261,17 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
         ).rows
       : [];
   const etapaSeguinte = proximosDaCopa.length && proximosDaCopa.every((p) => p.copa_etapa === proximosDaCopa[0]!.copa_etapa) ? proximosDaCopa[0]!.copa_etapa : null;
+  // Supercopa de 4 (ADR-0202): o Resumo das Semifinais ganha a cartela da Final de amanhã.
+  const semisDaSupercopa = supercopa && ehRodadaDasSemifinaisDaSupercopa(r.numero);
+  if (semisDaSupercopa) {
+    const f = (
+      await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date }>(
+        `SELECT p.mandante_id, p.visitante_id, p.apito_inicial FROM partida p JOIN rodada f ON f.id = p.rodada_id WHERE f.temporada_id = $1 AND f.numero = $2 AND p.copa_etapa = 'SUPERCOPA' LIMIT 1`,
+        [r.temporada_id, RODADA_DA_SUPERCOPA],
+      )
+    ).rows[0];
+    if (f) jogosDaFinal.push({ mandante: f.mandante_id, visitante: f.visitante_id, hora: horaBrasilia(new Date(f.apito_inicial)) });
+  }
   if (etapaSeguinte) jogosDaFinal.push(...proximosDaCopa.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaBrasilia(new Date(p.apito_inicial)) })));
   // Fase do Clássico (ADR-0182): quem vai direto às Quartas e os jogos da Repescagem.
   const destinosDaCopa = placares.some((p) => p.etapa === 'CLASSICO') ? await destinosDoResumo(banco, r.temporada_id) : null;
@@ -285,6 +296,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     ...(campeaoCopa ? { campeaoCopa } : {}),
     ...(campeaoSupercopa ? { campeaoSupercopa } : {}),
     ...(jogosDaFinal.length ? { final: jogosDaFinal } : {}),
+    ...(semisDaSupercopa ? { semisDaSupercopa: true as const } : {}),
     ...(etapaSeguinte ? { proximaEtapa: etapaSeguinte } : {}),
     ...(destinosDaCopa ? { destinosDaCopa } : {}),
     ...(amistosos.length ? { amistosos } : {}),
