@@ -98,8 +98,8 @@ export const PARAMETROS_ONZE = {
   notaParaSair: 5,
   faltasComAmareloParaSair: 2,
   trocasPorJanela: 2,
-  /** Evolução: pontos por ação multiplicados por isto, pela Posição (ganho por jogo perto da T3). */
-  escalaDosPontos: { GOL: 0.9, ZAG: 0.45, LAT: 0.46, VOL: 0.22, MEI: 1.9, PON: 0.55, ATA: 1.25 } as Readonly<Record<PosicaoT4, number>>,
+  /** Evolução: pontos por ação multiplicados por isto, pela Posição (ganho por jogo perto da T3; goleiro 0,55, era 0,9, ADR-0203). */
+  escalaDosPontos: { GOL: 0.55, ZAG: 0.45, LAT: 0.46, VOL: 0.22, MEI: 1.9, PON: 0.55, ATA: 1.25 } as Readonly<Record<PosicaoT4, number>>,
   /** Nota: cada desarme do volante e do zagueiro vale esta fração. */
   pesoDoDesarme: 0.5,
 } as const;
