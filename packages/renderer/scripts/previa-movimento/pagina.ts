@@ -24,12 +24,12 @@ const nomes = { mandante: e.mandante.jogadores.map((j) => `@${j.posicao.toLowerC
 
 const ROTULO: Record<string, string> = { TABELA: 'Tabela', INDIVIDUAL: 'Drible', CHUTE_DE_LONGE: 'Chute de longe', LANCAMENTO: 'Lançamento' };
 const g = globalThis as unknown as Record<string, unknown>;
-const escolhidos: { estilo: string; segundos: number }[] = [];
+const escolhidos: { estilo: string; segundos: number; de: number; ate: number }[] = [];
 for (const estilo of Object.keys(ROTULO)) {
   const i = tlDepois.planos.findIndex((p, k) => p.estilo === estilo && tlDepois.janelas[k]!.lance.tipo !== 'FALTA');
   if (i < 0) continue;
   const j = tlDepois.janelas[i]!;
-  escolhidos.push({ estilo, segundos: (j.inicio + 0.55 * (j.fim - j.inicio)) / VELOCIDADE_AO_VIVO });
+  escolhidos.push({ estilo, segundos: (j.inicio + 0.55 * (j.fim - j.inicio)) / VELOCIDADE_AO_VIVO, de: j.inicio / VELOCIDADE_AO_VIVO, ate: j.fim / VELOCIDADE_AO_VIVO });
 }
 g.INFO = escolhidos;
 g.desenhar = (c: HTMLCanvasElement, segundos: number, estilo: string, novo: boolean) => {
