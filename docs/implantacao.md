@@ -265,5 +265,5 @@ Fica desligada até a T5 (a borda confere o `liga.json`). Antes do deploy que tr
    `GOOGLE_CLIENT_ID` como **Texto** e `GOOGLE_CLIENT_SECRET` como **Segredo**. O `wrangler.toml`
    tem `keep_vars = true`, então o deploy não apaga o ID do painel.
    Sem os dois, o botão do Google some e só o e-mail fica.
-3. Conferir: `GET <LIGA_EDGE_URL>/conta/opcoes` responde `{ligada, google, email}` (`ligada` só
+3. Conferir: `GET <LIGA_EDGE_URL>/conta/opcoes` responde `{ligada, google, email}` (antes da T5, `ligada` é `false`, mas `google` e `email` já mostram a configuração; `ligada` só
    vira `true` na Pré-temporada da T5).

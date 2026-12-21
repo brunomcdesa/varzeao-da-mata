@@ -256,7 +256,7 @@ export async function rotaDaConta(req: Request, env: EnvConta, agora: Date, f: t
   if (!pathname.startsWith('/conta')) return null;
   const agenda = env.AGENDA;
   if (!(await contaLigada(env))) {
-    if (req.method === 'GET' && pathname === '/conta/opcoes') return json({ ligada: false, google: false, email: false });
+    if (req.method === 'GET' && pathname === '/conta/opcoes') return json({ ligada: false, google: googleLigado(env), email: Boolean(env.EMAIL && env.EMAIL_REMETENTE) });
     if (req.method === 'GET') return redirecionar(`${site(env)}/#/`);
     return json({ erro: 'A Conta da Liga chega na T5.' }, 404);
   }

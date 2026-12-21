@@ -274,7 +274,8 @@ describe('Vínculo novo só com Conta (ADR-0190)', () => {
 describe('Antes da T5 nada muda (ADR-0190)', () => {
   it('sem Conta: as rotas ficam fechadas e o Vínculo segue só pelo navegador', async () => {
     const t = montar({ temporada: 4 });
-    expect(await (await t.get('/conta/opcoes')).json()).toEqual({ ligada: false, google: false, email: false });
+    // Fechada, mas já diz se Google e e-mail estão configurados (conferir antes da T5).
+    expect(await (await t.get('/conta/opcoes')).json()).toEqual({ ligada: false, google: true, email: true });
     expect((await t.post('/conta/email', { email: 'dono@gmail.com' })).status).toBe(404);
     expect((await t.post('/conta/apagar', { contaSessao: 'x'.repeat(43), confirmar: 'APAGAR' })).status).toBe(404);
     expect(t.enviados).toHaveLength(0);
