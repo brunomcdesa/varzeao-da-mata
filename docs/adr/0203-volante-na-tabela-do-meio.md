@@ -1,6 +1,6 @@
 # 0203 — Volante na tabela do Meio
 
-- Status: aceito (prévia em vídeo enviada em 21/12/2026, aguardando aprovação do Bruno)
+- Status: aceito (prévia em vídeo aprovada pelo Bruno em 21/12/2026)
 - Data: 2026-12-21
 
 ## Contexto
