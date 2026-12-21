@@ -26,7 +26,7 @@ const ROTULO: Record<string, string> = { TABELA: 'Tabela', INDIVIDUAL: 'Drible',
 const g = globalThis as unknown as Record<string, unknown>;
 const escolhidos: { estilo: string; segundos: number; de: number; ate: number }[] = [];
 for (const estilo of Object.keys(ROTULO)) {
-  // Na tabela, de preferência uma criação do Meio com volante: é o duelo de Passe × Marcação que a sim já faz (ADR-0203).
+  // Na tabela, de preferência uma criação do Meio com volante: é o duelo de Passe × Marcação que a sim já faz (ADR-0205).
   const doMeio = (k: number) => (estilo !== 'TABELA' && estilo !== 'DESARME') || ((tlDepois.janelas[k]!.lance as LanceT4).rota === 'MEIO' && !!(tlDepois.janelas[k]!.lance as LanceT4).volante && (tlDepois.janelas[k]!.lance.tipo === 'DESARME') === (estilo === 'DESARME'));
   const i = tlDepois.planos.findIndex((p, k) => p.estilo === estilo && tlDepois.janelas[k]!.lance.tipo !== 'FALTA' && doMeio(k));
   if (i < 0) continue;

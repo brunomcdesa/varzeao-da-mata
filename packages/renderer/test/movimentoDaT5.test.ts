@@ -45,7 +45,7 @@ describe('Movimento de quem está fora do lance (T5)', () => {
     expect(somaT5).toBeGreaterThan(0);
   });
 
-  it('na tabela do Meio, o volante da criação entra na jogada só na T5 (ADR-0203)', () => {
+  it('na tabela do Meio, o volante da criação entra na jogada só na T5 (ADR-0205)', () => {
     let vistos = 0;
     for (let seed = 1; seed <= 8; seed++) {
       const r5 = jogo(seed, true);
