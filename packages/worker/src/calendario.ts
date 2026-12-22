@@ -184,7 +184,7 @@ export async function criarTemporada(banco: Banco, o: { numero: number; primeira
     if (comCopa) await criarOitavas(b, temporadaId, o.primeiraRodada, (t) => (series!.B.includes(t) ? 'B' : 'A'), formato);
     // Supercopa (ADR-0118): campeão da Série A × campeão da Copa da anterior, 2 dias antes da Copa (o domingo).
     if (comCopa) await criarSupercopa(b, temporadaId, o.numero, o.primeiraRodada);
-    // Mundial da Mata (ADR-0207): a cada 4 Temporadas, uma fase por dia, terminando na véspera da Supercopa.
+    // Mundial da Mata (ADR-0209): a cada 4 Temporadas, uma fase por dia, terminando na véspera da Supercopa.
     if (comCopa && temMundial(o.numero)) {
       const dias = await diasDoMundialNoBanco(b, o.numero);
       if (dias) await criarMundial(b, temporadaId, o.numero, somarDias(o.primeiraRodada, -DIAS_DA_SUPERCOPA_ANTES_DA_COPA - dias));

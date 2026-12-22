@@ -186,7 +186,7 @@ export interface TemporadaNaHistoria {
   tabela: LinhaTabelaPublica[];
   /** Supercopa (ADR-0118): o jogo que abriu a Temporada. */
   supercopa?: { campeao: TimeId | null; partidaId: number; mandante: TimeId; visitante: TimeId; placar: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } } | null };
-  /** Mundial da Mata (ADR-0207) que abriu a Temporada: o campeão, a Final e os premiados. */
+  /** Mundial da Mata (ADR-0209) que abriu a Temporada: o campeão, a Final e os premiados. */
   mundial?: {
     edicao: number;
     campeao: TimeId | null;

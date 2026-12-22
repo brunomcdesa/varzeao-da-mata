@@ -716,7 +716,7 @@ export function aberturaDoMataMata(m: MataMataDaPartida, mandante: TimeId, visit
   const rng = criarRng(((seed >>> 0) ^ 0x27d4eb2f) >>> 0);
   const confronto = `${FALA_DO_TIME[mandante].curto} contra ${FALA_DO_TIME[visitante].curto}`;
   const classico = nomeDoClassico(mandante, visitante);
-  // Mundial da Mata (ADR-0207): os campeões do ciclo, o torneio mais raro do Varzeão.
+  // Mundial da Mata (ADR-0209): os campeões do ciclo, o torneio mais raro do Varzeão.
   if (m.mundial) {
     if (m.etapa === 'FINAL') return classico ? `É o ${classico} na Final do Mundial da Mata! ${confronto}, valendo a estrela mais rara do Varzeão!` : `É a Final do Mundial da Mata! ${confronto}, valendo a estrela mais rara do Varzeão!`;
     const fase = m.mundial === 'Semifinal' ? 'Semifinal' : m.mundial;

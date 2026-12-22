@@ -691,7 +691,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         j.trofeus.push({ tipo: 'CAMPEAO_SUPERCOPA', temporada: t.numero, time: campeaoSupercopa, partidaId: jogoDaSupercopa!.id });
       }
     }
-    // Mundial da Mata (ADR-0207): o Título é de quem jogou o Mundial pelo campeão; os prêmios, de cada premiado.
+    // Mundial da Mata (ADR-0209): o Título é de quem jogou o Mundial pelo campeão; os prêmios, de cada premiado.
     const jogosDoMundial = ps.filter((p) => p.copa_etapa === 'MUNDIAL');
     const finalDoMundial = jogosDoMundial.find((p) => p.rodada === RODADA_DA_FINAL_DO_MUNDIAL) ?? null;
     const rfMundial = finalDoMundial && encerrada(finalDoMundial) ? finalDoMundial.resultado : null;
@@ -952,7 +952,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const daCopa = competicaoDe(p);
     const comCartoes = temRegrasT2(numeroDa.get(p.temporada_id) ?? 0) && daCopa !== 'SUPERCOPA' && daCopa !== 'AMISTOSO';
     const apitoDaP = apito(p).getTime();
-    // Mundial da Mata (ADR-0207): amarelo não pendura; só o vermelho tira do jogo seguinte.
+    // Mundial da Mata (ADR-0209): amarelo não pendura; só o vermelho tira do jogo seguinte.
     const pendurado = (e: LinhaEscalacao) => (comCartoes && daCopa !== 'MUNDIAL' && e.jogador_id && estaPendurado(jogosNaTemporada(e.jogador_id, p.temporada_id, daCopa, apitoDaP)) ? { pendurado: true as const } : {});
     /** Quem cumpre Suspensão nesta Partida: saiu do jogo anterior do Time, já encerrado. */
     const suspensosDe = (time: TimeId, doTime: LinhaEscalacao[]): NonNullable<EscalacaoPublica['fora']> => {
@@ -1105,5 +1105,5 @@ export function ovrPelasHabilidades(posicao: Posicao, ovr: number, habilidades: 
   return habilidades ? ovrDasHabilidades(posicao, habilidadesDe(posicao, ovr, habilidades)) : ovr;
 }
 
-/** O troféu de cada prêmio individual do Mundial da Mata (ADR-0207). */
+/** O troféu de cada prêmio individual do Mundial da Mata (ADR-0209). */
 const TROFEU_DO_PREMIO: Record<PremioDoMundial, TipoTrofeu> = { CHUTEIRA: 'CHUTEIRA_DE_OURO', GARCOM: 'GARCOM_DE_OURO', MURALHA: 'MURALHA_DE_OURO', LUVA: 'LUVA_DE_OURO' };

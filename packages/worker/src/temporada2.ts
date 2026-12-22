@@ -64,7 +64,7 @@ async function temporadaAtual(b: Banco): Promise<{ id: number; numero: number; s
  * nele completou dois amarelos na Temporada (a cada dois, uma Partida fora). Copa e Séries
  * contam em separado (ADR-0088): o cartão da Copa só vale na Copa, e o da Série, só na Série. Na
  * Supercopa (ADR-0118) e no Amistoso (ADR-0129), cartão não vale nada: ninguém fica suspenso
- * por eles nem neles. No Mundial da Mata (ADR-0207), o vermelho tira do jogo seguinte do Mundial
+ * por eles nem neles. No Mundial da Mata (ADR-0209), o vermelho tira do jogo seguinte do Mundial
  * e mais nada: amarelo não pendura e nenhum cartão passa para a Liga ou a Copa.
  */
 export async function suspensos(b: Banco, time: TimeId, partidaId: number): Promise<Set<string>> {
@@ -90,7 +90,7 @@ export async function suspensos(b: Banco, time: TimeId, partidaId: number): Prom
   const fora = new Set<string>();
   // A regra mora no shared (ADR-0116): o site e a transmissão usam a mesma conta.
   for (const l of linhas) {
-    // Mundial da Mata (ADR-0207): só o vermelho tira do jogo seguinte do Mundial; amarelo não pendura.
+    // Mundial da Mata (ADR-0209): só o vermelho tira do jogo seguinte do Mundial; amarelo não pendura.
     if (l.comp === 'MUNDIAL') {
       if (l.expulso) fora.add(l.jogador_id);
       continue;

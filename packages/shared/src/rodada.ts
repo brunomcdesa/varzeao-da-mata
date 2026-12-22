@@ -39,7 +39,7 @@ export function etapaDa(fase: 'LIGA' | 'MATA_MATA', numero: number): Etapa {
   if (fase === 'LIGA') return 'LIGA';
   if (ehRodadaDaCopa(numero)) return 'COPA';
   if (ehRodadaDaSupercopa(numero)) return 'SUPERCOPA';
-  // Mundial da Mata (ADR-0207): Rodadas 91 a 94 do Mata-mata.
+  // Mundial da Mata (ADR-0209): Rodadas 91 a 94 do Mata-mata.
   if (ehRodadaDoMundial(numero)) return 'MUNDIAL';
   return RODADAS_DA_LIGA_POSSIVEIS.some((l) => numero === estruturaDaLiga(l).rodadaDaFinal) ? 'FINAL' : 'SEMIFINAL';
 }
@@ -76,7 +76,7 @@ export interface MataMataDaPartida {
   destino?: { mandante: DestinoNaCopa; visitante: DestinoNaCopa };
   /** Supercopa (ADR-0118): jogo único que vale taça (`etapa` FINAL), sem Série. */
   supercopa?: true;
-  /** Mundial da Mata (ADR-0207): o nome da fase ("Quartas", "Semifinal", "Final"); `etapa` é FINAL só na Final. */
+  /** Mundial da Mata (ADR-0209): o nome da fase ("Quartas", "Semifinal", "Final"); `etapa` é FINAL só na Final. */
   mundial?: string;
 }
 

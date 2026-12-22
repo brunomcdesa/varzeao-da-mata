@@ -63,7 +63,7 @@ async function cicloComSeisCampeoes(): Promise<void> {
   await t4Encerrada({ a: 'CAP', b: 'LOB', copa: 'SAG', supercopa: 'TAT' });
 }
 
-describe('Mundial da Mata (ADR-0207)', () => {
+describe('Mundial da Mata (ADR-0209)', () => {
   it('a T5 abre com o Mundial: ranking por pontos, folga aos dois primeiros, uma fase por dia antes da Supercopa', async () => {
     await cicloComSeisCampeoes();
     // CAP 3 (A, T4) > SAG 3 (Copa, T4): o Título da A fecha a Temporada, é o mais recente.
@@ -71,7 +71,7 @@ describe('Mundial da Mata (ADR-0207)', () => {
     expect(await diasDoMundialNoBanco(banco, 5)).toBe(3);
     expect(await timesDoMundialNoBanco(banco, 6)).toEqual([]);
     // Craque da T4 no dia 30/12: o Mundial vai de 31/12 a 02/01, a Supercopa no dia 03 e a Copa no dia 05.
-    // A conta do job (ADR-0207): 4 dias (com Supercopa) mais os 3 do Mundial depois da Final.
+    // A conta do job (ADR-0209): 4 dias (com Supercopa) mais os 3 do Mundial depois da Final.
     expect(somarDias('2026-12-29', 4 + 3)).toBe('2027-01-05');
     const id = await t5(somarDias('2026-12-29', 4 + 3));
     expect(await jogos(id)).toEqual([

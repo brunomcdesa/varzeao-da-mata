@@ -1,4 +1,4 @@
--- Mundial da Mata (ADR-0207): a cada 4 Temporadas, os campeões do ciclo num mata-mata nos
+-- Mundial da Mata (ADR-0209): a cada 4 Temporadas, os campeões do ciclo num mata-mata nos
 -- primeiros dias da Pré-temporada seguinte. Mora no Mata-mata da Temporada que ele abre
 -- (Rodadas 91 a 94), com a etapa MUNDIAL na própria Partida.
 ALTER TABLE partida DROP CONSTRAINT IF EXISTS partida_copa_etapa_check;

@@ -11,4 +11,4 @@ Status: `nova`, `em conversa`, `aceita`, `descartada`.
 | Copa das Regiões | Liga | | em conversa |
 | Desafio de pênaltis | Liga | | em conversa |
 | Ranking de Torcidas | Liga | | em conversa |
-| Torneio entre campeões (começou como Supercopa de 4) | rato_e.c | 5 | aceita: Mundial da Mata (ADR-0207) |
+| Torneio entre campeões (começou como Supercopa de 4) | rato_e.c | 5 | aceita: Mundial da Mata (ADR-0209) |

@@ -1,5 +1,5 @@
 /**
- * Mundial da Mata (ADR-0207): a cada 4 Temporadas, os campeões do ciclo num mata-mata próprio,
+ * Mundial da Mata (ADR-0209): a cada 4 Temporadas, os campeões do ciclo num mata-mata próprio,
  * nos primeiros dias da Pré-temporada seguinte (antes da Supercopa). A 1ª edição junta os Títulos
  * da T1 à T4 e abre a T5; depois, T5–T8 abrindo a T9, e assim por diante.
  *
@@ -143,7 +143,7 @@ export function horariosDaFaseDoMundial(jogos: number): number[] {
   return Array.from({ length: jogos }, (_, k) => 18 - (jogos - 1) + k);
 }
 
-/** Prêmios individuais do Mundial (ADR-0207), no lugar do Craque. */
+/** Prêmios individuais do Mundial (ADR-0209), no lugar do Craque. */
 export type PremioDoMundial = 'CHUTEIRA' | 'GARCOM' | 'MURALHA' | 'LUVA';
 export const NOME_DO_PREMIO_DO_MUNDIAL: Record<PremioDoMundial, string> = { CHUTEIRA: 'Chuteira de Ouro', GARCOM: 'Garçom de Ouro', MURALHA: 'Muralha de Ouro', LUVA: 'Luva de Ouro' };
 /** A Luva só vale para goleiro com pelo menos isso de jogos (se ninguém tiver, vale quem jogou mais). */

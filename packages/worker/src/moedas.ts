@@ -129,7 +129,7 @@ export async function pagarRodada(b: Banco, rodadaId: number): Promise<void> {
   const anterior = (
     await b.query<{ id: number; numero: number; fase: 'LIGA' | 'MATA_MATA' }>(`SELECT id, numero, fase FROM rodada WHERE temporada_id = $1 AND data < $2 ORDER BY data DESC LIMIT 1`, [r.temporada_id, diaTexto(r.dia)])
   ).rows[0];
-  // No Mundial da Mata (ADR-0207) não tem Craque: os prêmios individuais saem na Final.
+  // No Mundial da Mata (ADR-0209) não tem Craque: os prêmios individuais saem na Final.
   if (anterior && !ehRodadaDoMundial(anterior.numero)) {
     // O Craque do dia da Copa (ADR-0088) e o da Supercopa (ADR-0118) são um só; no extrato, o nome do dia.
     const etapa = etapaDa(anterior.fase, anterior.numero);
@@ -288,7 +288,7 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
     const campeaoNaRodada = c && p.etapa_final && temPontosCorridos(p.temporada) ? [r.times.mandante, r.times.visitante].find((t) => t === c.a || t === c.b) : undefined;
     const campeaoDaPartida = campeaoNaRodada ?? (vencedor ? r.times[vencedor] : null);
     if (c && campeaoDaPartida && p.copa_etapa === 'MUNDIAL') {
-      // Mundial da Mata (ADR-0207): na Final, o Título para quem jogou o Mundial pelo campeão.
+      // Mundial da Mata (ADR-0209): na Final, o Título para quem jogou o Mundial pelo campeão.
       if (p.rodada === RODADA_DA_FINAL_DO_MUNDIAL && c.mundial === campeaoDaPartida) {
         for (const id of todos) {
           if (!jogouNoMundial.has(`${p.temporada_id}:${campeaoDaPartida}:${id}`)) continue;

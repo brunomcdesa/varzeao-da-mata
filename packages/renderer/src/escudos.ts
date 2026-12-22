@@ -633,7 +633,7 @@ export function filaDeEstrelas(time: TimeId): (keyof typeof MIOLO)[] {
   const e = estrelasDe.get(time);
   if (!e) return [];
   // Ouro (Série A), prata (Série B) e a da Copa (ADR-0088; verde-esmeralda, ADR-0146), nessa ordem.
-  // A do Mundial da Mata (ADR-0207), branca, vem antes de todas: é a mais rara.
+  // A do Mundial da Mata (ADR-0209), branca, vem antes de todas: é a mais rara.
   return [...Array<'mundial'>(e.mundial ?? 0).fill('mundial'), ...Array<'ouro'>(e.ouro).fill('ouro'), ...Array<'prata'>(e.prata).fill('prata'), ...Array<'bronze'>(e.bronze ?? 0).fill('bronze'), ...Array<'supercopa'>(e.supercopa ?? 0).fill('supercopa')].slice(0, MAXIMO_DE_ESTRELAS);
 }
 
