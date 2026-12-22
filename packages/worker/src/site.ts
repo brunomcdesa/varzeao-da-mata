@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
+import { RODADA_DA_SUPERCOPA, timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temIntervalo, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -287,6 +287,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' && p.copa_etapa !== 'MUNDIAL' ? { copa: p.copa_etapa } : {}),
       ...(p.amistoso ? { amistoso: true as const } : {}),
       ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
+      ...(temIntervalo(numeroDa.get(p.temporada_id)) ? { intervalo: true as const } : {}),
     };
   });
   /** Pontos corridos (ADR-0187): T5 em diante. */
@@ -997,6 +998,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       escalacoes: linhas ? { mandante: de(p.mandante_id), visitante: de(p.visitante_id) } : null,
       ...(linhas && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
       ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
+      ...(temIntervalo(numeroDa.get(p.temporada_id)) ? { intervalo: true as const } : {}),
       // Estatísticas da Partida (ADR-0158): a partir da T4; o site conta pelos lances do resultado.
       ...(temEstatisticasDaPartida(numeroDa.get(p.temporada_id) ?? 0) ? { estatisticas: true as const } : {}),
       resultado: revelada(p) ? p.resultado : null,

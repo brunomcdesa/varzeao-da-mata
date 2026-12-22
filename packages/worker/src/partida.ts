@@ -8,7 +8,7 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
+import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { chanceDeVitoria, chanceDeVitoriaT4, simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
@@ -182,6 +182,8 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),
           // Sem o Ganho maior da T2 (ADR-0207): toda Partida da T5, Copa e Amistoso incluídos.
           ...(temPontosCorridos(p.temporada) ? { semGanhoMaior: true as const } : {}),
+          // Intervalo e Prorrogação (T6, ADR-0210).
+          ...(temIntervalo(p.temporada) ? { intervalo: true as const } : {}),
           // Pressão sem a bola (T5, ADR-0208): só a Liga em pontos corridos; antes, todo mundo no Normal.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
         }

@@ -492,6 +492,19 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     }
   });
 
+  // Intervalo e Prorrogação (T6, ADR-0210): uma fala com o placar, que está na cartela.
+  segs.forEach((s, indice) => {
+    if (s.tipo !== 'PAUSA') return;
+    const p = tl.placarEm(s.pausa!.inicio);
+    const rng = criarRng(((r.seed >>> 0) ^ (s.pausa!.tipo === 'INTERVALO' ? 0x3c6ef372 : 0xa54ff53a)) >>> 0);
+    const quanto = p.mandante !== p.visitante ? `${curto('mandante')} ${p.mandante}, ${curto('visitante')} ${p.visitante}` : p.mandante === 0 ? 'zero a zero' : `tudo igual, ${p.mandante} a ${p.visitante}`;
+    const texto =
+      s.pausa!.tipo === 'INTERVALO'
+        ? escolher(rng, [`Intervalo no Varzeão! ${cap(quanto)}.`, `Fim do primeiro tempo! ${cap(quanto)}.`])
+        : escolher(rng, [`Acabaram os noventa minutos e ninguém venceu! Vamos pra prorrogação!`, `Tudo igual! Tem mais trinta minutos de prorrogação!`]);
+    falas.push({ id: `pausa-${s.pausa!.tipo.toLowerCase()}`, texto, inicio: s.inicio + 0.2, limite: s.fim, tom: 'animado', segmento: indice, parte: 'antes' });
+  });
+
   // Pênaltis: abertura, cada cobrança e o vencedor.
   const iPen = segs.findIndex((s) => s.tipo === 'PENALTIS');
   if (iPen >= 0 && tl.disputa) {
@@ -500,7 +513,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     const rng = criarRng(((r.seed >>> 0) ^ 0x9e3779b9) >>> 0);
     falas.push({
       id: 'penaltis-abertura',
-      texto: escolher(rng, [`Empate no tempo normal! Vai para os pênaltis!`, `Tudo igual! A decisão vai para os pênaltis!`]),
+      texto: escolher(rng, r.prorrogacao ? [`Empate também na prorrogação! Vai para os pênaltis!`, `Nem a prorrogação resolveu! A decisão vai para os pênaltis!`] : [`Empate no tempo normal! Vai para os pênaltis!`, `Tudo igual! A decisão vai para os pênaltis!`]),
       inicio: s.inicio + 0.2,
       limite: s.fim,
       tom: 'animado',
@@ -571,9 +584,10 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   };
   const vencedor = r.penaltis && r.vencedor
     ? `${cap(artigoDe(time(r.vencedor)))} ${curto(r.vencedor)} venceu nos pênaltis!`
+    : r.vencedor && r.prorrogacao ? `${cap(artigoDe(time(r.vencedor)))} ${curto(r.vencedor)} venceu na prorrogação!`
     : r.vencedor ? vitoria(r.vencedor) : 'Tudo igual no Varzeão!';
   // Chance de vitória (ADR-0142): quem venceu com 25% ou menos no tempo normal é zebra.
-  const zebra = ehZebra(o.chance, r);
+  const zebra = !r.prorrogacao && ehZebra(o.chance, r);
   const consequencia = o.mataMata && r.vencedor ? ` ${desfechoDoMataMata(o.mataMata, time(r.vencedor), r.vencedor)}` : briga ? desfechoDaBriga(briga, r.times, g).map((t) => ` ${t}`).join('') : '';
   falas.push({ id: 'fim', texto: `Fim de jogo! ${placar}. ${zebra ? 'Deu zebra! ' : ''}${vencedor}${consequencia} ${o.aoVivo ? 'Curtiu? Compartilha com a galera!' : `O jogo completo, Ao Vivo e no Replay, tá ${ONDE_VER_O_JOGO(!!tl.t2)}!`} ${narrador.despedida}`, inicio: fim.inicio + 0.35, limite: fim.fim, tom: 'animado', segmento: segs.length - 1, parte: 'antes' });
   // Apelidos (ADR-0059): a primeira vez de cada Jogador vem com a posição e o Time.

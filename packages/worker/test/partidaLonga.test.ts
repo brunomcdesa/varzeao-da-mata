@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TIMES_FUNDADORES, TIMES_NOVOS, duracaoAoVivoDaPartidaMs, duracaoAoVivoMs, type LigaPublica, type PartidaPublica, type TimeId } from '@liga/shared';
-import { VERSAO_SIM_T3, VERSAO_SIM_T4 } from '@liga/sim';
+import { VERSAO_SIM_T3, VERSAO_SIM_T4, VERSAO_SIM_T6 } from '@liga/sim';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
@@ -33,6 +33,9 @@ describe('Partida longa a partir da T4 (ADR-0161)', () => {
   it('duração do Ao Vivo por Temporada: 5/7 min até a T3, 8/10 min a partir da T4', () => {
     expect([duracaoAoVivoMs('LIGA', 3), duracaoAoVivoMs('MATA_MATA', 3), duracaoAoVivoMs('LIGA'), duracaoAoVivoMs('MATA_MATA')]).toEqual([5, 7, 5, 7].map((m) => m * 60_000));
     expect([duracaoAoVivoMs('LIGA', 4), duracaoAoVivoMs('MATA_MATA', 4), duracaoAoVivoMs('LIGA', 5)]).toEqual([8, 10, 8].map((m) => m * 60_000));
+    // T6 (ADR-0210): Intervalo de 30 s e lugar para a Prorrogação no Mata-mata.
+    expect([duracaoAoVivoMs('LIGA', 6), duracaoAoVivoMs('MATA_MATA', 6)]).toEqual([8.5, 13].map((m) => m * 60_000));
+    expect(duracaoAoVivoDaPartidaMs({ fase: 'MATA_MATA', longa: true, intervalo: true })).toBe(13 * 60_000);
     expect(duracaoAoVivoDaPartidaMs({ fase: 'MATA_MATA', longa: true })).toBe(10 * 60_000);
     expect(duracaoAoVivoDaPartidaMs({ fase: 'LIGA' })).toBe(5 * 60_000);
   });
@@ -62,5 +65,17 @@ describe('Partida longa a partir da T4 (ADR-0161)', () => {
       // O fim da Temporada 3 libera a T4 no site.
       await banco.query(`UPDATE temporada SET status = 'ENCERRADA' WHERE id = $1`, [t]);
     }
+  });
+
+  it('a T6 tem Intervalo e o Ao Vivo dura 8 min 30 s (ADR-0210)', async () => {
+    for (const pos of ['GOL', 'ZAG', 'MEI', 'ATA']) await inscrever('ONC', pos);
+    const t = await criarTemporada(banco, { numero: 6, primeiraRodada: '2027-03-01', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    const p = await primeira(t);
+    const job = await rodarPartida(banco, p.id, { seed: 5 });
+    expect(job.resultado.versaoSim).toBe(VERSAO_SIM_T6);
+    expect(job.resultado.intervalo).toBe(true);
+    const publica = async (min: number) => (await exportarSite(banco, new Date(new Date(p.apito).getTime() + min * 60_000))).arquivos.get(`partidas/${p.id}.json`) as PartidaPublica;
+    expect(await publica(8.4)).toMatchObject({ situacao: 'AO_VIVO', intervalo: true });
+    expect((await publica(8.6)).situacao).toBe('ENCERRADA');
   });
 });

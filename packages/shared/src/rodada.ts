@@ -101,18 +101,27 @@ export const PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA = 4;
 export const temPartidaLonga = (temporada?: number | null): boolean => (temporada ?? 0) >= PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA;
 
 /**
+ * Intervalo e Prorrogação (ADR-0210): a partir da T6 o jogo para 30 s no Intervalo e o Mata-mata
+ * empatado tem 2 × 15 minutos antes dos pênaltis.
+ */
+export const PRIMEIRA_TEMPORADA_COM_INTERVALO = 6;
+export const temIntervalo = (temporada?: number | null): boolean => (temporada ?? 0) >= PRIMEIRA_TEMPORADA_COM_INTERVALO;
+
+/**
  * Quanto dura o Ao Vivo no site. Até a T3: 90 minutos de jogo a 20× (4 min 30 s) mais o fim da
  * narração, 5 min; no Mata-mata 7, com a janela da disputa de pênaltis mesmo quando não há (assim
  * a duração não entrega que o jogo empatou). Partida longa (T4+, ADR-0161): os 90 minutos
  * ocupam 7 min 30 s (a Timeline fica mais longa e a velocidade continua 20×), 8 min; no
- * Mata-mata 10. Sem a Temporada, vale a regra antiga.
+ * Mata-mata 10. Com Intervalo (T6+, ADR-0210), 8 min 30 s; no Mata-mata 13,
+ * com lugar para a Prorrogação e os pênaltis. Sem a Temporada, vale a regra antiga.
  */
 export function duracaoAoVivoMs(fase: 'LIGA' | 'MATA_MATA', temporada?: number | null): number {
+  if (temIntervalo(temporada)) return (fase === 'MATA_MATA' ? 13 : 8.5) * 60_000;
   const longa = temPartidaLonga(temporada);
   return (fase === 'MATA_MATA' ? (longa ? 10 : 7) : longa ? 8 : 5) * 60_000;
 }
 
 
 /** Duração do Ao Vivo de uma Partida do site (com o campo `longa`, ADR-0161). */
-export const duracaoAoVivoDaPartidaMs = (p: { fase: 'LIGA' | 'MATA_MATA'; longa?: boolean }): number =>
-  duracaoAoVivoMs(p.fase, p.longa ? PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA : undefined);
+export const duracaoAoVivoDaPartidaMs = (p: { fase: 'LIGA' | 'MATA_MATA'; longa?: boolean; intervalo?: boolean }): number =>
+  duracaoAoVivoMs(p.fase, p.intervalo ? PRIMEIRA_TEMPORADA_COM_INTERVALO : p.longa ? PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA : undefined);
