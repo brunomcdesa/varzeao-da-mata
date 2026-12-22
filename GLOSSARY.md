@@ -115,12 +115,20 @@ O horário marcado de uma Partida (12h, 14h, 16h ou 18h). Antes dele, o resultad
 _Avoid_: kickoff, início, horário do jogo
 
 **Ao Vivo**:
-A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo acelerado. Até a Temporada 3 os 90 minutos passam em 4 min 30 s (o Ao Vivo dura 5 min, 7 no Mata-mata); a partir da T4, na Partida longa, em 7 min 30 s.
+A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo acelerado. Até a Temporada 3 os 90 minutos passam em 4 min 30 s (o Ao Vivo dura 5 min, 7 no Mata-mata); a partir da T4, na Partida longa, em 7 min 30 s. A partir da T6, com o Intervalo, dura 8 min 30 s (13 min nos jogos eliminatórios, com lugar para a Prorrogação e os pênaltis; ADR-0210).
 _Avoid_: live, transmissão, tempo real
 
 **Partida longa**:
 A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0161.
 _Avoid_: jogo estendido, tempo extra
+
+**Intervalo**:
+A parada de 30 s do Ao Vivo entre os dois tempos, em toda Partida a partir da T6, com uma cartela: placar, números do 1º tempo, gols, trocas e mudança de Postura. Na volta, os Times trocam de lado. ADR-0210.
+_Avoid_: pausa, meio-tempo
+
+**Prorrogação**:
+Os dois tempos de 15 minutos a mais de um jogo eliminatório (Copa, Supercopa, Mundial da Mata) empatado nos 90 minutos, a partir da T6. Os gols dela entram no placar final; se seguir empatado, vem a Disputa de pênaltis. ADR-0210.
+_Avoid_: tempo extra, gol de ouro
 
 **Público**:
 Quantas pessoas estão assistindo a um Ao Vivo naquele momento, mostrado no placar da página da Partida ("37 assistindo"). Só existe durante o Ao Vivo (ADR-0046).
@@ -312,7 +320,8 @@ _Avoid_: probabilidade, previsão, palpite (o Palpite é outra coisa)
 **Disputa de pênaltis**:
 Como se decide um jogo do Mata-mata (Semifinal ou Final) que termina empatado nos 90 minutos. Aparece cobrança por cobrança no Ao Vivo, no Replay e no Reels; o Ao Vivo do Mata-mata dura até 8 minutos para caber a disputa.
 Também decide os jogos empatados da Copa. A ordem é a dos Batedores escolhidos pelo Capitão; sem escolha, ATA, ATA, MEI, MEI, ZAG, ZAG, GOL (ADR-0091).
-_Avoid_: penalidades, prorrogação (não existe)
+A partir da T6, só depois de a Prorrogação também terminar empatada (ADR-0210).
+_Avoid_: penalidades
 
 **Duelo**:
 O confronto entre Jogadores envolvidos num lance, decidido pelas Habilidades de cada um somadas a uma dose moderada de sorte. Uma jogada tem até quatro: posse (Passe do meia contra Defesa do meia rival), criação (Passe do meia contra Defesa de um zagueiro), atacante contra o outro zagueiro (Drible ou Finalização contra Defesa: Drible, Bloqueio, desarme ou chute marcado) e finalização (Finalização contra Goleiro). O pênalti é Finalização contra Goleiro.
@@ -422,7 +431,7 @@ O pedaço da beira do campo, logo abaixo da faixa do Time na Arquibancada, com o
 _Avoid_: banco de reservas, casinha
 
 **Postura**:
-A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo até o Corte e mostrada para todos junto com a Escalação (ADR-0203): pelo Capitão até a T2, pelo Capitão ou pelo Técnico na T3 e só pelo Técnico a partir da T4 (ADR-0158). Sem escolha, é Equilibrada. As três formam um ciclo: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva (Bônus tático).
+A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo até o Corte e mostrada para todos junto com a Escalação (ADR-0203): pelo Capitão até a T2, pelo Capitão ou pelo Técnico na T3 e só pelo Técnico a partir da T4 (ADR-0158). Sem escolha, é Equilibrada. As três formam um ciclo: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva (Bônus tático). A partir da T6, muda um degrau nas paradas conforme o placar: mais ofensiva para quem perde, mais defensiva para quem ganha por 2 ou mais (ADR-0210).
 _Avoid_: tática, estratégia, esquema
 
 **Batedores**:

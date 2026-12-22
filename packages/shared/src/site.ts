@@ -73,6 +73,8 @@ export interface PartidaNoCalendario {
   amistoso?: true;
   /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
   longa?: true;
+  /** Intervalo e Prorrogação (T6+, ADR-0210): Ao Vivo de 8 min 30 s (13 no Mata-mata). */
+  intervalo?: true;
 }
 
 export interface RodadaPublica {
@@ -392,6 +394,8 @@ export interface PartidaPublica {
   amistoso?: true;
   /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). */
   longa?: true;
+  /** Intervalo e Prorrogação (T6+, ADR-0210): Ao Vivo de 8 min 30 s (13 no Mata-mata). */
+  intervalo?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;
   /** T3 (ADR-0089): a Partida aceita Palpite (até o Corte, pelo Vínculo). */

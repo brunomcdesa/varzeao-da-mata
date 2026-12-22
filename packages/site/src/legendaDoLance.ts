@@ -26,6 +26,8 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
   const quem = (s: SlotRef | undefined, em = t) => (s ? (nomes[s.lado][tl.ocupanteEm(s, em)] ?? 'Jogador da Base') : '');
   if (t > tl.duracaoDoJogo) return { lado: null, texto: 'Disputa de pênaltis', tipo: 'TOQUE' };
   if (t >= tl.duracaoDoJogo) return { lado: null, texto: 'Fim de jogo', tipo: 'DESFECHO' };
+  const parada = tl.pausaEm(t);
+  if (parada) return { lado: null, texto: parada.tipo === 'INTERVALO' ? 'Intervalo' : parada.tipo === 'PRORROGACAO' ? 'Empate nos 90 minutos: vem a prorrogação' : 'Os Times trocam de lado', tipo: 'TOQUE' };
   let atual: number | null = null;
   for (let i = 0; i < tl.janelas.length; i++) {
     const j = tl.janelas[i]!;

@@ -120,6 +120,15 @@ export const VERSAO_SIM_T4 = 38;
 export const VERSAO_SIM_T5 = 39;
 
 /**
+ * Temporada 6 (ADR-0210): Intervalo com mudança de Postura e Prorrogação. Só com `intervalo`.
+ * Ímpar, como a T5, para manter o movimento de quem está fora do lance (ADR-0202).
+ */
+export const VERSAO_SIM_T6 = 41;
+
+/** Prorrogação (T6, ADR-0210): dois tempos de 15 minutos; a Pressão final só no fim do segundo. */
+export const PRORROGACAO = { minutosPorTempo: 15, pressaoDesde: 110 } as const;
+
+/**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
  * na mesma proporção. Para a média de gols ficar perto de 4, a criação fica mais difícil (os
  * lances a mais viram desarme, bloqueio, defesa ou chute pra fora, decididos pelas Habilidades).
