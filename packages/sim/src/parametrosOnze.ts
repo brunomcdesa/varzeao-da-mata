@@ -78,6 +78,22 @@ export const PARAMETROS_ONZE = {
   chanceZagueiroLanca: 0.35,
   /** Contra-ataque: chance e a corrida de quem sai (Velocidade) contra quem recompõe (Velocidade). */
   chanceContraAtaque: 0.3,
+  /**
+   * Pressão do Time sem a bola (T5, ADR-0207). Alta rouba mais a posse e atrapalha a saída curta
+   * (Meio), mas deixa a defesa exposta: a bola longa e o contra-ataque custam mais. Baixa é o inverso.
+   */
+  pressao: {
+    /** Soma à chance de quem tem a bola ganhar a posse: o que o rival que defende tira dela (alta tira, baixa dá). */
+    posse: { BAIXA: -0.03, NORMAL: 0, ALTA: 0.04 },
+    /** Soma à base da criação do Meio (Passe × Marcação) de quem ataca: a pressão do rival complica. */
+    criacao: { BAIXA: -0.05, NORMAL: 0, ALTA: 0.08 },
+    /** Soma à corrida do atacante no Lançamento: linha alta cede espaço nas costas. */
+    lancamento: { BAIXA: -0.2, NORMAL: 0, ALTA: 0.35 },
+    /** Soma à chance de contra-ataque de quem recuperou a bola contra a pressão do rival. */
+    contra: { BAIXA: -0.08, NORMAL: 0, ALTA: 0.11 },
+    /** Quem ganhou a posse contra uma pressão alta sai em contra-ataque com esta chance (o espaço nas costas). */
+    contraVencida: 0.1,
+  },
   baseRecomposicao: 0.6,
   /** Faltas por desarme (já com a Partida longa) e onde acontecem. */
   chanceFaltaNoMeio: 0.14,

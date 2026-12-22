@@ -2,7 +2,7 @@
  * Tipos da simulação com onze em campo (T4, ADR-0160). Ficam ao lado dos de 7 em campo: até a
  * T3 nada daqui vale. O Lance é o mesmo da T3, com os campos das rotas novas.
  */
-import type { Canto, Especializacao, EspecializacaoNovaT4, FormacaoT4, HabilidadeT4, HabilidadesT4, PerfilDoJuiz, PosicaoT4, Postura, TimeId } from '@liga/shared';
+import type { Canto, Especializacao, EspecializacaoNovaT4, FormacaoT4, HabilidadeT4, HabilidadesT4, PerfilDoJuiz, PosicaoT4, Postura, Pressao, TimeId } from '@liga/shared';
 import type { Cobranca, Fase, Lado, Lance, SlotRef } from './tipos.js';
 
 export interface JogadorT4 {
@@ -34,6 +34,8 @@ export interface EntradaPartidaT4 {
   fase: Fase;
   formacao: Record<Lado, FormacaoT4>;
   postura: Record<Lado, Postura>;
+  /** Pressão sem a bola (T5, ADR-0207). Sem ela, vale Normal e nada muda. */
+  pressao?: Partial<Record<Lado, Pressao>>;
   juiz: PerfilDoJuiz;
   /** Lados cujo Técnico decidiu a Postura até o Corte (ADR-0158): só eles podem ganhar o Bônus tático. */
   tecnicoDecidiu?: { mandante?: true; visitante?: true };
