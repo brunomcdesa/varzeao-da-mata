@@ -1,0 +1,210 @@
+/**
+ * Jogada em passos (T5, ADR-0204): a construção antes da rota. Cada passo da simulação (toque,
+ * condução, drible, contra o marcador mais perto) vira um trecho no começo da janela do lance; a
+ * jogada de sempre (rota, desarme ou falta) é comprimida no resto. O passe cortado tem um final
+ * próprio: o marcador intercepta e afasta a bola.
+ *
+ * Não muda nada do resultado: só desenha os `passos` que a sim já decidiu.
+ */
+import type { Lado, Lance, LanceT4, PassoT5, SlotRef } from '@liga/sim';
+import { golAlvo, sentido, type Plano, type Ponto, type QuadroAtor, type TrechoBola } from './jogada.js';
+
+/** Segundos de jogo de cada passo da construção. */
+export const DURACAO_PASSO = 45;
+/** Segundos de jogo do final do passe cortado (o marcador domina e afasta). */
+export const DURACAO_DO_CORTE = 40;
+
+const passosDe = (lance: Lance): readonly PassoT5[] => (lance as LanceT4).passos ?? [];
+const mesmo = (a: SlotRef, b: SlotRef) => a.lado === b.lado && a.indice === b.indice;
+const chave = (s: SlotRef) => `${s.lado}:${s.indice}`;
+const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
+const lerpP = (a: Ponto, b: Ponto, f: number): Ponto => ({ x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f) });
+const noCampo = (p: Ponto): Ponto => ({ x: Math.min(0.95, Math.max(0.05, p.x)), y: Math.min(0.95, Math.max(0.05, p.y)) });
+
+/** O passe da construção foi cortado: o lance acaba na interceptação (sem a jogada de sempre). */
+export const terminaNoCorte = (lance: Lance): boolean => {
+  const p = passosDe(lance);
+  return p.length > 0 && !p.at(-1)!.ok && p.at(-1)!.tipo === 'TOQUE';
+};
+
+/** Quem está com a bola no começo do lance: o primeiro do passo, ou o criador. */
+export const primeiroComBola = (lance: Lance): SlotRef => passosDe(lance)[0]?.de ?? lance.criador;
+
+/** Passos que entram antes da jogada de sempre: os certos (o errado é a própria jogada), ou todos no corte. */
+const passosDaConstrucao = (lance: Lance): readonly PassoT5[] => {
+  const p = passosDe(lance);
+  return terminaNoCorte(lance) || !p.length || p.at(-1)!.ok ? p : p.slice(0, -1);
+};
+
+/** Segundos de jogo que o lance quer na Timeline: a construção e a jogada (ou o final do corte). */
+export function duracaoDesejada(lance: Lance, duracaoDaJogada: number): number {
+  const n = passosDaConstrucao(lance).length;
+  if (!n) return duracaoDaJogada;
+  return n * DURACAO_PASSO + (terminaNoCorte(lance) ? DURACAO_DO_CORTE : duracaoDaJogada);
+}
+
+/** Fração da janela em que a jogada de sempre começa (0 sem passos). */
+export function fracaoDaConstrucao(lance: Lance, duracaoDaJogada: number): number {
+  const n = passosDaConstrucao(lance).length;
+  if (!n) return 0;
+  if (terminaNoCorte(lance)) return 1;
+  return (n * DURACAO_PASSO) / duracaoDesejada(lance, duracaoDaJogada);
+}
+
+/** Fração da janela em que o lance se resolve: o corte do passe, ou a resolução da jogada comprimida. */
+export function fracaoDaResolucao(lance: Lance, duracaoDaJogada: number, fDaJogada: number): number {
+  const n = passosDaConstrucao(lance).length;
+  if (!n) return fDaJogada;
+  if (terminaNoCorte(lance)) return ((n - 1) * DURACAO_PASSO + 14 + 7) / duracaoDesejada(lance, duracaoDaJogada);
+  const k = fracaoDaConstrucao(lance, duracaoDaJogada);
+  return k + fDaJogada * (1 - k);
+}
+
+/**
+ * Põe a construção na frente do plano. `entrada` é onde a bola está no começo do lance.
+ * Sem passos, devolve o plano como está.
+ */
+export function comConstrucao(lance: Lance, plano: Plano, bases: Record<Lado, Ponto[]>, entrada: Ponto, saida: Ponto, duracaoDaJogada: number): Plano {
+  const passos = passosDaConstrucao(lance);
+  if (!passos.length) return plano;
+  const corte = terminaNoCorte(lance);
+  const total = duracaoDesejada(lance, duracaoDaJogada);
+  const F = (seg: number) => Math.min(1, seg / total);
+  const atq = lance.ataque;
+  const dir = sentido(atq);
+  const alvo = golAlvo(atq);
+  /** Para a frente (rumo ao gol atacado) `d` em altura de campo. */
+  const frente = (p: Ponto, d: number): Ponto => noCampo({ x: p.x, y: p.y + dir * d });
+  const quadros = new Map<string, QuadroAtor[]>();
+  const onde = new Map<string, Ponto>();
+  const pos = (s: SlotRef): Ponto => onde.get(chave(s)) ?? frente(bases[s.lado][s.indice]!, s.lado === atq ? 0.04 : -0.02);
+  const ir = (s: SlotRef, f: number, p: Ponto) => {
+    const q = quadros.get(chave(s)) ?? [[0, null] as QuadroAtor];
+    if (q.length === 1 && f > 0.02) q.push([Math.max(0.001, f - 0.06), pos(s)]);
+    q.push([f, p]);
+    quadros.set(chave(s), q);
+    onde.set(chave(s), p);
+  };
+  const bola: TrechoBola[] = [];
+  const acoes: Plano['acoes'] = [];
+  const primeiro = passos[0]!.de;
+  bola.push({ de: 0, ate: F(6), tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: primeiro }, altura: 0 });
+  ir(primeiro, F(6), pos(primeiro));
+  let tau = 0;
+  let comBola = primeiro;
+  for (const p of passos) {
+    const a = tau, b = tau + DURACAO_PASSO;
+    const quem = pos(p.de);
+    // O marcador sai da linha dele e encosta em quem tem a bola.
+    const encosta = lerpP(pos(p.marcador), lerpP(quem, { x: 0.5, y: alvo }, 0.12), 0.75);
+    if (p.tipo === 'TOQUE') {
+      const para = p.para!;
+      // Quem recebe se mexe para a frente e para o lado, longe do marcador (oferece o passe).
+      const recebe = frente({ x: pos(para).x + (pos(para).x < quem.x ? -0.03 : 0.03), y: pos(para).y }, 0.04);
+      const sai = a + 14;
+      bola.push({ de: F(Math.max(a, 6)), ate: F(sai), tipo: 'POSSE', ator: p.de });
+      ir(p.marcador, F(sai), encosta);
+      acoes.push({ slot: p.de, de: F(sai - 1), ate: F(sai + 1.2), acao: 'PASSE' });
+      if (p.ok) {
+        const chega = Math.min(b - 6, sai + Math.max(6, Math.hypot(recebe.x - quem.x, recebe.y - quem.y) / 0.025));
+        ir(para, F(chega), recebe);
+        bola.push({ de: F(sai), ate: F(chega), tipo: 'VOO', origem: { ator: p.de }, destino: { ator: para }, altura: 0 });
+        bola.push({ de: F(chega), ate: F(b), tipo: 'POSSE', ator: para });
+        ir(para, F(b), frente(recebe, 0.03));
+        ir(p.marcador, F(b), lerpP(encosta, pos(para), 0.3));
+        comBola = para;
+      } else {
+        // Cortado: o marcador entra na linha do passe e fica com a bola; depois afasta.
+        const corta = lerpP(quem, recebe, 0.45);
+        const chega = sai + 7;
+        ir(p.marcador, F(chega), corta);
+        ir(para, F(chega), recebe);
+        bola.push({ de: F(sai), ate: F(chega), tipo: 'VOO', origem: { ator: p.de }, destino: { ator: p.marcador }, altura: 0 });
+        acoes.push({ slot: p.marcador, de: F(chega - 2), ate: F(chega + 1), acao: 'PASSE' });
+        const domina = chega + 12;
+        const fim = b + DURACAO_DO_CORTE;
+        bola.push({ de: F(chega), ate: F(domina), tipo: 'POSSE', ator: p.marcador });
+        ir(p.marcador, F(domina), frente(corta, -0.03));
+        bola.push({ de: F(domina), ate: F(fim - 8), tipo: 'VOO', origem: { ator: p.marcador }, destino: { ponto: saida }, altura: 0.35 });
+        acoes.push({ slot: p.marcador, de: F(domina - 1), ate: F(domina + 1.2), acao: 'PASSE' });
+        bola.push({ de: F(fim - 8), ate: 1, tipo: 'PARADA', ponto: saida });
+        ir(p.de, F(chega + 6), frente(quem, -0.02));
+        comBola = p.marcador;
+      }
+    } else {
+      // Condução: leva a bola para a frente, o marcador acompanha ao lado e fica para trás.
+      // Drible: ginga para um lado, o marcador vai no corpo e é deixado para trás.
+      const avanca = p.tipo === 'CONDUCAO' ? 0.1 : 0.07;
+      const ginga = p.tipo === 'DRIBLE' ? (quem.x < 0.5 ? 0.05 : -0.05) : 0;
+      const meio = noCampo({ x: quem.x + ginga * 0.6, y: quem.y + dir * avanca * 0.5 });
+      const fim = noCampo({ x: quem.x + ginga, y: quem.y + dir * avanca });
+      bola.push({ de: F(Math.max(a, 6)), ate: F(b), tipo: 'POSSE', ator: p.de });
+      ir(p.de, F(a + DURACAO_PASSO * 0.5), meio);
+      ir(p.de, F(b), fim);
+      ir(p.marcador, F(a + DURACAO_PASSO * 0.45), lerpP(encosta, meio, 0.7));
+      ir(p.marcador, F(b), frente(meio, -0.03));
+      if (p.tipo === 'DRIBLE') acoes.push({ slot: p.marcador, de: F(a + DURACAO_PASSO * 0.42), ate: F(a + DURACAO_PASSO * 0.56), acao: 'CARRINHO' });
+      comBola = p.de;
+    }
+    tau = b;
+  }
+  const atoresDaConstrucao = [...quadros.entries()].map(([k, q]) => {
+    const [lado, indice] = k.split(':');
+    return { slot: { lado: lado as Lado, indice: Number(indice) }, quadros: q };
+  });
+  if (corte) {
+    // O lance acaba no corte: todo mundo volta para a formação no fim.
+    for (const a of atoresDaConstrucao) a.quadros.push([1, null]);
+    return { estilo: 'DESARME', atores: atoresDaConstrucao, bola, acoes };
+  }
+
+  // A jogada de sempre, comprimida em [k, 1].
+  const k = fracaoDaConstrucao(lance, duracaoDaJogada);
+  const R = (f: number) => k + f * (1 - k);
+  const criador = lance.criador;
+  const bolaDaJogada: TrechoBola[] = plano.bola.map((t) => ({ ...t, de: R(t.de), ate: R(t.ate) }) as TrechoBola);
+  // A bola que vinha da entrada para o criador agora vem de quem terminou a construção.
+  const i0 = bolaDaJogada.findIndex((t) => t.de <= k + 1e-9);
+  const t0 = bolaDaJogada[i0];
+  const acoesDaJogada = plano.acoes.map((x) => ({ ...x, de: R(x.de), ate: R(x.ate) }));
+  if (t0 && t0.tipo === 'VOO' && 'ponto' in t0.origem) {
+    if (mesmo(comBola, criador) || !('ator' in t0.destino)) bolaDaJogada[i0] = { de: t0.de, ate: t0.ate, tipo: 'POSSE', ator: comBola };
+    else {
+      bolaDaJogada[i0] = { ...t0, origem: { ator: comBola } };
+      acoesDaJogada.push({ slot: comBola, de: t0.de - 0.005, ate: t0.de + 0.015, acao: 'PASSE' });
+    }
+  } else if (t0 && t0.tipo === 'POSSE' && !mesmo(t0.ator, comBola)) {
+    // A jogada começa com a bola no pé do criador: quem terminou a construção toca para ele.
+    const ate = Math.min(t0.ate, t0.de + (1 - k) * 0.08);
+    bolaDaJogada.splice(i0, 1, { de: t0.de, ate, tipo: 'VOO', origem: { ator: comBola }, destino: { ator: t0.ator }, altura: 0 }, { ...t0, de: ate });
+    acoesDaJogada.push({ slot: comBola, de: t0.de - 0.005, ate: t0.de + 0.015, acao: 'PASSE' });
+  }
+  const porChave = new Map(atoresDaConstrucao.map((a) => [chave(a.slot), a]));
+  const atores: Plano['atores'] = [];
+  for (const a of plano.atores) {
+    const q = a.quadros.map(([f, p]): QuadroAtor => [R(f), p]);
+    const antes = porChave.get(chave(a.slot));
+    if (antes) {
+      porChave.delete(chave(a.slot));
+      // Continua de onde parou na construção, em vez de voltar à formação antes.
+      if (q[0] && q[0][1] === null) q[0] = [q[0][0], onde.get(chave(a.slot)) ?? null];
+      atores.push({ slot: a.slot, quadros: [...antes.quadros.filter(([f]) => f < k), ...q] });
+    } else atores.push({ slot: a.slot, quadros: q });
+  }
+  // Quem só estava na construção volta para a formação durante a jogada.
+  for (const a of porChave.values()) atores.push({ slot: a.slot, quadros: [...a.quadros, [Math.min(1, k + (1 - k) * 0.25), null]] });
+  return { ...plano, atores, bola: [...bola, ...bolaDaJogada], acoes: [...acoes, ...acoesDaJogada] };
+}
+
+
+/**
+ * O passo da construção na tela no instante `t` (s de jogo), dentro da janela do lance; null fora
+ * da construção. Serve à Legenda do lance (o que está acontecendo, sem contar o desfecho).
+ */
+export function passoNoInstante(lance: Lance, janela: { inicio: number; fim: number }, t: number, duracaoDaJogada: number): PassoT5 | null {
+  const passos = passosDaConstrucao(lance);
+  if (!passos.length || t < janela.inicio || t >= janela.fim) return null;
+  const porPasso = ((janela.fim - janela.inicio) * DURACAO_PASSO) / duracaoDesejada(lance, duracaoDaJogada);
+  const i = Math.floor((t - janela.inicio) / porPasso);
+  return passos[i] ?? null;
+}

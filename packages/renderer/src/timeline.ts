@@ -7,9 +7,10 @@
  *
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
+import { comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, passoNoInstante, primeiroComBola } from './construcao.js';
 import type { Escalacao, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
-import { criarRng, type Lado, type Lance, type ResultadoPartida, type SlotRef } from '@liga/sim';
+import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
 import {
   FISICA,
   F_RESOLUCAO_CHUTE,
@@ -241,6 +242,8 @@ interface Janela {
   fim: number;
   /** Instante em que a jogada se resolve (chute ou desarme). */
   resolucao: number;
+  /** T5 (ADR-0204): onde acaba a construção (os passos) e começa a jogada de sempre. */
+  inicioDaJogada?: number;
 }
 
 /**
@@ -352,12 +355,13 @@ export class Timeline {
       visitante: posicoesBase(escalacoes.visitante, 'visitante'),
     };
     this.novo = ritmoNovo(resultado);
+    this.visualT5 = temVisualDaT5(resultado);
     this.movimentoDaT5 = temMovimentoDaT5(resultado, escalacoes);
     this.duracaoDoJogo = duracaoDoJogo(resultado);
     this.segundosPorMinuto = this.duracaoDoJogo / 90;
     const lances = resultado.lances;
     const cheias = montarJanelas(lances, this.duracaoDoJogo);
-    const encaixe = this.novo ? encaixarJogadas(cheias, lances, this.duracaoDoJogo) : { janelas: cheias, intervalos: [] as Intervalo[] };
+    const encaixe = this.novo ? encaixarJogadas(cheias, lances, this.duracaoDoJogo, this.visualT5) : { janelas: cheias, intervalos: [] as Intervalo[] };
     this.janelas = encaixe.janelas;
     // O expulso sai do campo depois que o cartão aparece.
     this.saidas = new Map(
@@ -395,8 +399,10 @@ export class Timeline {
         ...(t3 ? { t3: true } : {}),
         ...(proximo?.rebote && l.tipo === 'DEFESA' ? { rebote: pontoDoRebote(proximo) } : {}),
       });
-      // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador.
-      return this.novo && comToqueAntes.has(i) ? comecaNoCriador(plano, l.criador) : plano;
+      // T5 (ADR-0204): a construção (os passos da sim) vem antes da jogada.
+      const comPassos = this.visualT5 ? comConstrucao(l, plano, this.bases, i === 0 ? MEIO : saida(i - 1), saida(i), DURACAO_JOGADA) : plano;
+      // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador (ou de quem começa a construção).
+      return this.novo && comToqueAntes.has(i) ? comecaNoCriador(comPassos, this.visualT5 ? primeiroComBola(l) : l.criador) : comPassos;
     });
     this.trilhas = this.planos.map((p) => new Map(p.atores.map((a) => [chave(a.slot), a.quadros])));
     const faixasDosLances: Faixa[] = this.janelas.map((j, i) => ({
@@ -423,7 +429,6 @@ export class Timeline {
     this.disputa = montarDisputa(resultado, this.duracaoDoJogo);
     this.corridas = this.simularCorridas();
     const torcidaPadrao = (lado: Lado) => 4 + 2 * escalacoes[lado].jogadores.filter((j) => j.jogadorId !== null).length;
-    this.visualT5 = temVisualDaT5(resultado);
     this.t2 = ehT2(resultado)
       ? {
           clima: climaDaPartida(resultado.seed),
@@ -643,6 +648,12 @@ export class Timeline {
   }
 
   /** Fim da Partida: 90 minutos, ou o fim da disputa de pênaltis. */
+  /** T5 (ADR-0204): o passo da construção do lance `i` na tela em `t` (null fora da construção). */
+  passoEm(i: number, t: number): PassoT5 | null {
+    const j = this.janelas[i];
+    return j && this.visualT5 ? passoNoInstante(j.lance, j, t, DURACAO_JOGADA) : null;
+  }
+
   get duracao(): number {
     return this.disputa?.fim ?? this.duracaoDoJogo;
   }
@@ -843,7 +854,7 @@ export class Timeline {
     const anterior = lances[iv.antes - 1];
     const proximo = lances[iv.antes];
     const posse = this.posseNoToque(iv, lances);
-    const alvoFinal = proximo ? proximo.criador : null;
+    const alvoFinal = proximo ? (this.visualT5 ? primeiroComBola(proximo) : proximo.criador) : null;
     const emCampo = (s: SlotRef) => (this.saidas.get(chave(s)) ?? Infinity) > iv.inicio;
     const doTime = (lado: Lado, ...posicoes: Posicao[]): SlotRef[] =>
       this.escalacoes[lado].jogadores.flatMap((j, indice) => (posicoes.includes(familiaDaPosicao(j.posicao)) && emCampo({ lado, indice }) ? [{ lado, indice }] : []));
@@ -1186,7 +1197,9 @@ function comecaNoCriador(plano: Plano, criador: SlotRef): Plano {
  * Depois de gol (e no Apito Inicial) sobra pelo menos RESERVA_SAIDA para a saída de bola, e do
  * último lance até o apito é toque de bola.
  */
-function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fimDoJogo: number): { janelas: Janela[]; intervalos: Intervalo[] } {
+function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fimDoJogo: number, t5 = false): { janelas: Janela[]; intervalos: Intervalo[] } {
+  // T5 (ADR-0204): o lance com Jogada em passos pede mais tempo (a construção vem antes da jogada).
+  const peso = (l: Lance) => (t5 ? duracaoDesejada(l, DURACAO_JOGADA) / DURACAO_JOGADA : 1);
   // O Rebote (T3) vem colado na defesa, sem toque de bola no meio.
   const imediato = (l: Lance) => Boolean(l.bolaParada || l.contraAtaque || l.rebote);
   const janelas: Janela[] = [];
@@ -1197,7 +1210,8 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fi
     while (g1 + 1 < lances.length && imediato(lances[g1 + 1]!)) g1++;
     const inicio = cheias[g0]!.inicio;
     const espaco = cheias[g1]!.fim - inicio;
-    const n = g1 - g0 + 1;
+    let n = 0;
+    for (let i = g0; i <= g1; i++) n += peso(lances[i]!);
     const reserva = g0 === 0 || lances[g0 - 1]!.tipo === 'GOL' ? RESERVA_SAIDA : 0;
     let dur = Math.min(DURACAO_JOGADA, Math.max((espaco - reserva) / n, Math.min(60, espaco / n)));
     let toque = espaco - n * dur;
@@ -1209,9 +1223,12 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fi
     let cursor = inicio + toque;
     for (let i = g0; i <= g1; i++) {
       const lance = lances[i]!;
-      const fRes = lance.tipo === 'DESARME' || lance.tipo === 'FALTA' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
-      janelas.push({ lance, inicio: cursor, fim: cursor + dur, resolucao: cursor + dur * fRes });
-      cursor += dur;
+      const fJogada = lance.tipo === 'DESARME' || lance.tipo === 'FALTA' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
+      const fRes = t5 ? fracaoDaResolucao(lance, DURACAO_JOGADA, fJogada) : fJogada;
+      const d = dur * peso(lance);
+      const k = t5 ? fracaoDaConstrucao(lance, DURACAO_JOGADA) : 0;
+      janelas.push({ lance, inicio: cursor, fim: cursor + d, resolucao: cursor + d * fRes, ...(k > 0 ? { inicioDaJogada: cursor + d * Math.min(k, fRes) } : {}) });
+      cursor += d;
     }
     g0 = g1 + 1;
   }

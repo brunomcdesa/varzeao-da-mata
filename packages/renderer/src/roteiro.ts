@@ -170,7 +170,9 @@ export class Roteiro {
       const recorte = RECORTE[lance.tipo];
       // Gol de bola parada: o Reels mostra desde a cobrança (lateral ou escanteio).
       const de = lance.bolaParada === 'LATERAL' ? 0 : lance.bolaParada === 'ESCANTEIO' ? 0.2 : recorte.de;
-      let jogoInicio = janela.inicio + (janela.fim - janela.inicio) * de;
+      // T5 (ADR-0204): o recorte conta da jogada; a construção antes dela entra só com fala longa.
+      const inicioDaJogada = janela.inicioDaJogada ?? janela.inicio;
+      let jogoInicio = inicioDaJogada + (janela.fim - inicioDaJogada) * de;
       const soltou = lance.rebote && soltouParaORebote.has(i - 1) ? timeline.janelas[i - 1]! : null;
       if (soltou) jogoInicio = soltou.inicio + (soltou.fim - soltou.inicio) * RECORTE.DEFESA.de;
       let jogoFim = Math.min(timeline.duracaoDoJogo, janela.resolucao + recorte.extraDepois);
