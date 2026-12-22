@@ -32,7 +32,7 @@ export interface PainelDoTime {
   jogo: { apito: string; adversario: TimeId } | null;
   plano: {
     postura: Postura;
-    /** T5 (ADR-0207): só existe quando a Pressão vale. */
+    /** T5 (ADR-0208): só existe quando a Pressão vale. */
     pressao?: Pressao;
     formacao: Formacao | FormacaoT4;
     fixados: string[];
@@ -217,7 +217,7 @@ export const DESCRICAO_DA_PRESSAO: Record<Pressao, string> = {
   ALTA: 'O Time sobe a linha e aperta a saída de bola: rouba mais no campo do rival, mas deixa espaço nas costas.',
 };
 
-/** Pressão sem a bola (ADR-0207, T5): só o Técnico vê e escolhe; fica em segredo até o Corte. */
+/** Pressão sem a bola (ADR-0208, T5): só o Técnico vê e escolhe; fica em segredo até o Corte. */
 function formularioDaPressao(atual: Pressao): Html {
   return html`<form class="escolha-t2" data-tipo="PRESSAO">
       <p><strong>Pressão</strong>: como o Time defende sem a bola. Pressão alta ganha da saída curta pelo meio e perde para a bola longa; a baixa é o contrário. Em segredo até o Corte.</p>

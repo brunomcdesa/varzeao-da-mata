@@ -8,7 +8,7 @@ import { aplicarEscolha } from '../src/temporada2.js';
 import { planosDaPartida } from '../src/planoDoTime.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
-// Pressão do Time sem a bola (ADR-0207): só o Técnico, só a partir da T5, sem escolha vale Normal.
+// Pressão do Time sem a bola (ADR-0208): só o Técnico, só a partir da T5, sem escolha vale Normal.
 let banco: Banco;
 const ctx = { rodadaEmVotacao: null, comVinculo: new Set<string>(), responder: async () => {} };
 const PRE = new Date('2026-12-10T12:00:00Z');

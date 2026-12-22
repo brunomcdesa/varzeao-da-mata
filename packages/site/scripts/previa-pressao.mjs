@@ -1,5 +1,5 @@
 /**
- * Prévia, no tamanho de um celular, do Plano do Time com a Pressão (ADR-0207, T5):
+ * Prévia, no tamanho de um celular, do Plano do Time com a Pressão (ADR-0208, T5):
  *
  *   CHROME=/usr/bin/google-chrome node scripts/previa-pressao.mjs <pasta>
  *

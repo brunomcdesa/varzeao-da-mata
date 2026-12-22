@@ -79,7 +79,7 @@ export const PARAMETROS_ONZE = {
   /** Contra-ataque: chance e a corrida de quem sai (Velocidade) contra quem recompõe (Velocidade). */
   chanceContraAtaque: 0.3,
   /**
-   * Pressão do Time sem a bola (T5, ADR-0207). Alta rouba mais a posse e atrapalha a saída curta
+   * Pressão do Time sem a bola (T5, ADR-0208). Alta rouba mais a posse e atrapalha a saída curta
    * (Meio), mas deixa a defesa exposta: a bola longa e o contra-ataque custam mais. Baixa é o inverso.
    */
   pressao: {

@@ -180,7 +180,9 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           ...(p.amistoso ? { amistoso: true } : {}),
           // Pontos corridos (ADR-0187): o dobro de jogos com metade do ganho em cada um.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),
-          // Pressão sem a bola (T5, ADR-0207): só a Liga em pontos corridos; antes, todo mundo no Normal.
+          // Sem o Ganho maior da T2 (ADR-0207): toda Partida da T5, Copa e Amistoso incluídos.
+          ...(temPontosCorridos(p.temporada) ? { semGanhoMaior: true as const } : {}),
+          // Pressão sem a bola (T5, ADR-0208): só a Liga em pontos corridos; antes, todo mundo no Normal.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
         }
       : null;

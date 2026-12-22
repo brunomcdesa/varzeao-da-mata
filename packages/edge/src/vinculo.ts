@@ -45,7 +45,7 @@ export type EscolhaDaT2 =
   | { tipo: 'CANTO'; valor: string | null }
   | { tipo: 'PRESENCA' }
   | { tipo: 'POSTURA'; valor: string }
-  /** T5 (ADR-0207): Pressão sem a bola; só o Técnico. */
+  /** T5 (ADR-0208): Pressão sem a bola; só o Técnico. */
   | { tipo: 'PRESSAO'; valor: string }
   | { tipo: 'FORMACAO'; valor: string }
   /** T3 (ADR-0091): ids dos Batedores, em ordem (até 5). */

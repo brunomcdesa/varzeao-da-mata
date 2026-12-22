@@ -199,7 +199,7 @@ export async function decidirPlano(
   if (campo === 'postura' && !(POSTURAS as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Postura desconhecida.' };
   if (campo === 'pressao') {
     if (!(PRESSOES as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Pressão desconhecida.' };
-    // Só na Liga em pontos corridos (T5, ADR-0207), e só o Técnico decide.
+    // Só na Liga em pontos corridos (T5, ADR-0208), e só o Técnico decide.
     const numero = (await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [papel.partidaId])).rows[0]?.numero;
     if (!temPontosCorridos(numero ?? 0)) return { ok: false, mensagem: 'A Pressão vale a partir da Temporada 5.' };
     if (!papel.tecnico) return { ok: false, mensagem: 'Só o Técnico escolhe a Pressão.' };

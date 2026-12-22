@@ -34,7 +34,7 @@ export interface EntradaPartidaT4 {
   fase: Fase;
   formacao: Record<Lado, FormacaoT4>;
   postura: Record<Lado, Postura>;
-  /** Pressão sem a bola (T5, ADR-0207). Sem ela, vale Normal e nada muda. */
+  /** Pressão sem a bola (T5, ADR-0208). Sem ela, vale Normal e nada muda. */
   pressao?: Partial<Record<Lado, Pressao>>;
   juiz: PerfilDoJuiz;
   /** Lados cujo Técnico decidiu a Postura até o Corte (ADR-0158): só eles podem ganhar o Bônus tático. */
@@ -43,6 +43,8 @@ export interface EntradaPartidaT4 {
   amistoso?: boolean;
   /** Pontos corridos (T5, ADR-0187): multiplica o ganho de Habilidade (0,5 nas Partidas da Liga). */
   escalaDoGanho?: number;
+  /** T5 (ADR-0207): sem o Ganho maior da T2 (os ganhos valem 1 vez; o ganho ainda encolhe a partir de 70). */
+  semGanhoMaior?: true;
 }
 
 export type RotaT4 = 'MEIO' | 'LADO' | 'LANCAMENTO';

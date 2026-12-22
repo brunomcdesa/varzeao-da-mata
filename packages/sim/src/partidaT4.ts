@@ -406,7 +406,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     // 2. Contra-ataque: quem acabou de recuperar sai rápido; a defesa recompõe na Velocidade?
     let semMarcador = false;
     let contraAtaque: LanceT4['contraAtaque'];
-    // Contra-ataque de quem recuperou a bola; ou, contra uma pressão alta (ADR-0207), de quem a venceu na posse.
+    // Contra-ataque de quem recuperou a bola; ou, contra uma pressão alta (ADR-0208), de quem a venceu na posse.
     const chanceContra =
       recuperou === ataque
         ? P.chanceContraAtaque + P.posturaExposta[postura[defesa]] + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0) + P.pressao.contra[pressaoDoTime[defesa]]
@@ -718,7 +718,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const daBase = j.jogadorId === null;
       const mult = classico ? MULTIPLICADOR_CLASSICO : 1;
       const teto = classico ? LIMITE_DELTA_HABILIDADE_CLASSICO : LIMITE_DELTA_HABILIDADE;
-      const ganhos = PARAMETROS_T2.multiplicadorGanho + (j.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0);
+      const ganhos = (entrada.semGanhoMaior ? 1 : PARAMETROS_T2.multiplicadorGanho) + (j.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0);
       const escala = P.escalaDosPontos[posicao] * (entrada.amistoso ? PARAMETROS_T3.escalaDoGanhoNoAmistoso : 1);
       // Pontos corridos (ADR-0187): reduz o ganho já limitado, para o teto da Partida também cair.
       const daLiga = entrada.escalaDoGanho ?? 1;
@@ -777,7 +777,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   }
 
   return {
-    versaoSim: entrada.escalaDoGanho === undefined ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
+    versaoSim: entrada.escalaDoGanho === undefined && !entrada.semGanhoMaior ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
     seed: entrada.seed,
     times,
     classico,

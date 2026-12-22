@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { simularPartidaT4 } from '../src/index.js';
 import { escalacaoT4 } from './fabricasT4.js';
 
-/** Pressão do Time sem a bola, no onze (ADR-0207). */
+/** Pressão do Time sem a bola, no onze (ADR-0208). */
 const jogo = (seed: number, pressao?: { mandante?: 'BAIXA' | 'NORMAL' | 'ALTA'; visitante?: 'BAIXA' | 'NORMAL' | 'ALTA' }) =>
   simularPartidaT4({
     mandante: escalacaoT4('CAP', 70),

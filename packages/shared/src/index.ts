@@ -291,7 +291,7 @@ export interface JogadorEscalado {
 export const POSTURAS = ['OFENSIVA', 'EQUILIBRADA', 'DEFENSIVA'] as const;
 export type Postura = (typeof POSTURAS)[number];
 
-/** Pressão do Time sem a bola (T5, ADR-0207): baixa espera atrás, alta sobe a linha para roubar. Normal é o padrão. */
+/** Pressão do Time sem a bola (T5, ADR-0208): baixa espera atrás, alta sobe a linha para roubar. Normal é o padrão. */
 export const PRESSOES = ['BAIXA', 'NORMAL', 'ALTA'] as const;
 export type Pressao = (typeof PRESSOES)[number];
 export const PRESSAO_PADRAO: Pressao = 'NORMAL';

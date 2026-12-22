@@ -12,7 +12,7 @@ import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
 import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
 
-/** A Pressão (ADR-0207) existe nas Partidas da T5 em diante. */
+/** A Pressão (ADR-0208) existe nas Partidas da T5 em diante. */
 async function temPressao(b: Banco, partidaId: number): Promise<boolean> {
   const n = (await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada ro ON ro.id = p.rodada_id JOIN temporada t ON t.id = ro.temporada_id WHERE p.id = $1`, [partidaId])).rows[0]?.numero;
   return temPontosCorridos(n ?? 0);
@@ -37,7 +37,7 @@ export interface PainelDoTime {
   jogo: { apito: string; adversario: TimeId } | null;
   plano: {
     postura: Postura;
-    /** T5 (ADR-0207): a Pressão que o Técnico escolheu; ausente antes da T5 (a escolha nem existe). */
+    /** T5 (ADR-0208): a Pressão que o Técnico escolheu; ausente antes da T5 (a escolha nem existe). */
     pressao?: Pressao;
     formacao: Formacao;
     fixados: string[];

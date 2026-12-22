@@ -1,4 +1,4 @@
-# 0207 — Pressão do Time sem a bola
+# 0208 — Pressão do Time sem a bola
 
 - Status: regra, escolha e tela prontas na branch; tela aguardando aprovação da prévia
 - Data: 2026-12-22

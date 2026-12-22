@@ -1,5 +1,5 @@
 /**
- * Pressão com onze em campo (ADR-0207): vitória do Time A (70) contra o Time B (70), cada um com a
+ * Pressão com onze em campo (ADR-0208): vitória do Time A (70) contra o Time B (70), cada um com a
  * sua Pressão e Postura, para ver se nenhuma escolha é sempre a melhor.
  *
  *   N=3000 pnpm --filter @liga/sim exec tsx scripts/calibrar-pressao-onze.ts

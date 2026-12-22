@@ -182,7 +182,7 @@ export async function posturasDaPartida(b: Banco, partidaId: number, mandante: T
   return { mandante: de(mandante), visitante: de(visitante) };
 }
 
-/** Pressão de cada Time na Partida (T5, ADR-0207; sem escolha, Normal). */
+/** Pressão de cada Time na Partida (T5, ADR-0208; sem escolha, Normal). */
 export async function pressoesDaPartida(b: Banco, partidaId: number, mandante: TimeId, visitante: TimeId): Promise<{ mandante: Pressao; visitante: Pressao }> {
   const planos = await planosDaPartida(b, partidaId);
   const de = (t: TimeId) => planos.get(t)?.pressao ?? PRESSAO_PADRAO;
