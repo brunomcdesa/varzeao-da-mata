@@ -9,7 +9,7 @@ import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, FORMACAO_PADRAO, 
 import type { Carteira } from '@liga/shared';
 import { blocoDaCarteira, ligarCarteira } from './carteira.js';
 import { blocoDoTreino, ligarTreino } from './treino.js';
-import { NOME_DA_POSTURA, capitaniaAindaVale, formacaoValendo, formulariosDoCapitao, nomesDosBatedores, valorDoFormulario, type Capitania } from './planoDoTime.js';
+import { NOME_DA_POSTURA, capitaniaAindaVale, formacaoValendo, nomeNaTela, formulariosDoCapitao, nomesDosBatedores, valorDoFormulario, type Capitania } from './planoDoTime.js';
 import { linhaDaPresenca } from './presenca.js';
 import { pedidoValido } from './pedidoDoSite.js';
 import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
@@ -481,7 +481,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     const atual = (POSTURAS as readonly string[]).includes(c.postura) ? (c.postura as Postura) : 'EQUILIBRADA';
     const formacao = formacaoValendo(c.formacao);
     if (!c.eu) {
-      const agora = html`${NOME_DA_POSTURA[atual]}, no ${formacao}`;
+      const agora = html`${NOME_DA_POSTURA[atual]}, no ${nomeNaTela(formacao)}`;
       // T3 (ADR-0091): quem é do Time também vê os Batedores.
       const batedores = c.elenco ? nomesDosBatedores(c) : null;
       return html`<p class="legenda capitania">${c.capitao ? html`Capitão do ${curto(j.time)} no próximo jogo: <strong>@${c.capitao}</strong>. Só ele escolhe a Postura e a Formação (agora: ${agora}).` : html`Postura e Formação do ${curto(j.time)} no próximo jogo: ${agora}.`}${batedores ? html` Batedores: ${batedores.length ? batedores.join(', ') : 'ordem automática'}.` : ''}</p>`;

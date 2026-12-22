@@ -35,7 +35,7 @@ import { congelarTecnicos } from './beiraDoCampo.js';
 
 /** O Corte mora no shared: o site usa o mesmo número na escalação provável. */
 export { CORTE_MINUTOS } from '@liga/shared';
-import { CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados } from '@liga/shared';
+import { CORTE_MINUTOS, ehFormacaoT4, formacaoPadraoDoOnze, formacaoValeNaTemporada, ehRodadaDaCopa, ehRodadaDaSupercopa, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados } from '@liga/shared';
 import { montarEscalacaoT4 } from './escalacaoT4.js';
 
 /**
@@ -478,7 +478,7 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
       if (onze && regrasDoTime) {
         const f = planos?.get(time)?.formacao;
         const { formacao: _f, ...resto } = regrasDoTime;
-        return montarEscalacaoT4(b, { time, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha, classico, regras: { ...resto, ...(ehFormacaoT4(f) ? { formacao: f } : {}) }, ...(inscritosAte ? { inscritosAte } : {}) });
+        return montarEscalacaoT4(b, { time, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha, classico, regras: { ...resto, formacao: formacaoValeNaTemporada(f, p.numero) ? f : formacaoPadraoDoOnze(p.numero) }, formacaoPadrao: formacaoPadraoDoOnze(p.numero), ...(inscritosAte ? { inscritosAte } : {}) });
       }
       return montarEscalacao(b, { time, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha, bonusT1, classico, ...(regrasDoTime ? { t2: regrasDoTime } : {}), ...(inscritosAte ? { inscritosAte } : {}) });
     };

@@ -22,7 +22,7 @@ describe.each([[4, false], [5, true]])('Temporada %i: Formações novas valem = 
     await criarTemporada(banco, { numero, primeiraRodada: '2026-12-13', seed: 3, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
   });
 
-  it('o Técnico escolhe 4-3-3 (2), 3-4-3, 5-4-1 e 4-2-4 só da T5 em diante; 4-5-1 nunca', async () => {
+  it('o Técnico escolhe as Formações da Temporada: as novas só da T5; 4-5-1 nunca', async () => {
     await processarComentario(banco, { igCommentId: 'c1', igMediaId: 'm', igUserId: 'ig-cap1', username: 'cap1', texto: 'ENTRO Onça atacante', comentadoEm: PRE }, { rodadaEmVotacao: null, comVinculo: new Set(), responder: async () => {} });
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
     const vinc = async () => new Set([tec.jogadorId]);
@@ -31,6 +31,10 @@ describe.each([[4, false], [5, true]])('Temporada %i: Formações novas valem = 
       expect(r.ok, `${f}: ${r.mensagem}`).toBe(valem);
     }
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-5-1' as never }, PRE, vinc)).ok).toBe(false);
+    // O 4-4-2 de cada Temporada: o da T4 (dois meias) só na T4; o da T5 (dois volantes) só na T5.
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-4-2' as never }, PRE, vinc)).ok).toBe(!valem);
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-4-2 (T5)' as never }, PRE, vinc)).ok).toBe(valem);
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-2-4' as never }, PRE, vinc)).ok).toBe(valem);
     const p = (await banco.query<{ id: number }>(`SELECT id FROM partida WHERE mandante_id = 'ONC' OR visitante_id = 'ONC' ORDER BY apito_inicial LIMIT 1`)).rows[0]!.id;
     expect((await planosDaPartida(banco, p)).get('ONC')?.formacao ?? '4-4-2').toBe(valem ? '4-2-4' : '4-4-2');
   });

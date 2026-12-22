@@ -52,6 +52,8 @@ export async function montarEscalacaoT4(
   o: {
     time: TimeId;
     temporadaId: number;
+    /** O 4-4-2 da Temporada (ADR-0203): mede quem a Formação escolhida cortou. */
+    formacaoPadrao?: FormacaoT4;
     corte: Date;
     craque?: string | null;
     regras: RegrasDaEscalacaoT4;
@@ -94,11 +96,12 @@ export async function montarEscalacaoT4(
   for (const d of disponiveis) porPosicao.set(d.posicao, [...(porPosicao.get(d.posicao) ?? []), d]);
   for (const l of porPosicao.values()) l.sort(ordem);
 
-  const formacao = o.regras.formacao ?? FORMACAO_PADRAO_T4;
+  const padrao = o.formacaoPadrao ?? FORMACAO_PADRAO_T4;
+  const formacao = o.regras.formacao ?? padrao;
   const vagas = posicoesDaFormacaoT4(formacao);
   // Quem a 4-4-2 teria posto em campo, para saber quem a Formação cortou (ADR-0044).
   const noPadrao = new Set(
-    POSICOES_T4.flatMap((p) => (porPosicao.get(p) ?? []).slice(0, posicoesDaFormacaoT4(FORMACAO_PADRAO_T4).filter((x) => x === p).length).map((d) => d.id)),
+    POSICOES_T4.flatMap((p) => (porPosicao.get(p) ?? []).slice(0, posicoesDaFormacaoT4(padrao).filter((x) => x === p).length).map((d) => d.id)),
   );
   const escolhidos: (DisponivelT4 | null)[] = vagas.map((p) => porPosicao.get(p)?.shift() ?? null);
   const foraDePosicao = new Set<number>();

@@ -17,6 +17,8 @@ import {
   ehClassico,
   ovrExatoT4,
   posicoesDaFormacaoT4,
+  JOGADA_DA_FORMACAO_T5,
+  type JogadaT5,
   type FormacaoT4,
   type HabilidadeT4,
   type HabilidadesT4,
@@ -26,7 +28,7 @@ import {
 import { duelo as dueloDe } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
 import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4, VERSAO_SIM_T5 } from './parametros.js';
-import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
+import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_DA_FORMACAO_T5, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
 import { chanceDeDriblar, chanceDeFora, chanceDePenalti } from './partida.js';
 import { criarRng, type Rng } from './rng.js';
 import type { Cobranca, Lado, SlotRef } from './tipos.js';
@@ -65,7 +67,7 @@ const pontosZerados = (): Record<HabilidadeT4, number> => Object.fromEntries(HAB
  * Nota da Partida na T4: base + ações − expectativa da Posição pelo OVR e pela Formação do Time
  * (ADR-0189), vezes a fração jogada.
  */
-export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1, formacao?: FormacaoT4): number {
+export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1, formacao?: FormacaoT4, t5 = false): number {
   const N = PESOS_NOTA_ONZE;
   const defensiva = posicao === 'ZAG' || posicao === 'LAT' || posicao === 'VOL';
   const daZaga = posicao === 'ZAG' ? N.acaoDoZagueiro : 1;
@@ -85,7 +87,7 @@ export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: '
     c.golsSofridos * (posicao === 'GOL' ? N.golSofridoGoleiro : posicao === 'ZAG' || posicao === 'LAT' ? N.golSofridoDefesa : 0) +
     (resultado === 'vitoria' ? N.vitoria : resultado === 'derrota' ? N.derrota : 0);
   const e = EXPECTATIVA_ONZE[posicao];
-  const esperado = (e.intercepto + e.inclinacao * (ovr - 65) + (formacao ? (EXPECTATIVA_DA_FORMACAO[formacao][posicao] ?? 0) : 0)) * fracao;
+  const esperado = (e.intercepto + e.inclinacao * (ovr - 65) + (formacao ? ((t5 ? EXPECTATIVA_DA_FORMACAO_T5 : EXPECTATIVA_DA_FORMACAO)[formacao][posicao] ?? 0) : 0)) * fracao;
   return umaCasa(limitar(N.base + contribuicao - esperado, 0, 10));
 }
 
@@ -219,8 +221,18 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     return {};
   };
 
+  // Jogadas da T5 (ADR-0203). Fora da T5, `entra` não sorteia nada: a T4 joga igual.
+  const t5 = entrada.regrasT5 === true;
+  const jogadaDe = (lado: Lado): JogadaT5 | null => (t5 ? JOGADA_DA_FORMACAO_T5[entrada.formacao[lado]] : null);
+  const entra = (lado: Lado, j: JogadaT5): boolean => jogadaDe(lado) === j && rng.chance(P.jogadas[j].chance);
+  const bonusDa = (j: JogadaT5, vale: boolean) => (vale ? P.jogadas[j].bonus : 0);
+  let jogadaDoLance: LanceT4['jogada'] | null = null;
+  const marcar = (lado: Lado, tipo: JogadaT5) => {
+    jogadaDoLance ??= { tipo, lado };
+  };
   const fechar = (l: LanceT4) => {
-    lances.push(l);
+    lances.push(jogadaDoLance && !l.jogada ? { ...l, jogada: jogadaDoLance } : l);
+    jogadaDoLance = null;
   };
   let recuperou: Lado | null = null;
   const defendeu = (lado: Lado) => {
@@ -336,7 +348,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
 
   /** Finalizador contra o zagueiro (drible ou chute marcado) e depois o goleiro, como até a T3. */
-  const finalizarMarcado = (base: Omit<LanceT4, 'tipo' | 'defensor'>, criador: SlotRef, finalizador: SlotRef, semMarcador: boolean): void => {
+  const finalizarMarcado = (base: Omit<LanceT4, 'tipo' | 'defensor'>, criador: SlotRef, finalizador: SlotRef, semMarcador: boolean, extra = 0): void => {
     const ataque = finalizador.lado;
     const defesa = outro(ataque);
     if (semMarcador) {
@@ -348,7 +360,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const drible = rng.chance(pDrible);
     const b = { ...base, finalizador, marcador: z, drible };
     if (drible) {
-      if (!duelo(rng, hab(finalizador, 'DRI'), hab(z, 'DEF'), P.baseDrible + aj(ataque) + mod(finalizador, 'drible') + mod(z, 'contraDrible'))) {
+      if (!duelo(rng, hab(finalizador, 'DRI'), hab(z, 'DEF'), P.baseDrible + aj(ataque) + extra + mod(finalizador, 'drible') + mod(z, 'contraDrible'))) {
         acao(finalizador, 'desarmadoNoDrible');
         if (rng.chance(P.chanceFaltaNoDrible * fatorFalta)) {
           falta(base.minuto, ataque, criador, z, rng.chance(P.dribleNaArea) ? 'AREA' : 'ENTRADA', finalizador);
@@ -366,7 +378,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       chutarNoGol(b, finalizador, P.baseChuteLivre + mod(goleiro(defesa), 'contraChuteLivre'), criador, false);
       return;
     }
-    if (!duelo(rng, hab(finalizador, 'FIN'), hab(z, 'DEF'), P.baseChuteMarcado + aj(ataque) + mod(finalizador, 'chuteMarcado') + mod(z, 'contraChuteMarcado'))) {
+    if (!duelo(rng, hab(finalizador, 'FIN'), hab(z, 'DEF'), P.baseChuteMarcado + aj(ataque) + extra + mod(finalizador, 'chuteMarcado') + mod(z, 'contraChuteMarcado'))) {
       acao(finalizador, 'chuteBloqueado');
       acao(z, 'bloqueio');
       c(z).bloqueios++;
@@ -378,9 +390,28 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     chutarNoGol(b, finalizador, P.baseChuteApertado + mod(goleiro(defesa), 'contraChuteApertado'), criador, false);
   };
 
+  /**
+   * Cobertura (5-3-2): o atacante passou do marcador, mas outro zagueiro chega na cobertura.
+   * Devolve true se a Cobertura fechou o lance.
+   */
+  const cobriu = (base: Omit<LanceT4, 'tipo' | 'defensor'>, corredor: SlotRef, defesa: Lado, batido?: SlotRef): boolean => {
+    if (!entra(defesa, 'COBERTURA')) return false;
+    const quem = daPos(defesa, 'ZAG').filter((s) => !batido || s.indice !== batido.indice);
+    if (!quem.length) return false;
+    const cob = rng.pick(quem);
+    if (!duelo(rng, hab(cob, 'MAR'), hab(corredor, 'VEL'), P.baseCobertura)) return false;
+    marcar(defesa, 'COBERTURA');
+    acao(cob, 'desarme');
+    c(cob).desarmes++;
+    fechar({ ...base, tipo: 'DESARME', defensor: cob });
+    defendeu(defesa);
+    return true;
+  };
+
   const jogarLance = (minuto: number): void => {
     // 1. Posse: volante com a bola (Passe) contra o volante rival (Marcação); sem volante, o meia.
     const ultimo = lances[lances.length - 1];
+    jogadaDoLance = null;
     const sorteado: Lado = rng.chance(0.5) ? 'mandante' : 'visitante';
     const comBola: Lado = ultimo?.tipo === 'GOL' ? outro(ultimo.ataque) : sorteado;
     const sai = um(rng, daPos(comBola, 'VOL', 'MEI'), () => linha(comBola));
@@ -388,12 +419,15 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const empurrao = (l: Lado) => (pressionando.has(l) && !pressionando.has(outro(l)) ? PARAMETROS_T3.pressaoPosse * (postura[l] === 'DEFENSIVA' ? 0.5 : 1) : 0);
     const baseP = (ultimo?.tipo === 'GOL' ? P.basePosseNaSaida : P.basePosse) + empurrao(comBola) - empurrao(outro(comBola)) + P.posturaPosse[postura[comBola]] - P.posturaPosse[postura[outro(comBola)]] + mod(sai, 'posse') + mod(rival, 'contraPosse');
     let ataque: Lado;
-    if (duelo(rng, hab(sai, 'PAS'), hab(rival, 'MAR'), baseP)) {
+    // Blitz (4-2-4): pressiona a saída do rival.
+    const blitz = entra(outro(comBola), 'BLITZ');
+    if (duelo(rng, hab(sai, 'PAS'), hab(rival, 'MAR'), baseP - bonusDa('BLITZ', blitz))) {
       ataque = comBola;
       acao(sai, 'ganhouPosse');
       c(sai).possesGanhas++;
     } else {
       ataque = outro(comBola);
+      if (blitz) marcar(ataque, 'BLITZ');
       acao(rival, 'roubouPosse');
       acao(sai, 'perdeuPosse');
       c(rival).possesGanhas++;
@@ -402,10 +436,14 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     // 2. Contra-ataque: quem acabou de recuperar sai rápido; a defesa recompõe na Velocidade?
     let semMarcador = false;
     let contraAtaque: LanceT4['contraAtaque'];
-    if (recuperou === ataque && ultimo?.tipo !== 'GOL' && rng.chance(P.chanceContraAtaque + P.posturaExposta[postura[defesa]] + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0))) {
+    // Contragolpe (5-4-1): sai mais rápido de quem recupera; Blitz (4-2-4): deixa espaço atrás.
+    const contragolpe = recuperou === ataque && jogadaDe(ataque) === 'CONTRAGOLPE';
+    const exposta = jogadaDe(defesa) === 'BLITZ' ? P.blitzExposta : 0;
+    if (recuperou === ataque && ultimo?.tipo !== 'GOL' && rng.chance(P.chanceContraAtaque + P.posturaExposta[postura[defesa]] + exposta + (contragolpe ? P.jogadas.CONTRAGOLPE.chance : 0) + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0))) {
+      if (contragolpe) marcar(ataque, 'CONTRAGOLPE');
       const corredor = um(rng, daPos(ataque, 'PON', 'ATA', 'MEI'), () => linha(ataque));
       const volta = um(rng, daPos(defesa, 'VOL', 'ZAG'), () => linha(defesa));
-      const recomposto = duelo(rng, hab(volta, 'VEL'), hab(corredor, 'VEL'), P.baseRecomposicao - mod(corredor, 'contraAtaque') - mod(sai.lado === ataque ? sai : rival, 'contraAtaque'));
+      const recomposto = duelo(rng, hab(volta, 'VEL'), hab(corredor, 'VEL'), P.baseRecomposicao - bonusDa('CONTRAGOLPE', contragolpe) - mod(corredor, 'contraAtaque') - mod(sai.lado === ataque ? sai : rival, 'contraAtaque'));
       contraAtaque = { recomposto, adiantados: 3 };
       semMarcador = !recomposto;
     }
@@ -424,12 +462,20 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const marcador = volante.length ? rng.pick(volante) : um(rng, daPos(defesa, 'ZAG'), () => linha(defesa));
       const contraVolante = volante.length > 0;
       const base = { numero: lances.length + 1, minuto, ataque, criador, rota, ...ca, ...(contraVolante ? { volante: marcador } : {}) };
+      // Tabela (losango), Enfiada (4-2-3-1: o meia acha o atacante) e Chegada (4-3-3 (2): outro meia infiltra).
+      const tabela = entra(ataque, 'TABELA');
+      const enfiada = vagas[ataque][criador.indice] === 'MEI' && daPos(ataque, 'ATA').length > 0 && entra(ataque, 'ENFIADA');
+      const quemChega = daPos(ataque, 'MEI').filter((s) => s.indice !== criador.indice);
+      const chegada = quemChega.length > 0 && entra(ataque, 'CHEGADA');
+      if (tabela) marcar(ataque, 'TABELA');
+      if (enfiada) marcar(ataque, 'ENFIADA');
+      if (chegada) marcar(ataque, 'CHEGADA');
       if (!semMarcador) {
         const ok = duelo(
           rng,
           hab(criador, 'PAS'),
           contraVolante ? hab(marcador, 'MAR') : hab(marcador, 'DEF'),
-          (contraVolante ? P.baseCriacaoVolante : P.baseCriacaoZagueiro) + aj(ataque) + mod(criador, 'criacao') + mod(marcador, 'contraCriacao'),
+          (contraVolante ? P.baseCriacaoVolante : P.baseCriacaoZagueiro) + aj(ataque) + bonusDa('TABELA', tabela) + bonusDa('ENFIADA', enfiada) + bonusDa('CHEGADA', chegada) + mod(criador, 'criacao') + mod(marcador, 'contraCriacao'),
         );
         if (!ok) {
           acao(criador, 'desarmadoNaCriacao');
@@ -448,8 +494,12 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       }
       const peso = (pos: PosicaoT4) => P.finalizaNoMeio[pos as keyof typeof P.finalizaNoMeio] ?? 0;
       const candidatos: [SlotRef[], number][] = (['ATA', 'MEI', 'PON'] as PosicaoT4[]).map((pos) => [daPos(ataque, pos).filter((s) => s.indice !== criador.indice), peso(pos)]);
-      const finalizador = escolherPeso(rng, candidatos) ?? um(rng, linha(ataque).filter((s) => s.indice !== criador.indice), () => linha(ataque));
-      finalizarMarcado(base, criador, finalizador, semMarcador);
+      const finalizador = enfiada
+        ? rng.pick(daPos(ataque, 'ATA'))
+        : chegada
+          ? rng.pick(quemChega)
+          : (escolherPeso(rng, candidatos) ?? um(rng, linha(ataque).filter((s) => s.indice !== criador.indice), () => linha(ataque)));
+      finalizarMarcado(base, criador, finalizador, semMarcador, bonusDa('CHEGADA', chegada));
       return;
     }
 
@@ -457,12 +507,15 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const flanco: 'ESQUERDA' | 'DIREITA' = rng.chance(0.5) ? 'ESQUERDA' : 'DIREITA';
       const ponta = doFlanco(ataque, 'PON', flanco);
       const lateral = doFlanco(ataque, 'LAT', flanco);
-      const apoia = ponta && lateral && rng.chance(Math.max(0, mod(lateral, 'apoio')));
+      // Jogo de ala (3-4-3): o lateral vira ala e leva a bola pelo corredor.
+      const ala = lateral !== null && lateral !== undefined && entra(ataque, 'JOGO_DE_ALA');
+      const apoia = ala || (ponta && lateral && rng.chance(Math.max(0, mod(lateral, 'apoio'))));
       const corredor = (apoia ? lateral : ponta ?? lateral) ?? um(rng, daPos(ataque, 'MEI', 'ATA'), () => linha(ataque));
+      if (ala) marcar(ataque, 'JOGO_DE_ALA');
       const marcadorDoLado = doFlanco(defesa, 'LAT', espelho(flanco)) ?? um(rng, daPos(defesa, 'ZAG', 'VOL'), () => linha(defesa));
       const base = { numero: lances.length + 1, minuto, ataque, criador: corredor, rota, flanco, ...ca };
       if (!semMarcador) {
-        const venceu = duelo(rng, hab(corredor, 'VEL'), hab(marcadorDoLado, 'VEL'), P.baseCorrida + aj(ataque) + mod(corredor, 'corrida') + mod(marcadorDoLado, 'contraCorrida'));
+        const venceu = duelo(rng, hab(corredor, 'VEL'), hab(marcadorDoLado, 'VEL'), P.baseCorrida + aj(ataque) + bonusDa('JOGO_DE_ALA', ala) + mod(corredor, 'corrida') + mod(marcadorDoLado, 'contraCorrida'));
         const corrida = { corredor, marcador: marcadorDoLado, venceu };
         if (!venceu) {
           acao(corredor, 'perdeuCorrida');
@@ -480,15 +533,19 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         acao(corredor, 'ganhouCorrida');
         c(corredor).corridas++;
         Object.assign(base, { corrida });
+        if (cobriu(base, corredor, defesa)) return;
       }
       // Cortar para dentro ou cruzar.
       const ehLateral = vagas[ataque][corredor.indice] === 'LAT';
+      // Um contra um (4-3-3): o ponta parte para cima e corta mais.
+      const umContraUm = !ehLateral && vagas[ataque][corredor.indice] === 'PON' && entra(ataque, 'UM_CONTRA_UM');
       const pCorte = ehLateral
         ? P.corteDoLateral
-        : limitar(P.chanceCorte + (hab(corredor, 'DRI') - hab(corredor, 'CRU')) * P.escalaCorte + mod(corredor, 'escolhaCorte'), 0.05, 0.85);
+        : limitar(P.chanceCorte + (hab(corredor, 'DRI') - hab(corredor, 'CRU')) * P.escalaCorte + mod(corredor, 'escolhaCorte') + (umContraUm ? 0.25 : 0), 0.05, umContraUm ? 0.9 : 0.85);
       if (rng.chance(pCorte)) {
+        if (umContraUm) marcar(ataque, 'UM_CONTRA_UM');
         const b = { ...base, corte: true as const, finalizador: corredor, marcador: marcadorDoLado };
-        if (!duelo(rng, hab(corredor, 'DRI'), hab(marcadorDoLado, 'DEF'), P.baseCorte + aj(ataque) + mod(corredor, 'corte'))) {
+        if (!duelo(rng, hab(corredor, 'DRI'), hab(marcadorDoLado, 'DEF'), P.baseCorte + aj(ataque) + bonusDa('UM_CONTRA_UM', umContraUm) + mod(corredor, 'corte'))) {
           acao(corredor, 'corteDesarmado');
           if (rng.chance(P.chanceFaltaNoDrible * fatorFalta)) {
             falta(minuto, ataque, corredor, marcadorDoLado, rng.chance(P.dribleNaArea) ? 'AREA' : 'ENTRADA', corredor);
@@ -507,7 +564,10 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       }
       const z = um(rng, daPos(defesa, 'ZAG'), () => linha(defesa));
       const b = { ...base, cruzamento: true as const };
-      if (!duelo(rng, hab(corredor, 'CRU'), hab(z, 'DEF'), P.baseCruzamento + aj(ataque) + mod(corredor, 'cruzamento'))) {
+      // Bola na área (4-4-2 da T5): cruzamento para a dupla de ataque.
+      const naArea = entra(ataque, 'BOLA_NA_AREA');
+      if (naArea) marcar(ataque, 'BOLA_NA_AREA');
+      if (!duelo(rng, hab(corredor, 'CRU'), hab(z, 'DEF'), P.baseCruzamento + aj(ataque) + bonusDa('BOLA_NA_AREA', naArea) + bonusDa('JOGO_DE_ALA', ala) + mod(corredor, 'cruzamento'))) {
         acao(corredor, 'cruzamentoCortado');
         acao(z, 'bloqueio');
         c(z).bloqueios++;
@@ -528,7 +588,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         ]) ?? um(rng, linha(ataque).filter((s) => s.indice !== corredor.indice), () => linha(ataque));
       const zc = um(rng, daPos(defesa, 'ZAG'), () => linha(defesa));
       const bc = { ...b, finalizador: cab, marcador: zc };
-      if (!duelo(rng, hab(cab, 'FIN'), hab(zc, 'DEF'), P.baseDisputaCabeceio + aj(ataque))) {
+      if (!duelo(rng, hab(cab, 'FIN'), hab(zc, 'DEF'), P.baseDisputaCabeceio + aj(ataque) + bonusDa('BOLA_NA_AREA', naArea))) {
         acao(zc, 'desarme');
         c(zc).desarmes++;
         fechar({ ...bc, tipo: 'DESARME', defensor: zc });
@@ -548,7 +608,10 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const atacante = um(rng, daPos(ataque, 'ATA', 'PON'), () => linha(ataque));
     const zl = um(rng, daPos(defesa, 'ZAG'), () => linha(defesa));
     const base = { numero: lances.length + 1, minuto, ataque, criador: lancador, rota, lancamento: true as const, ...ca };
-    if (!duelo(rng, hab(lancador, 'PAS'), hab(zl, 'MAR'), P.baseLancamento + aj(ataque) + mod(lancador, 'lancamento'))) {
+    // Ligação direta (3-5-2): o zagueiro lança direto.
+    const ligacao = vagas[ataque][lancador.indice] === 'ZAG' && entra(ataque, 'LIGACAO_DIRETA');
+    if (ligacao) marcar(ataque, 'LIGACAO_DIRETA');
+    if (!duelo(rng, hab(lancador, 'PAS'), hab(zl, 'MAR'), P.baseLancamento + aj(ataque) + bonusDa('LIGACAO_DIRETA', ligacao) + mod(lancador, 'lancamento'))) {
       acao(lancador, 'lancamentoCortado');
       acao(zl, 'desarme');
       c(zl).desarmes++;
@@ -557,7 +620,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       return;
     }
     acao(lancador, 'lancou');
-    const venceu = semMarcador || duelo(rng, hab(atacante, 'VEL'), hab(zl, 'VEL'), P.baseCorridaLancamento + aj(ataque) + mod(atacante, 'corrida'));
+    const venceu = semMarcador || duelo(rng, hab(atacante, 'VEL'), hab(zl, 'VEL'), P.baseCorridaLancamento + aj(ataque) + bonusDa('LIGACAO_DIRETA', ligacao) + mod(atacante, 'corrida'));
     const corrida = { corredor: atacante, marcador: zl, venceu };
     if (!venceu) {
       acao(atacante, 'perdeuCorrida');
@@ -569,6 +632,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     }
     acao(atacante, 'ganhouCorrida');
     c(atacante).corridas++;
+    if (!semMarcador && cobriu({ ...base, corrida }, atacante, defesa, zl)) return;
     chutarNoGol({ ...base, corrida, finalizador: atacante, marcador: zl }, atacante, P.baseChuteLivre + mod(goleiro(defesa), 'contraChuteLivre'), lancador, false);
   };
 
@@ -586,7 +650,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         .filter((s) => vagas[lado][s.indice] !== 'GOL' && !entrouNoLance[lado].has(quem(s)))
         .map((s) => {
           const k = c(s);
-          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total, entrada.formacao[lado]);
+          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total, entrada.formacao[lado], t5);
           return { s, nota, motivo: nota < P.notaParaSair || (k.amarelos > 0 && k.faltas >= P.faltasComAmareloParaSair) };
         })
         .filter((x) => x.motivo)
@@ -699,7 +763,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const saiu = saiuNoLance[lado].get(i);
       const jogados = (saiu ?? total) - (entrou ?? 0);
       const k = conta[lado][i]!;
-      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado]);
+      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado], t5);
       // Evolução (ADR-0160): só sobe (regra da T3); ganho maior da T2, Clássico e Amistoso.
       const antes = j.habilidades;
       const depois = { ...antes };
@@ -766,7 +830,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   }
 
   return {
-    versaoSim: entrada.escalaDoGanho === undefined ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
+    versaoSim: entrada.escalaDoGanho === undefined && !t5 ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
     seed: entrada.seed,
     times,
     classico,

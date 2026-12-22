@@ -4,7 +4,7 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, formacaoValeNaTemporada, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId } from '@liga/shared';
+import { ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { fimDaInscricaoNaPartida } from './escalacao.js';
@@ -138,9 +138,9 @@ export async function novatosDaPartida(b: Banco, time: TimeId, partidaId: number
 }
 
 /** A Formação de 11 do plano: a escolhida pelo Técnico ou a padrão (4-4-2). */
-async function formacaoT4DoPlano(b: Banco, partidaId: number, time: TimeId): Promise<FormacaoT4> {
+async function formacaoT4DoPlano(b: Banco, partidaId: number, time: TimeId, numero: number): Promise<FormacaoT4> {
   const f: unknown = (await planosDaPartida(b, partidaId)).get(time)?.formacao;
-  return ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4;
+  return formacaoValeNaTemporada(f, numero) ? f : formacaoPadraoDoOnze(numero);
 }
 
 const NA_VAGA: Record<PosicaoT4, [string, string]> = {
@@ -155,7 +155,7 @@ async function semVagaNaFormacao(b: Banco, ids: readonly string[], formacao: For
     const [um, varios] = NA_VAGA[l.posicao];
     return [vagas === 0 ? `não tem vaga de ${um}` : `tem ${vagas} ${vagas === 1 ? 'vaga' : 'vagas'} de ${um} e você fixou ${l.n} ${varios}`];
   });
-  return partes.length ? `A ${formacao} ${partes.join(' e ')}.` : null;
+  return partes.length ? `A ${nomeDaFormacaoT4(formacao)} ${partes.join(' e ')}.` : null;
 }
 
 /**
@@ -198,7 +198,7 @@ export async function decidirPlano(
       if (ids.some((id) => novatos.ids.has(id)))
         return { ok: false, mensagem: `Quem chegou depois do prazo deste jogo ${ESTREIA_NA[novatos.estreia]}: não pode ser fixado agora.` };
       if (onze) {
-        const sobra = await semVagaNaFormacao(b, ids, await formacaoT4DoPlano(b, papel.partidaId, papel.time));
+        const sobra = await semVagaNaFormacao(b, ids, await formacaoT4DoPlano(b, papel.partidaId, papel.time, numero));
         if (sobra) return { ok: false, mensagem: `${sobra} Tire alguém ou mude a Formação.` };
       }
     }
