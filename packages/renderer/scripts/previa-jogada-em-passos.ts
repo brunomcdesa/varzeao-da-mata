@@ -2,6 +2,8 @@
  * Vídeo da prévia da Jogada em passos (ADR-0204): o mesmo minuto de jogo no Ao Vivo, em tempo real,
  * sem e com os passos, lado a lado.
  *
+ * BUSCA=1: os dois lados na T5, sem e com a bola solta buscada (quem joga corre até ela).
+ *
  *   SEED=3 DURACAO=40 pnpm --filter @liga/renderer exec tsx scripts/previa-jogada-em-passos.ts <pasta>
  */
 import { execFileSync } from 'node:child_process';
@@ -20,7 +22,7 @@ const navegador = await chromium.launch(process.env.CHROME ? { executablePath: p
 const pagina = await navegador.newPage({ viewport: { width: 540, height: 960 } });
 pagina.on('pageerror', (e) => console.log('E:', String(e).slice(0, 300)));
 await pagina.setContent('<canvas id="c" width="540" height="960"></canvas>');
-await pagina.addScriptTag({ content: `globalThis.SEED=${process.env.SEED ?? 3};globalThis.DURACAO=${process.env.DURACAO ?? 40};` });
+await pagina.addScriptTag({ content: `globalThis.SEED=${process.env.SEED ?? 3};globalThis.DURACAO=${process.env.DURACAO ?? 40};globalThis.BUSCA=${process.env.BUSCA ? 1 : 0};` });
 await pagina.addScriptTag({ content: js.outputFiles[0]!.text });
 const { de, ate } = (await pagina.evaluate(() => (globalThis as unknown as { INFO: unknown }).INFO)) as { de: number; ate: number };
 for (const novo of [false, true]) {

@@ -208,3 +208,96 @@ export function passoNoInstante(lance: Lance, janela: { inicio: number; fim: num
   const i = Math.floor((t - janela.inicio) / porPasso);
   return passos[i] ?? null;
 }
+
+/** Velocidade com que quem busca a bola solta corre até ela (campo/s): um pouco abaixo da disparada. */
+const BUSCA = 0.016 * 0.8;
+
+/**
+ * Bola solta (T5): no plano antigo, a bola parada num ponto "voava" sozinha até o pé de quem ia
+ * jogar, sem ninguém chutar. Aqui ela fica onde está e quem vai jogar corre até ela; a posse começa
+ * quando ele chega (o resto da jogada não muda). Se não dá tempo de chegar, a bola só rola ao
+ * encontro dele no fim. `duracao` = segundos de jogo da janela; `naFormacao` = onde o Jogador
+ * sem trajetória está (a posição normal, com o bloco subindo ou recuando).
+ */
+let BOLA_BUSCADA = true;
+/** Só para prévias: desligar a bola buscada para comparar com o antes. */
+export const definirBolaBuscada = (ligada: boolean): void => {
+  BOLA_BUSCADA = ligada;
+};
+
+export function comBolaBuscada(plano: Plano, duracao: number, naFormacao: (s: SlotRef, f: number) => Ponto): Plano {
+  if (!BOLA_BUSCADA) return plano;
+  if (!plano.bola.some((b) => b.tipo === 'VOO' && 'ponto' in b.origem && 'ator' in b.destino)) return { ...plano, bola: semSobreposicao(plano.bola) };
+  const bola = [...plano.bola];
+  const atores = plano.atores.map((a) => ({ slot: a.slot, quadros: [...a.quadros] }));
+  const ondeEsta = (s: SlotRef, f: number): Ponto => {
+    const q = atores.find((a) => mesmo(a.slot, s))?.quadros.filter(([fx, p]) => fx <= f && p) ?? [];
+    return q.at(-1)?.[1] ?? naFormacao(s, f);
+  };
+  for (let k = 0; k < bola.length; k++) {
+    const b = bola[k]!;
+    if (b.tipo !== 'VOO' || !('ponto' in b.origem) || !('ator' in b.destino)) continue;
+    const X = b.destino.ator;
+    const P0 = b.origem.ponto;
+    // Alguém chuta dali (saída de bola, cobrança, arremesso): é passe de verdade, não bola solta.
+    const margem = Math.max(0.03, (b.ate - b.de) * 0.5);
+    if (plano.acoes.some((a) => !mesmo(a.slot, X) && (a.acao === 'PASSE' || a.acao === 'CHUTE' || a.acao === 'ARREMESSO') && a.de <= b.de + margem && a.ate >= b.de - margem)) continue;
+    const inicio = ondeEsta(X, b.de);
+    const d = Math.hypot(inicio.x - P0.x, inicio.y - P0.y);
+    const proximo = bola[k + 1];
+    // O trecho seguinte sai de quem busca (posse ou passe dele): a busca pode avançar sobre ele.
+    const seguePosse = (proximo?.tipo === 'POSSE' && mesmo(proximo.ator, X)) || (proximo?.tipo === 'VOO' && 'ator' in proximo.origem && mesmo(proximo.origem.ator, X));
+    const limite = seguePosse ? Math.max(b.ate, proximo!.de + (proximo!.ate - proximo!.de) * (proximo!.tipo === 'POSSE' ? 0.6 : 0.4)) : b.ate;
+    // Folga: quem busca pode não estar onde o plano acha (o bloco se mexe).
+    const precisa = b.de + ((d + 0.08) / BUSCA + 1) / duracao;
+    const chega = Math.min(limite, Math.max(b.ate, precisa));
+    // Não dá tempo: a bola fica parada a maior parte e rola ao encontro dele no fim.
+    const rola = chega < precisa ? b.de + (chega - b.de) * 0.6 : chega;
+    const novos: TrechoBola[] = [{ de: b.de, ate: rola, tipo: 'PARADA', ponto: P0 }];
+    if (rola < chega) novos.push({ de: rola, ate: chega, tipo: 'VOO', origem: { ponto: P0 }, destino: { ator: X }, altura: 0 });
+    bola.splice(k, 1, ...novos);
+    k += novos.length - 1;
+    if (seguePosse) {
+      if (proximo!.tipo === 'VOO') bola.splice(k + 1, 0, { de: chega, ate: Math.max(chega, proximo!.de), tipo: 'POSSE', ator: X, buscada: true });
+      const i = proximo!.tipo === 'VOO' ? k + 2 : k + 1;
+      bola[i] = { ...proximo!, de: Math.max(chega, proximo!.de), ...(proximo!.tipo === 'POSSE' ? { buscada: true as const } : {}) } as TrechoBola;
+      if (proximo!.tipo === 'VOO' && chega >= proximo!.de) bola.splice(k + 1, 1);
+    }
+    // Quem vai jogar corre até a bola (chega um pouco atrás dela, no sentido de quem ataca).
+    const ator = atores.find((a) => mesmo(a.slot, X));
+    const destino = { x: P0.x, y: P0.y - sentido(X.lado) * 0.012 };
+    const busca: QuadroAtor[] = [[b.de, inicio], [Math.min(chega, b.de + 0.004), destino], [chega, destino]];
+    if (ator) {
+      const antes = ator.quadros.filter(([f]) => f < b.de);
+      const depois = ator.quadros.filter(([f]) => f > chega);
+      ator.quadros = [...antes, ...busca, ...depois];
+      if (!depois.length) ator.quadros.push([Math.min(1, chega + 0.1), null]);
+    } else atores.push({ slot: X, quadros: [[Math.max(0, b.de - 0.001), null], ...busca, [Math.min(1, chega + 0.1), null]] });
+  }
+  return { ...plano, bola: semSobreposicao(bola), atores };
+}
+
+/**
+ * Um trecho da bola nunca começa antes de o anterior acabar (o anterior é encurtado: a bola só anda
+ * mais rápido). E a bola não passa de um pé para outro sem viajar: a posse de outro Jogador começa
+ * com a bola rolando até ele (o bote, o desarme).
+ */
+export function semSobreposicao(bola: readonly TrechoBola[]): TrechoBola[] {
+  const r: TrechoBola[] = [];
+  for (const b of bola) {
+    const ant = r.at(-1);
+    if (ant && ant.ate > b.de) {
+      if (b.de <= ant.de) r.pop();
+      else r[r.length - 1] = { ...ant, ate: b.de } as TrechoBola;
+    }
+    const antes = r.at(-1);
+    if (antes?.tipo === 'POSSE' && b.tipo === 'POSSE' && !mesmo(antes.ator, b.ator) && b.ate - b.de > 1e-4) {
+      const meio = b.de + (b.ate - b.de) * 0.35;
+      r.push({ de: b.de, ate: meio, tipo: 'VOO', origem: { ator: antes.ator }, destino: { ator: b.ator }, altura: 0 });
+      r.push({ ...b, de: meio });
+      continue;
+    }
+    r.push(b);
+  }
+  return r;
+}

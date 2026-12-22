@@ -90,3 +90,37 @@ describe('Construção da jogada no desenho (T5, ADR-0204)', () => {
     expect(t4.janelas[i]!.fim - t4.janelas[i]!.inicio).toBeLessThan(t5.janelas[i]!.fim - t5.janelas[i]!.inicio + 1e-9);
   });
 });
+
+describe('Bola solta buscada (T5, ADR-0204)', () => {
+  it('a bola solta não voa sozinha até o pé: só sai de um ponto quando alguém chuta dali', () => {
+    for (let seed = 1; seed <= 3; seed++) {
+      const tl = new Timeline(jogo(seed), escalacoes) as unknown as { faixas: { inicio: number; fim: number; plano: import('../src/jogada.js').Plano }[]; bolaEm: (t: number, i: number) => { pos: { x: number; y: number } } };
+      tl.faixas.forEach((fx, idx) => {
+        fx.plano.bola.forEach((b) => {
+          if (b.tipo !== 'VOO' || !('ponto' in b.origem) || !('ator' in b.destino)) return;
+          const t0 = fx.inicio + b.de * (fx.fim - fx.inicio), t1 = fx.inicio + b.ate * (fx.fim - fx.inicio);
+          const a = tl.bolaEm(t0 + 0.01, idx).pos, c = tl.bolaEm(t1 - 0.01, idx).pos;
+          if (Math.hypot(a.x - c.x, a.y - c.y) < 0.05) return;
+          const chutou = fx.plano.acoes.some((x) => ['PASSE', 'CHUTE', 'ARREMESSO'].includes(x.acao) && Math.abs(x.de - b.de) < 0.05);
+          expect(chutou).toBe(true);
+        });
+      });
+    }
+  });
+
+  it('quem vai jogar chega na bola parada antes de levá-la (sem a bola pular para o pé)', () => {
+    for (let seed = 1; seed <= 3; seed++) {
+      const tl = new Timeline(jogo(seed), escalacoes) as unknown as { faixas: { inicio: number; fim: number; plano: import('../src/jogada.js').Plano }[]; bolaEm: (t: number, i: number) => { pos: { x: number; y: number } } };
+      tl.faixas.forEach((fx, idx) => {
+        fx.plano.bola.forEach((b, k) => {
+          if (b.tipo !== 'POSSE' || !b.buscada || fx.plano.bola[k - 1]?.tipo !== 'PARADA') return;
+          for (let f = b.de; f < b.ate; f += 0.01) {
+            const t = fx.inicio + f * (fx.fim - fx.inicio);
+            const a = tl.bolaEm(t, idx).pos, c = tl.bolaEm(t + 0.5, idx).pos;
+            expect(Math.hypot(a.x - c.x, a.y - c.y)).toBeLessThan(0.05);
+          }
+        });
+      });
+    }
+  });
+});

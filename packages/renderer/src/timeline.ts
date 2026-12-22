@@ -7,7 +7,7 @@
  *
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
-import { comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, passoNoInstante, primeiroComBola } from './construcao.js';
+import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, passoNoInstante, primeiroComBola } from './construcao.js';
 import type { Escalacao, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
@@ -111,6 +111,8 @@ export const DURACAO_JOGADA = 150;
 const RESERVA_SAIDA = 70;
 /** Velocidade da bola no toque de bola (campo por s de jogo) e limites de cada passe (s). */
 const VEL_PASSE = 0.025;
+/** T5: a que distância quem busca a bola solta já a domina (campo). */
+const PEGA_A_BOLA = 0.04;
 const PASSE_MIN = 3;
 const PASSE_MAX = 12;
 
@@ -381,7 +383,9 @@ export class Timeline {
       if (proximo.bolaParada && COBRANCAS_DE_FALTA.has(proximo.bolaParada)) return pontoDaFalta(proximo, lances[i], this.bases);
       // T3: antes do Rebote, a bola fica solta na frente do gol.
       if (proximo.rebote) return pontoDoRebote(proximo);
-      return this.bases[proximo.criador.lado][proximo.criador.indice]!;
+      // T5: a bola termina com quem começa a construção do próximo lance.
+      const quem = this.visualT5 ? primeiroComBola(proximo) : proximo.criador;
+      return this.bases[quem.lado][quem.indice]!;
     };
     const t3 = ehT3(resultado);
     this.planos = lances.map((l, i) => {
@@ -402,8 +406,17 @@ export class Timeline {
       // T5 (ADR-0204): a construção (os passos da sim) vem antes da jogada.
       const comPassos = this.visualT5 ? comConstrucao(l, plano, this.bases, i === 0 ? MEIO : saida(i - 1), saida(i), DURACAO_JOGADA) : plano;
       // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador (ou de quem começa a construção).
-      return this.novo && comToqueAntes.has(i) ? comecaNoCriador(comPassos, this.visualT5 ? primeiroComBola(l) : l.criador) : comPassos;
+      const pronto = this.novo && comToqueAntes.has(i) ? comecaNoCriador(comPassos, this.visualT5 ? primeiroComBola(l) : l.criador) : comPassos;
+      // T5: bola solta não voa sozinha até o pé de ninguém; quem vai jogar corre até ela.
+      return pronto;
     });
+    // T5: bola solta não voa sozinha até o pé de ninguém; quem vai jogar corre até ela.
+    if (this.visualT5) {
+      this.planos = this.planos.map((p, i) => {
+        const jn = this.janelas[i]!;
+        return comBolaBuscada(p, jn.fim - jn.inicio, (s, f) => this.estimativaDe(s, jn.inicio + f * (jn.fim - jn.inicio), i - 1, jn.lance, f));
+      });
+    }
     this.trilhas = this.planos.map((p) => new Map(p.atores.map((a) => [chave(a.slot), a.quadros])));
     const faixasDosLances: Faixa[] = this.janelas.map((j, i) => ({
       inicio: j.inicio,
@@ -415,7 +428,8 @@ export class Timeline {
       ...(this.janelas[i + 1] ? { proximo: this.janelas[i + 1]!.lance } : {}),
     }));
     const faixasDoToque: Faixa[] = encaixe.intervalos.map((iv) => {
-      const plano = this.planoDoToque(iv, lances, resultado.seed);
+      const bruto = this.planoDoToque(iv, lances, resultado.seed);
+      const plano = this.visualT5 ? comBolaBuscada(bruto, iv.fim - iv.inicio, (s, f) => this.estimativaDe(s, iv.inicio + f * (iv.fim - iv.inicio), iv.antes - 1)) : bruto;
       return {
         inicio: iv.inicio,
         fim: iv.fim,
@@ -848,6 +862,23 @@ export class Timeline {
    * devolve para o meio, e um Jogador do Time que sofreu corre até ela e toca; a bola só anda
    * depois desse toque. Termina com a bola no criador do lance seguinte.
    */
+  /**
+   * T5: onde um Jogador deve estar em `t` sem simular a corrida (que só sai depois dos planos): o
+   * último ponto marcado para ele no lance `anterior`, voltando em trote para a formação desde então.
+   * `lance`/`f`: no meio de um lance, a posição normal dele é a desse lance.
+   */
+  private estimativaDe(s: SlotRef, t: number, anterior: number, lance?: Lance, f = 1): Ponto {
+    const prev = anterior >= 0 ? this.janelas[anterior] : undefined;
+    const normal = lance ? this.posicaoNormal(s, t, lance, f, null) : prev ? this.posicaoNormal(s, t, prev.lance, 1, null) : this.bases[s.lado][s.indice]!;
+    const plano = prev ? this.planos[anterior] : undefined;
+    const q = plano?.atores.find((a) => a.slot.lado === s.lado && a.slot.indice === s.indice)?.quadros.filter(([, p]) => p) ?? [];
+    const ultimo = q.at(-1);
+    if (!prev || !ultimo) return normal;
+    const tq = prev.inicio + ultimo[0] * (prev.fim - prev.inicio);
+    const d = Math.hypot(normal.x - ultimo[1]!.x, normal.y - ultimo[1]!.y);
+    return d < 1e-6 ? normal : lerpP(ultimo[1]!, normal, Math.min(1, (FISICA.trote * Math.max(0, t - tq)) / d));
+  }
+
   private planoDoToque(iv: Intervalo, lances: readonly Lance[], seed: number): Plano {
     const dur = iv.fim - iv.inicio;
     const rng = criarRng(((seed >>> 0) ^ Math.imul(iv.antes + 1, 0x9e3779b1)) >>> 0);
@@ -935,9 +966,16 @@ export class Timeline {
       // A bola chega de onde o lance anterior a deixou (o goleiro repõe, o zagueiro afasta...).
       const entrada = fimDaBola(this.planos[iv.antes - 1]!) ?? MEIO;
       const perto = doTime(posse, 'ZAG', 'MEI');
-      X = alvoFinal ?? (perto.length ? perto.reduce((a, b) => (distancia(base(b), entrada) < distancia(base(a), entrada) ? b : a)) : doTime(posse, 'GOL', 'ATA')[0]!);
+      // T5: quem busca a bola solta é o mais perto dela (de qualquer linha), com tempo de chegar correndo.
+      // Onde cada um está quando o lance anterior acaba (o bloco pode ter subido ou recuado).
+      const agora = (s: SlotRef) => (this.visualT5 ? this.estimativaDe(s, iv.inicio, iv.antes - 1) : base(s));
+      const maisPerto = (l: SlotRef[]) => l.reduce((a, b) => (distancia(agora(b), entrada) < distancia(agora(a), entrada) ? b : a));
+      const todos = doTime(posse, 'ZAG', 'MEI', 'ATA');
+      X = this.visualT5 && todos.length ? maisPerto(todos) : (alvoFinal ?? (perto.length ? maisPerto(perto) : doTime(posse, 'GOL', 'ATA')[0]!));
       // Tempo de sobra: quem recebe pode estar longe da posição dele (acabou de atacar).
-      const v = Math.max(Math.min(3, dur * 0.5), Math.min(12, dur * 0.3));
+      const v = this.visualT5
+        ? Math.min(dur * 0.6, Math.max(Math.min(3, dur * 0.5), (distancia(agora(X), entrada) + 0.08) / (FISICA.sprint * 0.8) + 2))
+        : Math.max(Math.min(3, dur * 0.5), Math.min(12, dur * 0.3));
       bola.push({ de: 0, ate: F(v), tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: X }, altura: 0 });
       tau = v;
     }
@@ -1131,6 +1169,25 @@ export class Timeline {
     if (trecho.tipo === 'PARADA') return noChao(trecho.ponto);
     if (trecho.tipo === 'POSSE') {
       const p = ator(trecho.ator, f);
+      // T5: logo depois da bola parada, ela espera no lugar até quem vai jogar encostar nela.
+      if (this.visualT5 && !bruta) {
+        const k = plano.bola.indexOf(trecho);
+        const antes = plano.bola[k - 1];
+        if (trecho.buscada && antes?.tipo === 'PARADA' && Math.hypot(p.x - antes.ponto.x, p.y - antes.ponto.y) > PEGA_A_BOLA) {
+          // Só enquanto ele ainda não tinha chegado (depois de dominar, a bola vai com ele).
+          let chegou = false;
+          for (let fx = trecho.de; fx < f; fx += 0.004) {
+            const q = ator(trecho.ator, fx);
+            if (Math.hypot(q.x - antes.ponto.x, q.y - antes.ponto.y) <= PEGA_A_BOLA) {
+              chegou = true;
+              break;
+            }
+          }
+          // Não chegou: a bola espera; no fim da posse, rola ao encontro dele (sem pular para o pé).
+          const u = (f - trecho.de) / Math.max(1e-6, trecho.ate - trecho.de);
+          if (!chegou) return noChao(u < 0.7 ? antes.ponto : lerpP(antes.ponto, p, suave((u - 0.7) / 0.3)));
+        }
+      }
       // A bola vai um pouco à frente, no sentido do gol atacado por quem conduz.
       return noChao({ x: p.x, y: p.y + sentido(trecho.ator.lado) * 0.014 });
     }
@@ -1210,9 +1267,14 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fi
     while (g1 + 1 < lances.length && imediato(lances[g1 + 1]!)) g1++;
     const inicio = cheias[g0]!.inicio;
     const espaco = cheias[g1]!.fim - inicio;
+    const reserva = g0 === 0 || lances[g0 - 1]!.tipo === 'GOL' ? RESERVA_SAIDA : 0;
     let n = 0;
     for (let i = g0; i <= g1; i++) n += peso(lances[i]!);
-    const reserva = g0 === 0 || lances[g0 - 1]!.tipo === 'GOL' ? RESERVA_SAIDA : 0;
+    // T5: sem espaço, a construção encolhe (a jogada volta ao tamanho de sempre) antes de comer a
+    // reserva da saída de bola depois do gol.
+    const semExtra = t5 && reserva > 0 && (espaco - reserva) / n < 60;
+    if (semExtra) n = g1 - g0 + 1;
+    const pesoDe = (l: Lance) => (semExtra ? 1 : peso(l));
     let dur = Math.min(DURACAO_JOGADA, Math.max((espaco - reserva) / n, Math.min(60, espaco / n)));
     let toque = espaco - n * dur;
     if (toque < 1) {
@@ -1225,7 +1287,7 @@ function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fi
       const lance = lances[i]!;
       const fJogada = lance.tipo === 'DESARME' || lance.tipo === 'FALTA' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
       const fRes = t5 ? fracaoDaResolucao(lance, DURACAO_JOGADA, fJogada) : fJogada;
-      const d = dur * peso(lance);
+      const d = dur * pesoDe(lance);
       const k = t5 ? fracaoDaConstrucao(lance, DURACAO_JOGADA) : 0;
       janelas.push({ lance, inicio: cursor, fim: cursor + d, resolucao: cursor + d * fRes, ...(k > 0 ? { inicioDaJogada: cursor + d * Math.min(k, fRes) } : {}) });
       cursor += d;

@@ -41,6 +41,7 @@ Nota e ganho por Posição ficam a menos de 0,1 e 10% dos da T4 (`scripts/calibr
 - A janela do lance com passos ganha 45 s de jogo por passo (e o toque de bola encolhe: a jogada nasce da construção, sem o corte seco). O plano de sempre é comprimido no fim da janela; a construção vem antes, com o marcador encostando, o recebedor se oferecendo, a condução para a frente e o drible com ginga (o marcador vai no carrinho e fica para trás).
 - **Passe cortado:** final próprio (40 s): o marcador entra na linha do passe, domina e afasta.
 - A bola nunca teleporta (teste: menos de 0,2 do campo em meio segundo de jogo).
+- **Bola solta buscada (T5):** a bola que fica parada (o lance anterior a deixou ali, a falta, o rebote) não voa sozinha até o pé de ninguém: espera no lugar e quem vai jogar corre até ela (o da linha mais perto, com tempo de chegar). A posse só começa quando ele encosta na bola; o que ainda sai de um ponto direto para alguém é chute de verdade (saída de bola, escanteio, arremesso). A bola também não passa de um pé para outro sem rolar (o bote). Prévia: `BUSCA=1` no mesmo script. Depois de gol, sem espaço, a construção encolhe antes de comer o tempo da saída de bola.
 - **Reels:** o recorte de cada lance conta a partir do começo da jogada (`inicioDaJogada`), para o lance não passar mais rápido; a construção entra com a fala longa.
 - **Legenda do lance (ADR-0179):** na construção diz o passo na tela ("Fulano toca para Ciclano", "conduz", "parte para cima de"), nunca se deu certo.
 
