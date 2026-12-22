@@ -10,7 +10,7 @@
  */
 import { CABELOS, PELES, PENTEADOS, coresDosItens, detalhesDosItens, estilosDosItens, type Aparencia, type BarbaDaLoja, type ChapeuDaLoja, type RostoDaLoja, type ModeloDaCamisa, type ComemoracaoDaLoja, type CorteDaLoja, type Encaixe, type ItensEquipados, type Penteado, type TimeId, type Boneco } from '@liga/shared';
 import type { AcaoJogador } from './jogada.js';
-import { PERNAS_DA_MEDITACAO, QUADROS_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';
+import { PERNAS_DA_MEDITACAO, QUADROS_DA_T5, type ComemoracaoDaT5, type QuadroDaT5 } from './comemoracoesT5.js';
 import { QUADROS_DA_T4, QUADROS_DO_BICHO, type ComemoracaoDaT4, type QuadroDoBicho } from './comemoracoesT4.js';
 import { QUADROS_DO_PRESENTE } from './presente.js';
 import { contraste } from './pixel.js';
@@ -370,6 +370,7 @@ function comPenteado(grade: string[], penteado: Penteado | undefined, pose: Pose
   if (penteado === 'RABO' || penteado === 'SOLTO' || penteado === 'TRANCADO') return comCabeloComprido(grade, penteado, pose);
   if (penteado === 'CARECA') return grade.map((l) => l.replace(/H/g, 'S'));
   if (penteado === 'MOICANO') return grade.map((l) => [...l].map((c, x) => (c === 'H' && (x < 5 || x > 6) ? 'S' : c)).join(''));
+  if (familia(pose) === 'OUTRA') return grade;
   // BLACK: as três primeiras linhas da cabeça ganham uma coluna de cabelo de cada lado.
   return grade.map((l, y) => {
     if (y > 2) return l;
@@ -423,7 +424,7 @@ export function comItens(grade: string[], itens: Visual['itens'], pose: Pose, de
   // Bicolor (ADR-0154): na chuteira, a 2ª cor alterna com a 1ª; na luva, vai no punho (acima da mão).
   if (detalhes?.CHUTEIRA) for (const l of g) { let i = 0; for (let x = 0; x < l.length; x++) if (l[x] === 'P' && i++ % 2) l[x] = 'Q'; }
   if (detalhes?.LUVA) for (let y = 1; y < g.length; y++) for (let x = 0; x < LARGURA_SPRITE; x++) if (g[y]![x] === 'G' && g[y - 1]![x] !== 'G' && g[y - 1]![x] !== 'K' && g[y - 1]![x] !== '.') g[y - 1]![x] = 'g';
-  if (itens.FAIXA && cabeca > 0) {
+  if (itens.FAIXA && cabeca > 0 && familia(pose) !== 'OUTRA') {
     const l = g[2]!;
     for (let x = 0; x < l.length; x++) if (l[x] === 'H' || (l[x] === 'S' && grade[2]![x] !== '.' && x > l.indexOf('K') && x < l.lastIndexOf('K'))) l[x] = 'F';
     if (detalhes?.FAIXA) {
@@ -471,8 +472,14 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 
 /** Cortes (por cima da grade, nas 7 linhas da cabeça) e barbas (na cor do cabelo, de frente e de lado) da Loja, segunda fase (ADR-0101). */
 
+/** O quadro da T5 de uma pose "T4_SURFE_2"; null nas outras poses. */
+function quadroDaT5(pose: Pose): QuadroDaT5 | null {
+  const [t4, qual, i] = pose.split('_');
+  return t4 === 'T4' && qual! in QUADROS_DA_T5 ? (QUADROS_DA_T5[qual as ComemoracaoDaT5][Number(i)] ?? null) : null;
+}
+
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
-  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') || pose.startsWith('T4_SURFE') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
+  quadroDaT5(pose)?.cabeca ?? (pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') || pose.startsWith('T4_SURFE') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE');
 
 /**
  * Quadros das comemorações da T4 (ADR-0155): "T4_CORACAO_2" é o 3º quadro do Coraçãozinho e
@@ -484,7 +491,7 @@ export function gradeDaT4(pose: Pose): readonly string[] | null {
   const i = Number(partes.at(-1));
   if (partes[1] === 'BICHO') return QUADROS_DO_BICHO[partes[2] as TimeId]?.[i]?.grade ?? null;
   if (partes[1] === 'PRESENTE') return QUADROS_DO_PRESENTE[i]?.grade ?? null;
-  if (partes[1]! in QUADROS_DA_T5) return QUADROS_DA_T5[partes[1] as ComemoracaoDaT5][i]?.grade ?? null;
+  if (partes[1]! in QUADROS_DA_T5) return quadroDaT5(pose)?.grade ?? null;
   return QUADROS_DA_T4[partes[1] as ComemoracaoDaT4]?.[i] ?? null;
 }
 /**
@@ -783,8 +790,12 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
     case 'SURFE':
     case 'SELFIE':
     case 'FRIO':
-    case 'MEDITACAO': {
-      // T5 (ADR-0194): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
+    case 'MEDITACAO':
+    case 'TROVAO':
+    case 'ROBO':
+    case 'BOXE':
+    case 'PEIXINHO': {
+      // T5 (ADR-0194 e ADR-0212): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
       const i = Math.min(5, Math.floor(x * 6));
       const q = QUADROS_DA_T5[c][i]!;
       return { pose: `T4_${c}_${i}`, angulo: 0, pulo: q.pulo ?? 0, espelhar: false, efeito: q };
@@ -899,7 +910,8 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
   // Quadros da T4: a cabeça só é vestida (corte, barba) quando está no alto da grade, como no boneco de sempre.
   const daT4 = gradeDaT4(base);
   const bruta = daT4 ? [...daT4] : gradeDaPose(base, v.boneco);
-  const cabecaNoAlto = !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...' || base.startsWith('T4_PRESENTE') || /^T4_SELFIE/.test(base);
+  const t5 = quadroDaT5(base);
+  const cabecaNoAlto = t5?.cabeca ? t5.cabeca !== 'OUTRA' : !daT4 || daT4[0] === '....KKKK....' || daT4[0] === '....KKKKK...' || base.startsWith('T4_PRESENTE') || /^T4_SELFIE/.test(base);
   const feminino = v.boneco === 'FEMININO';
   let grade = bruta;
   if (cabecaNoAlto) {
@@ -921,6 +933,9 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
     if (!v.rosto) grade = grade.map((l, y) => (y === 4 ? [...l].map((c, x) => (c === 'K' && (x === 4 || x === 7) ? 'h' : c)).join('') : l));
     grade = [...Array.from({ length: 3 }, () => '............'), ...grade.slice(0, 10), ...PERNAS_DA_MEDITACAO];
   }
+  // Gestos reais (T5, ADR-0212): depois de vestido, a cabeça vai para trás ou o boneco desce.
+  if (t5?.inclina) grade = grade.map((l, y) => (y < 7 ? l.slice(t5.inclina) + '.'.repeat(t5.inclina!) : l));
+  if (t5?.desce) grade = [...Array.from({ length: t5.desce }, () => '............'), ...grade.slice(0, 16 - t5.desce)];
   // Que frio! (T5): o corpo inteiro treme um pixel para cada lado.
   if (/^T4_FRIO_[135]$/.test(pose)) grade = grade.map((l) => `.${l.slice(0, 11)}`);
   if (pose === 'AGACHADO') grade = ['............', '............', ...grade.slice(0, 12), '..KMMKKMMK..', '..KKKKKKKK..'];

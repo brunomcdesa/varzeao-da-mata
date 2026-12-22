@@ -1,23 +1,39 @@
 /** Página da prévia das comemorações novas da T5: a prancha dos 6 quadros e a animação. */
-import { IDENTIDADE, type TimeId } from '@liga/shared';
+import { IDENTIDADE, ITEM_POR_CODIGO, PRECO_DO_ITEM, type TimeId } from '@liga/shared';
 import { COR_DO_EFEITO } from '../../src/comemoracoesT4.js';
-import { NOVAS } from './quadros.js';
+import { CAIXA_DA_T5 } from '../../src/comemoracoesT5.js';
+import { quadroDaComemoracao, sprite, type Visual } from '../../src/sprites.js';
+
+const NOVAS = (['TROVAO', 'ROBO', 'BOXE', 'PEIXINHO'] as const).map((qual) => {
+  const item = ITEM_POR_CODIGO.get(`COMEMORACAO_${qual}`)!;
+  return { qual, nome: item.nome, preco: `${item.raridade === 'EPICO' ? 'Épica' : 'Rara'} · ${PRECO_DO_ITEM[item.raridade]} Moedas`, caixa: CAIXA_DA_T5[qual] };
+});
 
 const F = "'Jersey 10'";
 const DE_QUEM: [TimeId, string, string][] = [['ONC', '#C68642', '#1E1410'], ['CAP', '#F1C9A5', '#7A4A1E'], ['SUC', '#6B4226', '#15110E'], ['ARA', '#E0A878', '#C98B2B']];
 const texto = (c: CanvasRenderingContext2D, t: string, x: number, y: number, tam: number, cor = '#efe8d6', alinhar: CanvasTextAlign = 'center') => { c.font = `${tam}px ${F}`; c.fillStyle = cor; c.textAlign = alinhar; c.fillText(t, x, y); };
 const placa = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => { c.fillStyle = '#20140b'; c.fillRect(x, y, w, h); c.fillStyle = '#4d8a35'; c.fillRect(x + 5, y + 5, w - 10, h - 10); };
 
-function desenhar(c: CanvasRenderingContext2D, k: number, n: number, x: number, y: number, s: number) {
+function desenhar(c: CanvasRenderingContext2D, k: number, n: number, x: number, y: number, s: number, extra: Partial<Visual> = {}) {
   const [time, pele, cabelo] = DE_QUEM[k]!;
   const i = IDENTIDADE[time];
-  const cores: Record<string, string> = { K: '#15110E', H: cabelo, S: pele, C: i.primaria, c: i.secundaria, B: i.secundaria, M: i.primaria, w: '#F2F2EE' };
-  const q = NOVAS[k]!.quadros[n]!;
-  const topo = y - (q.pulo ?? 0) * s;
-  const efeito = (ps: typeof q.frente) => { for (const [px, py, cor] of ps) { c.fillStyle = COR_DO_EFEITO[cor]!; c.fillRect(x + px * s, topo + py * s, s, s); } };
-  efeito(q.atras);
-  q.grade.forEach((l, py) => [...l].forEach((g, px) => { if (g !== '.') { c.fillStyle = cores[g]!; c.fillRect(x + px * s, topo + py * s, s, s); } }));
-  efeito(q.frente);
+  const q = quadroDaComemoracao(NOVAS[k]!.qual, (n + 0.5) / 6);
+  const topo = y - q.pulo * s;
+  const efeito = (ps: NonNullable<typeof q.efeito>['frente']) => { for (const [px, py, cor] of ps) { c.fillStyle = COR_DO_EFEITO[cor]!; c.fillRect(x + px * s, topo + py * s, s, s); } };
+  efeito(q.efeito!.atras);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(sprite(q.pose, { camisa: i.primaria, detalhe: i.secundaria, calcao: i.secundaria, meiao: i.primaria, pele, cabelo, ...extra }) as CanvasImageSource, x, topo, 12 * s, 16 * s);
+  efeito(q.efeito!.frente);
+}
+/** Os 6 quadros com penteado, barba, chapéu e Boneco feminino: a cabeça tem de acompanhar. */
+const VARIANTES: Partial<Visual>[] = [
+  { corte: 'BLACK_POWER', barba: 'CHEIA' }, { corte: 'DREADS', rosto: 'OCULOS' }, { chapeu: 'PESCADOR', barba: 'BIGODE' },
+  { boneco: 'FEMININO', penteado: 'RABO' }, { boneco: 'FEMININO', penteado: 'SOLTO' }, { penteado: 'BLACK' }, { chapeu: 'COROA', penteado: 'CARECA' },
+];
+function variantes(c: CanvasRenderingContext2D) {
+  c.canvas.width = 24 * 100; c.canvas.height = VARIANTES.length * 130;
+  c.fillStyle = '#4d8a35'; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  VARIANTES.forEach((v, l) => { for (let k = 0; k < 4; k++) for (let n = 0; n < 6; n++) { c.save(); c.beginPath(); c.rect((k * 6 + n) * 100, l * 130, 98, 128); c.clip(); desenhar(c, k, n, (k * 6 + n) * 100 + 20, l * 130 + 44, 5, v); c.restore(); } });
 }
 function quadros(c: CanvasRenderingContext2D) {
   c.canvas.width = 1880; c.canvas.height = 130 + 4 * 340;
@@ -54,4 +70,4 @@ function animacao(c: CanvasRenderingContext2D, t: number) {
     texto(c, nova.preco, x + 257, y + 82, 30, '#f2d35a');
   });
 }
-Object.assign(globalThis, { quadros, animacao });
+Object.assign(globalThis, { quadros, variantes, animacao });

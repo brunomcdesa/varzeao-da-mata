@@ -26,6 +26,7 @@ const foto = async (fn: string, arquivo: string, t = 0, tipo: 'image/png' | 'ima
   await writeFile(join(pasta, arquivo), Buffer.from(url.split(',')[1]!, 'base64'));
 };
 await foto('quadros', 'quadros.png');
+await foto('variantes', 'variantes.png');
 for (let i = 0; i < 120; i++) await foto('animacao', `q/${String(i).padStart(3, '0')}.jpg`, i / 20, 'image/jpeg');
 await navegador.close();
 spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '20', '-i', join(pasta, 'q/%03d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(pasta, 'comemoracoes.mp4')], { stdio: 'inherit' });

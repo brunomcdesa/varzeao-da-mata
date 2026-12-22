@@ -1,9 +1,10 @@
 /**
- * Rascunho das comemorações novas da T5 com base em gestos reais: Pulo do trovão, Robô, Boxe na
- * bandeirinha e Peixinho. Só para a prévia: o jogo e a Loja não usam nada daqui até a aprovação.
- * Mesmo formato de comemoracoesT5.ts (6 quadros, grade 12 × 16 e o efeito atrás e na frente).
+ * Comemorações da T5 com base em gestos reais do futebol e um final viajado (ADR-0212): Pulo do
+ * trovão, Robô, Boxe na bandeirinha e Peixinho. Mesmo formato de comemoracoesT5.ts: 6 quadros, a
+ * grade do boneco e o efeito atrás e na frente. A cabeça fica no alto da grade para vestir cabelo,
+ * barba e chapéu; `desce` e `inclina` a põem no lugar depois.
  */
-import type { QuadroDaT5 } from '../../src/comemoracoesT5.js';
+import type { QuadroDaT5 } from './comemoracoesT5.js';
 
 type Ponto = readonly [number, number, string];
 const pontos = (x: number, y: number, linhas: readonly string[]): Ponto[] => linhas.flatMap((l, j) => [...l].flatMap((c, i) => (c === '.' ? [] : [[x + i, y + j, c] as const])));
@@ -20,10 +21,12 @@ const PERNAS = ['...KMKKMK...', '...KMKKMK...', '...KKKKKK...'];
 
 // ---------------------------------------------------------------- pulo do trovão
 
-const AGACHA = [...vazias(2), ...CABECA, '..KCCCCCCK..', '.KCCCccCCCK.', '.KSCCccCCSK.', '.KSKBBBBKSK.', '..KBBKKBBK..', '..KMMKKMMK..', '..KKKKKKKK..'];
+const AGACHA = [...CABECA, '..KCCCCCCK..', '.KCCCccCCCK.', '.KSCCccCCSK.', '.KSKBBBBKSK.', '..KBBKKBBK..', '..KMMKKMMK..', '..KKKKKKKK..', ...vazias(2)];
 const bracosNoAlto = (cabeca: readonly string[]) => {
   const g = [...cabeca];
-  ['SS........SS', 'KSKKHHHHKKSK', 'KCKHHHHHHKCK'].forEach((l, i) => { g[i + 1] = i === 0 ? 'SS.KHHHHK.SS' : i === 1 ? 'KSKHHHHHHKSK' : `KCK${cabeca[3]!.slice(3, 9)}KCK`; });
+  g[1] = 'SS.KHHHHK.SS';
+  g[2] = 'KSKHHHHHHKSK';
+  g[3] = `KCK${cabeca[3]!.slice(3, 9)}KCK`;
   g[4] = `KCK${cabeca[4]!.slice(3, 9)}KCK`;
   g[5] = `KCK${cabeca[5]!.slice(3, 9)}KCK`;
   g[6] = 'KCCKSSSSKCCK';
@@ -43,12 +46,12 @@ const TERRA = [
   ['t......t......t', '...n.......n...', 'n....t...t....n', 'zz...........zz'],
 ];
 const trovao: QuadroDaT5[] = [
-  { grade: AGACHA, atras: [], frente: [] },
-  { grade: bracosNoAlto(CABECA), atras: pontos(-1, 19, VENTO), frente: [], pulo: 6 },
-  { grade: bracosNoAlto(NUCA), atras: [...pontos(-1, 18, VENTO), ...pontos(-1, 21, VENTO)], frente: [], pulo: 9 },
-  { grade: ATERRISSA, atras: pontos(-5, 14, RACHA[0]!), frente: pontos(-2, 11, TERRA[0]!) },
-  { grade: ATERRISSA, atras: [...pontos(-5, 14, RACHA[1]!), ...pontos(-10, -3, RAIO)], frente: [...pontos(-2, 9, TERRA[1]!)] },
-  { grade: ATERRISSA, atras: [...pontos(-5, 14, RACHA[2]!), ...pontos(-10, -3, RAIO), ...espelharPontos(pontos(-10, -3, RAIO))], frente: [] },
+  { grade: AGACHA, cabeca: 'FRENTE', desce: 2, atras: [], frente: [] },
+  { grade: bracosNoAlto(CABECA), cabeca: 'FRENTE', atras: pontos(-1, 19, VENTO), frente: [], pulo: 6 },
+  { grade: bracosNoAlto(NUCA), cabeca: 'COSTAS', atras: [...pontos(-1, 18, VENTO), ...pontos(-1, 21, VENTO)], frente: [], pulo: 9 },
+  { grade: ATERRISSA, cabeca: 'FRENTE', atras: pontos(-5, 14, RACHA[0]!), frente: pontos(-2, 11, TERRA[0]!) },
+  { grade: ATERRISSA, cabeca: 'FRENTE', atras: [...pontos(-5, 14, RACHA[1]!), ...pontos(-10, -3, RAIO)], frente: [...pontos(-2, 9, TERRA[1]!)] },
+  { grade: ATERRISSA, cabeca: 'FRENTE', atras: [...pontos(-5, 14, RACHA[2]!), ...pontos(-10, -3, RAIO), ...espelharPontos(pontos(-10, -3, RAIO))], frente: [] },
 ];
 
 // ---------------------------------------------------------------- robô
@@ -70,14 +73,14 @@ const FAISCA = [['.Y.Y', 'Y.w.', '.wwY', 'Y.Y.'], ['Y..Y', '.wY.', 'Yw..', '..Y.
 const FUMACA = [['..mm..', '.mzzm.', 'mzzzzm', '.mzzm.'], ['.mm...', 'mzzmm.', 'mzzzzm', '.mzzzm', '..mmm.']];
 const MOLA = ['.kkk.', 'kz...', '.kkk.', '...zk', '.kkk.'];
 const robo: QuadroDaT5[] = [
-  { grade: DURO, atras: [], frente: [] },
-  { grade: espelhar(DURO), atras: [], frente: [...pontos(-4, 1, BRILHO), ...pontos(12, 9, BRILHO)] },
-  { grade: CAMISA_DE_LATA, atras: [], frente: [...lata(false), ...pontos(12, -3, BRILHO)] },
-  { grade: CAMISA_DE_LATA, atras: [], frente: lata(true) },
-  { grade: CAMISA_DE_LATA, atras: [], frente: [...lata(false, '.mkzRzzRmkm.'), ...pontos(13, 3, FAISCA[0]!), ...pontos(-5, 10, FAISCA[1]!)] },
+  { grade: DURO, cabeca: 'FRENTE', atras: [], frente: [] },
+  { grade: espelhar(DURO), cabeca: 'FRENTE', atras: [], frente: [...pontos(-4, 1, BRILHO), ...pontos(12, 9, BRILHO)] },
+  { grade: CAMISA_DE_LATA, cabeca: 'OUTRA', atras: [], frente: [...lata(false), ...pontos(12, -3, BRILHO)] },
+  { grade: CAMISA_DE_LATA, cabeca: 'OUTRA', atras: [], frente: lata(true) },
+  { grade: CAMISA_DE_LATA, cabeca: 'OUTRA', atras: [], frente: [...lata(false, '.mkzRzzRmkm.'), ...pontos(13, 3, FAISCA[0]!), ...pontos(-5, 10, FAISCA[1]!)] },
   // O curto: a cabeça salta numa mola, os olhos apagam e sai fumaça.
   {
-    grade: CAMISA_DE_LATA,
+    grade: CAMISA_DE_LATA, cabeca: 'OUTRA',
     atras: [...pontos(-4, -10, FUMACA[1]!), ...pontos(11, -12, FUMACA[0]!)],
     frente: [...pontos(0, 11, PERNAS_DE_LATA), ...pontos(-3, 7, espelhar(GARRA_EMBAIXO)), ...pontos(10, 7, GARRA_EMBAIXO), ...pontos(3, 2, MOLA), ...pontos(1, -7, cabecaDeLata('.mkkzkkzkkm.', '..kzRRRzmk..')), ...pontos(13, 2, FAISCA[1]!), ...pontos(-5, 3, FAISCA[0]!)],
   },
@@ -88,8 +91,8 @@ const robo: QuadroDaT5[] = [
 const BASE_DE_BOXE = ['..KBBBBBBK..', '..KBBKKBBK..', '.KMMK..KMMK.', '.KMK...KMK..', '.KKKK..KKKK.'];
 const GUARDA = [...CABECA_DE_LADO, '..KCCCCCCSS.', '..KCCCSSSSK.', '..KCCCSSKK..', '...KCCCCK...', ...BASE_DE_BOXE];
 const SOCO = [...CABECA_DE_LADO, '..KCCCCCKKKK', '..KCCCCSSSSS', '..KCCSSSKKKK', '...KCCCCK...', ...BASE_DE_BOXE];
-const LEVOU = [...vazias(1), '..KKKK......', '.KHHHHKK....', 'KHHHSSSSK...', 'KHHSSKSKK...', 'KHHSSSSSK...', '.KKSSKKK....', '..KCCCCK.SS.', '..KCCCCCSSK.', '...KCCCCKK..', '...KCCCCK...', ...BASE_DE_BOXE];
-const SENTADO = [...vazias(5), ...CABECA.slice(0, 4), '..KSKSSKSK..', '..KSSKKSSK..', CABECA[6]!, '..KCCCCCCK..', '.KSCCccCCSK.', 'KSKBBBBBBKSK', 'KMMMKKKKMMMK'];
+const LEVOU = [...CABECA_DE_LADO, '..KCCCCK.SS.', '..KCCCCCSSK.', '...KCCCCKK..', '...KCCCCK...', '...KBBBBBK..', ...BASE_DE_BOXE.slice(1)];
+const SENTADO = [...CABECA.slice(0, 4), '..KSKSSKSK..', '..KSSKKSSK..', CABECA[6]!, '..KCCCCCCK..', '.KSCCccCCSK.', 'KSKBBBBBBKSK', 'KMMMKKKKMMMK', ...vazias(5)];
 const LUVA = ['.kkk.', 'kRRRk', 'kRRRk', 'kwRRk', '.kkk.'];
 /** O mastro entorta em curva a partir do chão; na ponta, o pano (e a luva, quando revida). */
 const bandeirinha = (dobra: number, luva = false): Ponto[] => {
@@ -107,12 +110,12 @@ const bandeirinha = (dobra: number, luva = false): Ponto[] => {
 const PANCADA = ['..Y...Y..', '...Y.Y...', 'YY.www.YY', '..wwwww..', 'YY.www.YY', '...Y.Y...', '..Y...Y..'];
 const ESTRELA = ['..Y..', '.YYY.', 'YYwYY', '.YYY.', '..Y..'];
 const boxe: QuadroDaT5[] = [
-  { grade: GUARDA, atras: bandeirinha(0), frente: [...pontos(9, 5, LUVA), ...pontos(8, 8, LUVA)] },
-  { grade: SOCO, atras: bandeirinha(4), frente: [...pontos(8, 9, LUVA), ...pontos(12, 6, LUVA)] },
-  { grade: GUARDA, atras: bandeirinha(0), frente: [...pontos(9, 5, LUVA), ...pontos(8, 8, LUVA)] },
-  { grade: SOCO, atras: [...bandeirinha(8), ...pontos(17, 4, PANCADA)], frente: [...pontos(8, 9, LUVA), ...pontos(13, 6, LUVA)] },
-  { grade: LEVOU, atras: [], frente: [...bandeirinha(-7, true), ...pontos(4, -7, PANCADA)] },
-  { grade: SENTADO, atras: [], frente: [...bandeirinha(0), ...pontos(3, -2, ESTRELA), ...pontos(-4, 2, ESTRELA), ...pontos(10, 2, ESTRELA)] },
+  { grade: GUARDA, cabeca: 'LADO', atras: bandeirinha(0), frente: [...pontos(9, 5, LUVA), ...pontos(8, 8, LUVA)] },
+  { grade: SOCO, cabeca: 'LADO', atras: bandeirinha(4), frente: [...pontos(8, 9, LUVA), ...pontos(12, 6, LUVA)] },
+  { grade: GUARDA, cabeca: 'LADO', atras: bandeirinha(0), frente: [...pontos(9, 5, LUVA), ...pontos(8, 8, LUVA)] },
+  { grade: SOCO, cabeca: 'LADO', atras: [...bandeirinha(8), ...pontos(17, 4, PANCADA)], frente: [...pontos(8, 9, LUVA), ...pontos(13, 6, LUVA)] },
+  { grade: LEVOU, cabeca: 'LADO', inclina: 2, atras: [], frente: [...bandeirinha(-7, true), ...pontos(4, -7, PANCADA)] },
+  { grade: SENTADO, cabeca: 'FRENTE', desce: 5, atras: [], frente: [...bandeirinha(0), ...pontos(3, -2, ESTRELA), ...pontos(-4, 2, ESTRELA), ...pontos(10, 2, ESTRELA)] },
 ];
 
 // ---------------------------------------------------------------- peixinho
@@ -120,8 +123,8 @@ const boxe: QuadroDaT5[] = [
 const CORRE = [...CABECA_DE_LADO, '..KCCCCCKKSS', '..KCCCSSSSSK', '..KCCCCCKKK.', '...KCCCCK...', '..KBBBBBBK..', '.KBBKKKBBK..', 'KMMK...KMMK.', 'KMK.....KMMK', 'KK.......KKK'];
 const VOA = ['KKK.........', 'KMKKK.......', 'KKMMKK......', '.KKMMBK.....', '..KKBBBKK...', '...KBBCCCK..', '...KBCCCCCK.', '....KCCCHHHK', '....KCCHHHHK', '.....KCHHSSK', '.....KSHSKSK', '......KSKSSK', '......KSSKK.', '.......KSSK.', ...vazias(2)];
 const SO_AS_PERNAS = [...vazias(3), '..KKK..KKK..', '..KMK..KMK..', '..KMMKKMMK..', '...KMKKMK...', '...KBBBBK...', '...KBBBBK...', '...KCCCCK...', ...vazias(6)];
-const SAI = [...vazias(4), ...CABECA, '..KCCCCCCK..', '.KCCCccCCCK.', '.KCCCccCCCK.', ...vazias(2)];
-const COM_O_PEIXE = [...vazias(3), CABECA[0]!, CABECA[1]!, 'SS.HHHHHH.SS', 'KSKHSSSSHKSK', 'KSKSKSSKSKSK', 'KCKSwwwwSKCK', 'KCCKSSSSKCCK', '.KCCCCCCCCK.', '..KCCccCCK..', '..KCCccCCK..', ...vazias(3)].map((l) => l.replace('SS.HHHHHH.SS', 'SSKHHHHHHKSS'));
+const SAI = [...CABECA, '..KCCCCCCK..', '.KCCCccCCCK.', '.KCCCccCCCK.', ...vazias(6)];
+const COM_O_PEIXE = [CABECA[0]!, CABECA[1]!, 'SSKHHHHHHKSS', 'KSKHSSSSHKSK', 'KSKSKSSKSKSK', 'KCKSwwwwSKCK', 'KCCKSSSSKCCK', '.KCCCCCCCCK.', '..KCCccCCK..', '..KCCccCCK..', ...vazias(6)];
 /** A poça no gramado: a borda de cima anda um pouco a cada quadro. */
 const agua = (k: number, larga = true): Ponto[] => {
   const borda = k % 2 ? 'aawwaaaawwaaaawwaaaawwaaaa' : 'waaaawwaaaawwaaaawwaaaawwa';
@@ -136,18 +139,20 @@ const JORRO = [
 ];
 const PEIXE = [['k...kkkk..', 'Ok.kOOOOk.', 'OOkOOOOwkk', 'OOkOOOOOOk', 'Ok.kYYYYk.', 'k...kkkk..'], ['....kkkk..', 'kk.kOOOOk.', 'OOkOOOOwkk', '.OkOOOOOOk', 'OOkkYYYYk.', 'kk..kkkk..']];
 const peixinho: QuadroDaT5[] = [
-  { grade: CORRE, atras: [], frente: [] },
-  { grade: VOA, atras: agua(0).map(([x, y, c]) => [x, y + 4, c] as const), frente: [], pulo: 4 },
-  { grade: SO_AS_PERNAS, atras: [], frente: [...agua(1), ...pontos(-3, 8, JORRO[0]!)] },
-  { grade: vazias(16), atras: [], frente: [...agua(0), ...pontos(-3, 8, JORRO[1]!), ...pontos(4, 5, ['.w..', 'waaw', '.ww.'])] },
-  { grade: SAI, atras: pontos(-3, 7, JORRO[1]!), frente: [...agua(1), ...pontos(1, -1, PEIXE[0]!)] },
-  { grade: COM_O_PEIXE, atras: [], frente: [...agua(0), ...pontos(1, -2, PEIXE[1]!), ...pontos(-5, 3, ['a..', '.w.', 'a..']), ...pontos(14, 2, ['.a', 'w.', '.a'])] },
+  { grade: CORRE, cabeca: 'LADO', atras: [], frente: [] },
+  { grade: VOA, cabeca: 'OUTRA', atras: agua(0).map(([x, y, c]) => [x, y + 4, c] as const), frente: [], pulo: 4 },
+  { grade: SO_AS_PERNAS, cabeca: 'OUTRA', atras: [], frente: [...agua(1), ...pontos(-3, 8, JORRO[0]!)] },
+  { grade: vazias(16), cabeca: 'OUTRA', atras: [], frente: [...agua(0), ...pontos(-3, 8, JORRO[1]!), ...pontos(4, 5, ['.w..', 'waaw', '.ww.'])] },
+  { grade: SAI, cabeca: 'FRENTE', desce: 4, atras: pontos(-3, 7, JORRO[1]!), frente: [...agua(1), ...pontos(1, -1, PEIXE[0]!)] },
+  { grade: COM_O_PEIXE, cabeca: 'FRENTE', desce: 3, atras: [], frente: [...agua(0), ...pontos(1, -2, PEIXE[1]!), ...pontos(-5, 3, ['a..', '.w.', 'a..']), ...pontos(14, 2, ['.a', 'w.', '.a'])] },
 ];
 
-export const NOVAS = [
-  { nome: 'Pulo do trovão', preco: 'Épica · 200 Moedas', quadros: trovao, caixa: { x: -10, y: -9, w: 32, h: 28 } },
-  { nome: 'Robô', preco: 'Épica · 200 Moedas', quadros: robo, caixa: { x: -5, y: -12, w: 23, h: 28 } },
-  { nome: 'Boxe na bandeirinha', preco: 'Rara · 100 Moedas', quadros: boxe, caixa: { x: -4, y: -7, w: 39, h: 24 } },
-  { nome: 'Peixinho', preco: 'Rara · 100 Moedas', quadros: peixinho, caixa: { x: -7, y: -4, w: 26, h: 23 } },
-] as const;
-for (const n of NOVAS) n.quadros.forEach((q, i) => { if (q.grade.length !== 16 || q.grade.some((l) => l.length !== 12)) throw new Error(`${n.nome} ${i}: grade fora de 12 × 16: ${q.grade.length} ${q.grade.filter((l) => l.length !== 12).join('|')}`); });
+export type ComemoracaoReal = 'TROVAO' | 'ROBO' | 'BOXE' | 'PEIXINHO';
+export const QUADROS_REAIS: Readonly<Record<ComemoracaoReal, readonly QuadroDaT5[]>> = { TROVAO: trovao, ROBO: robo, BOXE: boxe, PEIXINHO: peixinho };
+/** Área de cada comemoração (pixels do boneco), para caber inteira na Loja. */
+export const CAIXA_DAS_REAIS: Readonly<Record<ComemoracaoReal, { x: number; y: number; w: number; h: number }>> = {
+  TROVAO: { x: -10, y: -9, w: 32, h: 28 },
+  ROBO: { x: -5, y: -12, w: 22, h: 28 },
+  BOXE: { x: -4, y: -7, w: 39, h: 24 },
+  PEIXINHO: { x: -7, y: -4, w: 26, h: 22 },
+};

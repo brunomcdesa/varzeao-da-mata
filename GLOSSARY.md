@@ -772,6 +772,10 @@ _Avoid_: touca, gorro do Papai Noel
 Comemoração de gol rara (100 Moedas) e Item de época de dezembro: a caixa chacoalha, a tampa voa e sai uma taça com confete (ADR-0177).
 _Avoid_: presente de Natal, caixa surpresa
 
+**Pulo do trovão**, **Robô**, **Boxe na bandeirinha** e **Peixinho**:
+Comemorações de gol da T5 com base em gestos reais do futebol e um final viajado. Boxe e Peixinho são raras (100 Moedas) e entram na abertura; Pulo do trovão e Robô são épicas (200) e entram na Rodada 4. O nome não cita jogador (ADR-0212).
+_Avoid_: nome de jogador na comemoração
+
 **Patrocinador**:
 Marca que paga um pacote por Temporada para aparecer na Liga, a partir da T4: Placa, quadro "oferecido por" no Resumo ou camisa de um Time (uma marca por Time). Bets, álcool, cigarro, política e clubes reais ficam de fora. Quem fecha no meio de uma Temporada só aparece na seguinte, e a Escalação guarda os Patrocinadores da época (ADR-0108).
 _Avoid_: anunciante, parceiro, publi

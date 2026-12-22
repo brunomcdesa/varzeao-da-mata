@@ -175,7 +175,7 @@ describe('Loja da T5 (ADR-0194)', () => {
     const id = await inscrever('CAP', 'ATA', 'veranista');
     await dar(id, 2000);
     const naT4 = new Date('2026-12-29T12:00:00Z');
-    for (const c of ['ROSTO_OCULOS', 'FAIXA_T5', 'COMEMORACAO_SURFE']) expect((await comprarItem(banco, id, c, naT4)).mensagem).toBe('Esse Item não está na Loja.');
+    for (const c of ['ROSTO_OCULOS', 'FAIXA_T5', 'COMEMORACAO_BOXE', 'COMEMORACAO_SURFE']) expect((await comprarItem(banco, id, c, naT4)).mensagem).toBe('Esse Item não está na Loja.');
     const t5 = await criarTemporada(banco, { numero: 5, primeiraRodada: '2027-01-03', seed: 6, series });
     const virada = new Date('2026-12-31T12:00:00Z');
     expect(await faseDaLoja(banco, virada)).toBe(5);
@@ -183,15 +183,18 @@ describe('Loja da T5 (ADR-0194)', () => {
     expect((await comprarItem(banco, id, 'ROSTO_OCULOS', virada)).ok).toBe(false);
     const janeiro = new Date('2027-01-02T12:00:00Z');
     for (const c of ['ROSTO_OCULOS', 'ROSTO_PROTETOR', 'CHAPEU_PESCADOR']) expect((await comprarItem(banco, id, c, janeiro)).ok, c).toBe(true);
-    expect((await comprarItem(banco, id, 'COMEMORACAO_FRIO', janeiro)).mensagem).toBe('Esse Item não está na Loja.');
+    // Gestos reais (ADR-0212): Boxe e Peixinho na abertura; Trovão e Robô só na Rodada 4.
+    for (const c of ['COMEMORACAO_BOXE', 'COMEMORACAO_PEIXINHO']) expect((await comprarItem(banco, id, c, janeiro)).ok, c).toBe(true);
+    for (const c of ['COMEMORACAO_FRIO', 'COMEMORACAO_TROVAO', 'COMEMORACAO_ROBO']) expect((await comprarItem(banco, id, c, janeiro)).mensagem).toBe('Esse Item não está na Loja.');
     expect((await comprarItem(banco, id, 'BEIRA_COOLER', janeiro)).mensagem).toBe('Esse Item é do boneco do Técnico.');
-    expect(await saldo(banco, id, janeiro)).toBe(2000 - 80);
+    expect(await saldo(banco, id, janeiro)).toBe(2000 - 280);
     const dia = (await banco.query<{ d: string }>(`SELECT to_char(data, 'YYYY-MM-DD') AS d FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA' AND numero = 4`, [t5])).rows[0]!.d;
     const rodada4 = new Date(`${dia}T15:00:00Z`);
     expect(await faseDaLoja(banco, rodada4)).toBe(6);
     expect((await comprarItem(banco, id, 'COMEMORACAO_SURFE', rodada4)).ok).toBe(true);
     expect((await comprarItem(banco, id, 'COMEMORACAO_FRIO', rodada4)).ok).toBe(true);
-    expect(await saldo(banco, id, rodada4)).toBe(2000 - 80 - 100 - 200);
+    expect(await saldo(banco, id, rodada4)).toBe(2000 - 280 - 100 - 200);
+    expect((await comprarItem(banco, id, 'COMEMORACAO_TROVAO', rodada4)).ok).toBe(true);
     expect((await comprarItem(banco, id, 'CHAPEU_COROA', rodada4)).mensagem).toBe('Só para quem tem a Conquista Colecionador de taças.');
     await banco.query(`INSERT INTO conquista (jogador_id, codigo, temporada, pagou, em) VALUES ($1, 'TRES_TITULOS', 5, true, now())`, [id]);
     expect((await comprarItem(banco, id, 'CHAPEU_COROA', rodada4)).ok).toBe(true);

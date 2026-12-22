@@ -3,12 +3,19 @@
  * 6 quadros no cerca de 1 s da comemoração: a grade do boneco mais o que aparece atrás e na
  * frente, nas cores de COR_DO_EFEITO, e quanto o boneco sobe ou anda de lado.
  */
+import { CAIXA_DAS_REAIS, QUADROS_REAIS, type ComemoracaoReal } from './comemoracoesReais.js';
 import type { QuadroDoBicho } from './comemoracoesT4.js';
 
 type Ponto = readonly [number, number, string];
 export interface QuadroDaT5 extends QuadroDoBicho {
   /** Pixels do boneco que o conjunto sobe. */
   pulo?: number;
+  /** De que lado a cabeça está, para vestir cabelo, barba e chapéu; OUTRA: não veste (ADR-0212). */
+  cabeca?: 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA';
+  /** Linhas que o boneco desce na grade depois de vestido (agachado, sentado, dentro da água). */
+  desce?: number;
+  /** Pixels que a cabeça vai para trás depois de vestida (levou o soco). */
+  inclina?: number;
 }
 /** Desenho em texto a partir de (x, y): '.' é vazio. */
 const pontos = (x: number, y: number, linhas: readonly string[]): Ponto[] => linhas.flatMap((l, j) => [...l].flatMap((c, i) => (c === '.' ? [] : [[x + i, y + j, c] as const])));
@@ -120,7 +127,7 @@ const medita = (k: number, sobe: number): QuadroDaT5 => ({
   pulo: sobe,
 });
 
-export type ComemoracaoDaT5 = 'SURFE' | 'SELFIE' | 'FRIO' | 'MEDITACAO';
+export type ComemoracaoDaT5 = 'SURFE' | 'SELFIE' | 'FRIO' | 'MEDITACAO' | ComemoracaoReal;
 export const QUADROS_DA_T5: Readonly<Record<ComemoracaoDaT5, readonly QuadroDaT5[]>> = {
   SURFE: [surfe(0, 1, 0), surfe(1, 0, 1), surfe(2, 1, 2), surfe(3, 2, 2), surfe(4, 1, 1), surfe(5, 0, 0)],
   SELFIE: [
@@ -133,6 +140,7 @@ export const QUADROS_DA_T5: Readonly<Record<ComemoracaoDaT5, readonly QuadroDaT5
   ],
   FRIO: [0, 1, 2, 3, 4, 5].map(frio),
   MEDITACAO: [medita(0, 0), medita(1, 0), medita(2, 1), medita(3, 2), medita(4, 3), medita(5, 3)],
+  ...QUADROS_REAIS,
 };
 /** Área de cada comemoração (pixels do boneco), para caber inteira na Loja. */
 export const CAIXA_DA_T5: Readonly<Record<ComemoracaoDaT5, { x: number; y: number; w: number; h: number }>> = {
@@ -140,4 +148,5 @@ export const CAIXA_DA_T5: Readonly<Record<ComemoracaoDaT5, { x: number; y: numbe
   SELFIE: { x: -8, y: -8, w: 29, h: 24 },
   FRIO: { x: -8, y: -5, w: 27, h: 22 },
   MEDITACAO: { x: -10, y: -10, w: 31, h: 33 },
+  ...CAIXA_DAS_REAIS,
 };

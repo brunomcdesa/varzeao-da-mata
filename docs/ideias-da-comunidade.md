@@ -7,7 +7,7 @@ Status: `nova`, `em conversa`, `aceita`, `descartada`.
 | Ideia | Quem | Apoio (curtidas) | Status |
 |---|---|---|---|
 | Liga em 3D | Liga | | em conversa |
-| Comemorações mais viajadas | Liga | | em conversa |
+| Comemorações mais viajadas | Liga | | aceita: gestos reais na T5 (ADR-0212) |
 | Copa das Regiões | Liga | | em conversa |
 | Desafio de pênaltis | Liga | | em conversa |
 | Ranking de Torcidas | Liga | | em conversa |
