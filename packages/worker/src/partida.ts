@@ -88,7 +88,7 @@ interface LinhaPartida {
   serie: Serie;
   temporada_id: number;
   temporada: number;
-  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null;
+  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null;
   amistoso: boolean;
 }
 
@@ -236,7 +236,7 @@ async function mataMataDe(banco: Banco, p: LinhaPartida): Promise<MataMataDaPart
 }
 
 /** "Rodada 3, jogo das 14h" (ou "Semifinal…" no Mata-mata). `ultima`: última Rodada da Liga da Série. */
-export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | null = null): string {
+export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null = null): string {
   const hora = (apito.getUTCHours() + FUSO_BRASILIA + 24) % 24;
   const nome = nomeDaEtapa(fase, rodada, copa);
   if (fase === 'LIGA' && ultima === true) return `Última Rodada, jogo das ${hora}h`;

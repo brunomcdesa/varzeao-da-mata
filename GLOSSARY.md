@@ -202,7 +202,7 @@ A conquista da Temporada. Conta para o Time campeão e para cada Jogador dele qu
 _Avoid_: taça, troféu (troféu é o nome genérico de qualquer conquista no Card)
 
 **Estrela de Título**:
-A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) e azul para a Supercopa (ADR-0175). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
+A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) azul para a Supercopa (ADR-0175) e branca para o Mundial da Mata, a primeira da fila (ADR-0207). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
 _Avoid_: estrelinha, selo (Selo é o da Temporada 1, do Jogador)
 
 **Temporada**:
@@ -292,6 +292,13 @@ _Avoid_: playoff, preliminar
 **Supercopa**:
 Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Temporada. Planejado para a T4 (ADR-0092).
 _Avoid_: superfinal, desafio dos campeões
+
+**Mundial da Mata**:
+A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. O campeão ganha a estrela branca (ADR-0207).
+_Avoid_: Copa dos Campeões, Supercopa de 4, mundial de clubes
+
+**Prêmios do Mundial**:
+Chuteira de Ouro, Garçom de Ouro, Muralha de Ouro e Luva de Ouro: os prêmios individuais do Mundial da Mata, no lugar do Craque (ADR-0207).
 
 **Briga pelo Mata-mata**:
 Na **Reta final** (as 3 últimas Rodadas da Fase de Liga, ADR-0141), a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.

@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ehRodadaDoMundial, NOME_DO_PREMIO_DO_MUNDIAL, MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { edicaoDoMundial, ehRodadaDoMundial, NOME_DO_PREMIO_DO_MUNDIAL, MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { acessoEQueda, momentosDoAoVivo, ocupanteNoLance, titularesDoResultado } from '@liga/renderer';
@@ -32,7 +32,7 @@ import { CHAVE_TOKEN, gravarNaAgenda, type Agenda, type Armazenamento, type Item
 import { ajustarUltimaRodada, avancarMataMata, estrelasNoBanco, estruturaDaTemporada } from './mataMata.js';
 import { avancarCopaPendente } from './copa.js';
 import { criarAmistososPendentes } from './amistosos.js';
-import { avancarMundialPendente, diasDoMundialNoBanco } from './mundial.js';
+import { avancarMundialPendente, diasDoMundialNoBanco, timesDoMundialNoBanco } from './mundial.js';
 import { fecharSupercopaPendente, haveraSupercopa, supercopaDaTemporada } from './supercopa.js';
 import { pagarRodada, pagarTitulos } from './moedas.js';
 import { rebalancear } from './rebalanceamento.js';
@@ -893,7 +893,7 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
         ref: t.id,
         videoUrl: c.armazenamento.urlPublica(chave),
         capaEmMs: CAPA_DO_RESUMO_MS,
-        legenda: legendaDoFimDaTemporada(t.numero, historia, { username: s.username, time: s.time_id, jogos: Number(s.jogos), gols, media: Number(s.media), votos: Number(s.votos) }, proxima, craqueB, await temExpansao(c.banco, t.id), await supercopaDaTemporada(c.banco, proxima.numero)),
+        legenda: legendaDoFimDaTemporada(t.numero, historia, { username: s.username, time: s.time_id, jogos: Number(s.jogos), gols, media: Number(s.media), votos: Number(s.votos) }, proxima, craqueB, await temExpansao(c.banco, t.id), await supercopaDaTemporada(c.banco, proxima.numero), await mundialDaTemporada(c.banco, proxima.numero)),
         containerAtual: null,
         publicarEm,
         salvarContainer: async () => {},
@@ -960,6 +960,8 @@ export function legendaDoFimDaTemporada(
   expansao = false,
   /** A Supercopa que abre a próxima (ADR-0118): o jogo e o dia. */
   supercopa: { mandante: TimeId; visitante: TimeId; dia: string } | null = null,
+  /** O Mundial da Mata que abre a próxima (ADR-0207): quantos Times e o primeiro dia. */
+  mundial: { times: number; dia: string; edicao: number } | null = null,
 ): string {
   const nome = (t: TimeId) => FALA_DO_TIME[t].curto;
   const [, mes, dia] = proxima.inicio.split('-');
@@ -976,8 +978,11 @@ export function legendaDoFimDaTemporada(
       ? `🐾 A Liga cresceu! Na Temporada ${proxima.numero} entram 4 Times novos na Série B: ${TIMES_DA_EXPANSAO.map((t) => IDENTIDADE[t].nome).join(', ').replace(/, ([^,]*)$/, ' e $1')}. Desta vez ninguém cai da A, 2 sobem da B, e as duas Séries ficam com 10 Times. Quem começar num Time novo vira Fundador, e quem já joga pode trocar para eles de graça na Janela.`
       : '',
     '',
+    mundial
+      ? `🌍 Vem aí o ${mundial.edicao}º Mundial da Mata: os ${mundial.times} campeões das últimas 4 Temporadas num mata-mata, a partir de ${SEMANA[new Date(`${mundial.dia}T12:00:00Z`).getUTCDay()]} ${mundial.dia.slice(8, 10)}/${mundial.dia.slice(5, 7)}. Uma fase por dia, Final às 18h, e o campeão leva a estrela branca, a mais rara do Varzeão.`
+      : '',
     supercopa
-      ? `⚡ Supercopa: ${nome(supercopa.mandante)} × ${nome(supercopa.visitante)}, domingo ${supercopa.dia.slice(8, 10)}/${supercopa.dia.slice(5, 7)} às 18h, abrindo a Temporada ${proxima.numero}. A Janela de Transferências abre depois dela.`
+      ? `⚡ Supercopa: ${nome(supercopa.mandante)} × ${nome(supercopa.visitante)}, ${SEMANA[new Date(`${supercopa.dia}T12:00:00Z`).getUTCDay()]} ${supercopa.dia.slice(8, 10)}/${supercopa.dia.slice(5, 7)} às 18h, abrindo a Temporada ${proxima.numero}. A Janela de Transferências abre depois dela.`
       : '',
     `🏁 A Temporada ${proxima.numero} começa em ${dia}/${mes}${supercopa ? ', com a Copa' : ''}. Quer jogar? Comente ENTRO + Time + posição.`,
     O_QUE_E,
@@ -985,6 +990,16 @@ export function legendaDoFimDaTemporada(
     '#varzeaodamata #craquedatemporada',
   ];
   return linhas.filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
+}
+
+const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'] as const;
+
+/** O Mundial da Mata que abre a Temporada `numero` (ADR-0207), para a legenda do Resumo da anterior. */
+async function mundialDaTemporada(banco: Banco, numero: number): Promise<{ times: number; dia: string; edicao: number } | null> {
+  const times = await timesDoMundialNoBanco(banco, numero);
+  if (!times.length) return null;
+  const dia = (await banco.query<{ d: string | null }>(`SELECT to_char(min(r.data), 'YYYY-MM-DD') AS d FROM rodada r JOIN partida p ON p.rodada_id = r.id JOIN temporada t ON t.id = r.temporada_id WHERE t.numero = $1 AND p.copa_etapa = 'MUNDIAL'`, [numero])).rows[0]?.d;
+  return dia ? { times: times.length, dia, edicao: edicaoDoMundial(numero) } : null;
 }
 
 /** Rebalanceia a T2 uma vez, dentro da Série A; um erro só vira log (o Craque da Temporada segue). Os avisos por DM não saem daqui. */

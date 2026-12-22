@@ -1,6 +1,6 @@
 # ADR-0204: Supercopa de 4 campeões, a partir da T6
 
-- **Situação:** substituída (22/12/2026) pelo ADR-0207. O código foi desfeito antes de valer:
+- **Situação:** substituída (22/12/2026) pelo ADR-0207 (Mundial da Mata). O código foi desfeito antes de valer:
   a Supercopa segue o jogo único do ADR-0118, e a ideia dos campeões virou o Mundial da Mata.
 
 ## Contexto

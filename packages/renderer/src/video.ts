@@ -10,7 +10,7 @@ import { cenario } from './cenario.js';
 import { ESCALA_BONECO, FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
 import type { EstadoQuadro, Timeline } from './timeline.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import { ALTURA_ESCUDO, LARGURA_ESCUDO } from './escudos.js';
+import { ALTURA_ESCUDO, LARGURA_ESCUDO, filaDeEstrelas } from './escudos.js';
 import type { OpcoesRoteiro, QuadroRoteiro, Roteiro, Segmento } from './roteiro.js';
 import { aparencia, itensDe, sprite, vestir } from './sprites.js';
 import { narradorDa } from './narradores.js';
@@ -633,11 +633,12 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
   desenharTabuaDoPlacar(pin, COLUNAS / 2, 22, 1.12, r.times, r.gols, display);
   // Copa de 20 (ADR-0182): o título diz para onde o vencedor vai.
   const destino = mm ? destinoDoVencedor(mm, r.vencedor) : null;
-  const titulo = festa ? festa.titulo : destino && vencedor ? `${FALA_DO_TIME[vencedor].curto} ${destino === 'QUARTAS' ? 'nas Quartas!' : destino === 'REPESCAGEM' ? 'na Repescagem!' : 'avança!'}` : mm && vencedor ? (mm.etapa === 'FINAL' ? (mm.supercopa ? 'Campeão da Supercopa!' : mm.copa ? 'Campeão da Copa!' : 'Campeão!') : mm.copa && mm.copa !== 'SEMIFINAL' ? `${FALA_DO_TIME[vencedor].curto} avança!` : `${FALA_DO_TIME[vencedor].curto} na Final!`) : 'Fim de jogo';
+  const titulo = festa ? festa.titulo : destino && vencedor ? `${FALA_DO_TIME[vencedor].curto} ${destino === 'QUARTAS' ? 'nas Quartas!' : destino === 'REPESCAGEM' ? 'na Repescagem!' : 'avança!'}` : mm && vencedor ? (mm.etapa === 'FINAL' ? (mm.mundial ? 'Campeão do Mundial!' : mm.supercopa ? 'Campeão da Supercopa!' : mm.copa ? 'Campeão da Copa!' : 'Campeão!') : mm.mundial && mm.mundial !== 'Semifinal' ? `${FALA_DO_TIME[vencedor].curto} avança!` : mm.copa && mm.copa !== 'SEMIFINAL' ? `${FALA_DO_TIME[vencedor].curto} avança!` : `${FALA_DO_TIME[vencedor].curto} na Final!`) : 'Fim de jogo';
   pin.texto(titulo, COLUNAS / 2, comTaca ? 82 : 78, pin.caber(titulo, 240, comTaca ? 32 : 22, display), display, COR.amarelo, { contorno: COR.mata });
   const detalhes = [
     ...(o.briga ? desfechoDaBrigaNaTela(o.briga, r) : []),
     ...(mm?.serie && mm.etapa === 'SEMIFINAL' ? [`Final da Série ${mm.serie}`] : []),
+    ...(mm?.mundial && mm.etapa !== 'FINAL' ? [mm.mundial === 'Semifinal' ? 'Final do Mundial da Mata' : 'Mundial da Mata'] : []),
     ...(mm?.copa && mm.copa !== 'FINAL' ? [mm.copa === 'SEMIFINAL' ? 'Final da Copa' : destino === 'DEPENDE' ? 'Quartas ou Repescagem, ainda depende' : destino === 'REPESCAGEM' ? 'Vale vaga nas Quartas' : destino && mm.copa === 'CLASSICO' ? 'Direto, sem Repescagem' : 'Copa do Varzeão'] : []),
     ...(r.penaltis ? [`${mm ? 'nos' : 'Nos'} pênaltis, ${r.penaltis.placar.mandante} a ${r.penaltis.placar.visitante}`] : []),
   ];
@@ -660,10 +661,12 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
     const a = entre(p, 0.12, 0.3);
     pin.ctx.globalAlpha = a;
     const escala = 4;
-    desenharEscudo(pin, vencedor, COLUNAS / 2 - (LARGURA_ESCUDO * escala) / 2, 116 - (1 - a) * 16, escala);
+    // Com estrelas, o escudo desce um pouco para elas não encostarem no título.
+    const desce = filaDeEstrelas(vencedor).length ? 12 : 0;
+    desenharEscudo(pin, vencedor, COLUNAS / 2 - (LARGURA_ESCUDO * escala) / 2, 116 + desce - (1 - a) * 16, escala);
     const nome = IDENTIDADE[vencedor].nome;
     pin.texto(nome, COLUNAS / 2, 236, pin.caber(nome, 230, 30, display), display, COR.placa, { contorno: COR.contorno });
-    pin.texto(mm.supercopa ? `Campeão da Supercopa da Temporada ${mm.temporada}` : mm.copa ? `Campeão da Copa da Temporada ${mm.temporada}` : `Campeão${mm.serie ? ` da Série ${mm.serie}` : ''} da Temporada ${mm.temporada}`, COLUNAS / 2, 260, 10, texto, COR.amarelo, { peso: 700 });
+    pin.texto(mm.mundial ? `Campeão do Mundial da Mata` : mm.supercopa ? `Campeão da Supercopa da Temporada ${mm.temporada}` : mm.copa ? `Campeão da Copa da Temporada ${mm.temporada}` : `Campeão${mm.serie ? ` da Série ${mm.serie}` : ''} da Temporada ${mm.temporada}`, COLUNAS / 2, 260, 10, texto, COR.amarelo, { peso: 700 });
   }
 
   // Melhor em campo: maior Nota da Partida (empate: mais gols, ADR-0188), com o boneco grande.

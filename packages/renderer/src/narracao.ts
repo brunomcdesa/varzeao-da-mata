@@ -716,6 +716,12 @@ export function aberturaDoMataMata(m: MataMataDaPartida, mandante: TimeId, visit
   const rng = criarRng(((seed >>> 0) ^ 0x27d4eb2f) >>> 0);
   const confronto = `${FALA_DO_TIME[mandante].curto} contra ${FALA_DO_TIME[visitante].curto}`;
   const classico = nomeDoClassico(mandante, visitante);
+  // Mundial da Mata (ADR-0207): os campeões do ciclo, o torneio mais raro do Varzeão.
+  if (m.mundial) {
+    if (m.etapa === 'FINAL') return classico ? `É o ${classico} na Final do Mundial da Mata! ${confronto}, valendo a estrela mais rara do Varzeão!` : `É a Final do Mundial da Mata! ${confronto}, valendo a estrela mais rara do Varzeão!`;
+    const fase = m.mundial === 'Semifinal' ? 'Semifinal' : m.mundial;
+    return rng.pick([`É Mundial da Mata! ${fase}: ${classico ? `o ${classico}, ` : ''}${confronto}! Só tem campeão em campo!`, `${fase} do Mundial da Mata: ${confronto}! Perdeu, tá fora!`]);
+  }
   // Supercopa (ADR-0118): o campeão da Série A contra o campeão da Copa, abrindo a Temporada.
   if (m.supercopa) {
     return classico
@@ -898,6 +904,7 @@ export function desfechoDaBriga(b: BrigaPeloMataMata, times: Times, placar: Plac
 export function desfechoDoMataMata(m: MataMataDaPartida, vencedor: TimeId, lado?: Lado | null): string {
   const quem = `${cap(artigoDe(vencedor))} ${FALA_DO_TIME[vencedor].curto}`;
   if (m.supercopa) return `${quem} é campeão da Supercopa do Varzeão da Mata!`;
+  if (m.mundial) return m.etapa === 'FINAL' ? `${quem} é campeão do Mundial da Mata!` : m.mundial === 'Semifinal' ? `${quem} está na Final do Mundial da Mata!` : `${quem} avança no Mundial da Mata!`;
   // Copa de 20 (ADR-0182): direto às Quartas, Repescagem ou ainda depende dos Clássicos seguintes.
   const destino = destinoDoVencedor(m, lado);
   if (m.copa === 'REPESCAGEM' && destino) return `${quem} está nas Quartas da Copa!`;
