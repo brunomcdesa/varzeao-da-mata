@@ -556,3 +556,4 @@ export * from './treino.js';
 export * from './uniforme.js';
 export * from './pix.js';
 export * from './horasDeJogo.js';
+export * from './mundial.js';
