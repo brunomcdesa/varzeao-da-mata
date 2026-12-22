@@ -59,8 +59,6 @@ export interface DadosDoResumo {
   campeaoCopa?: TimeId;
   /** Supercopa (ADR-0118): o campeão dela ganha a cartela de campeão. */
   campeaoSupercopa?: TimeId;
-  /** Supercopa de 4 (ADR-0204): o dia das Semifinais; `final` é a Final da Supercopa, amanhã. */
-  semisDaSupercopa?: true;
   /** Na Final os Candidatos são da Temporada inteira (nota = nota média). */
   votacao?: 'RODADA' | 'TEMPORADA';
   /**
@@ -273,7 +271,7 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
     let texto = '';
     // Com Série B, a fala de placares, tabela e Candidatos é só da Série da cartela.
     const x = dadosDaSerie(d, s.serie, s.etapa);
-    const naSerie = s.etapa ? `${d.semisDaSupercopa && s.etapa === 'SUPERCOPA' ? 'Nas semifinais da Supercopa' : naEtapa(s.etapa)}: ` : s.serie ? `Na Série ${s.serie}, ` : '';
+    const naSerie = s.etapa ? `${naEtapa(s.etapa)}: ` : s.serie ? `Na Série ${s.serie}, ` : '';
     switch (s.cartela) {
       case 'ABERTURA':
         texto = d.fimDaTemporada
@@ -290,8 +288,6 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
             ? `Fim da Rodada ${d.rodada} no Varzeão da Mata, e já tem campeão!`
           : d.campeao
             ? 'Acabou a Final do Varzeão da Mata!'
-          : d.semisDaSupercopa
-            ? 'Fim das semifinais da Supercopa! Bora pro resumo!'
           : etapasDosPlacares(d).length
             ? `Fim ${etapasDosPlacares(d).map(dasEtapas).join(' e ')} da Copa! Bora pro resumo!`
             : d.final?.length
@@ -310,9 +306,7 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         const jogos = d.final ?? [];
         const confronto = (j: (typeof jogos)[number]) => `${curto(j.mandante)} contra ${curto(j.visitante)}`;
         const quando = `Amanhã, às ${jogos[0]!.hora} horas, no Varzeão!`;
-        texto = d.semisDaSupercopa
-          ? `Tá definida a final da Supercopa: ${confronto(jogos[0]!)}! ${quando}`
-          : d.proximaEtapa === 'SEMIFINAL'
+        texto = d.proximaEtapa === 'SEMIFINAL'
           ? `Tão definidas as Semifinais da Copa: ${jogos.map(confronto).join('; e ')}! ${quando}`
           : d.proximaEtapa
           ? `Tá definida a Final da Copa: ${confronto(jogos[0]!)}! ${quando}`
@@ -440,8 +434,6 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
       case 'CHAMADA':
         texto = d.fimDaTemporada?.proxima
           ? `A Temporada ${d.fimDaTemporada.proxima.numero} começa ${diaFalado(d.fimDaTemporada.proxima.inicio)}. Quer jogar? Comente ENTRO, o time e a posição!`
-          : d.semisDaSupercopa
-          ? 'Amanhã tem a final da Supercopa, às seis da tarde. Vem torcer no Varzeão!'
           : d.candidatos.length
           ? `Vote no seu Craque${d.votacao === 'TEMPORADA' ? ' da Temporada' : ''} ${d.tabelaB ? 'de cada série comentando a letra e o número, como A3 ou B3' : 'comentando só o número dele'}, ou pelo site.${d.votacao === 'TEMPORADA' ? ' O resultado sai amanhã às sete da noite!' : ''}`
           : 'A próxima Temporada vem aí. Quer jogar? Comente ENTRO, o time e a posição!';
@@ -634,7 +626,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'AMISTOSOS':
     case 'PLACARES': {
       const amistosos = q.segmento.cartela === 'AMISTOSOS';
-      titulo(amistosos ? 'Amistosos' : q.segmento.etapa ? (d.semisDaSupercopa && q.segmento.etapa === 'SUPERCOPA' ? 'Semis da Supercopa' : tituloDaEtapa(q.segmento.etapa)) : 'Placares');
+      titulo(amistosos ? 'Amistosos' : q.segmento.etapa ? tituloDaEtapa(q.segmento.etapa) : 'Placares');
       const lista = amistosos ? (d.amistosos ?? []) : ds.placares;
       // Até 4 jogos, um por placa grande; com 8 (a Série A com 16 Times, ADR-0058), placas compactas.
       const compacto = lista.length > 4;
@@ -936,7 +928,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'FINALISTAS': {
       // A Final de cada Série: os dois escudos frente a frente e o horário (ADR-0048).
       const jogos = d.final ?? [];
-      titulo(d.semisDaSupercopa ? 'Final da Supercopa' : d.proximaEtapa === 'SEMIFINAL' ? 'Semis da Copa' : d.proximaEtapa ? 'Final da Copa' : 'A Final');
+      titulo(d.proximaEtapa === 'SEMIFINAL' ? 'Semis da Copa' : d.proximaEtapa ? 'Final da Copa' : 'A Final');
       const alto = jogos.length > 1 ? 150 : 190;
       jogos.forEach((j, k) => {
         const a = aparece(k, 0.6, 0.4);

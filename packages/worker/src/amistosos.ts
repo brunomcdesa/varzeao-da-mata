@@ -18,7 +18,6 @@ import {
   HORARIOS_DA_COPA_DE_20,
   MESMO_DIA_DA_ANTERIOR,
   ehRodadaDaSupercopa,
-  temSupercopaDeQuatro,
   temRegrasT3,
   type EtapaDaCopa,
   type Serie,
@@ -134,10 +133,9 @@ export async function criarAmistososDoDia(b: Banco, rodadaId: number, agora: Dat
       [rodadaId],
     )
   ).rows[0];
-  // Supercopa de 4 (ADR-0204): os dias dela também têm Amistosos; a de jogo único, não.
-  if (!r || r.fase !== 'MATA_MATA' || !temRegrasT3(r.temporada) || (ehRodadaDaSupercopa(r.numero) && !temSupercopaDeQuatro(r.temporada))) return 0;
+  if (!r || r.fase !== 'MATA_MATA' || !temRegrasT3(r.temporada) || ehRodadaDaSupercopa(r.numero)) return 0;
   const jogos = (
-    await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null; amistoso: boolean }>(
+    await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; copa_etapa: EtapaDaCopa | null; amistoso: boolean }>(
       `SELECT mandante_id, visitante_id, apito_inicial, copa_etapa, amistoso FROM partida WHERE rodada_id = $1`,
       [rodadaId],
     )
@@ -151,7 +149,7 @@ export async function criarAmistososDoDia(b: Banco, rodadaId: number, agora: Dat
   if (livres.length < 2) return 0;
 
   const comDez = (['A', 'B'] as const).some((x) => series.filter((s) => s.serie === x).length >= 10);
-  const etapas = oficiais.flatMap((j) => (j.copa_etapa && j.copa_etapa !== 'SUPERCOPA' ? [j.copa_etapa] : []));
+  const etapas = oficiais.flatMap((j) => (j.copa_etapa ? [j.copa_etapa] : []));
   const reservadas = new Set([...oficiais.map((j) => horaDe(j.apito_inicial)), ...(etapas.length ? horariosQueAindaVem(etapas, series.length >= 20 ? 20 : 16) : [])]);
   const dia = diaTexto(r.data);
   // Só horário com tempo para a Presença e o Corte: pelo menos 1 hora depois de agora.

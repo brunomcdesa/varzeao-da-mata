@@ -3,7 +3,7 @@
  * (`lancamento_moedas`). Cada pagamento tem referência única, então qualquer função aqui pode
  * rodar de novo sem pagar duas vezes. O que sai de uma Partida só aparece no fim do Ao Vivo.
  */
-import { RODADA_DA_SUPERCOPA, temPontosCorridos,
+import { temPontosCorridos,
   CONQUISTAS,
   MOEDAS,
   MOEDAS_DO_NIVEL,
@@ -208,8 +208,6 @@ interface LinhaDaConquista {
   temporada_id: number;
   temporada: number;
   copa_etapa: string | null;
-  /** Supercopa de 4 (ADR-0204): só a Final vale o Título. */
-  final_da_supercopa: boolean;
   etapa_final: boolean;
   serie: Serie;
   resultado: ResultadoPartida;
@@ -227,7 +225,6 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
     await b.query<LinhaDaConquista>(
       `SELECT p.id, p.apito_inicial AS apito, r.fase, r.temporada_id, t.numero AS temporada, p.copa_etapa, p.serie,
               (p.copa_etapa IS NULL AND ${SQL_RODADA_DECISIVA()}) AS etapa_final,
-              (p.copa_etapa = 'SUPERCOPA' AND r.numero = ${RODADA_DA_SUPERCOPA}) AS final_da_supercopa,
               jsonb_build_object('times', p.resultado->'times', 'gols', p.resultado->'gols', 'vencedor', p.resultado->'vencedor', 'desempenhos', p.resultado->'desempenhos',
                 'lances', coalesce((SELECT jsonb_agg(l) FROM jsonb_array_elements(p.resultado->'lances') l WHERE l ? 'golDePlaca'), '[]'::jsonb)) AS resultado
        FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
@@ -286,7 +283,7 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
     // Nos pontos corridos (ADR-0187) o campeão pode nem vencer na última Rodada: vale ele ter jogado.
     const campeaoNaRodada = c && p.etapa_final && temPontosCorridos(p.temporada) ? [r.times.mandante, r.times.visitante].find((t) => t === c.a || t === c.b) : undefined;
     const campeaoDaPartida = campeaoNaRodada ?? (vencedor ? r.times[vencedor] : null);
-    if (c && campeaoDaPartida && p.final_da_supercopa && c.supercopa === campeaoDaPartida) {
+    if (c && campeaoDaPartida && p.copa_etapa === 'SUPERCOPA' && c.supercopa === campeaoDaPartida) {
       for (const d of r.desempenhos) if (d.jogadorId && r.times[d.slot.lado] === campeaoDaPartida) de(d.jogadorId).titulos++;
     } else if (c && campeaoDaPartida && (p.copa_etapa === 'FINAL' ? c.copa === campeaoDaPartida : p.etapa_final && (c.a === campeaoDaPartida || c.b === campeaoDaPartida))) {
       for (const id of todos) {

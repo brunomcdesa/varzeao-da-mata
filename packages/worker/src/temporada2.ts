@@ -64,7 +64,7 @@ async function temporadaAtual(b: Banco): Promise<{ id: number; numero: number; s
  * nele completou dois amarelos na Temporada (a cada dois, uma Partida fora). Copa e Séries
  * contam em separado (ADR-0088): o cartão da Copa só vale na Copa, e o da Série, só na Série. Na
  * Supercopa (ADR-0118) e no Amistoso (ADR-0129), cartão não vale nada: ninguém fica suspenso
- * por eles nem neles. Exceção: na Supercopa de 4 (ADR-0204), o vermelho na Semifinal tira da Final.
+ * por eles nem neles.
  */
 export async function suspensos(b: Banco, time: TimeId, partidaId: number): Promise<Set<string>> {
   // Uma consulta só (ADR-0094): o jogo anterior do Time na mesma Temporada e os cartões dele.
@@ -75,13 +75,12 @@ export async function suspensos(b: Banco, time: TimeId, partidaId: number): Prom
        ), anterior AS (
          SELECT p.id, p.apito_inicial, a.temporada_id, a.comp FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN atual a ON r.temporada_id = a.temporada_id
          WHERE (p.mandante_id = $2 OR p.visitante_id = $2) AND p.apito_inicial < a.apito_inicial AND p.resultado IS NOT NULL
-           AND CASE WHEN p.amistoso THEN 'AMISTOSO' WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp <> 'AMISTOSO'
+           AND CASE WHEN p.amistoso THEN 'AMISTOSO' WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp NOT IN ('SUPERCOPA', 'AMISTOSO')
          ORDER BY p.apito_inicial DESC LIMIT 1
        )
-       SELECT e.jogador_id::text AS jogador_id, e.expulso, CASE WHEN an.comp = 'SUPERCOPA' THEN 0 ELSE e.amarelos END AS amarelos,
+       SELECT e.jogador_id::text AS jogador_id, e.expulso, e.amarelos,
               (SELECT coalesce(sum(x.amarelos), 0) FROM escalacao x JOIN partida q ON q.id = x.partida_id JOIN rodada s ON s.id = q.rodada_id
                 WHERE x.jogador_id = e.jogador_id AND s.temporada_id = an.temporada_id AND NOT x.expulso AND q.apito_inicial < an.apito_inicial
-                  AND an.comp <> 'SUPERCOPA'
                   AND CASE WHEN q.amistoso THEN 'AMISTOSO' WHEN q.copa_etapa IS NULL THEN 'SERIE' WHEN q.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = an.comp) AS antes
        FROM escalacao e JOIN anterior an ON an.id = e.partida_id WHERE e.time_id = $2 AND e.jogador_id IS NOT NULL`,
       [partidaId, time],
