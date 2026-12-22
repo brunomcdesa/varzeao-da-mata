@@ -58,7 +58,7 @@ interface Conta {
   /** Pênaltis perdidos com a bola rolando (a disputa no fim não conta, ADR-0189). */
   penaltisPerdidos: number;
   lances: number;
-  /** T5 (ADR-0212): dos desarmes e dribles, quantos foram na construção (valem menos na Nota). */
+  /** T5 (ADR-0213): dos desarmes e dribles, quantos foram na construção (valem menos na Nota). */
   cortesNoMeio?: number;
   driblesNoMeio?: number;
 }
@@ -215,7 +215,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   const vantagemTatica = (lado: Lado): number =>
     // Sempre pelas Posturas do Corte: a mudança pelo placar é automática e não dá nem tira o Bônus.
     entrada.tecnicoDecidiu?.[lado] && PARAMETROS_T3.posturaVence[entrada.postura[lado]] === entrada.postura[outro(lado)] ? PARAMETROS_T3.bonusTatico : 0;
-  /** Jogada em passos (T5, ADR-0212): bônus da construção do lance em andamento (só de quem ataca nele). */
+  /** Jogada em passos (T5, ADR-0213): bônus da construção do lance em andamento (só de quem ataca nele). */
   let bonusDaConstrucao: { lado: Lado; valor: number } | null = null;
   /**
    * Construção (T5): a Postura de quem ataca (`posturaNaConstrucao`) no lugar da exposição do rival,
@@ -438,7 +438,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
 
   /**
-   * Jogada em passos (T5, ADR-0212): de 0 a `maxPassos` escolhas de quem tem a bola, pelas
+   * Jogada em passos (T5, ADR-0213): de 0 a `maxPassos` escolhas de quem tem a bola, pelas
    * Habilidades dele e pela Postura. Devolve quem ficou com a bola e o progresso, ou null se a
    * bola foi perdida (o lance já foi fechado: desarme ou falta).
    */
@@ -559,7 +559,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const ca = contraAtaque ? { contraAtaque } : {};
     bonusDaConstrucao = null;
 
-    // 2b. Jogada em passos (T5, ADR-0212): quem tem a bola toca, conduz ou dribla antes da rota.
+    // 2b. Jogada em passos (T5, ADR-0213): quem tem a bola toca, conduz ou dribla antes da rota.
     let portador: SlotRef | null = null;
     if (entrada.t5 && !contraAtaque) {
       const r = construir(minuto, ataque, sai.lado === ataque ? sai : rival);

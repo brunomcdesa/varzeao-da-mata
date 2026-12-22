@@ -86,7 +86,7 @@ interface LinhaPartida {
   serie: Serie;
   temporada_id: number;
   temporada: number;
-  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null;
+  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null;
   amistoso: boolean;
 }
 
@@ -184,7 +184,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           ...(temIntervalo(p.temporada) ? { intervalo: true as const } : {}),
           // Pressão sem a bola (T5, ADR-0208): só a Liga em pontos corridos; antes, todo mundo no Normal.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
-          // Jogada em passos (ADR-0212): toda Partida de onze da T5 em diante.
+          // Jogada em passos (ADR-0213): toda Partida de onze da T5 em diante.
           ...(temJogadaEmPassos(p.temporada) ? { t5: true as const } : {}),
         }
       : null;
@@ -239,7 +239,7 @@ async function mataMataDe(banco: Banco, p: LinhaPartida): Promise<MataMataDaPart
 }
 
 /** "Rodada 3, jogo das 14h" (ou "Semifinal…" no Mata-mata). `ultima`: última Rodada da Liga da Série. */
-export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | null = null): string {
+export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null = null): string {
   const hora = (apito.getUTCHours() + FUSO_BRASILIA + 24) % 24;
   const nome = nomeDaEtapa(fase, rodada, copa);
   if (fase === 'LIGA' && ultima === true) return `Última Rodada, jogo das ${hora}h`;

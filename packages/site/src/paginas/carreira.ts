@@ -11,9 +11,14 @@ import type { Pagina } from './tipos.js';
 import { temporadasDaCarreira, textoDoSeloDeApoiador, type TemporadaDaCarreira } from '../carreira.js';
 
 const NOME_DO_TROFEU: Record<TipoTrofeu, [string, string]> = {
+  CAMPEAO_MUNDIAL: ['Título do Mundial da Mata', 'Títulos do Mundial da Mata'],
   CAMPEAO: ['Título', 'Títulos'],
   CAMPEAO_COPA: ['Título da Copa', 'Títulos da Copa'],
   CAMPEAO_SUPERCOPA: ['Título da Supercopa', 'Títulos da Supercopa'],
+  CHUTEIRA_DE_OURO: ['Chuteira de Ouro', 'Chuteiras de Ouro'],
+  GARCOM_DE_OURO: ['Garçom de Ouro', 'Garçons de Ouro'],
+  MURALHA_DE_OURO: ['Muralha de Ouro', 'Muralhas de Ouro'],
+  LUVA_DE_OURO: ['Luva de Ouro', 'Luvas de Ouro'],
   CRAQUE_TEMPORADA: ['Craque da Temporada', 'Craque da Temporada'],
   SELECAO_TEMPORADA: ['Seleção da Temporada', 'vezes na Seleção da Temporada'],
   CRAQUE_RODADA: ['Craque da Rodada', 'Craques da Rodada'],

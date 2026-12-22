@@ -24,8 +24,9 @@ export const MOEDAS = {
   TITULO_COPA: 40,
   /** Supercopa (ADR-0118): jogo único, metade da Copa. */
   TITULO_SUPERCOPA: 20,
-  /** Supercopa de 4 (ADR-0204), da T6 em diante: Semifinais e Final. */
-  TITULO_SUPERCOPA_DE_QUATRO: 30,
+  /** Mundial da Mata (ADR-0211): o Título mais raro, e cada prêmio individual. */
+  TITULO_MUNDIAL: 60,
+  PREMIO_MUNDIAL: 20,
   /** Técnico (ADR-0111): por vitória do Time dele. */
   VITORIA_DO_TECNICO: 3,
   /** Amistoso (ADR-0129): metade (arredondada para cima no gol), sem Salário a mais. */
@@ -48,6 +49,8 @@ export const TIPOS_DE_LANCAMENTO = [
   'TITULO',
   'TITULO_COPA',
   'TITULO_SUPERCOPA',
+  'TITULO_MUNDIAL',
+  'PREMIO_MUNDIAL',
   'BONUS_LARGADA',
   'PALPITE',
   'CONQUISTA',
@@ -65,6 +68,8 @@ export const NOME_DO_LANCAMENTO: Record<TipoDeLancamento, string> = {
   TITULO: 'Título',
   TITULO_COPA: 'Título da Copa',
   TITULO_SUPERCOPA: 'Título da Supercopa',
+  TITULO_MUNDIAL: 'Título do Mundial da Mata',
+  PREMIO_MUNDIAL: 'Prêmio do Mundial da Mata',
   BONUS_LARGADA: 'Bônus de largada',
   PALPITE: 'Palpite',
   CONQUISTA: 'Conquista',

@@ -1,5 +1,5 @@
 /**
- * Vídeo da prévia da Jogada em passos (ADR-0212): o mesmo minuto de jogo no Ao Vivo, em tempo real,
+ * Vídeo da prévia da Jogada em passos (ADR-0213): o mesmo minuto de jogo no Ao Vivo, em tempo real,
  * sem e com os passos, lado a lado.
  *
  * BUSCA=1: os dois lados na T5, sem e com a bola solta buscada (quem joga corre até ela).

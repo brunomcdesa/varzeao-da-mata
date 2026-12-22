@@ -1,4 +1,4 @@
-# 0211 — Visual da T5: corrida, chute, bola e sombras
+# 0212 — Visual da T5: corrida, chute, bola e sombras
 
 - Status: aceito (prévia em vídeo aprovada pelo Bruno em 22/12/2026)
 - Data: 2026-12-21

@@ -1,5 +1,5 @@
 /**
- * Jogada em passos (T5, ADR-0212): a construção antes da rota. Cada passo da simulação (toque,
+ * Jogada em passos (T5, ADR-0213): a construção antes da rota. Cada passo da simulação (toque,
  * condução, drible, contra o marcador mais perto) vira um trecho no começo da janela do lance; a
  * jogada de sempre (rota, desarme ou falta) é comprimida no resto. O passe cortado tem um final
  * próprio: o marcador intercepta e afasta a bola.

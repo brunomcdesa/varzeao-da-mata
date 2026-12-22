@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { RODADA_DA_SUPERCOPA, RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA, timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temIntervalo, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
+import { RODADA_DA_SUPERCOPA, timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temIntervalo, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -26,7 +26,7 @@ import { horaDeBrasilia } from './briga.js';
 import { habilidadesDe } from './regras.js';
 import { beirasDasPartidas, bracadeiraDosJogadores } from './beiraDoCampo.js';
 import { uniformesAtuais, uniformesDasPartidas } from './uniforme.js';
-import { CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, temTecnicoObrigatorio, treinoJogavel } from '@liga/shared';
+import { edicaoDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, type PremioDoMundial, type TipoTrofeu, CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, temTecnicoObrigatorio, treinoJogavel } from '@liga/shared';
 import { resumoDosTreinos, type ResumoDoTreino } from './treino.js';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
@@ -50,7 +50,7 @@ interface LinhaPartida {
   narracao_url: string | null;
   vantagem_do_empate: 'mandante' | 'visitante' | null;
   serie: Serie;
-  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null;
+  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null;
   amistoso: boolean;
   temporada_id: number;
 }
@@ -89,9 +89,9 @@ interface LinhaEscalacao {
 }
 
 /** De qual conta é a Partida (Cartões, ADR-0088 e ADR-0118): da Série, da Copa ou da Supercopa. */
-type Competicao = 'SERIE' | 'COPA' | 'SUPERCOPA' | 'AMISTOSO';
+type Competicao = 'SERIE' | 'COPA' | 'SUPERCOPA' | 'MUNDIAL' | 'AMISTOSO';
 // Amistoso (ADR-0129): o cartão fica nele, como numa competição à parte.
-const competicaoDe = (p: { copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null; amistoso?: boolean }): Competicao => (p.amistoso ? 'AMISTOSO' : !p.copa_etapa ? 'SERIE' : p.copa_etapa === 'SUPERCOPA' ? 'SUPERCOPA' : 'COPA');
+const competicaoDe = (p: { copa_etapa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null; amistoso?: boolean }): Competicao => (p.amistoso ? 'AMISTOSO' : !p.copa_etapa ? 'SERIE' : p.copa_etapa === 'SUPERCOPA' ? 'SUPERCOPA' : p.copa_etapa === 'MUNDIAL' ? 'MUNDIAL' : 'COPA');
 
 export interface ExportacaoDoSite {
   /** Caminho relativo → conteúdo JSON. */
@@ -281,7 +281,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ...(r && p.fase === 'MATA_MATA' && r.vencedor && !p.amistoso ? { classificado: r.times[r.vencedor] } : {}),
       ...(r ? { placar: placarDe(r) } : {}),
       ...(temporada && comSeries(temporada.id) ? { serie: p.serie } : {}),
-      ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' ? { copa: p.copa_etapa } : {}),
+      ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' && p.copa_etapa !== 'MUNDIAL' ? { copa: p.copa_etapa } : {}),
       ...(p.amistoso ? { amistoso: true as const } : {}),
       ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
       ...(temIntervalo(numeroDa.get(p.temporada_id)) ? { intervalo: true as const } : {}),
@@ -400,6 +400,11 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   const bracadeiraDe = await bracadeiraDosJogadores(banco);
   const ajustes = await ajustesDeOvr(banco, agora);
   const porJogador = new Map<string, JogadorPublico>();
+  const premiosMundiais = (
+    await banco.query<{ temporada_id: number; premio: PremioDoMundial; jogador_id: string; time_id: TimeId; numero: string }>(
+      `SELECT temporada_id, premio, jogador_id::text AS jogador_id, time_id, numero FROM premio_mundial ORDER BY array_position(ARRAY['CHUTEIRA','GARCOM','MURALHA','LUVA'], premio), jogador_id`,
+    )
+  ).rows;
   const resumido = (id: string): JogadorResumido | null => {
     const j = porJogador.get(id);
     return j ? { jogadorId: j.id, username: j.username, apelido: j.apelido ?? null, time: j.time, posicao: j.posicao } : null;
@@ -663,7 +668,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const campeaoCopa = rfCopa?.vencedor ? rfCopa.times[rfCopa.vencedor] : null;
     if (campeaoCopa) {
       const naCopa = new Set(
-        ps.filter((p) => p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' && encerrada(p)).flatMap((p) => p.resultado!.desempenhos.filter((d) => d.jogadorId && p.resultado!.times[d.slot.lado] === campeaoCopa).map((d) => d.jogadorId!)),
+        ps.filter((p) => p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' && p.copa_etapa !== 'MUNDIAL' && encerrada(p)).flatMap((p) => p.resultado!.desempenhos.filter((d) => d.jogadorId && p.resultado!.times[d.slot.lado] === campeaoCopa).map((d) => d.jogadorId!)),
       );
       for (const id of naCopa) {
         const j = porJogador.get(id);
@@ -673,8 +678,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       }
     }
     // Supercopa (ADR-0118): o Título é de quem entrou em campo pelo campeão nela.
-    // Supercopa de 4 (ADR-0204): o jogo do Título é a Final (Rodada 100).
-    const jogoDaSupercopa = ps.find((p) => p.copa_etapa === 'SUPERCOPA' && p.rodada === RODADA_DA_SUPERCOPA);
+    const jogoDaSupercopa = ps.find((p) => p.copa_etapa === 'SUPERCOPA');
     const rfSupercopa = jogoDaSupercopa && encerrada(jogoDaSupercopa) ? jogoDaSupercopa.resultado : null;
     const campeaoSupercopa = rfSupercopa?.vencedor ? rfSupercopa.times[rfSupercopa.vencedor] : null;
     if (campeaoSupercopa && rfSupercopa) {
@@ -684,6 +688,22 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         j.titulos++;
         j.trofeus.push({ tipo: 'CAMPEAO_SUPERCOPA', temporada: t.numero, time: campeaoSupercopa, partidaId: jogoDaSupercopa!.id });
       }
+    }
+    // Mundial da Mata (ADR-0211): o Título é de quem jogou o Mundial pelo campeão; os prêmios, de cada premiado.
+    const jogosDoMundial = ps.filter((p) => p.copa_etapa === 'MUNDIAL');
+    const finalDoMundial = jogosDoMundial.find((p) => p.rodada === RODADA_DA_FINAL_DO_MUNDIAL) ?? null;
+    const rfMundial = finalDoMundial && encerrada(finalDoMundial) ? finalDoMundial.resultado : null;
+    const campeaoMundial = rfMundial?.vencedor ? rfMundial.times[rfMundial.vencedor] : null;
+    const premiosDoMundial = premiosMundiais.filter((x) => x.temporada_id === t.id);
+    if (campeaoMundial) {
+      const noMundial = new Set(jogosDoMundial.filter(encerrada).flatMap((p) => p.resultado!.desempenhos.filter((d) => d.jogadorId && p.resultado!.times[d.slot.lado] === campeaoMundial).map((d) => d.jogadorId!)));
+      for (const id of noMundial) {
+        const j = porJogador.get(id);
+        if (!j) continue;
+        j.titulos++;
+        j.trofeus.push({ tipo: 'CAMPEAO_MUNDIAL', temporada: t.numero, time: campeaoMundial, partidaId: finalDoMundial!.id });
+      }
+      for (const x of premiosDoMundial) porJogador.get(x.jogador_id)?.trofeus.push({ tipo: TROFEU_DO_PREMIO[x.premio], temporada: t.numero, time: x.time_id, partidaId: finalDoMundial!.id });
     }
     const craque = craqueDa('A', t.craque_jogador_id);
     const b = comSeries(t.id) ? desfecho('B') : null;
@@ -762,6 +782,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
             },
           }
         : {}),
+      ...(jogosDoMundial.length
+        ? {
+            mundial: {
+              edicao: edicaoDoMundial(t.numero),
+              campeao: campeaoMundial,
+              final: finalDoMundial ? { partidaId: finalDoMundial.id, mandante: finalDoMundial.mandante_id, visitante: finalDoMundial.visitante_id, placar: rfMundial ? placarDe(rfMundial) : null } : null,
+              premios: campeaoMundial ? premiosDoMundial.map((x) => ({ premio: x.premio, jogadorId: x.jogador_id, username: porJogador.get(x.jogador_id)?.username ?? '', time: x.time_id, numero: Number(x.numero) })) : [],
+            },
+          }
+        : {}),
       ...(finalDaCopa
         ? {
             copa: {
@@ -831,19 +861,13 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     calendario,
     // Copa em andamento (ADR-0088): o site esconde Transferência, Convite e Troca casada.
     ...(temporadas.some((t) => {
-      const primeiro = todas.filter((p) => p.temporada_id === t.id && p.copa_etapa && p.copa_etapa !== 'SUPERCOPA').map((p) => apito(p).getTime());
+      const primeiro = todas.filter((p) => p.temporada_id === t.id && p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' && p.copa_etapa !== 'MUNDIAL').map((p) => apito(p).getTime());
       return !t.campeao_copa_id && primeiro.length > 0 && agora.getTime() >= Math.min(...primeiro) - CORTE_MINUTOS * 60_000;
     })
       ? { trocasFechadasNaCopa: true }
       : {}),
     // Antes da Supercopa terminar (ADR-0118): a Janela ainda não abriu.
-    // Na de 4 (ADR-0204), também entre as Semifinais e a criação da Final.
-    ...(todas.some(
-      (p) =>
-        p.copa_etapa === 'SUPERCOPA' &&
-        (agora.getTime() < apito(p).getTime() + duracaoAoVivoMs('MATA_MATA', numeroDa.get(p.temporada_id)) ||
-          (p.rodada === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA && !todas.some((f) => f.temporada_id === p.temporada_id && f.copa_etapa === 'SUPERCOPA' && f.rodada === RODADA_DA_SUPERCOPA))),
-    )
+    ...(todas.some((p) => p.copa_etapa === 'SUPERCOPA' && agora.getTime() < apito(p).getTime() + duracaoAoVivoMs('MATA_MATA', numeroDa.get(p.temporada_id)))
       ? { trocasFechadasAteASupercopa: true }
       : {}),
     // Ranking de Palpites (ADR-0089): só Partidas já encerradas (o fim do Ao Vivo passou).
@@ -854,7 +878,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     craqueDaTemporada: atual?.craque ?? null,
     ...(atual?.serieB ? { campeaoB: atual.serieB.campeao, craqueDaTemporadaB: atual.serieB.craque } : {}),
     temporadas: [...historia].reverse(),
-    estrelas: estrelasDosTimes(historia.map((h) => ({ numero: h.numero, campeao: h.campeao, campeaoB: h.serieB?.campeao ?? null, campeaoCopa: h.copa?.campeao ?? null, campeaoSupercopa: h.supercopa?.campeao ?? null }))),
+    estrelas: estrelasDosTimes(historia.map((h) => ({ numero: h.numero, campeao: h.campeao, campeaoB: h.serieB?.campeao ?? null, campeaoCopa: h.copa?.campeao ?? null, campeaoSupercopa: h.supercopa?.campeao ?? null, campeaoMundial: h.mundial?.campeao ?? null }))),
     proximaTemporada: seguinte ? { numero: seguinte.numero, inicio: inicioDe(seguinte) } : null,
     ativa,
   };
@@ -926,7 +950,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const daCopa = competicaoDe(p);
     const comCartoes = temRegrasT2(numeroDa.get(p.temporada_id) ?? 0) && daCopa !== 'SUPERCOPA' && daCopa !== 'AMISTOSO';
     const apitoDaP = apito(p).getTime();
-    const pendurado = (e: LinhaEscalacao) => (comCartoes && e.jogador_id && estaPendurado(jogosNaTemporada(e.jogador_id, p.temporada_id, daCopa, apitoDaP)) ? { pendurado: true as const } : {});
+    // Mundial da Mata (ADR-0211): amarelo não pendura; só o vermelho tira do jogo seguinte.
+    const pendurado = (e: LinhaEscalacao) => (comCartoes && daCopa !== 'MUNDIAL' && e.jogador_id && estaPendurado(jogosNaTemporada(e.jogador_id, p.temporada_id, daCopa, apitoDaP)) ? { pendurado: true as const } : {});
     /** Quem cumpre Suspensão nesta Partida: saiu do jogo anterior do Time, já encerrado. */
     const suspensosDe = (time: TimeId, doTime: LinhaEscalacao[]): NonNullable<EscalacaoPublica['fora']> => {
       if (!comCartoes) return [];
@@ -938,7 +963,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         const jogos = jogosNaTemporada(e.jogador_id, p.temporada_id, daCopa, apito(anterior).getTime() + 1);
         const ultimo = jogos.at(-1);
         if (!ultimo || ultimo.partidaId !== anterior.id) return [];
-        const motivo = suspensaoPeloJogo(jogos.slice(0, -1), ultimo);
+        const motivo = daCopa === 'MUNDIAL' ? suspensaoPeloJogo([], { amarelos: 0, expulso: ultimo.expulso }) : suspensaoPeloJogo(jogos.slice(0, -1), ultimo);
         if (!motivo) return [];
         const atual = porJogador.get(e.jogador_id);
         return [{ jogadorId: e.jogador_id, username: atual?.username ?? e.username ?? '', apelido: atual?.apelido ?? e.apelido ?? null, posicao: atual?.posicao ?? e.posicao, motivo, amarelos: amarelosQueContam(jogos) }];
@@ -1004,7 +1029,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
               });
         return b ? { briga: b } : {};
       })(),
-      ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' ? { copa: p.copa_etapa } : {}),
+      ...(p.copa_etapa && p.copa_etapa !== 'SUPERCOPA' && p.copa_etapa !== 'MUNDIAL' ? { copa: p.copa_etapa } : {}),
       ...(temMoedas(temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0) ? { palpite: true as const } : {}),
       // Perfil do Juiz (T3, ADR-0094): aparece com a Escalação; sai do id da Partida, igual na simulação.
       ...(linhas && temRegrasT3(temporadas.find((t) => t.id === p.temporada_id)?.numero ?? 0) ? { juiz: perfilDoJuiz(p.id) } : {}),
@@ -1077,3 +1102,6 @@ export function ovrNoHistorico(
 export function ovrPelasHabilidades(posicao: Posicao, ovr: number, habilidades: Habilidades | string | null): number {
   return habilidades ? ovrDasHabilidades(posicao, habilidadesDe(posicao, ovr, habilidades)) : ovr;
 }
+
+/** O troféu de cada prêmio individual do Mundial da Mata (ADR-0211). */
+const TROFEU_DO_PREMIO: Record<PremioDoMundial, TipoTrofeu> = { CHUTEIRA: 'CHUTEIRA_DE_OURO', GARCOM: 'GARCOM_DE_OURO', MURALHA: 'MURALHA_DE_OURO', LUVA: 'LUVA_DE_OURO' };

@@ -37,7 +37,7 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
   if (atual !== null) {
     const j = tl.janelas[atual]!;
     if (t >= j.resolucao) return { lado: donoDoDesfecho(j.lance), texto: textoDoLance(r, nomes, atual), tipo: j.lance.tipo === 'GOL' ? 'GOL' : 'DESFECHO' };
-    // T5 (ADR-0212): na construção, o passo que está na tela (a tentativa, nunca o resultado).
+    // T5 (ADR-0213): na construção, o passo que está na tela (a tentativa, nunca o resultado).
     const passo = tl.passoDaConstrucao(atual, t);
     if (passo) return { lado: j.lance.ataque, texto: textoDoPasso(passo, quem), tipo: 'JOGADA' };
     // O passe já chegou (a bola está no pé de quem finaliza, como na tela).

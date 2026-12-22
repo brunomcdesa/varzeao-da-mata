@@ -2,7 +2,8 @@
  * Job `resumo` (18h10): fecha a Rodada com os Candidatos a Craque e junta o que o Reels
  * do Resumo da Rodada mostra: placares, tabela, Novos Contratados e Candidatos.
  */
-import { type EtapaDaCopa, RODADA_DA_SUPERCOPA, RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA, ehRodadaDasSemifinaisDaSupercopa, temSupercopaDeQuatro, CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, chancesNosPontosCorridos, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, timesQueTrocamDeSerie, tituloGarantido, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { type EtapaDaCopa, type PremioDoMundial, edicaoDoMundial, nomeDaFaseDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, chancesNosPontosCorridos, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, timesQueTrocamDeSerie, tituloGarantido, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { premiadosDoMundial } from './mundial.js';
 import { destinosDoResumo } from './copa.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
@@ -35,24 +36,12 @@ function vagaDoCandidato(cadastro: Posicao, vaga: Posicao | null): { posicao: Po
 /** Para concorrer a Craque da Temporada é preciso ter jogado pelo menos isso. */
 export const MIN_JOGOS_CRAQUE_DA_TEMPORADA = 3;
 
-async function ehFinal(banco: Banco, rodadaId: number): Promise<{ final: boolean; copa: boolean; temporadaId: number; semisDaSupercopaDeQuatro: boolean; finalDaSupercopaDeQuatro: boolean }> {
-  const r = (
-    await banco.query<{ fase: 'LIGA' | 'MATA_MATA'; numero: number; temporada_id: number; decisiva: boolean; temporada: number }>(
-      `SELECT r.fase, r.numero, r.temporada_id, ${SQL_RODADA_DECISIVA()} AS decisiva, (SELECT numero FROM temporada WHERE id = r.temporada_id) AS temporada FROM rodada r WHERE r.id = $1`,
-      [rodadaId],
-    )
-  ).rows[0]!;
-  const deQuatro = r.fase === 'MATA_MATA' && temSupercopaDeQuatro(r.temporada);
+async function ehFinal(banco: Banco, rodadaId: number): Promise<{ final: boolean; copa: boolean; temporadaId: number; mundial: boolean }> {
+  const r = (await banco.query<{ fase: 'LIGA' | 'MATA_MATA'; numero: number; temporada_id: number; decisiva: boolean }>(`SELECT r.fase, r.numero, r.temporada_id, ${SQL_RODADA_DECISIVA()} AS decisiva FROM rodada r WHERE r.id = $1`, [rodadaId])).rows[0]!;
   const etapa = etapaDa(r.fase, r.numero);
   // A Supercopa (ADR-0118) segue a Copa: uma lista só de Candidatos, das duas Séries.
   // Nos pontos corridos (ADR-0187), a que decide é a última Rodada da Liga.
-  return {
-    final: r.decisiva,
-    copa: etapa === 'COPA' || etapa === 'SUPERCOPA',
-    temporadaId: r.temporada_id,
-    semisDaSupercopaDeQuatro: deQuatro && r.numero === RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA,
-    finalDaSupercopaDeQuatro: deQuatro && r.numero === RODADA_DA_SUPERCOPA,
-  };
+  return { final: r.decisiva, copa: etapa === 'COPA' || etapa === 'SUPERCOPA', temporadaId: r.temporada_id, mundial: etapa === 'MUNDIAL' };
 }
 
 /** As Séries que jogaram na Rodada (A, ou A e B). */
@@ -75,20 +64,20 @@ const golsNaRodada = (jogador: string) => `(SELECT coalesce(sum((d->>'gols')::in
  * Nota igual: quem fez mais gols na Rodada fica na frente (ADR-0188).
  */
 export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void> {
-  const { final, copa, temporadaId, semisDaSupercopaDeQuatro, finalDaSupercopaDeQuatro } = await ehFinal(banco, rodadaId);
-  // Supercopa de 4 (ADR-0204): um Craque só, no Resumo da Final, com os jogos dos dois dias.
-  if (semisDaSupercopaDeQuatro) return;
+  const { final, copa, temporadaId, mundial } = await ehFinal(banco, rodadaId);
+  // Mundial da Mata (ADR-0211): sem Craque; os prêmios individuais saem na Final.
+  if (mundial) return;
   if (copa) {
     await banco.query(
       `INSERT INTO candidato (rodada_id, jogador_id, nota, serie)
        SELECT $1, e.jogador_id, max(e.nota), 'A'
-       FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada pr ON pr.id = p.rodada_id
-       WHERE (p.rodada_id = $1 OR ($3 AND pr.temporada_id = $4 AND pr.numero = ${RODADA_DAS_SEMIFINAIS_DA_SUPERCOPA} AND p.copa_etapa = 'SUPERCOPA')) AND NOT p.amistoso AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
+       FROM escalacao e JOIN partida p ON p.id = e.partida_id
+       WHERE p.rodada_id = $1 AND NOT p.amistoso AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL
        GROUP BY e.jogador_id
        ORDER BY max(e.nota) DESC, ${golsNaRodada('e.jogador_id')} DESC, e.jogador_id
        LIMIT $2
        ON CONFLICT DO NOTHING`,
-      [rodadaId, CANDIDATOS_POR_RODADA, finalDaSupercopaDeQuatro, temporadaId],
+      [rodadaId, CANDIDATOS_POR_RODADA],
     );
     await numerarCandidatos(banco, rodadaId, 'A');
     return;
@@ -175,7 +164,8 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
   }));
   // Na Copa (ADR-0088) e na Supercopa (ADR-0118), as duas Séries jogam juntas: o Resumo do dia não se divide por Série.
   const supercopa = etapaDa(r.fase, r.numero) === 'SUPERCOPA';
-  const copa = etapaDa(r.fase, r.numero) === 'COPA' || supercopa;
+  const ehMundial = etapaDa(r.fase, r.numero) === 'MUNDIAL';
+  const copa = etapaDa(r.fase, r.numero) === 'COPA' || supercopa || ehMundial;
   if (copa) for (const p of placares) delete (p as { serie?: Serie }).serie;
   const series = await seriesDaTemporada(banco, r.temporada_id);
   const comSeries = !copa && series.B.length > 0;
@@ -231,9 +221,8 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
         [rodadaId, etapa],
       )
     ).rows[0]?.t ?? null;
-  const campeaoCopa = copa && !supercopa ? await vencedorDa('FINAL') : null;
-  // Supercopa de 4 (ADR-0204): no dia das Semifinais ainda não há campeão.
-  const campeaoSupercopa = supercopa && !ehRodadaDasSemifinaisDaSupercopa(r.numero) ? await vencedorDa('SUPERCOPA') : null;
+  const campeaoCopa = copa && !supercopa && !ehMundial ? await vencedorDa('FINAL') : null;
+  const campeaoSupercopa = supercopa ? await vencedorDa('SUPERCOPA') : null;
   // Anúncio do Craque da Rodada anterior, um por Série (ADR-0017).
   const craqueAnterior = await anuncioDoCraque(banco, r.temporada_id, r.numero, 'A');
   const craqueAnteriorB = comSeries ? await anuncioDoCraque(banco, r.temporada_id, r.numero, 'B') : null;
@@ -250,7 +239,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
       : [];
   // Copa (ADR-0137): a Final da Copa (ou as Semifinais, na de 20) já marcada para amanhã ganha a cartela dos Finalistas.
   const proximosDaCopa =
-    copa && !supercopa
+    copa && !supercopa && !ehMundial
       ? (
           await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; copa_etapa: EtapaDaCopa }>(
             `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.copa_etapa FROM partida p JOIN rodada f ON f.id = p.rodada_id
@@ -261,20 +250,11 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
         ).rows
       : [];
   const etapaSeguinte = proximosDaCopa.length && proximosDaCopa.every((p) => p.copa_etapa === proximosDaCopa[0]!.copa_etapa) ? proximosDaCopa[0]!.copa_etapa : null;
-  // Supercopa de 4 (ADR-0204): o Resumo das Semifinais ganha a cartela da Final de amanhã.
-  const semisDaSupercopa = supercopa && ehRodadaDasSemifinaisDaSupercopa(r.numero);
-  if (semisDaSupercopa) {
-    const f = (
-      await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date }>(
-        `SELECT p.mandante_id, p.visitante_id, p.apito_inicial FROM partida p JOIN rodada f ON f.id = p.rodada_id WHERE f.temporada_id = $1 AND f.numero = $2 AND p.copa_etapa = 'SUPERCOPA' LIMIT 1`,
-        [r.temporada_id, RODADA_DA_SUPERCOPA],
-      )
-    ).rows[0];
-    if (f) jogosDaFinal.push({ mandante: f.mandante_id, visitante: f.visitante_id, hora: horaBrasilia(new Date(f.apito_inicial)) });
-  }
   if (etapaSeguinte) jogosDaFinal.push(...proximosDaCopa.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaBrasilia(new Date(p.apito_inicial)) })));
   // Fase do Clássico (ADR-0182): quem vai direto às Quartas e os jogos da Repescagem.
   const destinosDaCopa = placares.some((p) => p.etapa === 'CLASSICO') ? await destinosDoResumo(banco, r.temporada_id) : null;
+  const mundial = ehMundial ? await mundialDoResumo(banco, r.temporada_id, r.temporada, r.numero) : null;
+  if (mundial?.jogos.length) jogosDaFinal.push(...mundial.jogos);
   const tabelaA = await tabela(banco, r.temporada_id, 'A');
   // Com Grupos (T2, ADR-0064): uma tabela por Grupo, com os 4 últimos de cada na zona de queda.
   const grupos = await gruposDaTemporada(banco, r.temporada_id);
@@ -295,8 +275,8 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     ...(campeaoB ? { campeaoB } : {}),
     ...(campeaoCopa ? { campeaoCopa } : {}),
     ...(campeaoSupercopa ? { campeaoSupercopa } : {}),
+    ...(mundial ? { mundial: mundial.dados } : {}),
     ...(jogosDaFinal.length ? { final: jogosDaFinal } : {}),
-    ...(semisDaSupercopa ? { semisDaSupercopa: true as const } : {}),
     ...(etapaSeguinte ? { proximaEtapa: etapaSeguinte } : {}),
     ...(destinosDaCopa ? { destinosDaCopa } : {}),
     ...(amistosos.length ? { amistosos } : {}),
@@ -480,4 +460,46 @@ export async function craqueDaRodada(b: Banco, rodadaId: number, serie: Serie = 
     )
   ).rows[0];
   return r ?? null;
+}
+
+/**
+ * Mundial da Mata (ADR-0211) no Resumo do dia: a fase de hoje, os jogos de amanhã (criados logo
+ * antes deste Resumo) e, na Final, o campeão e os prêmios individuais.
+ */
+async function mundialDoResumo(banco: Banco, temporadaId: number, temporada: number, rodada: number): Promise<{ dados: NonNullable<DadosDoResumo['mundial']>; jogos: { mandante: TimeId; visitante: TimeId; hora: number }[] }> {
+  const proximos = (
+    await banco.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date }>(
+      `SELECT p.mandante_id, p.visitante_id, p.apito_inicial FROM partida p JOIN rodada f ON f.id = p.rodada_id
+       WHERE f.temporada_id = $1 AND f.numero = $2 AND p.copa_etapa = 'MUNDIAL' ORDER BY p.apito_inicial`,
+      [temporadaId, rodada - 1],
+    )
+  ).rows;
+  const campeao = rodada === RODADA_DA_FINAL_DO_MUNDIAL ? (await banco.query<{ c: TimeId | null }>(`SELECT campeao_mundial_id AS c FROM temporada WHERE id = $1`, [temporadaId])).rows[0]?.c ?? null : null;
+  const premios = campeao ? await premiadosDoMundial(banco, temporadaId) : [];
+  const quem = premios.length
+    ? new Map(
+        (await banco.query<{ id: string; username: string; apelido: string | null; posicao: Posicao }>(`SELECT id::text AS id, username, apelido, posicao FROM jogador_todos WHERE id = ANY($1)`, [premios.map((x) => x.jogadorId)])).rows.map(
+          (j) => [j.id, j] as const,
+        ),
+      )
+    : new Map();
+  const legenda = (premio: PremioDoMundial, v: number) =>
+    premio === 'CHUTEIRA' ? (v === 1 ? '1 gol' : `${v} gols`) : premio === 'GARCOM' ? (v === 1 ? '1 assistência' : `${v} assistências`) : premio === 'MURALHA' ? (v === 1 ? '1 desarme' : `${v} desarmes`) : `${String(v).replace('.', ',')} gol${v === 1 ? '' : 's'} sofrido${v === 1 ? '' : 's'} por jogo`;
+  return {
+    jogos: proximos.map((p) => ({ mandante: p.mandante_id, visitante: p.visitante_id, hora: horaBrasilia(new Date(p.apito_inicial)) })),
+    dados: {
+      edicao: edicaoDoMundial(temporada),
+      fase: nomeDaFaseDoMundial(rodada),
+      ...(proximos.length ? { proxima: nomeDaFaseDoMundial(rodada - 1) } : {}),
+      ...(campeao ? { campeao } : {}),
+      ...(premios.length
+        ? {
+            premios: premios.flatMap((x) => {
+              const j = quem.get(x.jogadorId);
+              return j ? [{ premio: x.premio, username: j.username, apelido: j.apelido, time: x.time, posicao: j.posicao, valor: x.numero, legenda: legenda(x.premio, x.numero) }] : [];
+            }),
+          }
+        : {}),
+    },
+  };
 }

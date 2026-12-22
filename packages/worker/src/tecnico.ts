@@ -264,7 +264,7 @@ const oTimeCurto = (t: TimeId) => `${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t].c
 export async function janelaDoTecnico(b: Banco, agora: Date): Promise<boolean> {
   const t = (
     await b.query<{ id: number; status: string; primeiro: Date | string | null }>(
-      `SELECT t.id, t.status, (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND p.copa_etapa IS DISTINCT FROM 'SUPERCOPA') AS primeiro
+      `SELECT t.id, t.status, (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND (p.copa_etapa IS NULL OR p.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL'))) AS primeiro
          FROM temporada t WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY t.status = 'EM_ANDAMENTO' DESC, t.numero LIMIT 1`,
     )
   ).rows[0];
@@ -351,7 +351,7 @@ export async function tecnicoQuerJogar(
   const t = (
     await b.query<{ id: number; numero: number; status: string; primeiro: Date | string | null }>(
       // A Supercopa (ADR-0118) não é o "primeiro jogo": a Janela abre depois dela e fecha no Corte do primeiro jogo da Copa.
-      `SELECT t.id, t.numero, t.status, (SELECT min(pa.apito_inicial) FROM partida pa JOIN rodada r ON r.id = pa.rodada_id WHERE r.temporada_id = t.id AND pa.copa_etapa IS DISTINCT FROM 'SUPERCOPA') AS primeiro
+      `SELECT t.id, t.numero, t.status, (SELECT min(pa.apito_inicial) FROM partida pa JOIN rodada r ON r.id = pa.rodada_id WHERE r.temporada_id = t.id AND (pa.copa_etapa IS NULL OR pa.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL'))) AS primeiro
          FROM temporada t WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY t.status = 'EM_ANDAMENTO' DESC, t.numero LIMIT 1`,
     )
   ).rows[0];
