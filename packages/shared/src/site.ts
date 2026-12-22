@@ -75,6 +75,8 @@ export interface PartidaNoCalendario {
   longa?: true;
   /** Intervalo e Prorrogação (T6+, ADR-0210): Ao Vivo de 8 min 30 s (13 no Mata-mata). */
   intervalo?: true;
+  /** T3 (ADR-0089): aceita Palpite até o Corte; a página da Partida já existe (ADR-0215). */
+  palpite?: true;
 }
 
 export interface RodadaPublica {

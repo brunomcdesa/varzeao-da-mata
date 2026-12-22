@@ -8,7 +8,8 @@ import { controlesDaVisao, ligarVisao } from '../visaoDoReplay.js';
 import { textoDoLance } from '../textoDoLance.js';
 import { desfechoDoMataMata } from '../mataMata.js';
 import { REACOES, entrarNaSala } from '../reacoes.js';
-import { enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
+import { jogadorVinculado } from '../meuPersonagem.js';
+import { blocoDoPalpite, ligarPalpite } from '../palpite.js';
 import type { Timeline } from '@liga/renderer';
 import { bonecoImg, campinho, curto, duelaDeForcas, escudoImg, html, jogadorLink, nota, NOME_DA_POSICAO, rotuloClassico, type Html, comCamisa, comFaixa, cartaozinho } from '../ui.js';
 import type { Pagina } from './tipos.js';
@@ -130,7 +131,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
   const pacote = temPacoteDoReplay(aLiga?.temporada?.numero ?? 0);
   const camisas = new Map(todos.filter((j) => j.numero).map((j) => [j.id, j.numero!]));
   if (!p) {
-    main.innerHTML = html`<section class="placa vazio"><h1>Partida não encontrada</h1><p>Ela ainda não foi escalada ou não existe. <a href="#/jogos">Ver todos os jogos</a>.</p></section>`.s;
+    main.innerHTML = html`<section class="placa vazio"><h1>Partida não encontrada</h1><p>Ela ainda não foi publicada ou não existe. <a href="#/jogos">Ver todos os jogos</a>.</p></section>`.s;
     return;
   }
   const s = situacaoAgora(p);
@@ -202,19 +203,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
         : ''}
       ${mostrarFinal && timeline ? linhaDoTempo(r, timeline) : ''}
       ${mostrarFinal && p.estatisticas ? numerosDoJogo(r) : ''}
-      ${p.palpite && Date.now() < Date.parse(p.apito) - CORTE_MIN * 60_000 && jogadorVinculado()
-        ? html`<section class="placa palpite" aria-labelledby="titulo-palpite">
-            <h2 id="titulo-palpite" class="secao">Seu Palpite <small>até o Corte</small></h2>
-            <form class="form-palpite" data-partida="${p.id}">
-              <label><span>${curto(p.mandante)}</span><input type="number" name="mandante" min="0" max="20" value="${meuPalpite(p.id)?.mandante ?? ''}" required inputmode="numeric" /></label>
-              <span aria-hidden="true">×</span>
-              <label><span>${curto(p.visitante)}</span><input type="number" name="visitante" min="0" max="20" value="${meuPalpite(p.id)?.visitante ?? ''}" required inputmode="numeric" /></label>
-              <button type="submit" class="botao">Palpitar</button>
-            </form>
-            <p class="legenda">Resultado certo vale 2 Moedas; placar exato, 5. Até 10 Moedas de Palpite por dia.</p>
-            <p class="estado-escolha" role="status" aria-live="polite"></p>
-          </section>`
-        : ''}` },
+      ${s === 'AGENDADA' ? blocoDoPalpite(p, jogadorVinculado() !== null) : ''}` },
         { id: 'escalacoes', rotulo: 'Escalações', conteudo: html`      ${p.escalacoes
         ? html`<section aria-labelledby="titulo-forca"><h2 id="titulo-forca" class="secao">Força em campo <small>OVR antes do jogo</small></h2>
             ${duelaDeForcas(
@@ -255,6 +244,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
       ])}
     </article>`.s;
 
+  ligarPalpite(main);
   if (!timeline || s === 'AGENDADA') {
     if (s === 'AGENDADA') {
       // Atualiza quando sair a escalação (Corte) e quando a bola rolar.
@@ -319,41 +309,3 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
     clearTimeout(fimDoAoVivo);
   };
 };
-
-/** O último Palpite deste navegador em cada Partida (para o formulário já vir preenchido). */
-const CHAVE_PALPITES = 'varzeao:palpites';
-function meuPalpite(partidaId: number): { mandante: number; visitante: number } | null {
-  try {
-    return (JSON.parse(localStorage.getItem(CHAVE_PALPITES) ?? '{}') as Record<string, { mandante: number; visitante: number }>)[partidaId] ?? null;
-  } catch {
-    return null;
-  }
-}
-function guardarPalpite(partidaId: number, x: { mandante: number; visitante: number }): void {
-  try {
-    const todos = JSON.parse(localStorage.getItem(CHAVE_PALPITES) ?? '{}') as Record<string, unknown>;
-    todos[partidaId] = x;
-    localStorage.setItem(CHAVE_PALPITES, JSON.stringify(todos));
-  } catch {
-    /* sem armazenamento: o Palpite vale do mesmo jeito */
-  }
-}
-
-/** Palpite (ADR-0089): vai pela borda como escolha do site, "partida:mandante-visitante". */
-export function ligarPalpite(raiz: HTMLElement): void {
-  const form = raiz.querySelector<HTMLFormElement>('.form-palpite');
-  if (!form) return;
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const dados = new FormData(form);
-    const x = { mandante: Number(dados.get('mandante')), visitante: Number(dados.get('visitante')) };
-    const estado = form.parentElement!.querySelector<HTMLElement>('.estado-escolha')!;
-    estado.textContent = 'Enviando...';
-    estado.className = 'estado-escolha';
-    void enviarEscolhaDoVinculo('PALPITE', `${form.dataset.partida}:${x.mandante}-${x.visitante}`).then((r) => {
-      if (r.ok) guardarPalpite(Number(form.dataset.partida), x);
-      estado.textContent = r.mensagem;
-      estado.className = `estado-escolha ${r.ok ? 'sucesso' : 'erro'}`;
-    });
-  });
-}

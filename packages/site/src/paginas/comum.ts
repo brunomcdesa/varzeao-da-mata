@@ -3,6 +3,7 @@ import { IDENTIDADE, TIMES_QUE_TROCAM_DE_SERIE, faixaDoOvrInicialDaLiga, etapaDa
 import { INSTAGRAM, contagem, diaCurto, hora, situacaoAgora, timesAtivos } from '../dados.js';
 import { curto, escudoImg, formaHtml, html, rotuloClassico, taca, type Html } from '../ui.js';
 import type { CorridosDaSerie } from '../corridos.js';
+import { seloDoPalpite } from '../palpite.js';
 
 export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; destaque?: boolean; vale?: string | null } = {}): Html {
   const s = situacaoAgora(p);
@@ -24,7 +25,7 @@ export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; de
       <span class="extra">${p.amistoso ? html`<span class="etapa amistoso">Amistoso</span>` : p.fase === 'MATA_MATA' ? html`<span class="etapa">${nomeDaEtapa(p.fase, p.rodada, p.copa)}</span>` : o.vale && s !== 'ENCERRADA' ? html`<span class="etapa vale">${o.vale}</span>` : ''}${
         p.fase === 'MATA_MATA' && !p.amistoso && s !== 'ENCERRADA' ? html`<span>empate vai para os pênaltis</span>` : ''
       }${s === 'ENCERRADA' && p.classificado ? html`<span class="avanca">${curto(p.classificado)} ${p.placar?.penaltis ? 'venceu nos pênaltis' : ''}${p.placar?.penaltis ? ', ' : ''}${p.copa ? (p.copa === 'FINAL' ? 'campeão da Copa' : p.copa === 'SEMIFINAL' ? 'na final da Copa' : 'avança') : etapaDa(p.fase, p.rodada) === 'FINAL' ? 'campeão' : 'na final'}</span>` : ''}${classico ? html`<span class="classico-nome">${classico}</span>` : ''}${
-        s === 'AGENDADA' ? html`<span class="falta">${p.escalada ? 'Escalação saiu' : contagem(p.apito)}</span>` : ''
+        s === 'AGENDADA' ? html`<span class="falta">${p.escalada ? 'Escalação saiu' : contagem(p.apito)}</span>${seloDoPalpite(p)}` : ''
       }</span>
     </a>
   </li>`;
