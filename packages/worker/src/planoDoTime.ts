@@ -4,7 +4,7 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId } from '@liga/shared';
+import { PRESSAO_PADRAO, PRESSOES, temPontosCorridos, type Pressao, ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { fimDaInscricaoNaPartida } from './escalacao.js';
@@ -13,15 +13,17 @@ import { capitaoDaPartida, proximaPartidaDoTime, suspensos } from './temporada2.
 
 export interface LinhaDoPlano {
   postura: Postura;
+  pressao: Pressao;
   formacao: Formacao;
   fixados: string[];
   escanteio: string[];
   marcacao: { marcador: string; alvo: string } | null;
 }
 
-type Campo = 'postura' | 'formacao' | 'fixados';
+type Campo = 'postura' | 'formacao' | 'fixados' | 'pressao';
 interface Sugestao {
   postura?: Postura;
+  pressao?: Pressao;
   formacao?: Formacao;
   fixados?: string[];
 }
@@ -39,8 +41,8 @@ export async function tecnicoObrigatorioNaPartida(b: Banco, partidaId: number): 
 export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<TimeId, LinhaDoPlano>> {
   const soTecnico = await tecnicoObrigatorioNaPartida(b, partidaId);
   const linhas = (
-    await b.query<{ time_id: TimeId; postura: Postura | null; formacao: Formacao | null; fixados: string[] | null; escanteio: string[] | null; marcacao: { marcador: string; alvo: string } | null; sugestao: Sugestao | null; do_tecnico: Campo[] | null }>(
-      `SELECT time_id, postura, formacao, fixados, escanteio, marcacao, sugestao, do_tecnico FROM postura WHERE partida_id = $1`,
+    await b.query<{ time_id: TimeId; postura: Postura | null; pressao: Pressao | null; formacao: Formacao | null; fixados: string[] | null; escanteio: string[] | null; marcacao: { marcador: string; alvo: string } | null; sugestao: Sugestao | null; do_tecnico: Campo[] | null }>(
+      `SELECT time_id, postura, pressao, formacao, fixados, escanteio, marcacao, sugestao, do_tecnico FROM postura WHERE partida_id = $1`,
       [partidaId],
     )
   ).rows;
@@ -53,6 +55,7 @@ export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<
       doTecnico.has(c) ? (coluna ?? undefined) : soTecnico ? undefined : ((sug[c] as LinhaDoPlano[K] | undefined) ?? coluna ?? undefined);
     r.set(l.time_id, {
       postura: vale('postura', l.postura) ?? 'EQUILIBRADA',
+      pressao: vale('pressao', l.pressao) ?? PRESSAO_PADRAO,
       formacao: vale('formacao', l.formacao) ?? FORMACAO_PADRAO,
       fixados: (vale('fixados', l.fixados) ?? []).map(String),
       escanteio: (l.escanteio ?? []).map(String),
@@ -60,6 +63,24 @@ export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<
     });
   }
   return r;
+}
+
+/**
+ * Formação e Postura que valem em cada lado (ADR-0203), públicas a partir da Escalação. Iguais às
+ * da simulação: sem escolha, Equilibrada e a Formação padrão (4-4-2 com 11 em campo).
+ */
+export async function planoPublicoDaPartida(
+  b: Banco,
+  p: { id: number; mandante: TimeId; visitante: TimeId; temporada: number },
+): Promise<Record<'mandante' | 'visitante', { formacao: Formacao | FormacaoT4; postura: Postura }>> {
+  const planos = await planosDaPartida(b, p.id);
+  const de = (t: TimeId) => {
+    const pl = planos.get(t);
+    const f = pl?.formacao;
+    const formacao = onzeEmCampo(p.temporada) ? (ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4) : ehFormacao(f) ? f : FORMACAO_PADRAO;
+    return { formacao, postura: pl?.postura ?? 'EQUILIBRADA' };
+  };
+  return { mandante: de(p.mandante), visitante: de(p.visitante) };
 }
 
 const iso = (d: Date) => d.toISOString();
@@ -176,6 +197,13 @@ export async function decidirPlano(
   if (!papel.tecnico && (await tecnicoObrigatorioNaPartida(b, papel.partidaId))) return { ok: false, mensagem: 'Só o Técnico mexe no plano. Sem Técnico, o Time joga no padrão.' };
   let v: unknown = valor;
   if (campo === 'postura' && !(POSTURAS as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Postura desconhecida.' };
+  if (campo === 'pressao') {
+    if (!(PRESSOES as readonly string[]).includes(String(valor))) return { ok: false, mensagem: 'Pressão desconhecida.' };
+    // Só na Liga em pontos corridos (T5, ADR-0208), e só o Técnico decide.
+    const numero = (await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [papel.partidaId])).rows[0]?.numero;
+    if (!temPontosCorridos(numero ?? 0)) return { ok: false, mensagem: 'A Pressão vale a partir da Temporada 5.' };
+    if (!papel.tecnico) return { ok: false, mensagem: 'Só o Técnico escolhe a Pressão.' };
+  }
   // Onze em campo (T4, ADR-0148): Formações de 11 e até 5 fixados; até a T3, as de 7 e 3.
   const onze = onzeEmCampo((await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`, [papel.partidaId])).rows[0]?.numero ?? 0);
   if (campo === 'formacao' && !(onze ? ehFormacaoT4(String(valor)) : ehFormacao(String(valor)))) return { ok: false, mensagem: 'Formação desconhecida.' };
@@ -202,7 +230,7 @@ export async function decidirPlano(
     }
     v = ids;
   }
-  const nome = campo === 'postura' ? 'Postura' : campo === 'formacao' ? 'Formação' : 'Titulares fixados';
+  const nome = campo === 'postura' ? 'Postura' : campo === 'pressao' ? 'Pressão' : campo === 'formacao' ? 'Formação' : 'Titulares fixados';
   if (papel.tecnico) {
     await gravar(b, papel.partidaId, papel.time, campo, v, pessoaId, agora, campo);
     await marcarDecisao(b, pessoaId, agora);

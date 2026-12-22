@@ -78,6 +78,22 @@ export const PARAMETROS_ONZE = {
   chanceZagueiroLanca: 0.35,
   /** Contra-ataque: chance e a corrida de quem sai (Velocidade) contra quem recompõe (Velocidade). */
   chanceContraAtaque: 0.3,
+  /**
+   * Pressão do Time sem a bola (T5, ADR-0208). Alta rouba mais a posse e atrapalha a saída curta
+   * (Meio), mas deixa a defesa exposta: a bola longa e o contra-ataque custam mais. Baixa é o inverso.
+   */
+  pressao: {
+    /** Soma à chance de quem tem a bola ganhar a posse: o que o rival que defende tira dela (alta tira, baixa dá). */
+    posse: { BAIXA: -0.03, NORMAL: 0, ALTA: 0.04 },
+    /** Soma à base da criação do Meio (Passe × Marcação) de quem ataca: a pressão do rival complica. */
+    criacao: { BAIXA: -0.05, NORMAL: 0, ALTA: 0.08 },
+    /** Soma à corrida do atacante no Lançamento: linha alta cede espaço nas costas. */
+    lancamento: { BAIXA: -0.2, NORMAL: 0, ALTA: 0.35 },
+    /** Soma à chance de contra-ataque de quem recuperou a bola contra a pressão do rival. */
+    contra: { BAIXA: -0.08, NORMAL: 0, ALTA: 0.11 },
+    /** Quem ganhou a posse contra uma pressão alta sai em contra-ataque com esta chance (o espaço nas costas). */
+    contraVencida: 0.1,
+  },
   baseRecomposicao: 0.6,
   /** Faltas por desarme (já com a Partida longa) e onde acontecem. */
   chanceFaltaNoMeio: 0.14,
@@ -98,14 +114,14 @@ export const PARAMETROS_ONZE = {
   notaParaSair: 5,
   faltasComAmareloParaSair: 2,
   trocasPorJanela: 2,
-  /** Evolução: pontos por ação multiplicados por isto, pela Posição (ganho por jogo perto da T3). */
-  escalaDosPontos: { GOL: 0.9, ZAG: 0.45, LAT: 0.46, VOL: 0.22, MEI: 1.9, PON: 0.55, ATA: 1.25 } as Readonly<Record<PosicaoT4, number>>,
+  /** Evolução: pontos por ação multiplicados por isto, pela Posição (ganho por jogo perto da T3; goleiro 0,55, era 0,9, ADR-0205). */
+  escalaDosPontos: { GOL: 0.55, ZAG: 0.45, LAT: 0.46, VOL: 0.22, MEI: 1.9, PON: 0.55, ATA: 1.25 } as Readonly<Record<PosicaoT4, number>>,
   /** Nota: cada desarme do volante e do zagueiro vale esta fração. */
   pesoDoDesarme: 0.5,
 } as const;
 
 /**
- * Jogada em passos (T5, ADR-0204): antes da rota, quem está com a bola faz de 0 a `maxPassos`
+ * Jogada em passos (T5, ADR-0210): antes da rota, quem está com a bola faz de 0 a `maxPassos`
  * escolhas (tocar, conduzir ou driblar) contra o marcador mais perto. Cada uma pode dar errado
  * (o lance acaba ali, em desarme ou falta); cada passo certo dá `bonusPorPasso` à jogada (até
  * `bonusMaximo`). Calibrado por `scripts/calibrar-onze.ts` (T5=1) para a média de gols, faltas e
@@ -188,7 +204,7 @@ export const ESPECIALIZACAO_ONZE: Readonly<Record<string, Readonly<Record<string
 
 /** Pontos de Habilidade por ação na T4 (cada Habilidade nova sobe com a sua ação). */
 export const ACOES_ONZE = {
-  // Jogada em passos (T5, ADR-0204): passos certos valem pouco; erros e cortes, um pouco mais.
+  // Jogada em passos (T5, ADR-0210): passos certos valem pouco; erros e cortes, um pouco mais.
   toqueCerto: { hab: 'PAS', valor: 0.01 },
   toqueCortado: { hab: 'PAS', valor: -0.05 },
   interceptou: { hab: 'MAR', valor: 0.05 },
@@ -287,17 +303,17 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
 };
 
 /**
- * T5 (ADR-0204): somado à expectativa da Nota pela Formação, para a Nota média de cada Posição na
+ * T5 (ADR-0210): somado à expectativa da Nota pela Formação, para a Nota média de cada Posição na
  * Jogada em passos continuar a da T4. Calibrado por `scripts/calibrar-nota-t5.ts`.
  */
 export const AJUSTE_DA_EXPECTATIVA_T5: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
-  '4-4-2': { GOL: -0.12, ZAG: -0.14, LAT: -0.03, MEI: 0.16, PON: -0.07, ATA: -0.05 },
-  '4-3-3': { GOL: -0.05, ZAG: -0.09, LAT: 0, VOL: 0.2, MEI: -0.01, PON: 0, ATA: -0.08 },
-  '4-2-3-1': { GOL: -0.04, ZAG: -0.12, LAT: 0, VOL: 0.15, MEI: 0.01, PON: 0.02, ATA: -0.27 },
-  '4-1-2-1-2': { GOL: 0.06, ZAG: -0.06, LAT: 0.04, VOL: 0.35, MEI: 0, ATA: 0.05 },
-  '3-5-2': { GOL: -0.01, ZAG: -0.01, LAT: -0.02, VOL: 0.07, MEI: 0.08, ATA: 0 },
-  '5-3-2': { GOL: -0.13, ZAG: -0.05, LAT: -0.02, VOL: 0.11, MEI: -0.01, ATA: -0.14 },
+  '4-4-2': { GOL: -0.11, ZAG: -0.14, LAT: -0.01, MEI: 0.16, PON: -0.06, ATA: -0.05 },
+  '4-3-3': { GOL: -0.06, ZAG: -0.1, LAT: 0.02, VOL: 0.25, MEI: -0.01, PON: 0.01, ATA: -0.12 },
+  '4-2-3-1': { GOL: -0.01, ZAG: -0.1, LAT: 0.02, VOL: 0.17, MEI: -0.01, PON: 0.05, ATA: -0.25 },
+  '4-1-2-1-2': { GOL: 0.02, ZAG: -0.07, LAT: 0.01, VOL: 0.35, MEI: -0.02, ATA: 0.05 },
+  '3-5-2': { GOL: -0.05, ZAG: -0.02, LAT: -0.03, VOL: 0.1, MEI: 0.06, ATA: -0.01 },
+  '5-3-2': { GOL: -0.13, ZAG: -0.05, LAT: 0, VOL: 0.1, MEI: -0.04, ATA: -0.16 },
 };
 
-/** T5 (ADR-0204): multiplica `escalaDosPontos`, para o ganho por jogo de cada Posição continuar o da T4. */
-export const AJUSTE_DO_GANHO_T5: Readonly<Record<PosicaoT4, number>> = { GOL: 1.03, ZAG: 1.1, LAT: 1.02, VOL: 0.89, MEI: 0.72, PON: 1, ATA: 1.02 };
+/** T5 (ADR-0210): multiplica `escalaDosPontos`, para o ganho por jogo de cada Posição continuar o da T4. */
+export const AJUSTE_DO_GANHO_T5: Readonly<Record<PosicaoT4, number>> = { GOL: 1.04, ZAG: 1.11, LAT: 1.02, VOL: 0.88, MEI: 0.71, PON: 0.99, ATA: 1.01 };

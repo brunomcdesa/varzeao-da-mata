@@ -1,5 +1,5 @@
 /**
- * Página da prévia da Jogada em passos (ADR-0204): o Ao Vivo em tempo real, a T5 sem os passos
+ * Página da prévia da Jogada em passos (ADR-0210): o Ao Vivo em tempo real, a T5 sem os passos
  * (antes) e com eles (depois), com a legenda do que está na tela.
  */
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';

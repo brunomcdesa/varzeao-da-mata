@@ -10,7 +10,7 @@ import { simularPartidaT4 } from '../src/partidaT4.js';
 import { escalacaoT4 } from '../test/fabricasT4.js';
 
 const N = Number(process.env.N ?? 4000);
-/** T5=1: com a Jogada em passos (ADR-0204). */
+/** T5=1: com a Jogada em passos (ADR-0210). */
 const T5 = process.env.T5 ? ({ t5: true } as const) : {};
 const P = PARAMETROS_ONZE as unknown as Record<string, Record<Postura, number>>;
 // Para testar valores: posturaDefesa="0.07,-0.06" (Ofensiva, Defensiva).

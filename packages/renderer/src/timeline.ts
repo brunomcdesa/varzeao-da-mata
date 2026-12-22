@@ -69,7 +69,7 @@ export const ritmoNovo = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean => r.
 export const temMovimentoDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>, escalacoes: Record<Lado, Escalacao>): boolean =>
   r.versaoSim >= 29 && r.versaoSim % 2 === 1 && escalacoes.mandante.jogadores.length === 11 && escalacoes.visitante.jogadores.length === 11;
 /**
- * Visual da T5 (ADR-0203): corrida no ritmo da velocidade, chute em 3 tempos, bola girando e
+ * Visual da T5 (ADR-0209): corrida no ritmo da velocidade, chute em 3 tempos, bola girando e
  * sombras que mudam com a altura. Mesma paridade do motor (T5 em versão ímpar a partir da 29),
  * com 7 ou com 11 em campo. Só visual: o resultado do jogo não muda.
  */
@@ -77,7 +77,7 @@ export const temVisualDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean =
 /** Altura do quique, em relação à altura do voo (a bola perde energia ao bater no chão). */
 const ALTURA_DO_QUIQUE = 0.12;
 /**
- * Física da bola da T5 (ADR-0203): parte do voo em que a bola alta cai antes do quique. Na queda
+ * Física da bola da T5 (ADR-0209): parte do voo em que a bola alta cai antes do quique. Na queda
  * livre o tempo de voo vai com a raiz da altura, então o quique dura √0,12 ≈ 0,35 do voo principal.
  */
 export const QUIQUE_EM = 1 / (1 + Math.sqrt(ALTURA_DO_QUIQUE));
@@ -85,7 +85,7 @@ export const QUIQUE_EM = 1 / (1 + Math.sqrt(ALTURA_DO_QUIQUE));
 const ATRITO_DO_PASSE = 0.5;
 
 /**
- * Física da bola da T5 (ADR-0203), em `s` de 0 a 1 do voo. Origem e destino não mudam (a bola
+ * Física da bola da T5 (ADR-0209), em `s` de 0 a 1 do voo. Origem e destino não mudam (a bola
  * chega no mesmo lugar e na mesma hora); muda só o caminho:
  * - chute: freia no ar, e o ponto mais alto fica no meio do caminho, não perto do fim;
  * - bola alta (passe longo, lançamento): cai em `QUIQUE_EM` e dá um quique baixo antes de chegar;
@@ -152,7 +152,7 @@ export interface JogadorNoQuadro {
   /** Para onde o Jogador olha quando está parado (normalmente a bola). */
   olhar: Ponto;
   acao: AcaoJogador;
-  /** Visual da T5 (ADR-0203): de 0 a 1 dentro da ação especial (chute, passe...), para os 3 tempos. */
+  /** Visual da T5 (ADR-0209): de 0 a 1 dentro da ação especial (chute, passe...), para os 3 tempos. */
   progressoAcao?: number;
   /** Substituição (ADR-0061): quem está no lugar (índice em titulares + Banco); sem ele, o titular. */
   ocupante?: number;
@@ -169,9 +169,9 @@ export interface EstadoQuadro {
   bolaAltura: number;
   /** Cabeceio: de 0 (no pé) a 1 (na altura da cabeça de quem cabeceia). */
   bolaNaCabeca?: number;
-  /** Visual da T5 (ADR-0203): corrida, chute, bola e sombras novas. */
+  /** Visual da T5 (ADR-0209): corrida, chute, bola e sombras novas. */
   t5?: true;
-  /** Visual da T5 (ADR-0203): deslocamento da bola por s de jogo (giro e rastro). Ausente antes da T5. */
+  /** Visual da T5 (ADR-0209): deslocamento da bola por s de jogo (giro e rastro). Ausente antes da T5. */
   bolaVel?: Ponto;
   jogadores: JogadorNoQuadro[];
   destaque: Destaque | null;
@@ -244,7 +244,7 @@ interface Janela {
   fim: number;
   /** Instante em que a jogada se resolve (chute ou desarme). */
   resolucao: number;
-  /** T5 (ADR-0204): onde acaba a construção (os passos) e começa a jogada de sempre. */
+  /** T5 (ADR-0210): onde acaba a construção (os passos) e começa a jogada de sempre. */
   inicioDaJogada?: number;
 }
 
@@ -329,7 +329,7 @@ export class Timeline {
 
   /** Temporada 2: Clima, uniformes e Arquibancada; null nas Partidas da T1. */
   readonly t2: InfoT2 | null;
-  /** Visual da T5 (ADR-0203). */
+  /** Visual da T5 (ADR-0209). */
   readonly visualT5: boolean;
   /** Temporada 2: instante (s de jogo) em que cada expulso deixa o campo. */
   private readonly saidas: Map<string, number>;
@@ -394,6 +394,7 @@ export class Timeline {
         duracao: this.janelas[i]!.fim - this.janelas[i]!.inicio,
         entrada: i === 0 ? MEIO : saida(i - 1),
         saida: saida(i),
+        ...(this.movimentoDaT5 ? { movimentoDaT5: true } : {}),
         ...(proximo?.bolaParada === 'ESCANTEIO' ? { escanteio: pontoDoEscanteio(proximo) } : {}),
         ...(proximo?.bolaParada && l.tipo !== 'GOL'
           ? { cobrancaSeguinte: { slot: cobradorDaBolaParada(proximo, this.bases, escalacoes), ponto: pontoDoCobrador(proximo, this.bases, l) } }
@@ -403,7 +404,7 @@ export class Timeline {
         ...(t3 ? { t3: true } : {}),
         ...(proximo?.rebote && l.tipo === 'DEFESA' ? { rebote: pontoDoRebote(proximo) } : {}),
       });
-      // T5 (ADR-0204): a construção (os passos da sim) vem antes da jogada.
+      // T5 (ADR-0210): a construção (os passos da sim) vem antes da jogada.
       const comPassos = this.visualT5 ? comConstrucao(l, plano, this.bases, i === 0 ? MEIO : saida(i - 1), saida(i), DURACAO_JOGADA) : plano;
       // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador (ou de quem começa a construção).
       const pronto = this.novo && comToqueAntes.has(i) ? comecaNoCriador(comPassos, this.visualT5 ? primeiroComBola(l) : l.criador) : comPassos;
@@ -662,7 +663,7 @@ export class Timeline {
   }
 
   /** Fim da Partida: 90 minutos, ou o fim da disputa de pênaltis. */
-  /** T5 (ADR-0204): o passo da construção do lance `i` na tela em `t` (null fora da construção). */
+  /** T5 (ADR-0210): o passo da construção do lance `i` na tela em `t` (null fora da construção). */
   passoEm(i: number, t: number): PassoT5 | null {
     const j = this.janelas[i];
     return j && this.visualT5 ? passoNoInstante(j.lance, j, t, DURACAO_JOGADA) : null;
@@ -1022,7 +1023,7 @@ export class Timeline {
 
   /**
    * Quem não está na jogada também joga (T5): na tabela, no drible, no chute de longe e no lançamento,
-   * o adversário mais perto do portador pressiona e o segundo faz a cobertura; dois companheiros se
+   * os três adversários mais perto do portador pressionam, fecham a linha e cobrem; três companheiros se
    * oferecem para receber (ou, na bola longa, atacam a área). Quem tem trilha na coreografia não entra.
    */
   private comMovimentoSemBola(slot: SlotRef, pos: Ponto, faixa: Faixa, lance: Lance, f: number, bola: Ponto): Ponto {
@@ -1031,7 +1032,7 @@ export class Timeline {
     if (faixa.trilhas.has(chave(slot))) return pos;
     const jogadores = this.escalacoes[slot.lado].jogadores;
     if (jogadores[slot.indice]!.posicao === 'GOL') return pos;
-    const a = trapezio(f, 0.1, 0.35, 0.8, 0.98);
+    const a = trapezio(f, 0.04, 0.22, 0.85, 0.98);
     if (a <= 0) return pos;
     // Quem está mais perto de quem conduz, entre os que ficaram de fora (a base não muda: ninguém troca de lugar no meio do lance).
     const referencia = this.bases[lance.ataque][(lance.finalizador ?? lance.criador).indice] ?? bola;
@@ -1041,21 +1042,22 @@ export class Timeline {
       .filter((x) => x.posicao !== 'GOL' && !faixa.trilhas.has(chave({ lado: slot.lado, indice: x.indice })))
       .sort((x, y) => Math.hypot(bases[x.indice]!.x - referencia.x, bases[x.indice]!.y - referencia.y) - Math.hypot(bases[y.indice]!.x - referencia.x, bases[y.indice]!.y - referencia.y));
     const ordem = livres.findIndex((x) => x.indice === slot.indice);
-    if (ordem < 0 || ordem > 1) return pos;
+    if (ordem < 0 || ordem > 2) return pos;
     const base = bases[slot.indice]!;
     if (lance.ataque !== slot.lado) {
       // Defende: o mais perto vai na bola; o segundo fecha atrás dele, entre a bola e o gol.
       const gol: Ponto = { x: 0.5, y: golAlvo(lance.ataque === 'mandante' ? 'visitante' : 'mandante') };
-      if (ordem === 0) return lerpP(pos, lerpP(bola, gol, 0.05), (estilo === 'INDIVIDUAL' ? 0.85 : 0.7) * a);
-      return lerpP(pos, lerpP(bola, gol, 0.22), (estilo === 'INDIVIDUAL' ? 0.6 : 0.45) * a);
+      if (ordem === 0) return lerpP(pos, lerpP(bola, gol, 0.04), (estilo === 'INDIVIDUAL' ? 0.95 : 0.85) * a);
+      if (ordem === 1) return lerpP(pos, lerpP(bola, gol, 0.18), (estilo === 'INDIVIDUAL' ? 0.75 : 0.6) * a);
+      return lerpP(pos, lerpP(bola, gol, 0.32), 0.4 * a);
     }
     // Ataca: bola longa, vai à área; nas outras, oferece o passe à frente e ao lado, longe do portador.
     if (estilo === 'CHUTE_DE_LONGE' || estilo === 'LANCAMENTO') {
       const area: Ponto = { x: 0.5 + (base.x < 0.5 ? -0.09 : 0.09), y: golAlvo(slot.lado) - sentido(slot.lado) * 0.12 };
-      return lerpP(pos, area, 0.5 * a);
+      return lerpP(pos, area, (ordem === 2 ? 0.35 : 0.6) * a);
     }
     const opcao: Ponto = { x: limitar(bola.x + (base.x < bola.x ? -0.15 : 0.15), 0.06, 0.94), y: bola.y + sentido(slot.lado) * 0.1 };
-    return lerpP(pos, opcao, (ordem === 0 ? 0.65 : 0.45) * a);
+    return lerpP(pos, opcao, (ordem === 0 ? 0.8 : ordem === 1 ? 0.6 : 0.4) * a);
   }
 
   /** Posição no toque de bola: quem tem a bola sobe um pouco; quem defende fecha na bola e pressiona. */
@@ -1255,7 +1257,7 @@ function comecaNoCriador(plano: Plano, criador: SlotRef): Plano {
  * último lance até o apito é toque de bola.
  */
 function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], fimDoJogo: number, t5 = false): { janelas: Janela[]; intervalos: Intervalo[] } {
-  // T5 (ADR-0204): o lance com Jogada em passos pede mais tempo (a construção vem antes da jogada).
+  // T5 (ADR-0210): o lance com Jogada em passos pede mais tempo (a construção vem antes da jogada).
   const peso = (l: Lance) => (t5 ? duracaoDesejada(l, DURACAO_JOGADA) / DURACAO_JOGADA : 1);
   // O Rebote (T3) vem colado na defesa, sem toque de bola no meio.
   const imediato = (l: Lance) => Boolean(l.bolaParada || l.contraAtaque || l.rebote);

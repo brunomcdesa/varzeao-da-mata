@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FormacaoT4, PosicaoT4, TimeId } from '@liga/shared';
 import { PARAMETROS_ONZE } from '../src/parametrosOnze.js';
 import { notaOnze, ritmoDoOnze, simularPartidaT4 } from '../src/partidaT4.js';
-import { VERSAO_SIM_T4 } from '../src/parametros.js';
+import { VERSAO_SIM_T4, VERSAO_SIM_T5 } from '../src/parametros.js';
 import type { EntradaPartidaT4, ResultadoPartidaT4 } from '../src/tiposT4.js';
 import { escalacaoT4 } from './fabricasT4.js';
 import { chanceDeVitoriaT4 } from '../src/chanceDeVitoria.js';
@@ -255,5 +255,33 @@ describe('Menos sorte com onze em campo (ADR-0200)', () => {
     const vitorias = (a: number, b: number) => { const { seed: _, ...e } = entrada(1, { a, b }); return chanceDeVitoriaT4(e, 2000).mandante; };
     expect(vitorias(65, 55)).toBeGreaterThanOrEqual(80);
     expect(vitorias(55, 55)).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('Goleiro não sobe mais rápido que o zagueiro (ADR-0205)', () => {
+  it('com Times de 75, o ganho de OVR por jogo do goleiro fica perto do zagueiro', () => {
+    const g: Record<string, number[]> = {};
+    for (let s = 1; s <= 600; s++) {
+      for (const d of simularPartidaT4(entrada(s, { a: 75, b: 75, fb: '4-2-3-1' })).desempenhos) (g[d.posicao] ??= []).push(d.deltaOvr);
+    }
+    const m = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+    expect(m(g.GOL!)).toBeLessThan(m(g.ZAG!) + 0.1);
+    expect(m(g.GOL!)).toBeGreaterThan(0.2);
+  });
+});
+
+describe('T5 sem o Ganho maior da T2 (ADR-0207)', () => {
+  it('ganha cerca de 3/4 do ganho de antes (o limite por Partida já cortava parte), na versão da T5; a Partida em si não muda', () => {
+    let com = 0, sem = 0;
+    for (let s = 1; s <= 300; s++) {
+      const a = simularPartidaT4(entrada(s, { a: 65, b: 65 }));
+      const b = simularPartidaT4({ ...entrada(s, { a: 65, b: 65 }), semGanhoMaior: true });
+      expect(b.gols).toEqual(a.gols);
+      expect(b.versaoSim).toBe(VERSAO_SIM_T5);
+      for (const d of a.desempenhos) com += Object.values(d.deltaHabilidades).reduce((x, y) => x + y, 0);
+      for (const d of b.desempenhos) sem += Object.values(d.deltaHabilidades).reduce((x, y) => x + y, 0);
+    }
+    expect(sem / com).toBeGreaterThan(0.65);
+    expect(sem / com).toBeLessThan(0.85);
   });
 });

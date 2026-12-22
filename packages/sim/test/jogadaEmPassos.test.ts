@@ -23,7 +23,7 @@ const lances = (n: number, extra: Partial<EntradaPartidaT4> = {}): LanceT4[] => 
   return l;
 };
 
-describe('Jogada em passos (T5, ADR-0204)', () => {
+describe('Jogada em passos (T5, ADR-0210)', () => {
   it('vale da T5 em diante', () => {
     expect(temJogadaEmPassos(4)).toBe(false);
     expect(temJogadaEmPassos(5)).toBe(true);

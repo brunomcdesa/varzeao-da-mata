@@ -638,6 +638,8 @@ function desenharFim(pin: Pincel, r: ResultadoPartida, p: number, tVideo: number
   const detalhes = [
     ...(o.briga ? desfechoDaBrigaNaTela(o.briga, r) : []),
     ...(mm?.serie && mm.etapa === 'SEMIFINAL' ? [`Final da Série ${mm.serie}`] : []),
+    // Supercopa de 4 (ADR-0204): a Semifinal leva à Final no dia seguinte.
+    ...(mm?.supercopa && mm.etapa === 'SEMIFINAL' ? ['Final da Supercopa'] : []),
     ...(mm?.copa && mm.copa !== 'FINAL' ? [mm.copa === 'SEMIFINAL' ? 'Final da Copa' : destino === 'DEPENDE' ? 'Quartas ou Repescagem, ainda depende' : destino === 'REPESCAGEM' ? 'Vale vaga nas Quartas' : destino && mm.copa === 'CLASSICO' ? 'Direto, sem Repescagem' : 'Copa do Varzeão'] : []),
     ...(r.penaltis ? [`${mm ? 'nos' : 'Nos'} pênaltis, ${r.penaltis.placar.mandante} a ${r.penaltis.placar.visitante}`] : []),
   ];

@@ -217,6 +217,26 @@ describe('Temporada 2 no worker', () => {
     expect(res.postura![lado === 'mandante' ? 'visitante' : 'mandante']).toBe('EQUILIBRADA');
   });
 
+  it('Formação e Postura saem para todos junto com a Escalação, não antes (ADR-0203)', async () => {
+    const t2 = await novaT2();
+    const capitao = await inscrever('ONC', 'MEI', 'capita', '2026-11-10T12:00:00Z');
+    const p = await primeiraPartida(t2, 'ONC');
+    const antes = new Date('2026-11-18T12:00:00Z');
+    const vinc = async () => new Set([capitao]);
+    expect((await aplicarEscolha(banco, capitao, { tipo: 'POSTURA', valor: 'DEFENSIVA' }, antes, vinc)).ok).toBe(true);
+    expect((await aplicarEscolha(banco, capitao, { tipo: 'FORMACAO', valor: '3-2-1' }, antes, vinc)).ok).toBe(true);
+    const partida = async () => (await exportarSite(banco, antes)).arquivos.get(`partidas/${p.id}.json`) as PartidaPublica | undefined;
+    // Antes do Corte, segredo.
+    expect((await partida())?.planos).toBeUndefined();
+    await escalarPartida(banco, p.id, { vinculos: new Set([capitao]) });
+    const lado = p.mandante_id === 'ONC' ? 'mandante' : 'visitante';
+    const rival = lado === 'mandante' ? 'visitante' : 'mandante';
+    const planos = (await partida())!.planos!;
+    expect(planos[lado]).toEqual({ formacao: '3-2-1', postura: 'DEFENSIVA' });
+    // Quem não escolheu: o padrão, o mesmo da simulação.
+    expect(planos[rival]).toEqual({ formacao: '2-2-2', postura: 'EQUILIBRADA' });
+  });
+
   it('Presença: quem confirmou passa na frente no rodízio, logo depois do Craque', () => {
     const base = { username: 'x', posicao: 'ATA' as const, ovr: 60, habilidades: { FIN: 60, PAS: 60, DRI: 60, DEF: 60, GOL: 60 }, ultimo: null, inscritoEm: new Date(0) };
     const jogouMais = { ...base, id: '1', jogos: 5 };

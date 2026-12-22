@@ -1,5 +1,5 @@
 /**
- * Página da prévia do visual da T5 (ADR-0203): a mesma Partida desenhada como hoje e com a corrida
+ * Página da prévia do visual da T5 (ADR-0209): a mesma Partida desenhada como hoje e com a corrida
  * no ritmo da velocidade, o chute em 3 tempos, a bola girando e as sombras novas, na câmera do Reels.
  */
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';

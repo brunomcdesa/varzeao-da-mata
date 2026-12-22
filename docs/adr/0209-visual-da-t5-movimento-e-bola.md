@@ -1,6 +1,6 @@
-# 0203 — Visual da T5: corrida, chute, bola e sombras
+# 0209 — Visual da T5: corrida, chute, bola e sombras
 
-- Status: proposto (prévia em vídeo aguardando o Bruno)
+- Status: aceito (prévia em vídeo aprovada pelo Bruno em 22/12/2026)
 - Data: 2026-12-21
 
 ## Contexto

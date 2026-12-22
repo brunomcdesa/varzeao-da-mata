@@ -27,6 +27,7 @@
  *   pnpm liga afastar-perfis-do-time [--gravar]     tira do jogo os Jogadores que são Perfil do Time (ADR-0145)
  *   USUARIO=jacareacc pnpm liga testar-colaborador  cria (sem publicar) um Reels com colaborador, para conferir a permissão (ADR-0100)
  *   pnpm liga comentarios                          os comentários lidos e o resultado de cada um
+ *   pnpm liga ideias                               só leitura: comentários e curtidas do Reels de ideias (ADR-0196)
  *   pnpm liga refazer-amistosos [--dia AAAA-MM-DD] [--gravar]  refaz os Amistosos do dia com o rodízio (ADR-0138)
  *   pnpm liga stories-do-dia [--dia AAAA-MM-DD] [--video] --previa pasta   artes de Stories: jogos do dia e Vagas (ADR-0126)
  *   pnpm liga mudar-inicio-da-liga --inicio 2026-12-20 [--gravar]  muda o 1º dia da Fase de Liga (ADR-0178); sem --gravar só mostra
@@ -89,6 +90,8 @@ import {
   type PerfilDoTimeAfastado,
   tirarPerfilDoTime,
   tokenGuardado,
+  lerMuralDeIdeias,
+  tabelaDoMural,
   Instagram,
   tabela,
   aprovarTecnico,
@@ -749,6 +752,17 @@ async function main(): Promise<void> {
         }
         console.log(`Depois${args.gravar ? '' : ' (SIMULAÇÃO: nada foi gravado)'}:`);
         r.depois.forEach((a) => console.log(linha(a)));
+        break;
+      }
+
+      case 'ideias': {
+        // Mural de ideias (ADR-0196): a coleta ignora esse Reels; aqui só se lê, nada é gravado.
+        const token = (await tokenGuardado(banco))?.token ?? process.env.IG_ACCESS_TOKEN;
+        if (!process.env.IG_USER_ID || !token) throw new Error('Instagram não configurado (IG_USER_ID e token).');
+        const ig = new Instagram({ userId: process.env.IG_USER_ID, token });
+        const mural = await lerMuralDeIdeias(ig, { desde: new Date('2026-12-13T00:00:00Z'), contaDaLiga: (await ig.eu()).username });
+        console.log(mural ? tabelaDoMural(mural) : 'Reels de ideias não encontrado.');
+        if (!mural) process.exitCode = 1;
         break;
       }
 

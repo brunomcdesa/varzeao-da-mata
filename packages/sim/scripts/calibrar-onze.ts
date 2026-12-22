@@ -3,7 +3,7 @@
  * escanteios perto da T3 com a Partida longa (ADR-0161), divisão das rotas e Nota por Posição.
  *
  *   N=4000 pnpm --filter @liga/sim exec tsx scripts/calibrar-onze.ts
- *   T5=1 ...   com a Jogada em passos da T5 (ADR-0204), para comparar com a T4
+ *   T5=1 ...   com a Jogada em passos da T5 (ADR-0210), para comparar com a T4
  */
 import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
 import { simularPartidaT4 } from '../src/partidaT4.js';

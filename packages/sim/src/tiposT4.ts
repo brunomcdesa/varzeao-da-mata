@@ -2,7 +2,7 @@
  * Tipos da simulação com onze em campo (T4, ADR-0160). Ficam ao lado dos de 7 em campo: até a
  * T3 nada daqui vale. O Lance é o mesmo da T3, com os campos das rotas novas.
  */
-import type { Canto, Especializacao, EspecializacaoNovaT4, FormacaoT4, HabilidadeT4, HabilidadesT4, PerfilDoJuiz, PosicaoT4, Postura, TimeId } from '@liga/shared';
+import type { Canto, Especializacao, EspecializacaoNovaT4, FormacaoT4, HabilidadeT4, HabilidadesT4, PerfilDoJuiz, PosicaoT4, Postura, Pressao, TimeId } from '@liga/shared';
 import type { Cobranca, Fase, Lado, Lance, SlotRef } from './tipos.js';
 
 export interface JogadorT4 {
@@ -34,6 +34,8 @@ export interface EntradaPartidaT4 {
   fase: Fase;
   formacao: Record<Lado, FormacaoT4>;
   postura: Record<Lado, Postura>;
+  /** Pressão sem a bola (T5, ADR-0208). Sem ela, vale Normal e nada muda. */
+  pressao?: Partial<Record<Lado, Pressao>>;
   juiz: PerfilDoJuiz;
   /** Lados cujo Técnico decidiu a Postura até o Corte (ADR-0158): só eles podem ganhar o Bônus tático. */
   tecnicoDecidiu?: { mandante?: true; visitante?: true };
@@ -41,12 +43,14 @@ export interface EntradaPartidaT4 {
   amistoso?: boolean;
   /** Pontos corridos (T5, ADR-0187): multiplica o ganho de Habilidade (0,5 nas Partidas da Liga). */
   escalaDoGanho?: number;
-  /** T5 (ADR-0204): jogada em passos, em toda Partida de onze da Temporada (Liga, Copa e Amistoso). */
+  /** T5 (ADR-0207): sem o Ganho maior da T2 (os ganhos valem 1 vez; o ganho ainda encolhe a partir de 70). */
+  semGanhoMaior?: true;
+  /** T5 (ADR-0210): jogada em passos, em toda Partida de onze da Temporada (Liga, Copa e Amistoso). */
   t5?: true;
 }
 
 /**
- * Um passo da construção da jogada (T5, ADR-0204): quem está com a bola escolhe tocar, conduzir ou
+ * Um passo da construção da jogada (T5, ADR-0210): quem está com a bola escolhe tocar, conduzir ou
  * driblar, contra o marcador mais perto. `ok` = deu certo (a jogada segue); senão o lance acaba ali.
  */
 export interface PassoT5 {
@@ -61,7 +65,7 @@ export interface PassoT5 {
 export type RotaT4 = 'MEIO' | 'LADO' | 'LANCAMENTO';
 
 export interface LanceT4 extends Lance {
-  /** T5 (ADR-0204): os passos da construção, em ordem, antes da rota (ou até a bola ser perdida). */
+  /** T5 (ADR-0210): os passos da construção, em ordem, antes da rota (ou até a bola ser perdida). */
   passos?: PassoT5[];
   /** Por onde a jogada nasceu (ADR-0160). Bola parada e Rebote não têm rota. */
   rota?: RotaT4;

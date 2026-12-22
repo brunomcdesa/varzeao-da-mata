@@ -3,7 +3,7 @@ import { VERSAO_SIM_T4, VERSAO_SIM_T5 } from '@liga/sim';
 import { SALTO_DO_CABECEIO, VOO_DO_GOLEIRO, escolherPoseT5, gradeDaPose, passosPorSegundo, rumoDaT5, tempoDoChute } from '../src/sprites.js';
 import { temVisualDaT5 } from '../src/timeline.js';
 
-describe('visual da T5 (ADR-0203)', () => {
+describe('visual da T5 (ADR-0209)', () => {
   it('só nas Partidas da T5 (versão ímpar a partir da 29)', () => {
     expect(temVisualDaT5({ versaoSim: VERSAO_SIM_T5 })).toBe(true);
     expect(temVisualDaT5({ versaoSim: VERSAO_SIM_T4 })).toBe(false);
@@ -81,7 +81,7 @@ describe('visual da T5 (ADR-0203)', () => {
   });
 });
 
-describe('física da bola da T5 (ADR-0203)', () => {
+describe('física da bola da T5 (ADR-0209)', () => {
   it('a bola sai e chega no mesmo lugar e na mesma hora', async () => {
     const { vooDaT5 } = await import('../src/timeline.js');
     for (const trecho of [{ altura: 0 }, { altura: 0.05, chute: true }, { altura: 0.55 }, { altura: 0.3, chegaNaCabeca: true as const }]) {

@@ -1,5 +1,5 @@
 /**
- * Vídeos em close de cada mudança do visual da T5 (ADR-0203), antes e depois lado a lado: cada
+ * Vídeos em close de cada mudança do visual da T5 (ADR-0209), antes e depois lado a lado: cada
  * momento em velocidade normal e depois em câmera lenta (1/4).
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-visual-t5-close.ts <pasta>

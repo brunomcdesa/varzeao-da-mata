@@ -6,6 +6,8 @@
  * as escolhas são recusadas e a Escalação e a simulação seguem como antes.
  */
 import {
+  PRESSAO_PADRAO,
+  type Pressao,
   CANTOS,
   estaPendurado,
   suspensaoPeloJogo,
@@ -64,7 +66,7 @@ async function temporadaAtual(b: Banco): Promise<{ id: number; numero: number; s
  * nele completou dois amarelos na Temporada (a cada dois, uma Partida fora). Copa e Séries
  * contam em separado (ADR-0088): o cartão da Copa só vale na Copa, e o da Série, só na Série. Na
  * Supercopa (ADR-0118) e no Amistoso (ADR-0129), cartão não vale nada: ninguém fica suspenso
- * por eles nem neles.
+ * por eles nem neles. Exceção: na Supercopa de 4 (ADR-0204), o vermelho na Semifinal tira da Final.
  */
 export async function suspensos(b: Banco, time: TimeId, partidaId: number): Promise<Set<string>> {
   // Uma consulta só (ADR-0094): o jogo anterior do Time na mesma Temporada e os cartões dele.
@@ -75,12 +77,13 @@ export async function suspensos(b: Banco, time: TimeId, partidaId: number): Prom
        ), anterior AS (
          SELECT p.id, p.apito_inicial, a.temporada_id, a.comp FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN atual a ON r.temporada_id = a.temporada_id
          WHERE (p.mandante_id = $2 OR p.visitante_id = $2) AND p.apito_inicial < a.apito_inicial AND p.resultado IS NOT NULL
-           AND CASE WHEN p.amistoso THEN 'AMISTOSO' WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp NOT IN ('SUPERCOPA', 'AMISTOSO')
+           AND CASE WHEN p.amistoso THEN 'AMISTOSO' WHEN p.copa_etapa IS NULL THEN 'SERIE' WHEN p.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = a.comp AND a.comp <> 'AMISTOSO'
          ORDER BY p.apito_inicial DESC LIMIT 1
        )
-       SELECT e.jogador_id::text AS jogador_id, e.expulso, e.amarelos,
+       SELECT e.jogador_id::text AS jogador_id, e.expulso, CASE WHEN an.comp = 'SUPERCOPA' THEN 0 ELSE e.amarelos END AS amarelos,
               (SELECT coalesce(sum(x.amarelos), 0) FROM escalacao x JOIN partida q ON q.id = x.partida_id JOIN rodada s ON s.id = q.rodada_id
                 WHERE x.jogador_id = e.jogador_id AND s.temporada_id = an.temporada_id AND NOT x.expulso AND q.apito_inicial < an.apito_inicial
+                  AND an.comp <> 'SUPERCOPA'
                   AND CASE WHEN q.amistoso THEN 'AMISTOSO' WHEN q.copa_etapa IS NULL THEN 'SERIE' WHEN q.copa_etapa = 'SUPERCOPA' THEN 'SUPERCOPA' ELSE 'COPA' END = an.comp) AS antes
        FROM escalacao e JOIN anterior an ON an.id = e.partida_id WHERE e.time_id = $2 AND e.jogador_id IS NOT NULL`,
       [partidaId, time],
@@ -176,6 +179,13 @@ export async function posturasDaPartida(b: Banco, partidaId: number, mandante: T
   // O Plano que vale (ADR-0111): o Técnico decide; o que ele não decidiu, a Sugestão do Capitão.
   const planos = await planosDaPartida(b, partidaId);
   const de = (t: TimeId) => planos.get(t)?.postura ?? 'EQUILIBRADA';
+  return { mandante: de(mandante), visitante: de(visitante) };
+}
+
+/** Pressão de cada Time na Partida (T5, ADR-0208; sem escolha, Normal). */
+export async function pressoesDaPartida(b: Banco, partidaId: number, mandante: TimeId, visitante: TimeId): Promise<{ mandante: Pressao; visitante: Pressao }> {
+  const planos = await planosDaPartida(b, partidaId);
+  const de = (t: TimeId) => planos.get(t)?.pressao ?? PRESSAO_PADRAO;
   return { mandante: de(mandante), visitante: de(visitante) };
 }
 
@@ -296,6 +306,7 @@ export type Escolha =
   | { tipo: 'CANTO'; valor: Canto | null }
   | { tipo: 'PRESENCA' }
   | { tipo: 'POSTURA'; valor: Postura }
+  | { tipo: 'PRESSAO'; valor: string }
   | { tipo: 'FORMACAO'; valor: Formacao }
   /** Batedores (ADR-0091): ids dos Jogadores do Time, em ordem; lista vazia volta à ordem automática. */
   | { tipo: 'BATEDORES'; valor: string[] }
@@ -481,8 +492,9 @@ async function escolhaDoTecnico(
   };
   switch (e.tipo) {
     case 'POSTURA':
+    case 'PRESSAO':
     case 'FORMACAO':
-      return decidirPlano(b, pessoaId, e.tipo === 'POSTURA' ? 'postura' : 'formacao', v, agora, await comVinculo());
+      return decidirPlano(b, pessoaId, e.tipo === 'POSTURA' ? 'postura' : e.tipo === 'PRESSAO' ? 'pressao' : 'formacao', v, agora, await comVinculo());
     case 'FIXADOS':
       return decidirPlano(b, pessoaId, 'fixados', v, agora, await comVinculo());
     case 'PEDIDO': {
