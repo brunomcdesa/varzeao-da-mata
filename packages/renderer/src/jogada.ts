@@ -25,7 +25,8 @@ export type AcaoJogador = 'PARADO' | 'CORRENDO' | 'PASSE' | 'CHUTE' | 'CABECEIO'
 export type Alvo = { ponto: Ponto } | { ator: SlotRef };
 
 export type TrechoBola =
-  | { de: number; ate: number; tipo: 'POSSE'; ator: SlotRef }
+  /** `buscada` (T5): a posse começa numa bola solta; a bola espera até quem joga encostar nela. */
+  | { de: number; ate: number; tipo: 'POSSE'; ator: SlotRef; buscada?: true }
   /** `saiDaCabeca` e `chegaNaCabeca`: numa ponta do voo a bola está na cabeça de quem cabeceia, e não no pé. */
   | { de: number; ate: number; tipo: 'VOO'; origem: Alvo; destino: Alvo; altura: number; chute?: boolean; saiDaCabeca?: true; chegaNaCabeca?: true }
   | { de: number; ate: number; tipo: 'PARADA'; ponto: Ponto };

@@ -37,6 +37,26 @@ describe('Legenda do lance (ADR-0179)', () => {
       }
   });
 
+  it('T5 (ADR-0214): na construção diz o passo que está na tela, sem contar se deu certo', () => {
+    const e = { mandante: esc('ONC', 72), visitante: esc('CAP', 70) };
+    const r = simularPartidaT4({ ...e, seed: 21, fase: 'LIGA', formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', t5: true } as unknown as Parameters<typeof simularPartidaT4>[0]);
+    const tl = new Timeline(r as unknown as ConstructorParameters<typeof Timeline>[0], e);
+    let vistos = 0;
+    tl.janelas.forEach((j, i) => {
+      if (!j.inicioDaJogada) return;
+      for (let t = j.inicio + 8; t < j.inicioDaJogada; t += 6) {
+        const passo = tl.passoDaConstrucao(i, t);
+        if (!passo || t >= j.resolucao) continue;
+        const x = legendaDoLance(tl, t, nomes);
+        expect(x.tipo).toBe('JOGADA');
+        expect(x.texto).toMatch(/toca para|conduz|parte para cima/);
+        expect(x.texto).not.toMatch(/corta|desarma|rouba|intercepta/i);
+        vistos++;
+      }
+    });
+    expect(vistos).toBeGreaterThan(10);
+  });
+
   it('no toque de bola diz o Time que está com ela, e sempre há frase', () => {
     for (const tl of jogos)
       for (let t = 0; t <= tl.duracao; t += 11) {

@@ -20,6 +20,13 @@ export type Pose =
   | 'FRENTE_PARADO' | 'FRENTE_CORRE_A' | 'FRENTE_CORRE_B' | 'FRENTE_COMEMORA'
   | 'COSTAS_PARADO' | 'COSTAS_CORRE_A' | 'COSTAS_CORRE_B'
   | 'LADO_PARADO' | 'LADO_CORRE_A' | 'LADO_CORRE_B' | 'LADO_CHUTE'
+  /** Chute em 3 tempos da T5 (ADR-0213): perna atrás antes do toque e perna no alto depois. */
+  | 'LADO_CHUTE_PREPARA' | 'LADO_CHUTE_SEGUE'
+  /** T5 (ADR-0213): disparada, cabeceio, defesa do goleiro e carrinho com quadros próprios. */
+  | 'LADO_DISPARA_A' | 'LADO_DISPARA_B'
+  | 'LADO_CABECEIO_AGACHA' | 'LADO_CABECEIO_SALTO' | 'LADO_CABECEIO_TOCA'
+  | 'FRENTE_GOLEIRO_BASE'
+  | 'CARRINHO'
   | 'MERGULHO'
   | 'FRENTE_APITO'
   | 'FRENTE_AVIAO' | 'JOELHADA' | 'AGACHADO' | 'GRUPADO'
@@ -119,6 +126,125 @@ const POSES: Record<Pose, string[]> = {
     '...KMK..KKKK',
     '..KMK.......',
     '.KKK........',
+  ],
+  LADO_CHUTE_PREPARA: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '...KCCCCSK..',
+    '...KCCCCSK..',
+    '...KCCCCK...',
+    '..KKBBBBK...',
+    '.KMMKBBK....',
+    '.KKK.KMK....',
+    '.....KMK....',
+    '.....KKKK...',
+  ],
+  LADO_CHUTE_SEGUE: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '..KSCCCCK...',
+    '..KSCCCCK...',
+    '...KCCCCK...',
+    '...KBBBBKKKK',
+    '...KBBKKMMMK',
+    '...KMK..KKK.',
+    '..KMK.......',
+    '.KKK........',
+  ],
+  // Disparada (T5): tronco à frente, braços balançando e passada larga; no B, o joelho sobe.
+  LADO_DISPARA_A: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '...KCCCCKSK.',
+    '..KSCCCCKK..',
+    '..KKCCCCK...',
+    '..KBBBBK....',
+    '..KBBBBK....',
+    '..KMKKKMK...',
+    '.KMK...KMK..',
+    'KKK.....KKKK',
+  ],
+  LADO_DISPARA_B: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '...KCCCCK...',
+    '...KCCSCK...',
+    '...KCCSCK...',
+    '...KBBBBKK..',
+    '...KBBKKMMK.',
+    '....KMKKKKK.',
+    '....KMK.....',
+    '....KKKK....',
+  ],
+  // Cabeceio (T5): agacha para pegar impulso (e para cair), sobe esticado e arqueia no toque.
+  // Agachado: desenhado 2 px abaixo (pulo -2), com a cabeça no lugar de sempre na grade.
+  LADO_CABECEIO_AGACHA: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '..KSCCCSK...',
+    '..KKCCCCK...',
+    '...KBBBBK...',
+    '..KMMKKMMK..',
+    '..KMK..KMK..',
+    '.KKK...KKK..',
+    '............',
+    '............',
+  ],
+  LADO_CABECEIO_SALTO: [
+    ...LADO_CABECA,
+    '...KCCCCK...',
+    '..KSCCCCK...',
+    '..KSCCCCK...',
+    '...KCCCCK...',
+    '...KBBBBK...',
+    '..KMMKBBK...',
+    '.KMK.KMMK...',
+    '.KK..KMK....',
+    '.....KKK....',
+  ],
+  LADO_CABECEIO_TOCA: [
+    ...LADO_CABECA,
+    '..KCCCCK....',
+    '.KSCCCCK....',
+    '.KSCCCCK....',
+    '..KCCCCK....',
+    '..KBBBBK....',
+    '.KMMKKMMK...',
+    'KMK...KMK...',
+    'KK.....KK...',
+    '............',
+  ],
+  // Goleiro (T5): na base, abaixado e de luvas abertas, antes de voar.
+  FRENTE_GOLEIRO_BASE: [
+    ...CABECA_FRENTE,
+    '.LKCCCCCCKL.',
+    'LSKCCccCCKSL',
+    '..KCCCCCCK..',
+    '..KKBBBBKK..',
+    '.KMMK..KMMK.',
+    '.KMK....KMK.',
+    '.KKK....KKK.',
+    '............',
+    '............',
+  ],
+  // Carrinho (T5): deitado de lado, apoiado no braço, com a perna esticada rente ao chão.
+  CARRINHO: [
+    '............',
+    '............',
+    '............',
+    '............',
+    '............',
+    '...KKKKK....',
+    '..KHHHHHK...',
+    '..KHHSSSSK..',
+    '..KHSSSKSK..',
+    '...KKSSSK...',
+    '..KCCCCK....',
+    '.KSCCCCK....',
+    '.KSKCCCBK...',
+    '..KKBBBBKKK.',
+    '....KBBKMMMK',
+    '....KKKK.KKK',
   ],
   // Comemoração de gol da Loja (segunda fase): o aviãozinho, de braços abertos.
   FRENTE_AVIAO: [
@@ -242,6 +368,8 @@ const POSES_FEMININAS: Partial<Record<Pose, string[]>> = {
   LADO_CORRE_A: [...LADO_CABECA, ...LADO_CORPO_F, ...POSES.LADO_CORRE_A.slice(13)],
   LADO_CORRE_B: [...LADO_CABECA, ...LADO_CORPO_F, ...POSES.LADO_CORRE_B.slice(13)],
   LADO_CHUTE: [...LADO_CABECA, '....KCCCK...', ...POSES.LADO_CHUTE.slice(8, 10), '....KCCCK...', ...POSES.LADO_CHUTE.slice(11)],
+  LADO_CHUTE_PREPARA: [...LADO_CABECA, '....KCCCK...', ...POSES.LADO_CHUTE_PREPARA.slice(8, 10), '....KCCCK...', ...POSES.LADO_CHUTE_PREPARA.slice(11)],
+  LADO_CHUTE_SEGUE: [...LADO_CABECA, '....KCCCK...', ...POSES.LADO_CHUTE_SEGUE.slice(8, 10), '....KCCCK...', ...POSES.LADO_CHUTE_SEGUE.slice(11)],
   FRENTE_AVIAO: [
     ...CABECA_FRENTE,
     '...KCCCCK...',
@@ -253,6 +381,8 @@ const POSES_FEMININAS: Partial<Record<Pose, string[]>> = {
     ...PERNAS_PARADO,
   ],
 };
+
+for (const pose of ['LADO_DISPARA_A', 'LADO_DISPARA_B', 'LADO_CABECEIO_SALTO', 'LADO_CABECEIO_AGACHA'] as const) POSES_FEMININAS[pose] = [...LADO_CABECA, '....KCCCK...', ...POSES[pose].slice(8)];
 
 /** A grade da pose para o Boneco: a feminina, quando existe; senão, a de sempre. */
 export function gradeDaPose(pose: Pose, boneco: Boneco | undefined): string[] {
@@ -366,7 +496,7 @@ export function aparencia(nome: string): Aparencia {
 /** Troca o cabelo da grade: careca (H vira pele), moicano (só o meio), black (cabelo mais largo). */
 function comPenteado(grade: string[], penteado: Penteado | undefined, pose: Pose): string[] {
   // Penteado que não existe mais (o Coque grátis saiu, ADR-0156) desenha como o Curto.
-  if (!penteado || penteado === 'CURTO' || pose === 'MERGULHO' || !PENTEADOS.includes(penteado)) return grade;
+  if (!penteado || penteado === 'CURTO' || pose === 'MERGULHO' || pose === 'CARRINHO' || !PENTEADOS.includes(penteado)) return grade;
   if (penteado === 'RABO' || penteado === 'SOLTO' || penteado === 'TRANCADO') return comCabeloComprido(grade, penteado, pose);
   if (penteado === 'CARECA') return grade.map((l) => l.replace(/H/g, 'S'));
   if (penteado === 'MOICANO') return grade.map((l) => [...l].map((c, x) => (c === 'H' && (x < 5 || x > 6) ? 'S' : c)).join(''));
@@ -400,15 +530,15 @@ function comPenteado(grade: string[], penteado: Penteado | undefined, pose: Pose
 export function comItens(grade: string[], itens: Visual['itens'], pose: Pose, detalhes?: Visual['detalhesDosItens']): string[] {
   if (!itens || !Object.keys(itens).length) return grade;
   const g = grade.map((l) => [...l]);
-  const cabeca = pose === 'MERGULHO' ? -1 : 6;
+  const cabeca = pose === 'MERGULHO' || pose === 'CARRINHO' ? -1 : 6;
   // Segunda pele (ADR-0154): a pele dos braços, abaixo da cabeça, ganha a cor da manga (V).
-  if (itens.MANGA && pose !== 'MERGULHO') for (let y = 7; y < 12; y++) for (let x = 0; x < LARGURA_SPRITE; x++) if (g[y]![x] === 'S') g[y]![x] = 'V';
+  if (itens.MANGA && pose !== 'MERGULHO' && pose !== 'CARRINHO') for (let y = 7; y < 12; y++) for (let x = 0; x < LARGURA_SPRITE; x++) if (g[y]![x] === 'S') g[y]![x] = 'V';
   if (itens.CHUTEIRA) {
     for (let x = 0; x < LARGURA_SPRITE; x++) {
       for (let y = 1; y < g.length; y++) if (grade[y]![x] === 'K' && grade[y - 1]![x] === 'M' && (y + 1 >= grade.length || grade[y + 1]![x] !== 'M')) g[y]![x] = 'P';
     }
   }
-  if ((itens.MUNHEQUEIRA || itens.LUVA) && pose !== 'MERGULHO') {
+  if ((itens.MUNHEQUEIRA || itens.LUVA) && pose !== 'MERGULHO' && pose !== 'CARRINHO') {
     for (let y = 0; y < g.length - 1; y++) {
       for (let x = 0; x < LARGURA_SPRITE; x++) {
         if (grade[y]![x] !== 'S' || grade[y + 1]![x] !== 'S' || noRosto(grade, x, y) || noRosto(grade, x, y + 1)) continue;
@@ -472,7 +602,7 @@ function noRosto(grade: readonly string[], x: number, y: number): boolean {
 /** Cortes (por cima da grade, nas 7 linhas da cabeça) e barbas (na cor do cabelo, de frente e de lado) da Loja, segunda fase (ADR-0101). */
 
 const familia = (pose: Pose): 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA' =>
-  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') || pose.startsWith('T4_SURFE') ? 'LADO' : pose === 'MERGULHO' ? 'OUTRA' : 'FRENTE';
+  pose.startsWith('COSTAS') ? 'COSTAS' : pose.startsWith('LADO') || pose.startsWith('T4_ARQUEIRO') || pose.startsWith('T4_SURFE') ? 'LADO' : pose === 'MERGULHO' || pose === 'CARRINHO' ? 'OUTRA' : 'FRENTE';
 
 /**
  * Quadros das comemorações da T4 (ADR-0155): "T4_CORACAO_2" é o 3º quadro do Coraçãozinho e
@@ -983,9 +1113,9 @@ export function sprite(pose: Pose, v: Visual, espelhado = false): HTMLCanvasElem
  * Escolhe pose, direção e espelhamento a partir do movimento e da ação do Jogador.
  * `fase` alterna os quadros da corrida.
  */
-export function escolherPose(acao: AcaoJogador, vel: { x: number; y: number }, olhar: { x: number; y: number }, fase: number): { pose: Pose; espelhar: boolean; pulo: number } {
+export function escolherPose(acao: AcaoJogador, vel: { x: number; y: number }, olhar: { x: number; y: number }, fase: number, rumo?: { x: number; y: number }): { pose: Pose; espelhar: boolean; pulo: number } {
   const andando = Math.hypot(vel.x, vel.y) > 0.0016;
-  const ref = andando ? vel : olhar;
+  const ref = rumo ?? (andando ? vel : olhar);
   const lateral = Math.abs(ref.x) > Math.abs(ref.y) * 1.1;
   const direcao: Direcao = lateral ? 'LADO' : ref.y < 0 ? 'COSTAS' : 'FRENTE';
   const espelhar = ref.x < 0;
@@ -1011,6 +1141,93 @@ export function escolherPose(acao: AcaoJogador, vel: { x: number; y: number }, o
       return { pose: `${direcao}_${sufixo}` as Pose, espelhar, pulo: quadro % 2 === 1 ? 1 : 0 };
     }
   }
+}
+
+/**
+ * Passos por segundo de Ao Vivo na T5 (ADR-0213), pela velocidade na tela (pixels lógicos por
+ * segundo de Ao Vivo): trote, corrida e disparada. Em degraus, para o passo não pular a cada quadro.
+ */
+export function passosPorSegundo(velocidadeNaTela: number): number {
+  return velocidadeNaTela < 25 ? 3 : velocidadeNaTela < 50 ? 4 : 5.5;
+}
+
+/** Tempo do chute da T5 pelo progresso da ação: perna atrás, toque, perna no alto. */
+export function tempoDoChute(progresso: number): 'LADO_CHUTE_PREPARA' | 'LADO_CHUTE' | 'LADO_CHUTE_SEGUE' {
+  return progresso < 0.3 ? 'LADO_CHUTE_PREPARA' : progresso < 0.6 ? 'LADO_CHUTE' : 'LADO_CHUTE_SEGUE';
+}
+
+/** Abaixo disto (px lógicos por s de Ao Vivo) o Jogador anda olhando a bola, mesmo de costas para onde vai. */
+export const AJUSTE_OLHANDO_A_BOLA = 30;
+/** Recuando (indo para longe da bola) abaixo disto, também segue de frente para a bola. */
+export const RECUO_OLHANDO_A_BOLA = 75;
+
+/**
+ * Para onde o boneco da T5 está virado: devagar, ou recuando sem pressa, olha a bola (anda de
+ * costas, como no jogo de verdade); correndo de verdade, olha para onde vai. Evita o boneco virar
+ * de costas por um instante quando só ajusta a posição (no começo da jogada, por exemplo).
+ */
+export function rumoDaT5(vel: { x: number; y: number }, olhar: { x: number; y: number }, velocidadeNaTela: number): { x: number; y: number } {
+  const recuando = vel.x * olhar.x + vel.y * olhar.y < 0;
+  return velocidadeNaTela < AJUSTE_OLHANDO_A_BOLA || (recuando && velocidadeNaTela < RECUO_OLHANDO_A_BOLA) ? olhar : vel;
+}
+
+/** Fases (de 0 a 1 da ação) de cada animação de 3 tempos da T5. */
+const FASES = { CABECEIO: [0.2, 0.45, 0.62, 0.85], MERGULHO: [0.18, 0.72], CARRINHO: [0.15] } as const;
+/** Altura máxima do salto do cabeceio e do voo do goleiro (pixels do boneco). */
+export const SALTO_DO_CABECEIO = 8;
+export const VOO_DO_GOLEIRO = 7;
+
+/**
+ * Pose da T5 (ADR-0213). `passo` é a fase contínua da corrida, em passos (cada passo = 2 quadros:
+ * perna à frente e passagem); `velocidadeNaTela` escolhe a disparada e o rumo do boneco.
+ */
+export function escolherPoseT5(
+  acao: AcaoJogador,
+  vel: { x: number; y: number },
+  olhar: { x: number; y: number },
+  passo: number,
+  progresso?: number,
+  o: { velocidadeNaTela?: number; goleiro?: boolean } = {},
+): { pose: Pose; espelhar: boolean; pulo: number } {
+  const tela = o.velocidadeNaTela ?? 0;
+  const lado = (ref: { x: number; y: number }) => ref.x < 0;
+  if ((acao === 'CHUTE' || acao === 'PASSE') && progresso !== undefined) {
+    const { espelhar } = escolherPose(acao, vel, olhar, 0);
+    return { pose: tempoDoChute(progresso), espelhar, pulo: 0 };
+  }
+  if (acao === 'CABECEIO' && progresso !== undefined) {
+    // Agacha, sobe esticado, arqueia no toque, desce e cai agachado; sempre de lado, virado para a bola.
+    const [agacha, toca, solta, desce] = FASES.CABECEIO;
+    const espelhar = lado(olhar);
+    if (progresso < agacha || progresso >= desce) return { pose: 'LADO_CABECEIO_AGACHA', espelhar, pulo: -2 };
+    const u = (progresso - agacha) / (desce - agacha);
+    const pulo = Math.round(SALTO_DO_CABECEIO * Math.sin(Math.PI * u));
+    return { pose: progresso >= toca && progresso < solta ? 'LADO_CABECEIO_TOCA' : 'LADO_CABECEIO_SALTO', espelhar, pulo };
+  }
+  if (acao === 'MERGULHO' && progresso !== undefined) {
+    // Goleiro: base, voo em arco e queda no chão. Quem cai na falta vai direto ao chão.
+    const [base, chao] = FASES.MERGULHO;
+    const { espelhar } = escolherPose(acao, vel, olhar, 0);
+    // Base: abaixado (2 px abaixo); no chão, o mergulho deitado na grama (2 px abaixo do voo de sempre).
+    if (o.goleiro && progresso < base) return { pose: 'FRENTE_GOLEIRO_BASE', espelhar: false, pulo: -2 };
+    if (progresso >= chao || !o.goleiro) return { pose: 'MERGULHO', espelhar, pulo: -2 };
+    const u = (progresso - base) / (chao - base);
+    return { pose: 'MERGULHO', espelhar, pulo: Math.round(VOO_DO_GOLEIRO * Math.sin(Math.PI * u)) };
+  }
+  if (acao === 'CARRINHO' && progresso !== undefined) {
+    // Chega correndo e se joga: o resto da ação é o deslize.
+    const espelhar = lado(Math.hypot(vel.x, vel.y) > 0.0016 ? vel : olhar);
+    return { pose: progresso < FASES.CARRINHO[0] ? 'LADO_DISPARA_A' : 'CARRINHO', espelhar, pulo: 0 };
+  }
+  const quadro = ((Math.floor(passo * 2) % 4) + 4) % 4;
+  const rumo = rumoDaT5(vel, olhar, tela);
+  const base = escolherPose(acao, vel, olhar, quadro, rumo);
+  // Disparada: quadros próprios de lado e o corpo subindo mais na passagem.
+  if (acao === 'CORRENDO' && tela >= 50) {
+    if (base.pose.startsWith('LADO_')) return { pose: quadro % 2 === 0 ? 'LADO_DISPARA_A' : 'LADO_DISPARA_B', espelhar: base.espelhar, pulo: quadro % 2 === 1 ? 2 : 0 };
+    return { ...base, pulo: quadro % 2 === 1 ? 2 : 0 };
+  }
+  return base;
 }
 
 /** Pixel (coluna, linha) da mão levantada na pose FRENTE_APITO: onde o cartão aparece. */

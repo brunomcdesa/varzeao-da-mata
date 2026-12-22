@@ -117,15 +117,21 @@ export const VERSAO_SIM_T3 = 24;
  */
 export const VERSAO_SIM_T4 = 40;
 
-/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 36 (par = T4, ímpar = T5); da 37 em diante, toda Partida da T5 vem sem o Ganho maior da T2 (ADR-0207); da 43 em diante, as Formações e as Jogadas da T5 em toda Partida dela (ADR-0212); a 26, a 29 e a 31 nunca foram usadas. */
-export const VERSAO_SIM_T5 = 43;
+/**
+ * Temporada 5 (ADR-0187): o jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos.
+ * Tem tudo da 40 (par = T4, ímpar = T5); da 37 em diante, toda Partida da T5 vem sem o Ganho maior
+ * da T2 (ADR-0207); da 43 em diante, as Formações e as Jogadas da T5 (ADR-0212); da 47 em diante,
+ * a Jogada em passos (ADR-0214) em toda Partida de onze da T5 (`t5`). A 26, a 29 e a 31 nunca foram
+ * usadas; a 35 e a 41 eram versões da Jogada em passos que não chegaram a jogar.
+ */
+export const VERSAO_SIM_T5 = 47;
 
 /**
  * Temporada 6 (ADR-0210): Intervalo com mudança de Postura e Prorrogação. Só com `intervalo`.
  * Ímpar, como a T5, para manter o movimento de quem está fora do lance (ADR-0202). 45 com as
- * Jogadas da T5 (ADR-0212).
+ * Jogadas da T5 (ADR-0212). 49 com a Jogada em passos (ADR-0214).
  */
-export const VERSAO_SIM_T6 = 45;
+export const VERSAO_SIM_T6 = 49;
 
 /** Prorrogação (T6, ADR-0210): dois tempos de 15 minutos; a Pressão final só no fim do segundo. */
 export const PRORROGACAO = { minutosPorTempo: 15, pressaoDesde: 110 } as const;

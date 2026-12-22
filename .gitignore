@@ -14,3 +14,6 @@ packages/site/.previa-conta.*
 packages/site/.previa-apagar-conta.*
 packages/site/.previa-boas-vindas.*
 packages/site/.previa-pressao.*
+
+# Vídeos e quadros das prévias (scripts/previa-*.ts)
+/previas/
