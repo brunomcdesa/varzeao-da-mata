@@ -3353,6 +3353,16 @@ a.jogo:hover {
 .selo-conquista small {
   color: #1e8449;
 }
+.selo-palpite {
+  color: #2c5e1a;
+  font-weight: 700;
+}
+.selo-palpite.dado {
+  color: var(--tinta);
+}
+.palpite p {
+  margin: 8px 0 0;
+}
 .form-palpite {
   display: flex;
   align-items: end;
@@ -3366,7 +3376,8 @@ a.jogo:hover {
 }
 .palpite .secao small,
 .palpite .legenda,
-.ranking-palpites .secao small {
+.ranking-palpites .secao small,
+.ranking-palpites .legenda {
   color: var(--tinta-fraca);
 }
 .form-palpite input {

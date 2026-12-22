@@ -1,6 +1,6 @@
 /**
  * Dados públicos do site (job `coletar`, passo 5): liga.json, jogadores.json e um
- * partidas/<id>.json por Partida já escalada.
+ * partidas/<id>.json por Partida já escalada ou aberta ao Palpite (ADR-0213).
  *
  * Regra de ouro: nada revela o resultado antes do Apito Inicial. A Partida é simulada no
  * Corte (30 min antes), então placar, lances, Notas, Candidatos e até o OVR que mudou só
@@ -264,6 +264,9 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   }
   const placarDe = (r: ResultadoPartida) => ({ mandante: r.gols.mandante, visitante: r.gols.visitante, ...(r.penaltis ? { penaltis: r.penaltis.placar } : {}) });
 
+  /** Aberta ao Palpite (ADR-0089): da T3 em diante, até o Corte. */
+  const aceitaPalpite = (p: LinhaPartida) => temMoedas(numeroDa.get(p.temporada_id) ?? 0) && agora.getTime() < apito(p).getTime() - CORTE_MINUTOS * 60_000;
+
   // ---- calendário da Temporada atual
   const calendario: PartidaNoCalendario[] = partidas.map((p) => {
     const r = encerrada(p) ? p.resultado! : null;
@@ -285,6 +288,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ...(p.amistoso ? { amistoso: true as const } : {}),
       ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
       ...(temIntervalo(numeroDa.get(p.temporada_id)) ? { intervalo: true as const } : {}),
+      ...(aceitaPalpite(p) ? { palpite: true as const } : {}),
     };
   });
   /** Pontos corridos (ADR-0187): T5 em diante. */
@@ -940,7 +944,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const numero = numeroDa.get(p.temporada_id) ?? 0;
     if (escalacoesDe.has(p.id) && temRegrasT2(numero)) planosDe.set(p.id, await planoPublicoDaPartida(banco, { id: p.id, mandante: p.mandante_id, visitante: p.visitante_id, temporada: numero }));
   }
-  // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas)
+  // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas) e,
+  // antes do Corte, por Partida que aceita Palpite (ADR-0213): só o confronto, sem Escalação.
   // Copa de 20 (ADR-0182): para onde vai o vencedor de cada jogo.
   const destinos: Awaited<ReturnType<typeof destinosNaCopa>> = new Map();
   for (const id of new Set(todas.filter((p) => p.copa_etapa === 'CLASSICO').map((p) => p.temporada_id))) for (const [k, v] of await destinosNaCopa(banco, id)) destinos.set(k, v);
@@ -982,7 +987,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         ...(fora.length ? { fora } : {}),
       };
     };
-    if (!linhas && !revelada(p)) continue;
+    if (!linhas && !revelada(p) && !aceitaPalpite(p)) continue;
     const publica: PartidaPublica = {
       id: p.id,
       rodada: p.rodada,

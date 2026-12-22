@@ -8,6 +8,7 @@ import { blocoDoTitulo } from './corridos.js';
 import { zonas } from './liga.js';
 import { valeNoJogo } from '../corridos.js';
 import { arrobaVinculado, votar, votoGuardado, votoNoSiteDisponivel } from '../voto.js';
+import { meuPalpite, palpiteAberto } from '../palpite.js';
 import type { Pagina } from './tipos.js';
 
 /** A Partida que merece o destaque: a que está rolando, senão a próxima. */
@@ -50,7 +51,7 @@ function destaque(l: LigaPublica, p: PartidaNoCalendario | null): Html {
     </div>
     <div class="destaque-transmissao" hidden><canvas width="540" height="960" aria-label="Transmissão ao vivo"></canvas></div>
     ${classico ? html`<span class="classico-nome">${classico}</span>` : ''}
-    <a class="botao" href="#/partida/${p.id}">${s === 'AO_VIVO' ? 'Assistir em tela cheia' : p.escalada ? 'Ver as escalações' : 'Ver o jogo'}</a>
+    <a class="botao" href="#/partida/${p.id}">${s === 'AO_VIVO' ? 'Assistir em tela cheia' : p.escalada ? 'Ver as escalações' : palpiteAberto(p) ? (meuPalpite(p.id) ? 'Mudar seu Palpite' : 'Dê seu Palpite') : 'Ver o jogo'}</a>
     ${s === 'AGENDADA' && !p.escalada ? html`<p class="destaque-nota">As escalações saem 30 minutos antes do apito.</p>` : ''}
     ${outra
       ? html`<a class="destaque-outra" href="#/partida/${outra.id}">${s === 'AO_VIVO' ? 'Também agora' : 'No mesmo horário'}, na Série ${serieDaPartida(outra)}: ${escudoImg(outra.mandante, 1)} ${curto(outra.mandante)} × ${curto(outra.visitante)} ${escudoImg(outra.visitante, 1)}</a>`

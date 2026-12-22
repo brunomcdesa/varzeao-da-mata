@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONQUISTA_POR_CODIGO, MOEDAS, MOEDAS_DO_NIVEL, TIMES_FUNDADORES, TIMES_NOVOS, duracaoAoVivoMs, pontosDoPalpite, type TimeId } from '@liga/shared';
+import { CONQUISTA_POR_CODIGO, MOEDAS, MOEDAS_DO_NIVEL, TIMES_FUNDADORES, TIMES_NOVOS, duracaoAoVivoMs, pontosDoPalpite, type LigaPublica, type PartidaPublica, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { carteiraDoJogador, registrarPalpite, saldo } from '../src/carteira.js';
 import { processarComentario } from '../src/coletar.js';
 import { pagarRodada } from '../src/moedas.js';
 import { rodarPartida } from '../src/partida.js';
+import { exportarSite } from '../src/site.js';
 import { aplicarEscolha } from '../src/temporada2.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -40,6 +41,24 @@ describe('Palpite (ADR-0089)', () => {
     expect(pontosDoPalpite({ mandante: 3, visitante: 0 }, { mandante: 2, visitante: 1 })).toBe(2);
     expect(pontosDoPalpite({ mandante: 1, visitante: 1 }, { mandante: 0, visitante: 0 })).toBe(2);
     expect(pontosDoPalpite({ mandante: 0, visitante: 1 }, { mandante: 2, visitante: 1 })).toBe(0);
+  });
+
+  it('a página da Partida sai antes do Corte, só com o confronto e o Palpite (ADR-0213)', async () => {
+    const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
+    const p = await partidaDe(t, 'TAM');
+    const site = async (min: number) => {
+      const { arquivos } = await exportarSite(banco, new Date(new Date(p.apito).getTime() + min * 60_000));
+      return { partida: arquivos.get(`partidas/${p.id}.json`) as PartidaPublica | undefined, noCalendario: (arquivos.get('liga.json') as LigaPublica).calendario.find((x) => x.id === p.id) };
+    };
+    const antes = await site(-31);
+    expect(antes.partida).toMatchObject({ palpite: true, situacao: 'AGENDADA', escalacoes: null, resultado: null });
+    expect(antes.partida).not.toHaveProperty('juiz');
+    expect(antes.partida).not.toHaveProperty('planos');
+    expect(antes.noCalendario?.palpite).toBe(true);
+    // Sem Escalação depois do Corte, não há o que publicar.
+    const depois = await site(-30);
+    expect(depois.partida).toBeUndefined();
+    expect(depois.noCalendario?.palpite).toBeUndefined();
   });
 
   it('só até o Corte, pelo caminho das escolhas do site; paga no fim do Ao Vivo, com teto de 10 por dia', async () => {

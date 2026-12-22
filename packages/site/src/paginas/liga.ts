@@ -118,10 +118,12 @@ export const paginaJogos: Pagina = async (main, params) => {
   main.innerHTML = html`<h1 class="titulo-pagina">Jogos da Temporada ${l.temporada?.numero ?? ''}</h1>
     ${preTemporada(l) ? html`<p class="placa aviso-temporada">${avisoDaPreTemporada(l)}</p>` : ''}
     ${competicao}
-    ${l.palpites?.length
+    ${l.palpites
       ? html`<section class="placa ranking-palpites" aria-labelledby="titulo-palpiteiros">
           <h2 id="titulo-palpiteiros" class="secao">Palpiteiros da Temporada <small>pontos dos Palpites</small></h2>
-          <ol>${l.palpites.slice(0, 10).map((x) => html`<li><a href="#/jogador/${x.jogadorId}">${x.apelido || `@${x.username}`}</a><span>${x.acertos} ${x.acertos === 1 ? 'acerto' : 'acertos'}</span><strong>${x.pontos}</strong></li>`)}</ol>
+          ${l.palpites.length
+            ? html`<ol>${l.palpites.slice(0, 10).map((x) => html`<li><a href="#/jogador/${x.jogadorId}">${x.apelido || `@${x.username}`}</a><span>${x.acertos} ${x.acertos === 1 ? 'acerto' : 'acertos'}</span><strong>${x.pontos}</strong></li>`)}</ol>`
+            : html`<p class="legenda">Ninguém pontuou ainda. Abra um jogo que não começou e dê o seu Palpite: resultado certo vale 2 pontos; placar exato, 5.</p>`}
         </section>`
       : ''}
     ${rodadas.length
