@@ -284,24 +284,6 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     if (t4.cruzamento && (lance.tipo === 'DESARME' || lance.tipo === 'BLOQUEIO')) construcao.DESARME = [`${cap(c)} vai ao fundo ${flanco}... cruzou!`, `${cap(c)} ganha na corrida e levanta na área!`];
     if (t4.rota === 'LANCAMENTO') construcao.LANCAMENTO = [`${cap(c)} lança nas costas da zaga!`, `Bola longa ${pro(pf)}... corrida com o zagueiro!`, `Lançamento ${doTime(time(atq))}, ${pf} dispara!`];
     if (t4.rota === 'MEIO' && t4.volante && lance.tipo === 'DESARME' && !lance.finalizador) construcao.DESARME = [`${cap(c)} tenta passar pelo meio...`, `${cap(c)} procura o passe... o volante está de olho!`, ...chegando];
-    // Jogada da Formação na T5 (ADR-0203): o nome aparece na tela, então o Narrador diz o nome.
-    if (t4.jogada) {
-      const dele = doTime(time(t4.jogada.lado));
-      const outro = doTime(time(t4.jogada.lado === 'mandante' ? 'visitante' : 'mandante'));
-      const falas: Record<JogadaT5, string[]> = {
-        BOLA_NA_AREA: [`Bola na área ${dele}! ${cap(c)} cruza pra dupla de ataque!`, `${cap(c)} levanta na área... a dupla ${dele} vai pelo alto!`],
-        UM_CONTRA_UM: [`Um contra um! ${cap(c)} parte pra cima do lateral!`, `${cap(c)} encara o marcador no um contra um...`],
-        LIGACAO_DIRETA: [`Ligação direta ${dele}! ${cap(c)} lança lá da defesa!`, `Bola longa da zaga ${dele}, ligação direta!`],
-        ENFIADA: [`Enfiada ${dele}! ${cap(c)} acha o atacante!`, `${cap(c)} enfia a bola... o atacante ${dele} dispara!`],
-        COBERTURA: [`${cap(c)} passa do marcador... olha a cobertura ${dele}!`, `Passou o primeiro... e vem a cobertura ${dele}!`],
-        TABELA: [`Tabela no meio ${dele}! Os meias trocam passes...`, `Olha a tabela ${dele}! ${cap(c)} toca e recebe...`],
-        CHEGADA: [`Olha a chegada ${dele}! O meia aparece na área!`, `${cap(c)} toca... e o meia ${dele} chega de trás!`],
-        JOGO_DE_ALA: [`Jogo de ala ${dele}! ${cap(c)} desce ${flanco}!`, `${cap(c)} vira ala e vai ao fundo ${flanco}...`],
-        CONTRAGOLPE: [`Contragolpe ${dele}! Roubou atrás e sai em velocidade!`, `Que contragolpe ${dele}! A defesa ${outro} tá desarrumada!`],
-        BLITZ: [`Blitz ${dele}! Roubou a bola lá no ataque!`, `Pressão alta ${dele}, roubou na saída ${outro}!`],
-      };
-      construcao[plano.estilo] = falas[t4.jogada.tipo];
-    }
     // Marcação dupla com passe (ADR-0045): os dois zagueiros fecham e a bola sai para quem está livre.
     if (lance.dobra?.passe) {
       for (const k of Object.keys(construcao)) construcao[k] = [`Dobraram a marcação... e a bola sai pro companheiro livre!`, `Marcação dupla em cima... tocou ${pro(pf)}, livre!`];
@@ -361,6 +343,25 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     if (lance.cobertura && lance.finalizador && !lance.contraAtaque && lance.bolaParada !== 'LATERAL') {
       const cobertura = [`${cap(f)} passa pelo marcador... olha a cobertura ${dfs}!`, `${cap(f)} limpa o primeiro... e vem a cobertura!`];
       for (const k of ['INDIVIDUAL', 'DESARME']) construcao[k] = cobertura;
+    }
+    // Jogada da Formação na T5 (ADR-0203): o nome aparece na tela, então o Narrador diz o nome.
+    // Fica por último: vale mais que a pressão e a marcação dupla.
+    if (t4.jogada) {
+      const dele = doTime(time(t4.jogada.lado));
+      const outro = doTime(time(t4.jogada.lado === 'mandante' ? 'visitante' : 'mandante'));
+      const falas: Record<JogadaT5, string[]> = {
+        BOLA_NA_AREA: [`Bola na área ${dele}! ${cap(c)} cruza pra dupla de ataque!`, `${cap(c)} levanta na área... a dupla ${dele} vai pelo alto!`],
+        UM_CONTRA_UM: [`Um contra um! ${cap(c)} parte pra cima do lateral!`, `${cap(c)} encara o marcador no um contra um...`],
+        LIGACAO_DIRETA: [`Ligação direta ${dele}! ${cap(c)} lança lá da defesa!`, `Bola longa da zaga ${dele}, ligação direta!`],
+        ENFIADA: [`Enfiada ${dele}! ${cap(c)} acha o atacante!`, `${cap(c)} enfia a bola... o atacante ${dele} dispara!`],
+        COBERTURA: [`${cap(c)} passa do marcador... olha a cobertura ${dele}!`, `Passou o primeiro... e vem a cobertura ${dele}!`],
+        TABELA: [`Tabela no meio ${dele}! Os meias trocam passes...`, `Olha a tabela ${dele}! ${cap(c)} toca e recebe...`],
+        CHEGADA: [`Olha a chegada ${dele}! O meia aparece na área!`, `${cap(c)} toca... e o meia ${dele} chega de trás!`],
+        JOGO_DE_ALA: [`Jogo de ala ${dele}! ${cap(c)} desce ${flanco}!`, `${cap(c)} vira ala e vai ao fundo ${flanco}...`],
+        CONTRAGOLPE: [`Contragolpe ${dele}! Roubou atrás e sai em velocidade!`, `Que contragolpe ${dele}! A defesa ${outro} tá desarrumada!`],
+        BLITZ: [`Blitz ${dele}! Roubou a bola lá no ataque!`, `Pressão alta ${dele}, roubou na saída ${outro}!`],
+      };
+      construcao[plano.estilo] = falas[t4.jogada.tipo];
     }
     // T3: o primeiro lance dos Acréscimos começa com a placa levantada; o Narrador avisa.
     const primeiroDosAcrescimos = lance.acrescimo !== undefined && !r.lances[s.lance! - 1]?.acrescimo;

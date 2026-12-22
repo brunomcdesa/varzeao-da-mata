@@ -42,8 +42,11 @@ describe('Jogadas da T5 no vídeo e na Narração (ADR-0203)', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const { tl } = jogo(seed, '4-4-2 (T5)', '3-4-3', true);
       const texto = montarNarracao(new Roteiro(tl)).map((f) => f.texto.toLowerCase()).join(' | ');
-      for (const nome of [NOME_DA_JOGADA_T5.BOLA_NA_AREA, NOME_DA_JOGADA_T5.JOGO_DE_ALA]) if (texto.includes(nome.toLowerCase())) ditas++;
+      // Qualquer Formação faz qualquer Jogada: vale o nome de qualquer uma.
+      const nomes = Object.values(NOME_DA_JOGADA_T5).filter((n) => texto.includes(n.toLowerCase()));
+      expect(nomes.length).toBeGreaterThan(0);
+      ditas += nomes.length;
     }
-    expect(ditas).toBeGreaterThan(3);
+    expect(ditas).toBeGreaterThan(10);
   });
 });
