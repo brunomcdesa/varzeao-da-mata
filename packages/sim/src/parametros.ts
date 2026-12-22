@@ -111,12 +111,13 @@ export const VERSAO_SIM_T3 = 24;
  * (ADR-0188). 28 com cartão e pênalti perdido na Nota, esperado pela
  * Formação e desarme do zagueiro valendo mais (ADR-0189). 30 com o Bônus tático (faltava no motor
  * do onze), a Postura mexendo na posse e nos contra-ataques e o Ritmo mínimo maior (ADR-0191).
- * 32 com o Ritmo pela Postura, pela Formação e pelo Clássico (ADR-0193).
+ * 32 com o Ritmo pela Postura, pela Formação e pelo Clássico (ADR-0193). 34 com mais peso da
+ * Habilidade no onze (ADR-0200). 36 com o goleiro ganhando menos Habilidade por jogo (ADR-0205).
  */
-export const VERSAO_SIM_T4 = 34;
+export const VERSAO_SIM_T4 = 36;
 
-/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 34; a 26, a 29 e a 31 nunca foram usadas. */
-export const VERSAO_SIM_T5 = 35;
+/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 36 (par = T4, ímpar = T5); a 26, a 29 e a 31 nunca foram usadas. */
+export const VERSAO_SIM_T5 = 37;
 
 /**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque
@@ -135,8 +136,8 @@ export const PARAMETROS_T4 = {
   fatorFalta: 0.5,
   /** Na Nota, cada desarme vale esta fração (a criação mais difícil dá mais desarmes ao zagueiro). */
   pesoDoDesarmeNaNota: 0.5,
-  /** Multiplica o ganho de Habilidade da Partida, pela Posição em campo (ganho por jogo igual ao da T3). */
-  escalaDoGanho: { GOL: 1, ZAG: 0.28, MEI: 1.33, ATA: 0.98 } as Readonly<Record<Posicao, number>>,
+  /** Multiplica o ganho de Habilidade da Partida, pela Posição em campo (ganho por jogo igual ao da T3; goleiro 0,6, ADR-0205). */
+  escalaDoGanho: { GOL: 0.6, ZAG: 0.28, MEI: 1.33, ATA: 0.98 } as Readonly<Record<Posicao, number>>,
 } as const;
 
 export const PARAMETROS_T2 = {

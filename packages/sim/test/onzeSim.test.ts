@@ -257,3 +257,15 @@ describe('Menos sorte com onze em campo (ADR-0200)', () => {
     expect(vitorias(55, 55)).toBeLessThanOrEqual(40);
   });
 });
+
+describe('Goleiro não sobe mais rápido que o zagueiro (ADR-0205)', () => {
+  it('com Times de 75, o ganho de OVR por jogo do goleiro fica perto do zagueiro', () => {
+    const g: Record<string, number[]> = {};
+    for (let s = 1; s <= 600; s++) {
+      for (const d of simularPartidaT4(entrada(s, { a: 75, b: 75, fb: '4-2-3-1' })).desempenhos) (g[d.posicao] ??= []).push(d.deltaOvr);
+    }
+    const m = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+    expect(m(g.GOL!)).toBeLessThan(m(g.ZAG!) + 0.1);
+    expect(m(g.GOL!)).toBeGreaterThan(0.2);
+  });
+});
