@@ -41,11 +41,28 @@ export interface EntradaPartidaT4 {
   amistoso?: boolean;
   /** Pontos corridos (T5, ADR-0187): multiplica o ganho de Habilidade (0,5 nas Partidas da Liga). */
   escalaDoGanho?: number;
+  /** T5 (ADR-0204): jogada em passos, em toda Partida de onze da Temporada (Liga, Copa e Amistoso). */
+  t5?: true;
+}
+
+/**
+ * Um passo da construção da jogada (T5, ADR-0204): quem está com a bola escolhe tocar, conduzir ou
+ * driblar, contra o marcador mais perto. `ok` = deu certo (a jogada segue); senão o lance acaba ali.
+ */
+export interface PassoT5 {
+  tipo: 'TOQUE' | 'CONDUCAO' | 'DRIBLE';
+  de: SlotRef;
+  /** Toque: quem recebeu (ou para quem ia, se foi cortado). */
+  para?: SlotRef;
+  marcador: SlotRef;
+  ok: boolean;
 }
 
 export type RotaT4 = 'MEIO' | 'LADO' | 'LANCAMENTO';
 
 export interface LanceT4 extends Lance {
+  /** T5 (ADR-0204): os passos da construção, em ordem, antes da rota (ou até a bola ser perdida). */
+  passos?: PassoT5[];
   /** Por onde a jogada nasceu (ADR-0160). Bola parada e Rebote não têm rota. */
   rota?: RotaT4;
   /** Lado e Lançamento: a corrida na Velocidade (`corredor` × `marcador`). */

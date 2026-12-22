@@ -26,11 +26,11 @@ import {
 import { duelo as dueloDe } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
 import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4, VERSAO_SIM_T5 } from './parametros.js';
-import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
+import { ACOES_ONZE, AJUSTE_DA_EXPECTATIVA_T5, AJUSTE_DO_GANHO_T5, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PARAMETROS_PASSOS as PP, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
 import { chanceDeDriblar, chanceDeFora, chanceDePenalti } from './partida.js';
 import { criarRng, type Rng } from './rng.js';
 import type { Cobranca, Lado, SlotRef } from './tipos.js';
-import type { DesempenhoT4, EntradaPartidaT4, JogadorT4, LanceT4, ResultadoPartidaT4, RotaT4, SubstituicaoT4 } from './tiposT4.js';
+import type { DesempenhoT4, EntradaPartidaT4, JogadorT4, LanceT4, PassoT5, ResultadoPartidaT4, RotaT4, SubstituicaoT4 } from './tiposT4.js';
 
 const LADOS: readonly Lado[] = ['mandante', 'visitante'];
 
@@ -57,15 +57,18 @@ interface Conta {
   /** Pênaltis perdidos com a bola rolando (a disputa no fim não conta, ADR-0189). */
   penaltisPerdidos: number;
   lances: number;
+  /** T5 (ADR-0204): dos desarmes e dribles, quantos foram na construção (valem menos na Nota). */
+  cortesNoMeio?: number;
+  driblesNoMeio?: number;
 }
-const contaZerada = (): Conta => ({ gols: 0, assistencias: 0, desarmes: 0, defesas: 0, golsSofridos: 0, bloqueios: 0, dribles: 0, corridas: 0, cruzamentos: 0, possesGanhas: 0, faltas: 0, amarelos: 0, expulso: false, penaltisPerdidos: 0, lances: 0 });
+const contaZerada = (): Conta => ({ gols: 0, assistencias: 0, desarmes: 0, defesas: 0, golsSofridos: 0, bloqueios: 0, dribles: 0, corridas: 0, cruzamentos: 0, possesGanhas: 0, faltas: 0, amarelos: 0, expulso: false, penaltisPerdidos: 0, lances: 0, cortesNoMeio: 0, driblesNoMeio: 0 });
 const pontosZerados = (): Record<HabilidadeT4, number> => Object.fromEntries(HABILIDADES_T4.map((h) => [h, 0])) as Record<HabilidadeT4, number>;
 
 /**
  * Nota da Partida na T4: base + ações − expectativa da Posição pelo OVR e pela Formação do Time
  * (ADR-0189), vezes a fração jogada.
  */
-export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1, formacao?: FormacaoT4): number {
+export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1, formacao?: FormacaoT4, t5 = false): number {
   const N = PESOS_NOTA_ONZE;
   const defensiva = posicao === 'ZAG' || posicao === 'LAT' || posicao === 'VOL';
   const daZaga = posicao === 'ZAG' ? N.acaoDoZagueiro : 1;
@@ -73,19 +76,19 @@ export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: '
     c.gols * N.gol +
     Math.max(0, c.gols - 2) * N.golDoTerceiroEmDiante +
     c.assistencias * N.assistencia +
-    c.desarmes * N.desarme * (defensiva ? P.pesoDoDesarme : 1) * daZaga +
+    (c.desarmes - (c.cortesNoMeio ?? 0) * (1 - PP.pesoDoCorteNoMeio)) * N.desarme * (defensiva ? P.pesoDoDesarme : 1) * daZaga +
     c.defesas * N.defesa +
     c.bloqueios * N.bloqueio * daZaga +
-    c.dribles * N.drible +
+    (c.dribles - (c.driblesNoMeio ?? 0) * (1 - PP.pesoDoCorteNoMeio)) * N.drible +
     c.corridas * N.corrida +
     c.cruzamentos * N.cruzamento +
-    c.possesGanhas * N.posse +
+    (c.possesGanhas * N.posse) / (t5 ? PP.fatorLances : 1) +
     (c.expulso ? N.vermelho : c.amarelos * N.amarelo) +
     c.penaltisPerdidos * N.penaltiPerdido +
     c.golsSofridos * (posicao === 'GOL' ? N.golSofridoGoleiro : posicao === 'ZAG' || posicao === 'LAT' ? N.golSofridoDefesa : 0) +
     (resultado === 'vitoria' ? N.vitoria : resultado === 'derrota' ? N.derrota : 0);
   const e = EXPECTATIVA_ONZE[posicao];
-  const esperado = (e.intercepto + e.inclinacao * (ovr - 65) + (formacao ? (EXPECTATIVA_DA_FORMACAO[formacao][posicao] ?? 0) : 0)) * fracao;
+  const esperado = (e.intercepto + e.inclinacao * (ovr - 65) + (formacao ? (EXPECTATIVA_DA_FORMACAO[formacao][posicao] ?? 0) + (t5 ? (AJUSTE_DA_EXPECTATIVA_T5[formacao][posicao] ?? 0) : 0) : 0)) * fracao;
   return umaCasa(limitar(N.base + contribuicao - esperado, 0, 10));
 }
 
@@ -196,7 +199,16 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   /** Bônus tático (ADR-0158): o lado com Técnico que decidiu a Postura e escolheu a que vence a do rival. */
   const vantagemTatica = (lado: Lado): number =>
     entrada.tecnicoDecidiu?.[lado] && PARAMETROS_T3.posturaVence[postura[lado]] === postura[outro(lado)] ? PARAMETROS_T3.bonusTatico : 0;
-  const aj = (ataque: Lado) => ataqueP(ataque) + pressao(ataque) + vantagemTatica(ataque) - vantagemTatica(outro(ataque));
+  /** Jogada em passos (T5, ADR-0204): bônus da construção do lance em andamento (só de quem ataca nele). */
+  let bonusDaConstrucao: { lado: Lado; valor: number } | null = null;
+  /**
+   * Construção (T5): a Postura de quem ataca (`posturaNaConstrucao`) no lugar da exposição do rival,
+   * que já pesa nos Duelos da rota.
+   */
+  const ajDaConstrucao = (ataque: Lado) =>
+    PP.posturaNaConstrucao[postura[ataque]] + pressao(ataque) + vantagemTatica(ataque) - vantagemTatica(outro(ataque));
+  const aj = (ataque: Lado) =>
+    ataqueP(ataque) + pressao(ataque) + vantagemTatica(ataque) - vantagemTatica(outro(ataque)) + (bonusDaConstrucao?.lado === ataque ? bonusDaConstrucao.valor : 0);
 
   // ── Faltas e cartões ──────────────────────────────────────────────────────────────────
   const cartaoPara = (autor: SlotRef, noPenalti: boolean): { cartao?: 'AMARELO' | 'VERMELHO'; segundoAmarelo?: boolean } => {
@@ -219,12 +231,21 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     return {};
   };
 
+  /** Passos da construção ainda não presos a um lance: vão no primeiro lance fechado depois deles. */
+  let passosPendentes: PassoT5[] | null = null;
   const fechar = (l: LanceT4) => {
+    if (passosPendentes) {
+      l.passos = passosPendentes;
+      passosPendentes = null;
+    }
     lances.push(l);
   };
   let recuperou: Lado | null = null;
-  const defendeu = (lado: Lado) => {
+  /** T5: a bola foi roubada na construção (o contra-ataque sai menos: a defesa ainda está montada). */
+  let recuperouNoMeio = false;
+  const defendeu = (lado: Lado, noMeio = false) => {
     recuperou = lado;
+    recuperouNoMeio = noMeio;
   };
 
   /** Chute contra o goleiro. Devolve o tipo do lance. */
@@ -378,6 +399,106 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     chutarNoGol(b, finalizador, P.baseChuteApertado + mod(goleiro(defesa), 'contraChuteApertado'), criador, false);
   };
 
+  /** De que lado do campo joga um lateral ou ponta: o primeiro da Posição é o da esquerda. */
+  const flancoDe = (s: SlotRef): 'ESQUERDA' | 'DIREITA' => {
+    const pos = vagas[s.lado][s.indice]!;
+    const mesmos = vagas[s.lado].map((p, i) => ({ p, i })).filter((x) => x.p === pos);
+    return mesmos.length > 1 && mesmos[1]!.i === s.indice ? 'DIREITA' : 'ESQUERDA';
+  };
+
+  /** T5: o rival mais perto de quem tem a bola, pela Posição dele. */
+  const marcadorDe = (r: Rng, s: SlotRef): SlotRef => {
+    const defesa = outro(s.lado);
+    const pos = vagas[s.lado][s.indice]!;
+    if (pos === 'LAT' || pos === 'PON') {
+      const f = espelho(flancoDe(s));
+      const m = (pos === 'LAT' ? doFlanco(defesa, 'PON', f) : undefined) ?? doFlanco(defesa, 'LAT', f);
+      if (m) return m;
+    }
+    // Quem pressiona: o zagueiro e o volante, pelo atacante e pelo meia rival; o meia, pelo volante; o atacante, pelo zagueiro.
+    const deQuem: Record<string, PosicaoT4[]> = { ZAG: ['ATA'], VOL: ['MEI', 'ATA'], MEI: ['VOL', 'MEI'], ATA: ['ZAG'] };
+    const l = daPos(defesa, ...(deQuem[pos] ?? ['VOL', 'MEI']));
+    return um(r, l.length ? l : daPos(defesa, 'VOL', 'MEI'), () => linha(defesa));
+  };
+
+  /**
+   * Jogada em passos (T5, ADR-0204): de 0 a `maxPassos` escolhas de quem tem a bola, pelas
+   * Habilidades dele e pela Postura. Devolve quem ficou com a bola e o progresso, ou null se a
+   * bola foi perdida (o lance já foi fechado: desarme ou falta).
+   */
+  const construir = (minuto: number, ataque: Lado, inicial: SlotRef): { portador: SlotRef; progresso: number } | null => {
+    const defesa = outro(ataque);
+    const passos: PassoT5[] = [];
+    let portador = inicial;
+    let progresso = 0;
+    const segue = (): { portador: SlotRef; progresso: number } => {
+      if (passos.length) passosPendentes = passos;
+      return { portador, progresso };
+    };
+    if (rng.chance(PP.vaiDireto)) return segue();
+    for (let k = 0; k < PP.maxPassos; k++) {
+      if (k > 0 && rng.chance(PP.paraDepoisDoPasso)) break;
+      const pe = postura[ataque];
+      const arrisca = PP.arriscaDaPosicao[vagas[ataque][portador.indice]!];
+      const pesos: [PassoT5['tipo'], number][] = [
+        ['TOQUE', PP.pesoToque * PP.posturaToque[pe] * (hab(portador, 'PAS') / 70)],
+        ['CONDUCAO', PP.pesoConducao * arrisca * PP.posturaArrisca[pe] * (hab(portador, 'VEL') / 70)],
+        ['DRIBLE', PP.pesoDrible * arrisca * PP.posturaArrisca[pe] * (hab(portador, 'DRI') / 70) * (1 + mod(portador, 'escolhaDrible'))],
+      ];
+      const total = pesos.reduce((a, [, w]) => a + Math.max(0, w), 0);
+      let x = rng.next() * total;
+      const tipo = pesos.find(([, w]) => (x -= Math.max(0, w)) <= 0)?.[0] ?? 'TOQUE';
+      const marcador = marcadorDe(rng, portador);
+      if (tipo === 'TOQUE') {
+        const companheiros = linha(ataque).filter((s) => s.indice !== portador.indice);
+        const porPos = new Map<PosicaoT4, SlotRef[]>();
+        for (const s of companheiros) porPos.set(vagas[ataque][s.indice]!, [...(porPos.get(vagas[ataque][s.indice]!) ?? []), s]);
+        const para = escolherPeso(rng, [...porPos].map(([pos, l]) => [l, PP.recebeToque[pos] ?? 0.5] as [SlotRef[], number])) ?? companheiros[0]!;
+        const ok = duelo(rng, hab(portador, 'PAS'), hab(marcador, 'MAR'), PP.baseToque + ajDaConstrucao(ataque) + mod(portador, 'posse') + mod(marcador, 'contraPosse'));
+        passos.push({ tipo, de: portador, para, marcador, ok });
+        if (!ok) {
+          acao(portador, 'toqueCortado');
+          acao(marcador, 'interceptou');
+          c(marcador).desarmes++;
+          c(marcador).cortesNoMeio = (c(marcador).cortesNoMeio ?? 0) + 1;
+          passosPendentes = passos;
+          fechar({ numero: lances.length + 1, minuto, ataque, criador: portador, tipo: 'DESARME', defensor: marcador });
+          defendeu(defesa, true);
+          return null;
+        }
+        acao(portador, 'toqueCerto');
+        portador = para;
+      } else {
+        const habAtaque = tipo === 'CONDUCAO' ? hab(portador, 'VEL') : hab(portador, 'DRI');
+        const base = tipo === 'CONDUCAO' ? PP.baseConducao : PP.baseDrible + mod(portador, 'drible') + mod(marcador, 'contraDrible');
+        const ok = duelo(rng, habAtaque, hab(marcador, 'MAR'), base + ajDaConstrucao(ataque));
+        passos.push({ tipo, de: portador, marcador, ok });
+        if (!ok) {
+          acao(portador, tipo === 'CONDUCAO' ? 'conducaoDesarmada' : 'dribleNoMeioDesarmado');
+          if (rng.chance(PP.chanceFaltaNoPasso * fatorFalta)) {
+            passosPendentes = passos;
+            falta(minuto, ataque, portador, marcador, rng.chance(P.meioNaEntrada) ? 'ENTRADA' : 'LONGE', portador);
+            return null;
+          }
+          acao(marcador, 'segurouNoMeio');
+          c(marcador).desarmes++;
+          c(marcador).cortesNoMeio = (c(marcador).cortesNoMeio ?? 0) + 1;
+          passosPendentes = passos;
+          fechar({ numero: lances.length + 1, minuto, ataque, criador: portador, tipo: 'DESARME', defensor: marcador });
+          defendeu(defesa, true);
+          return null;
+        }
+        if (tipo === 'DRIBLE') {
+          acao(portador, 'dribleNoMeio');
+          c(portador).dribles++;
+          c(portador).driblesNoMeio = (c(portador).driblesNoMeio ?? 0) + 1;
+        } else acao(portador, 'conduziu');
+      }
+      progresso += PP.progresso[tipo];
+    }
+    return segue();
+  };
+
   const jogarLance = (minuto: number): void => {
     // 1. Posse: volante com a bola (Passe) contra o volante rival (Marcação); sem volante, o meia.
     const ultimo = lances[lances.length - 1];
@@ -402,7 +523,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     // 2. Contra-ataque: quem acabou de recuperar sai rápido; a defesa recompõe na Velocidade?
     let semMarcador = false;
     let contraAtaque: LanceT4['contraAtaque'];
-    if (recuperou === ataque && ultimo?.tipo !== 'GOL' && rng.chance(P.chanceContraAtaque + P.posturaExposta[postura[defesa]] + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0))) {
+    if (recuperou === ataque && ultimo?.tipo !== 'GOL' && rng.chance((P.chanceContraAtaque + P.posturaExposta[postura[defesa]] + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0)) * (recuperouNoMeio ? PP.contraDoMeio : 1))) {
       const corredor = um(rng, daPos(ataque, 'PON', 'ATA', 'MEI'), () => linha(ataque));
       const volta = um(rng, daPos(defesa, 'VOL', 'ZAG'), () => linha(defesa));
       const recomposto = duelo(rng, hab(volta, 'VEL'), hab(corredor, 'VEL'), P.baseRecomposicao - mod(corredor, 'contraAtaque') - mod(sai.lado === ataque ? sai : rival, 'contraAtaque'));
@@ -411,15 +532,34 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     }
     recuperou = null;
     const ca = contraAtaque ? { contraAtaque } : {};
+    bonusDaConstrucao = null;
+
+    // 2b. Jogada em passos (T5, ADR-0204): quem tem a bola toca, conduz ou dribla antes da rota.
+    let portador: SlotRef | null = null;
+    if (entrada.t5 && !contraAtaque) {
+      const r = construir(minuto, ataque, sai.lado === ataque ? sai : rival);
+      if (!r) return;
+      portador = r.portador;
+      if (r.progresso > 0) bonusDaConstrucao = { lado: ataque, valor: Math.min(PP.bonusMaximo, r.progresso * PP.bonusPorPasso) };
+    }
+    const posDoPortador = portador ? vagas[ataque][portador.indice]! : null;
 
     // 3. Rota.
     const f = entrada.formacao[ataque];
     const chances = chancesDasRotas(daPos(ataque, 'PON').length > 0, f === '4-1-2-1-2', f === '3-5-2', postura[ataque]);
+    if (posDoPortador) {
+      // T5: a Posição de quem terminou com a bola puxa a rota (o lateral abre no lado, o zagueiro lança).
+      const puxa = PP.rotaDoPortador[posDoPortador] ?? {};
+      const soma = 1 + (puxa.MEIO ?? 0) + (puxa.LADO ?? 0) + (puxa.LANCAMENTO ?? 0);
+      for (const k of ['MEIO', 'LADO', 'LANCAMENTO'] as const) chances[k] = (chances[k] + (puxa[k] ?? 0)) / soma;
+    }
     const x = rng.next();
     const rota: RotaT4 = x < chances.MEIO ? 'MEIO' : x < chances.MEIO + chances.LADO ? 'LADO' : 'LANCAMENTO';
+    /** T5: quem terminou a construção começa a rota, se a Posição dele cabe nela. */
+    const portadorNa = (...ps: PosicaoT4[]): SlotRef | null => (portador && posDoPortador && ps.includes(posDoPortador) ? portador : null);
 
     if (rota === 'MEIO') {
-      const criador = sai.lado === ataque && vagas[ataque][sai.indice] === 'MEI' ? sai : um(rng, daPos(ataque, 'MEI', 'VOL'), () => linha(ataque));
+      const criador = portadorNa('MEI', 'VOL') ?? (sai.lado === ataque && vagas[ataque][sai.indice] === 'MEI' ? sai : um(rng, daPos(ataque, 'MEI', 'VOL'), () => linha(ataque)));
       const volante = daPos(defesa, 'VOL');
       const marcador = volante.length ? rng.pick(volante) : um(rng, daPos(defesa, 'ZAG'), () => linha(defesa));
       const contraVolante = volante.length > 0;
@@ -454,7 +594,8 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     }
 
     if (rota === 'LADO') {
-      const flanco: 'ESQUERDA' | 'DIREITA' = rng.chance(0.5) ? 'ESQUERDA' : 'DIREITA';
+      const daLateral = portadorNa('LAT', 'PON');
+      const flanco: 'ESQUERDA' | 'DIREITA' = daLateral ? flancoDe(daLateral) : rng.chance(0.5) ? 'ESQUERDA' : 'DIREITA';
       const ponta = doFlanco(ataque, 'PON', flanco);
       const lateral = doFlanco(ataque, 'LAT', flanco);
       const apoia = ponta && lateral && rng.chance(Math.max(0, mod(lateral, 'apoio')));
@@ -542,9 +683,9 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
 
     // LANCAMENTO: o volante ou o zagueiro (ou o lateral Construtor) lança; o atacante corre.
     const construtores = daPos(ataque, 'LAT').filter((s) => mod(s, 'lancamento') > 0);
-    const lancador = rng.chance(P.chanceZagueiroLanca)
-      ? um(rng, [...daPos(ataque, 'ZAG'), ...construtores], () => linha(ataque))
-      : um(rng, daPos(ataque, 'VOL', 'MEI'), () => linha(ataque));
+    const lancador =
+      portadorNa('ZAG', 'VOL', 'MEI') ??
+      (rng.chance(P.chanceZagueiroLanca) ? um(rng, [...daPos(ataque, 'ZAG'), ...construtores], () => linha(ataque)) : um(rng, daPos(ataque, 'VOL', 'MEI'), () => linha(ataque)));
     const atacante = um(rng, daPos(ataque, 'ATA', 'PON'), () => linha(ataque));
     const zl = um(rng, daPos(defesa, 'ZAG'), () => linha(defesa));
     const base = { numero: lances.length + 1, minuto, ataque, criador: lancador, rota, lancamento: true as const, ...ca };
@@ -586,7 +727,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         .filter((s) => vagas[lado][s.indice] !== 'GOL' && !entrouNoLance[lado].has(quem(s)))
         .map((s) => {
           const k = c(s);
-          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total, entrada.formacao[lado]);
+          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total, entrada.formacao[lado], !!entrada.t5);
           return { s, nota, motivo: nota < P.notaParaSair || (k.amarelos > 0 && k.faltas >= P.faltasComAmareloParaSair) };
         })
         .filter((x) => x.motivo)
@@ -624,7 +765,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
 
   // ── Ritmo, Acréscimos e o jogo ─────────────────────────────────────────────────────────
   const ritmoBase = ritmoDoOnze(entrada.seed, postura, entrada.formacao, classico);
-  const total = Math.round(ritmoBase * P.fatorLances);
+  const total = Math.round(ritmoBase * P.fatorLances * (entrada.t5 ? PP.fatorLances : 1));
   const rngA = criarRng(((entrada.seed >>> 0) ^ 0x7feb352d) >>> 0);
   const acrescimos = 1 + rngA.int(PARAMETROS_T3.acrescimosMaximo);
   const nosAcrescimos = Math.min(Math.round(acrescimos * (P.fatorLances / 2)), total - 1);
@@ -699,7 +840,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const saiu = saiuNoLance[lado].get(i);
       const jogados = (saiu ?? total) - (entrou ?? 0);
       const k = conta[lado][i]!;
-      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado]);
+      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado], !!entrada.t5);
       // Evolução (ADR-0160): só sobe (regra da T3); ganho maior da T2, Clássico e Amistoso.
       const antes = j.habilidades;
       const depois = { ...antes };
@@ -708,7 +849,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const mult = classico ? MULTIPLICADOR_CLASSICO : 1;
       const teto = classico ? LIMITE_DELTA_HABILIDADE_CLASSICO : LIMITE_DELTA_HABILIDADE;
       const ganhos = PARAMETROS_T2.multiplicadorGanho + (j.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0);
-      const escala = P.escalaDosPontos[posicao] * (entrada.amistoso ? PARAMETROS_T3.escalaDoGanhoNoAmistoso : 1);
+      const escala = P.escalaDosPontos[posicao] * (entrada.amistoso ? PARAMETROS_T3.escalaDoGanhoNoAmistoso : 1) * (entrada.t5 ? AJUSTE_DO_GANHO_T5[posicao] : 1);
       // Pontos corridos (ADR-0187): reduz o ganho já limitado, para o teto da Partida também cair.
       const daLiga = entrada.escalaDoGanho ?? 1;
       if (!daBase) {
@@ -766,7 +907,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   }
 
   return {
-    versaoSim: entrada.escalaDoGanho === undefined ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
+    versaoSim: entrada.t5 || entrada.escalaDoGanho !== undefined ? VERSAO_SIM_T5 : VERSAO_SIM_T4,
     seed: entrada.seed,
     times,
     classico,

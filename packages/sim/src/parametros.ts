@@ -115,8 +115,12 @@ export const VERSAO_SIM_T3 = 24;
  */
 export const VERSAO_SIM_T4 = 34;
 
-/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 34; a 26, a 29 e a 31 nunca foram usadas. */
-export const VERSAO_SIM_T5 = 35;
+/**
+ * Temporada 5 (ADR-0187): o jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos.
+ * 37 com a Jogada em passos (ADR-0204), em toda Partida de onze da T5 (`t5`). Tem tudo da 34; a
+ * 26, a 29 e a 31 nunca foram usadas; a 35 era a T5 sem a Jogada em passos.
+ */
+export const VERSAO_SIM_T5 = 37;
 
 /**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque

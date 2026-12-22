@@ -3,6 +3,7 @@
  * escanteios perto da T3 com a Partida longa (ADR-0161), divisão das rotas e Nota por Posição.
  *
  *   N=4000 pnpm --filter @liga/sim exec tsx scripts/calibrar-onze.ts
+ *   T5=1 ...   com a Jogada em passos da T5 (ADR-0204), para comparar com a T4
  */
 import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
 import { simularPartidaT4 } from '../src/partidaT4.js';
@@ -10,10 +11,12 @@ import { escalacaoT4 } from '../test/fabricasT4.js';
 
 const N = Number(process.env.N ?? 4000);
 const SO_RETAS = !!process.env.RETAS;
+const T5 = process.env.T5 ? ({ t5: true } as const) : {};
 const neutra = { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } as const;
 
 function medir(rotulo: string, a: number, b: number, fa: FormacaoT4 = '4-4-2', fb: FormacaoT4 = '4-4-2') {
   let gols = 0, faltas = 0, cartoes = 0, escanteios = 0, vence = 0, empates = 0, goleadas = 0, trocas = 0, zero = 0;
+  let comPassos = 0, passos = 0, perdidosNaConstrucao = 0;
   const rotas: Record<string, { n: number; g: number }> = {};
   const nota = new Map<PosicaoT4, { s: number; n: number }>();
   const ganho = new Map<PosicaoT4, { s: number; n: number }>();
@@ -26,6 +29,7 @@ function medir(rotulo: string, a: number, b: number, fa: FormacaoT4 = '4-4-2', f
       formacao: { mandante: fa, visitante: fb },
       postura: neutra,
       juiz: 'NORMAL',
+      ...T5,
     });
     const gm = r.gols.mandante, gv = r.gols.visitante;
     gols += gm + gv;
@@ -35,6 +39,7 @@ function medir(rotulo: string, a: number, b: number, fa: FormacaoT4 = '4-4-2', f
     if (Math.max(gm, gv) >= 4 && Math.abs(gm - gv) >= 3) goleadas++;
     trocas += r.substituicoes.length;
     for (const l of r.lances) {
+      if (l.passos) { comPassos++; passos += l.passos.length; if (!l.passos.at(-1)!.ok) perdidosNaConstrucao++; }
       if (l.tipo === 'FALTA') { faltas++; if (l.falta?.cartao) cartoes++; }
       if (l.bolaParada === 'ESCANTEIO') escanteios++;
       const k = l.rota ?? l.bolaParada ?? 'outro';
@@ -54,6 +59,7 @@ function medir(rotulo: string, a: number, b: number, fa: FormacaoT4 = '4-4-2', f
   const med = (x: Map<PosicaoT4, { s: number; n: number }>) => [...x].map(([k, v]) => `${k} ${(v.s / v.n).toFixed(2)}`).join(' ');
   console.log(`${rotulo.padEnd(22)} gols ${m(gols)} · 0 gols ${p(zero)} · goleadas ${p(goleadas)} · empates ${p(empates)} · mandante vence ${p(vence)} · faltas ${m(faltas)} · cartões ${m(cartoes)} · escanteios ${m(escanteios)} · trocas ${m(trocas)}`);
   console.log(`${''.padEnd(22)} rotas: ${Object.entries(rotas).map(([k, v]) => `${k} ${m(v.n)} (gols ${m(v.g)})`).join(' · ')}`);
+  if (comPassos) console.log(`${''.padEnd(22)} passos: lances com passos ${m(comPassos)} · passos ${m(passos)} · perdidos na construção ${m(perdidosNaConstrucao)}`);
   console.log(`${''.padEnd(22)} Nota: ${med(nota)}`);
   console.log(`${''.padEnd(22)} ganho/jogo: ${med(ganho)}`);
 }
@@ -75,7 +81,7 @@ if (process.env.RETAS) {
     const a = 55 + r.int(26), b = 55 + r.int(26);
     const FORMS: FormacaoT4[] = ['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '5-3-2'];
     const fm = FORMS[seed % FORMS.length]!, fv = FORMS[(seed >> 1) % FORMS.length]!;
-    const res = simularPartidaT4({ mandante: esc('CAP', a, fm), visitante: esc('ONC', b, fv, 'R'), seed, fase: 'LIGA', formacao: { mandante: fm, visitante: fv }, postura: neutra, juiz: 'NORMAL' });
+    const res = simularPartidaT4({ mandante: esc('CAP', a, fm), visitante: esc('ONC', b, fv, 'R'), seed, fase: 'LIGA', formacao: { mandante: fm, visitante: fv }, postura: neutra, juiz: 'NORMAL', ...T5 });
     for (const d of res.desempenhos) {
       if (d.substituicao) continue;
       const l = pts.get(d.posicao) ?? [];
