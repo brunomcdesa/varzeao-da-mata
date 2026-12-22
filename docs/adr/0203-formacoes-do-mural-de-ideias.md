@@ -1,7 +1,7 @@
 # 0203 — Formações da T5: quatro novas do Mural de ideias e uma Jogada para cada uma
 
-- Status: proposto (Formações e T5 escolhidas pelo Bruno em 21/12/2026; "ajuste todas para entrar na
-  T5 já certo" em 22/12/2026; prévia em vídeo aguardando aprovação)
+- Status: aceito (Formações e T5 escolhidas pelo Bruno em 21/12/2026; "ajuste todas para entrar na
+  T5 já certo" em 22/12/2026; prévia em vídeo aprovada em 22/12/2026)
 - Data: 2026-12-22
 
 ## Contexto
