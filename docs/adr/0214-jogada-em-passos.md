@@ -1,4 +1,4 @@
-# 0213 — Jogada em passos (T5)
+# 0214 — Jogada em passos (T5)
 
 - Status: aceito (prévia em vídeo aprovada pelo Bruno em 22/12/2026)
 - Data: 2026-12-22
@@ -13,7 +13,7 @@ Decisões do Bruno (22/12/2026): mexer também na simulação (caminho B); mante
 
 ### Simulação (só na T5)
 
-- **Quando vale:** toda Partida de onze da T5 em diante (Liga, Copa e Amistoso): `temJogadaEmPassos(temporada)` liga `t5` na entrada da sim. `VERSAO_SIM_T5` sobe para 43 (a 39 era a T5 com a Pressão do ADR-0208, sem os passos; a 41 já é da T6) e a `VERSAO_SIM_T6` para 45 (a T6 também tem os passos); a T4 continua na 38 (nada da T4 muda). Depois de juntar com a Pressão e o goleiro mais lento, a calibração foi refeita: gols e faltas iguais, Nota e ganho com as tabelas recalibradas. A paridade do ADR-0202 continua: T5 é ímpar.
+- **Quando vale:** toda Partida de onze da T5 em diante (Liga, Copa e Amistoso): `temJogadaEmPassos(temporada)` liga `t5` na entrada da sim. `VERSAO_SIM_T5` sobe para 47 e a `VERSAO_SIM_T6` para 49 (a T6 também tem os passos); a 43 e a 45 são as das Formações e Jogadas da T5 (ADR-0212), que continuam valendo junto com os passos; a T4 continua na 40 (nada da T4 muda). Depois de juntar com a Pressão e o goleiro mais lento, a calibração foi refeita: gols e faltas iguais, Nota e ganho com as tabelas recalibradas. A paridade do ADR-0202 continua: T5 é ímpar.
 - **Construção:** depois da disputa da posse e antes da rota (Meio, Lado, Lançamento), quem tem a bola faz de 0 a 3 **passos** (`PassoT5`), contra o marcador mais perto pela Posição (zagueiro e volante são pressionados pelo atacante e pelo meia rival; o meia, pelo volante; o lateral e o ponta, pelo ponta e pelo lateral do lado; o atacante, pelo zagueiro):
   - **Toque** (Passe × Marcação): passa a um companheiro (peso por Posição: o meia recebe mais). Cortado = o marcador intercepta.
   - **Condução** (Velocidade × Marcação): leva a bola para a frente.
@@ -33,6 +33,8 @@ Decisões do Bruno (22/12/2026): mexer também na simulação (caminho B); mante
 | 80 × 65, 4-4-2 | 5,42 → 5,52 | 2,47 → 2,46 | 94,8% → 95,5% |
 | 70 × 70, 4-3-3 × 4-4-2 | 4,24 → 4,00 | 2,63 → 2,57 | 39,9% → 42,4% |
 | 70 × 70, 3-5-2 × 5-3-2 | 3,72 → 3,56 | 2,16 → 2,09 | 35,4% → 37,0% |
+
+Depois de juntar com as Formações e Jogadas da T5 (ADR-0212), a referência passou a ser a T5 sem os passos (`REGRAS=1`): com `fatorLances` 1,18 a média de gols fica igual (1.500 jogos por cenário: 70×70 4-4-2 4,22 → 4,41; 80×65 5,69 → 5,92; 4-3-3 × 4-4-2 4,62 → 4,42; 3-5-2 × 5-3-2 3,94 → 3,70), e a tabela da Nota cobre as 10 Formações da T5.
 
 Nota e ganho por Posição ficam a menos de 0,1 e 10% dos da T4 (`scripts/calibrar-nota-t5.ts`). Postura (`calibrar-postura-onze.ts`): nenhuma vence mais que a outra além do ruído (Ofensiva × Equilibrada 38,4% × 39,1%; Defensiva × Ofensiva 37,2% × 39,1%). Por jogo: ~30 lances com passos, ~55 passos e ~9 bolas roubadas na construção.
 

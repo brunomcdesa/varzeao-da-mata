@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FormacaoT4, PosicaoT4, TimeId } from '@liga/shared';
+import { FORMACOES_T5, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
 import { PARAMETROS_ONZE } from '../src/parametrosOnze.js';
 import { notaOnze, ritmoDoOnze, simularPartidaT4 } from '../src/partidaT4.js';
 import { VERSAO_SIM_T4, VERSAO_SIM_T5 } from '../src/parametros.js';
@@ -8,9 +8,9 @@ import { escalacaoT4 } from './fabricasT4.js';
 import { chanceDeVitoriaT4 } from '../src/chanceDeVitoria.js';
 
 const neutra = { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } as const;
-const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?: FormacaoT4; fase?: 'LIGA' | 'MATA_MATA'; rival?: TimeId } = {}): EntradaPartidaT4 => {
+const entrada = (seed: number, o: { a?: number; b?: number; fa?: FormacaoT4; fb?: FormacaoT4; fase?: 'LIGA' | 'MATA_MATA'; rival?: TimeId; t5?: boolean } = {}): EntradaPartidaT4 => {
   const fa = o.fa ?? '4-4-2', fb = o.fb ?? '4-4-2';
-  return { mandante: escalacaoT4('CAP', o.a ?? 70, fa), visitante: escalacaoT4(o.rival ?? 'ONC', o.b ?? 70, fb, 'R'), seed, fase: o.fase ?? 'LIGA', formacao: { mandante: fa, visitante: fb }, postura: neutra, juiz: 'NORMAL' };
+  return { mandante: escalacaoT4('CAP', o.a ?? 70, fa), visitante: escalacaoT4(o.rival ?? 'ONC', o.b ?? 70, fb, 'R'), seed, fase: o.fase ?? 'LIGA', formacao: { mandante: fa, visitante: fb }, postura: neutra, juiz: 'NORMAL', ...(o.t5 ? { regrasT5: true as const } : {}) };
 };
 const varias = (n: number, o: Parameters<typeof entrada>[1] = {}): ResultadoPartidaT4[] => Array.from({ length: n }, (_, i) => simularPartidaT4(entrada(i + 1, o)));
 const media = (rs: ResultadoPartidaT4[], f: (r: ResultadoPartidaT4) => number) => rs.reduce((s, r) => s + f(r), 0) / rs.length;
@@ -139,9 +139,12 @@ describe('Simulação com onze em campo (ADR-0160)', () => {
     expect(ganho('ZAG')).toBeGreaterThan(ganho('LAT') + 0.5);
   });
 
-  it('a Formação não muda a Nota média da Posição (ADR-0189)', () => {
-    const FORMS: FormacaoT4[] = ['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '5-3-2'];
-    const porForma = FORMS.map((f) => varias(500, { fa: f }).flatMap((r) => r.desempenhos).filter((d) => d.slot.lado === 'mandante' && d.substituicao !== 'ENTROU'));
+  it.each([
+    ['T4', false, ['4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '5-3-2']],
+    ['T5, com as Jogadas', true, [...FORMACOES_T5]],
+  ] as const)('a Formação não muda a Nota média da Posição na %s (ADR-0189, ADR-0212)', (_, t5, FORMS) => {
+    // Na T5 o rival gira entre as 10: cada Jogada pesa diferente contra cada Formação (o espelho do 4-4-2 é só cruzamento).
+    const porForma = FORMS.map((f) => (t5 ? Array.from({ length: 500 }, (_, i) => simularPartidaT4(entrada(i + 1, { fa: f, fb: FORMS[i % FORMS.length]!, t5 }))) : varias(500, { fa: f })).flatMap((r) => r.desempenhos).filter((d) => d.slot.lado === 'mandante' && d.substituicao !== 'ENTROU'));
     for (const pos of ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'] as const) {
       const ms = porForma.map((ds) => ds.filter((d) => d.posicao === pos)).filter((l) => l.length).map((l) => l.reduce((x, d) => x + d.nota, 0) / l.length);
       expect(Math.max(...ms) - Math.min(...ms), `${pos}: ${ms.map((m) => m.toFixed(2))}`).toBeLessThan(0.4);

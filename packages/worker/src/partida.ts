@@ -8,7 +8,7 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
+import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida, formacaoPadraoDoOnze, formacaoValeNaTemporada, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
@@ -168,14 +168,17 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           visitante: escalada.escalacoes.visitante as unknown as EscalacaoT4,
           fase: p.amistoso ? 'LIGA' : p.fase,
           formacao: {
-            mandante: ehFormacaoT4(t2.formacao.mandante) ? t2.formacao.mandante : FORMACAO_PADRAO_T4,
-            visitante: ehFormacaoT4(t2.formacao.visitante) ? t2.formacao.visitante : FORMACAO_PADRAO_T4,
+            // A mesma regra da Escalação: Formação que não vale na Temporada cai no 4-4-2 dela (ADR-0212).
+            mandante: formacaoValeNaTemporada(t2.formacao.mandante, p.temporada) ? t2.formacao.mandante : formacaoPadraoDoOnze(p.temporada),
+            visitante: formacaoValeNaTemporada(t2.formacao.visitante, p.temporada) ? t2.formacao.visitante : formacaoPadraoDoOnze(p.temporada),
           },
           postura: t2.postura,
           juiz: perfilDoJuiz(partidaId),
           // Bônus tático (ADR-0158): vale para qualquer Postura, dos dois lados.
           tecnicoDecidiu: await tecnicoDecidiuPostura(b, partidaId, p.mandante_id, p.visitante_id),
           ...(p.amistoso ? { amistoso: true } : {}),
+          // Jogadas das Formações (ADR-0212): em toda Partida da T5 em diante.
+          ...(p.temporada >= PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS ? { regrasT5: true as const } : {}),
           // Pontos corridos (ADR-0187): o dobro de jogos com metade do ganho em cada um.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),
           // Sem o Ganho maior da T2 (ADR-0207): toda Partida da T5, Copa e Amistoso incluídos.
@@ -184,7 +187,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           ...(temIntervalo(p.temporada) ? { intervalo: true as const } : {}),
           // Pressão sem a bola (T5, ADR-0208): só a Liga em pontos corridos; antes, todo mundo no Normal.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
-          // Jogada em passos (ADR-0213): toda Partida de onze da T5 em diante.
+          // Jogada em passos (ADR-0214): toda Partida de onze da T5 em diante.
           ...(temJogadaEmPassos(p.temporada) ? { t5: true as const } : {}),
         }
       : null;

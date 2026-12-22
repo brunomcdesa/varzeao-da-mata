@@ -4,7 +4,7 @@ import { simularPartidaT4, VERSAO_SIM_T4, type EscalacaoT4, type LanceT4, type R
 import { DURACAO_DO_CORTE, DURACAO_PASSO, duracaoDesejada, fracaoDaConstrucao, primeiroComBola, terminaNoCorte } from '../src/construcao.js';
 import { DURACAO_JOGADA, Timeline } from '../src/timeline.js';
 
-/** Jogada em passos (T5, ADR-0213): a construção desenhada antes da jogada. */
+/** Jogada em passos (T5, ADR-0214): a construção desenhada antes da jogada. */
 const esc = (time: TimeId): EscalacaoT4 => ({
   time,
   jogadores: posicoesDaFormacaoT4('4-4-2').map((p, i) => ({ jogadorId: `${time}${i}`, posicao: p, ovr: 70, habilidades: habilidadesDoPerfilT4(p, 70) })),
@@ -15,7 +15,7 @@ const escalacoes = e as unknown as Record<'mandante' | 'visitante', Escalacao>;
 const jogo = (seed: number) =>
   simularPartidaT4({ ...e, seed, fase: 'LIGA', formacao: { mandante: '4-4-2' as FormacaoT4, visitante: '4-4-2' as FormacaoT4 }, postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', t5: true }) as unknown as ResultadoPartida;
 
-describe('Construção da jogada no desenho (T5, ADR-0213)', () => {
+describe('Construção da jogada no desenho (T5, ADR-0214)', () => {
   it('a duração pedida: um passo a mais = DURACAO_PASSO a mais; o corte troca a jogada pelo final curto', () => {
     const base = { numero: 1, minuto: 10, ataque: 'mandante', criador: { lado: 'mandante', indice: 5 }, tipo: 'DESARME', defensor: { lado: 'visitante', indice: 6 } } as LanceT4;
     expect(duracaoDesejada(base, DURACAO_JOGADA)).toBe(DURACAO_JOGADA);
@@ -91,7 +91,7 @@ describe('Construção da jogada no desenho (T5, ADR-0213)', () => {
   });
 });
 
-describe('Bola solta buscada (T5, ADR-0213)', () => {
+describe('Bola solta buscada (T5, ADR-0214)', () => {
   it('a bola solta não voa sozinha até o pé: só sai de um ponto quando alguém chuta dali', () => {
     for (let seed = 1; seed <= 3; seed++) {
       const tl = new Timeline(jogo(seed), escalacoes) as unknown as { faixas: { inicio: number; fim: number; plano: import('../src/jogada.js').Plano }[]; bolaEm: (t: number, i: number) => { pos: { x: number; y: number } } };

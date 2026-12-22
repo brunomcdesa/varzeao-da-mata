@@ -8,7 +8,7 @@
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
 import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, passoNoInstante, primeiroComBola } from './construcao.js';
-import type { Escalacao, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
+import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
 import {
@@ -120,7 +120,7 @@ export const ritmoNovo = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean => r.
 export const temMovimentoDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>, escalacoes: Record<Lado, Escalacao>): boolean =>
   r.versaoSim >= 29 && r.versaoSim % 2 === 1 && escalacoes.mandante.jogadores.length === 11 && escalacoes.visitante.jogadores.length === 11;
 /**
- * Visual da T5 (ADR-0212): corrida no ritmo da velocidade, chute em 3 tempos, bola girando e
+ * Visual da T5 (ADR-0213): corrida no ritmo da velocidade, chute em 3 tempos, bola girando e
  * sombras que mudam com a altura. Mesma paridade do motor (T5 em versão ímpar a partir da 29),
  * com 7 ou com 11 em campo. Só visual: o resultado do jogo não muda.
  */
@@ -128,7 +128,7 @@ export const temVisualDaT5 = (r: Pick<ResultadoPartida, 'versaoSim'>): boolean =
 /** Altura do quique, em relação à altura do voo (a bola perde energia ao bater no chão). */
 const ALTURA_DO_QUIQUE = 0.12;
 /**
- * Física da bola da T5 (ADR-0212): parte do voo em que a bola alta cai antes do quique. Na queda
+ * Física da bola da T5 (ADR-0213): parte do voo em que a bola alta cai antes do quique. Na queda
  * livre o tempo de voo vai com a raiz da altura, então o quique dura √0,12 ≈ 0,35 do voo principal.
  */
 export const QUIQUE_EM = 1 / (1 + Math.sqrt(ALTURA_DO_QUIQUE));
@@ -136,7 +136,7 @@ export const QUIQUE_EM = 1 / (1 + Math.sqrt(ALTURA_DO_QUIQUE));
 const ATRITO_DO_PASSE = 0.5;
 
 /**
- * Física da bola da T5 (ADR-0212), em `s` de 0 a 1 do voo. Origem e destino não mudam (a bola
+ * Física da bola da T5 (ADR-0213), em `s` de 0 a 1 do voo. Origem e destino não mudam (a bola
  * chega no mesmo lugar e na mesma hora); muda só o caminho:
  * - chute: freia no ar, e o ponto mais alto fica no meio do caminho, não perto do fim;
  * - bola alta (passe longo, lançamento): cai em `QUIQUE_EM` e dá um quique baixo antes de chegar;
@@ -160,6 +160,8 @@ export function vooDaT5(trecho: { altura: number; chute?: boolean; chegaNaCabeca
 export const DURACAO_JOGADA = 150;
 /** Depois de gol (e no Apito Inicial), tempo mínimo para a comemoração e a saída de bola. */
 const RESERVA_SAIDA = 70;
+/** T5: toque de bola mais curto que isso (s de jogo) não dá tempo de buscar a bola solta: ela espera parada. */
+const TOQUE_CURTO = 20;
 /** Velocidade da bola no toque de bola (campo por s de jogo) e limites de cada passe (s). */
 const VEL_PASSE = 0.025;
 /** T5: a que distância quem busca a bola solta já a domina (campo). */
@@ -203,7 +205,7 @@ export interface JogadorNoQuadro {
   /** Para onde o Jogador olha quando está parado (normalmente a bola). */
   olhar: Ponto;
   acao: AcaoJogador;
-  /** Visual da T5 (ADR-0212): de 0 a 1 dentro da ação especial (chute, passe...), para os 3 tempos. */
+  /** Visual da T5 (ADR-0213): de 0 a 1 dentro da ação especial (chute, passe...), para os 3 tempos. */
   progressoAcao?: number;
   /** Substituição (ADR-0061): quem está no lugar (índice em titulares + Banco); sem ele, o titular. */
   ocupante?: number;
@@ -220,9 +222,9 @@ export interface EstadoQuadro {
   bolaAltura: number;
   /** Cabeceio: de 0 (no pé) a 1 (na altura da cabeça de quem cabeceia). */
   bolaNaCabeca?: number;
-  /** Visual da T5 (ADR-0212): corrida, chute, bola e sombras novas. */
+  /** Visual da T5 (ADR-0213): corrida, chute, bola e sombras novas. */
   t5?: true;
-  /** Visual da T5 (ADR-0212): deslocamento da bola por s de jogo (giro e rastro). Ausente antes da T5. */
+  /** Visual da T5 (ADR-0213): deslocamento da bola por s de jogo (giro e rastro). Ausente antes da T5. */
   bolaVel?: Ponto;
   jogadores: JogadorNoQuadro[];
   destaque: Destaque | null;
@@ -249,6 +251,8 @@ export interface EstadoQuadro {
   placaDosAcrescimos?: { minutos: number; progresso: number };
   /** T3: o Time que está na Pressão final no lance em andamento. */
   pressao?: Lado[];
+  /** A Jogada da Formação no lance (T5, ADR-0212): o nome aparece embaixo do placar, do lado de quem fez. */
+  jogada?: { tipo: JogadaT5; lado: Lado };
   /** T3 (ADR-0094): o Perfil do Juiz, mostrado no começo da Partida (0 → 1 enquanto aparece). */
   placaDoJuiz?: { perfil: PerfilDoJuiz; progresso: number };
   /** T6 (ADR-0210): o jogo está parado (Intervalo ou Prorrogação), com a cartela (0 → 1). */
@@ -299,7 +303,7 @@ interface Janela {
   fim: number;
   /** Instante em que a jogada se resolve (chute ou desarme). */
   resolucao: number;
-  /** T5 (ADR-0213): onde acaba a construção (os passos) e começa a jogada de sempre. */
+  /** T5 (ADR-0214): onde acaba a construção (os passos) e começa a jogada de sempre. */
   inicioDaJogada?: number;
 }
 
@@ -390,7 +394,7 @@ export class Timeline {
 
   /** Temporada 2: Clima, uniformes e Arquibancada; null nas Partidas da T1. */
   readonly t2: InfoT2 | null;
-  /** Visual da T5 (ADR-0212). */
+  /** Visual da T5 (ADR-0213). */
   readonly visualT5: boolean;
   /** Temporada 2: instante (s de jogo) em que cada expulso deixa o campo. */
   private readonly saidas: Map<string, number>;
@@ -448,7 +452,10 @@ export class Timeline {
       this.janelas.flatMap((j) => (j.lance.falta?.cartao === 'VERMELHO' ? [[chave(j.lance.falta.autor), j.resolucao + DURACAO_DESTAQUE.FALTA * 0.7] as [string, number]] : [])),
     );
         /** Antes destes lances há toque de bola (ritmo novo): a jogada começa com a bola no criador. */
-    const comToqueAntes = new Set(encaixe.intervalos.filter((x) => !x.fechaTempo).map((x) => x.antes));
+    // T5: um toque de bola curto demais para alguém buscar a bola solta deixa a bola parada; o lance
+    // seguinte começa com quem vai jogar correndo até ela (a bola não voa sozinha para o pé dele).
+    const curto = (x: Intervalo) => this.visualT5 && x.fim - x.inicio < TOQUE_CURTO && !x.abreTempo && lances[x.antes - 1]?.tipo !== 'GOL';
+    const comToqueAntes = new Set(encaixe.intervalos.filter((x) => !x.fechaTempo && !curto(x)).map((x) => x.antes));
     // Jogo contínuo: a bola só volta ao meio depois de gol. Nos outros lances ela termina
     // com quem começa o próximo ataque (passe ou chutão recuperado) e o próximo sai dali.
     // Bola parada: antes de um escanteio a bola sai pela linha de fundo; antes de um lateral,
@@ -482,8 +489,8 @@ export class Timeline {
         ...(t3 ? { t3: true } : {}),
         ...(proximo?.rebote && l.tipo === 'DEFESA' ? { rebote: pontoDoRebote(proximo) } : {}),
       });
-      // T5 (ADR-0213): a construção (os passos da sim) vem antes da jogada.
-      const comPassos = this.visualT5 ? comConstrucao(l, plano, this.bases, i === 0 ? MEIO : saida(i - 1), saida(i), DURACAO_JOGADA) : plano;
+      // T5 (ADR-0214): a construção (os passos da sim) vem antes da jogada.
+      const comPassos = this.visualT5 ? comConstrucao(l, plano, this.bases, i === 0 || ultimosDoTempo.has(i - 1) ? MEIO : saida(i - 1), saida(i), DURACAO_JOGADA) : plano;
       // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador (ou de quem começa a construção).
       const pronto = this.novo && comToqueAntes.has(i) ? comecaNoCriador(comPassos, this.visualT5 ? primeiroComBola(l) : l.criador) : comPassos;
       // T5: bola solta não voa sozinha até o pé de ninguém; quem vai jogar corre até ela.
@@ -814,7 +821,7 @@ export class Timeline {
   }
 
   /** Fim da Partida: 90 minutos, ou o fim da disputa de pênaltis. */
-  /** T5 (ADR-0213): o passo da construção do lance `i` na tela em `t` (null fora da construção). */
+  /** T5 (ADR-0214): o passo da construção do lance `i` na tela em `t` (null fora da construção). */
   passoDaConstrucao(i: number, t: number): PassoT5 | null {
     const j = this.janelas[i];
     return j && this.visualT5 ? passoNoInstante(j.lance, j, t, DURACAO_JOGADA) : null;
@@ -906,6 +913,10 @@ export class Timeline {
       jogadores: trocado ? jogadores.map((j) => ({ ...j, pos: girar(j.pos), vel: virar(j.vel), olhar: girar(j.olhar) })) : jogadores,
       destaque,
       lanceAtual: indice,
+      ...(() => {
+        const jogada = indice >= 0 ? (this.resultado.lances[indice] as Lance & { jogada?: { tipo: JogadaT5; lado: Lado } }).jogada : undefined;
+        return jogada ? { jogada } : {};
+      })(),
       ...(indice >= 0 && this.resultado.lances[indice]?.tipo === 'GOL' && this.resultado.lances[indice]!.finalizador ? { golDe: this.resultado.lances[indice]!.finalizador! } : {}),
       estilo: indice >= 0 ? this.planos[indice]!.estilo : null,
       encerrada: t >= this.duracaoDoJogo && !this.disputa,
@@ -1072,6 +1083,10 @@ export class Timeline {
       if (!bola.length) bola.push({ de: 0, ate: 1, tipo: 'PARADA', ponto: MEIO });
       return { estilo: 'TABELA', atores, bola, acoes };
     };
+    if (this.visualT5 && dur < TOQUE_CURTO && !iv.abreTempo && !iv.fechaTempo && anterior && anterior.tipo !== 'GOL') {
+      bola.push({ de: 0, ate: 1, tipo: 'PARADA', ponto: fimDaBola(this.planos[iv.antes - 1]!) ?? MEIO });
+      return fechar();
+    }
     let tau = 0;
     let X: SlotRef;
 
@@ -1429,7 +1444,7 @@ function comecaNoCriador(plano: Plano, criador: SlotRef): Plano {
  * último lance até o apito é toque de bola.
  */
 function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], tempo: TempoDeJogo, t5 = false): { janelas: Janela[]; intervalos: Intervalo[] } {
-  // T5 (ADR-0213): o lance com Jogada em passos pede mais tempo (a construção vem antes da jogada).
+  // T5 (ADR-0214): o lance com Jogada em passos pede mais tempo (a construção vem antes da jogada).
   const peso = (l: Lance) => (t5 ? duracaoDesejada(l, DURACAO_JOGADA) / DURACAO_JOGADA : 1);
   // O Rebote (T3) vem colado na defesa, sem toque de bola no meio.
   const imediato = (l: Lance) => Boolean(l.bolaParada || l.contraAtaque || l.rebote);

@@ -113,23 +113,25 @@ export const VERSAO_SIM_T3 = 24;
  * do onze), a Postura mexendo na posse e nos contra-ataques e o Ritmo mínimo maior (ADR-0191).
  * 32 com o Ritmo pela Postura, pela Formação e pelo Clássico (ADR-0193). 34 com mais peso da
  * Habilidade no onze (ADR-0200). 36 com o goleiro ganhando menos Habilidade por jogo (ADR-0205). 38 com a Pressão sem a bola, da T5 (ADR-0208).
+ * 40 conhece as Formações e as Jogadas da T5 (ADR-0212); o jogo da T4 não muda.
  */
-export const VERSAO_SIM_T4 = 38;
+export const VERSAO_SIM_T4 = 40;
 
 /**
  * Temporada 5 (ADR-0187): o jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos.
- * Tem tudo da 38 (par = T4, ímpar = T5); da 37 em diante, toda Partida da T5 vem sem o Ganho maior
- * da T2 (ADR-0207); da 43 em diante, com a Jogada em passos (ADR-0213), em toda Partida de onze da
- * T5 (`t5`). A 26, a 29 e a 31 nunca foram usadas; a 35 era a T5 sem a Jogada em passos.
+ * Tem tudo da 40 (par = T4, ímpar = T5); da 37 em diante, toda Partida da T5 vem sem o Ganho maior
+ * da T2 (ADR-0207); da 43 em diante, as Formações e as Jogadas da T5 (ADR-0212); da 47 em diante,
+ * a Jogada em passos (ADR-0214) em toda Partida de onze da T5 (`t5`). A 26, a 29 e a 31 nunca foram
+ * usadas; a 35 e a 41 eram versões da Jogada em passos que não chegaram a jogar.
  */
-export const VERSAO_SIM_T5 = 43;
+export const VERSAO_SIM_T5 = 47;
 
 /**
  * Temporada 6 (ADR-0210): Intervalo com mudança de Postura e Prorrogação. Só com `intervalo`.
- * Ímpar, como a T5, para manter o movimento de quem está fora do lance (ADR-0202). 45 com a
- * Jogada em passos (ADR-0213), que vale da T5 em diante.
+ * Ímpar, como a T5, para manter o movimento de quem está fora do lance (ADR-0202). 45 com as
+ * Jogadas da T5 (ADR-0212). 49 com a Jogada em passos (ADR-0214).
  */
-export const VERSAO_SIM_T6 = 45;
+export const VERSAO_SIM_T6 = 49;
 
 /** Prorrogação (T6, ADR-0210): dois tempos de 15 minutos; a Pressão final só no fim do segundo. */
 export const PRORROGACAO = { minutosPorTempo: 15, pressaoDesde: 110 } as const;

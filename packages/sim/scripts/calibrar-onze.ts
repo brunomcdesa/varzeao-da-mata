@@ -3,7 +3,7 @@
  * escanteios perto da T3 com a Partida longa (ADR-0161), divisão das rotas e Nota por Posição.
  *
  *   N=4000 pnpm --filter @liga/sim exec tsx scripts/calibrar-onze.ts
- *   T5=1 ...   com a Jogada em passos da T5 (ADR-0213), para comparar com a T4
+ *   T5=1 ...   com a Jogada em passos da T5 (ADR-0214), para comparar com a T4
  */
 import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
 import { simularPartidaT4 } from '../src/partidaT4.js';
@@ -11,7 +11,8 @@ import { escalacaoT4 } from '../test/fabricasT4.js';
 
 const N = Number(process.env.N ?? 4000);
 const SO_RETAS = !!process.env.RETAS;
-const T5 = process.env.T5 ? ({ t5: true } as const) : {};
+// REGRAS=1: as regras da T5 (Formações e Jogadas, ADR-0212); T5=1: mais a Jogada em passos.
+const T5: { regrasT5?: true; t5?: true } = { ...(process.env.REGRAS || process.env.T5 ? { regrasT5: true as const } : {}), ...(process.env.T5 ? { t5: true as const } : {}) };
 const neutra = { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } as const;
 
 function medir(rotulo: string, a: number, b: number, fa: FormacaoT4 = '4-4-2', fb: FormacaoT4 = '4-4-2') {

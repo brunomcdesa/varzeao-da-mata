@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, destinoDoVencedor, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
+import { FALA_DO_TIME, type JogadaT5, destinoDoVencedor, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -341,6 +341,25 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     if (lance.cobertura && lance.finalizador && !lance.contraAtaque && lance.bolaParada !== 'LATERAL') {
       const cobertura = [`${cap(f)} passa pelo marcador... olha a cobertura ${dfs}!`, `${cap(f)} limpa o primeiro... e vem a cobertura!`];
       for (const k of ['INDIVIDUAL', 'DESARME']) construcao[k] = cobertura;
+    }
+    // Jogada da Formação na T5 (ADR-0212): o nome aparece na tela, então o Narrador diz o nome.
+    // Fica por último: vale mais que a pressão e a marcação dupla.
+    if (t4.jogada) {
+      const dele = doTime(time(t4.jogada.lado));
+      const outro = doTime(time(t4.jogada.lado === 'mandante' ? 'visitante' : 'mandante'));
+      const falas: Record<JogadaT5, string[]> = {
+        BOLA_NA_AREA: [`Bola na área ${dele}! ${cap(c)} cruza pra dupla de ataque!`, `${cap(c)} levanta na área... a dupla ${dele} vai pelo alto!`],
+        UM_CONTRA_UM: [`Um contra um! ${cap(c)} parte pra cima do lateral!`, `${cap(c)} encara o marcador no um contra um...`],
+        LIGACAO_DIRETA: [`Ligação direta ${dele}! ${cap(c)} lança lá da defesa!`, `Bola longa da zaga ${dele}, ligação direta!`],
+        ENFIADA: [`Enfiada ${dele}! ${cap(c)} acha o atacante!`, `${cap(c)} enfia a bola... o atacante ${dele} dispara!`],
+        COBERTURA: [`${cap(c)} passa do marcador... olha a cobertura ${dele}!`, `Passou o primeiro... e vem a cobertura ${dele}!`],
+        TABELA: [`Tabela no meio ${dele}! Os meias trocam passes...`, `Olha a tabela ${dele}! ${cap(c)} toca e recebe...`],
+        CHEGADA: [`Olha a chegada ${dele}! O meia aparece na área!`, `${cap(c)} toca... e o meia ${dele} chega de trás!`],
+        JOGO_DE_ALA: [`Jogo de ala ${dele}! ${cap(c)} desce ${flanco}!`, `${cap(c)} vira ala e vai ao fundo ${flanco}...`],
+        CONTRAGOLPE: [`Contragolpe ${dele}! Roubou atrás e sai em velocidade!`, `Que contragolpe ${dele}! A defesa ${outro} tá desarrumada!`],
+        BLITZ: [`Blitz ${dele}! Roubou a bola lá no ataque!`, `Pressão alta ${dele}, roubou na saída ${outro}!`],
+      };
+      construcao[plano.estilo] = falas[t4.jogada.tipo];
     }
     // T3: o primeiro lance dos Acréscimos começa com a placa levantada; o Narrador avisa.
     const primeiroDosAcrescimos = lance.acrescimo !== undefined && !r.lances[s.lance! - 1]?.acrescimo;

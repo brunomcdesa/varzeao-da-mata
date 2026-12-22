@@ -187,7 +187,7 @@ describe('Temporada em pontos corridos no banco (ADR-0187)', () => {
     expect((await banco.query(`SELECT 1 FROM conquista WHERE jogador_id = $1 AND codigo = 'PRIMEIRO_TITULO'`, [id])).rows).toHaveLength(1);
   });
 
-  it('metade do ganho de Habilidade na Liga, sem o Ganho maior e com a Jogada em passos em toda Partida, na versão da T5 (ADR-0207, ADR-0213)', async () => {
+  it('metade do ganho de Habilidade na Liga, sem o Ganho maior e com a Jogada em passos em toda Partida, na versão da T5 (ADR-0207, ADR-0214)', async () => {
     const [liga] = await jogosDa(1);
     const copa = (await banco.query<{ id: number }>(`SELECT p.id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa = 'CLASSICO' ORDER BY p.id LIMIT 1`, [t])).rows[0]!;
     const versao = async (id: number) => {

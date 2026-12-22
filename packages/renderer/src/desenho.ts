@@ -6,7 +6,7 @@
  * campo com terrão e cal, mata em volta e faixa de torcida no gol.
  */
 import { COR_DO_EFEITO } from './comemoracoesT4.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type PosicaoT4, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DA_JOGADA_T5, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type PosicaoT4, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
@@ -125,7 +125,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   // O juiz (T2, ADR-0054) entra na mesma ordem de profundidade, com a sua sombra.
   const juiz = estado.juiz;
   if (estado.t5) {
-    // T5 (ADR-0212): sombra oval que encolhe e clareia quando o boneco sobe.
+    // T5 (ADR-0213): sombra oval que encolhe e clareia quando o boneco sobe.
     for (const j of ordem) desenharSombraT5(pin, noCampo(j.pos), k, puloT5(j, estado.t));
     if (juiz) desenharSombraT5(pin, noCampo(juiz.pos), k, 0);
   } else {
@@ -498,12 +498,12 @@ const ALTURA_DO_CABECEIO_T5 = 11.5 + SALTO_DO_CABECEIO;
 /** Velocidade na tela (pixels lógicos por s de Ao Vivo) de um deslocamento por s de jogo. */
 const naTelaPorSegundo = (vel: Ponto): number => Math.hypot(vel.x * CAMPO.w, vel.y * CAMPO.h) * VELOCIDADE_AO_VIVO;
 
-/** T5 (ADR-0212): fase da corrida em passos, no ritmo da velocidade; `desvio` separa os Jogadores. */
+/** T5 (ADR-0213): fase da corrida em passos, no ritmo da velocidade; `desvio` separa os Jogadores. */
 function passoDaCorrida(vel: Ponto, t: number, desvio: number): number {
   return (t / VELOCIDADE_AO_VIVO) * passosPorSegundo(naTelaPorSegundo(vel)) + desvio;
 }
 
-/** T5: a pose do Jogador (ADR-0212), a mesma para o boneco e para a sombra. */
+/** T5: a pose do Jogador (ADR-0213), a mesma para o boneco e para a sombra. */
 function poseT5(j: JogadorNoQuadro, t: number): ReturnType<typeof escolherPoseT5> {
   const olhar = { x: j.olhar.x - j.pos.x, y: j.olhar.y - j.pos.y };
   const passo = passoDaCorrida(j.vel, t, j.slot.indice * 0.37 + (j.slot.lado === 'visitante' ? 0.5 : 0));
@@ -733,6 +733,13 @@ function desenharMarcasDaT3(pin: Pincel, e: EstadoQuadro, texto: string): void {
   for (const lado of e.pressao ?? []) {
     const x = COLUNAS / 2 + (lado === 'mandante' ? -62 : 62);
     pin.texto('pressão!', x, 52, 7.5, texto, '#FF9F43', { contorno: COR.mata, peso: 700 });
+  }
+  // Jogada da Formação (T5, ADR-0212): o nome dela, do lado de quem fez, enquanto o lance dura.
+  if (e.jogada) {
+    const x = COLUNAS / 2 + (e.jogada.lado === 'mandante' ? -62 : 62);
+    const y = e.pressao?.includes(e.jogada.lado) ? 62 : 52;
+    const nome = `${NOME_DA_JOGADA_T5[e.jogada.tipo]}!`;
+    pin.texto(nome, x, y, pin.caber(nome, 96, 7.5, texto, 700), texto, COR.amarelo, { contorno: COR.mata, peso: 700 });
   }
   const juiz = e.placaDoJuiz;
   if (juiz) {

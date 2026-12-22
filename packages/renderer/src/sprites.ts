@@ -20,9 +20,9 @@ export type Pose =
   | 'FRENTE_PARADO' | 'FRENTE_CORRE_A' | 'FRENTE_CORRE_B' | 'FRENTE_COMEMORA'
   | 'COSTAS_PARADO' | 'COSTAS_CORRE_A' | 'COSTAS_CORRE_B'
   | 'LADO_PARADO' | 'LADO_CORRE_A' | 'LADO_CORRE_B' | 'LADO_CHUTE'
-  /** Chute em 3 tempos da T5 (ADR-0212): perna atrás antes do toque e perna no alto depois. */
+  /** Chute em 3 tempos da T5 (ADR-0213): perna atrás antes do toque e perna no alto depois. */
   | 'LADO_CHUTE_PREPARA' | 'LADO_CHUTE_SEGUE'
-  /** T5 (ADR-0212): disparada, cabeceio, defesa do goleiro e carrinho com quadros próprios. */
+  /** T5 (ADR-0213): disparada, cabeceio, defesa do goleiro e carrinho com quadros próprios. */
   | 'LADO_DISPARA_A' | 'LADO_DISPARA_B'
   | 'LADO_CABECEIO_AGACHA' | 'LADO_CABECEIO_SALTO' | 'LADO_CABECEIO_TOCA'
   | 'FRENTE_GOLEIRO_BASE'
@@ -1144,7 +1144,7 @@ export function escolherPose(acao: AcaoJogador, vel: { x: number; y: number }, o
 }
 
 /**
- * Passos por segundo de Ao Vivo na T5 (ADR-0212), pela velocidade na tela (pixels lógicos por
+ * Passos por segundo de Ao Vivo na T5 (ADR-0213), pela velocidade na tela (pixels lógicos por
  * segundo de Ao Vivo): trote, corrida e disparada. Em degraus, para o passo não pular a cada quadro.
  */
 export function passosPorSegundo(velocidadeNaTela: number): number {
@@ -1178,7 +1178,7 @@ export const SALTO_DO_CABECEIO = 8;
 export const VOO_DO_GOLEIRO = 7;
 
 /**
- * Pose da T5 (ADR-0212). `passo` é a fase contínua da corrida, em passos (cada passo = 2 quadros:
+ * Pose da T5 (ADR-0213). `passo` é a fase contínua da corrida, em passos (cada passo = 2 quadros:
  * perna à frente e passagem); `velocidadeNaTela` escolhe a disparada e o rumo do boneco.
  */
 export function escolherPoseT5(
