@@ -13,7 +13,7 @@ import { exportarSite } from '../src/site.js';
 import { timesDaSupercopa } from '../src/supercopa.js';
 import { tabela } from '../src/tabela.js';
 import { rodarPartida } from '../src/partida.js';
-import { VERSAO_SIM_T4, VERSAO_SIM_T5 } from '@liga/sim';
+import { VERSAO_SIM_T5 } from '@liga/sim';
 import { RoteiroResumo, narracaoDoResumo } from '@liga/renderer';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -195,7 +195,8 @@ describe('Temporada em pontos corridos no banco (ADR-0187)', () => {
       return (await banco.query<{ versao_sim: number }>(`SELECT versao_sim FROM partida WHERE id = $1`, [id])).rows[0]!.versao_sim;
     };
     expect(await versao(liga!.id)).toBe(VERSAO_SIM_T5);
-    expect(await versao(copa.id)).toBe(VERSAO_SIM_T4);
+    // Toda Partida da T5 sai com a versão da T5, Copa inclusive (ADR-0203); o ganho é que muda.
+    expect(await versao(copa.id)).toBe(VERSAO_SIM_T5);
   });
 
   it('uma Transferência por turno, sem acumular', async () => {
