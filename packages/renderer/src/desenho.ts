@@ -6,7 +6,7 @@
  * campo com terrão e cal, mata em volta e faixa de torcida no gol.
  */
 import { COR_DO_EFEITO } from './comemoracoesT4.js';
-import { FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type PosicaoT4, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, NOME_DA_JOGADA_T5, NOME_DO_GRUPO, NOME_DO_PERFIL_DO_JUIZ, POR_EXTENSO, brigaDoTime, nomeDaRodadaDaBriga, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, valeAPermanencia, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, type BrigaPeloMataMata, type ItensEquipados, type Posicao, type PosicaoT4, type SituacaoNaBriga, type TimeId, type UniformeDoTime, type PecasDoUniforme } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
@@ -608,6 +608,13 @@ function desenharMarcasDaT3(pin: Pincel, e: EstadoQuadro, texto: string): void {
   for (const lado of e.pressao ?? []) {
     const x = COLUNAS / 2 + (lado === 'mandante' ? -62 : 62);
     pin.texto('pressão!', x, 52, 7.5, texto, '#FF9F43', { contorno: COR.mata, peso: 700 });
+  }
+  // Jogada da Formação (T5, ADR-0212): o nome dela, do lado de quem fez, enquanto o lance dura.
+  if (e.jogada) {
+    const x = COLUNAS / 2 + (e.jogada.lado === 'mandante' ? -62 : 62);
+    const y = e.pressao?.includes(e.jogada.lado) ? 62 : 52;
+    const nome = `${NOME_DA_JOGADA_T5[e.jogada.tipo]}!`;
+    pin.texto(nome, x, y, pin.caber(nome, 96, 7.5, texto, 700), texto, COR.amarelo, { contorno: COR.mata, peso: 700 });
   }
   const juiz = e.placaDoJuiz;
   if (juiz) {

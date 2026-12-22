@@ -449,7 +449,7 @@ _Avoid_: cobradores, lista de pênaltis
 A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
 
 **Formação**:
-O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. Sai para todos junto com a Escalação (ADR-0203). As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148).
+O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. Sai para todos junto com a Escalação (ADR-0203). As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148). Na T5 são 10: as 6 da T4 (o 4-4-2 agora com dois volantes) e mais 4-3-3 (2), o 4-3-3 ofensivo, com três meias e sem volante; 3-4-3; 5-4-1; e 4-2-4, pedidas no Mural de ideias (ADR-0212).
 _Avoid_: esquema tático, sistema, escalação (a Escalação é quem joga)
 
 **Fora de posição**:
@@ -457,7 +457,7 @@ O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gen
 _Avoid_: improvisado, adaptado
 
 **Jogada da Formação**:
-O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044.
+O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044. Na T5 qualquer Formação faz qualquer Jogada, e cada uma das 10 Formações de 11 tem a sua, que sai bem mais nela e de fato muda o lance: Bola na área (4-4-2), Um contra um (4-3-3), Ligação direta (3-5-2), Enfiada (4-2-3-1), Cobertura (5-3-2), Tabela (4-1-2-1-2), Chegada (4-3-3 (2)), Jogo de ala (3-4-3), Contragolpe (5-4-1) e Blitz (4-2-4). O nome aparece embaixo do placar durante o lance (ADR-0212).
 _Avoid_: jogada ensaiada (é a cobrança de falta curta)
 
 **Tabela**:
@@ -467,6 +467,34 @@ _Avoid_: tabelinha, parede, um-dois
 **Cobertura**:
 Jogada da Formação do 3-2-1: quando o atacante dribla o marcador, o zagueiro da sobra (o terceiro zagueiro) chega para mais um desarme.
 _Avoid_: sobra, segundo homem
+
+**Bola na área**:
+Jogada da Formação do 4-4-2 na T5: os pontas cruzam e a dupla de ataque ganha mais pelo alto.
+_Avoid_: chuveirinho
+
+**Um contra um**:
+Jogada da Formação do 4-3-3 na T5: o ponta parte para cima do lateral e corta para dentro mais vezes e melhor.
+_Avoid_: mano a mano
+
+**Enfiada**:
+Jogada da Formação do 4-2-3-1 na T5: o meia que cria passa direto para o atacante, que finaliza.
+_Avoid_: passe em profundidade, assistência
+
+**Chegada**:
+Jogada da Formação do 4-3-3 (2) na T5: um segundo meia entra na área e finaliza.
+_Avoid_: infiltração, elemento surpresa
+
+**Jogo de ala**:
+Jogada da Formação do 3-4-3 na T5: o lateral vira ala, corre o corredor e cruza.
+_Avoid_: ala (é só a vaga), apoio do lateral
+
+**Contragolpe**:
+Jogada da Formação do 5-4-1 na T5: mais contra-ataques depois de roubar atrás, e o rival recompõe com mais dificuldade.
+_Avoid_: contra-ataque (é o lance de qualquer Formação)
+
+**Blitz**:
+Jogada da Formação do 4-2-4 na T5: pressiona a saída do rival e rouba mais bolas no campo de ataque, mas dá mais contra-ataque ao rival.
+_Avoid_: pressão (é o "pressão!" da Postura), marcação alta
 
 **Movimento sem bola**:
 A partir da T5, com 11 em campo, quem não está na jogada também joga na tabela, no drible e na bola longa: o adversário mais perto pressiona o portador, o segundo faz a cobertura e dois companheiros se oferecem para o passe ou atacam a área. Só muda o desenho, nunca o resultado (ADR-0202).

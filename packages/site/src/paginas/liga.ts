@@ -4,7 +4,7 @@ import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
-import { blocoDoPlano, definirOnzeNoSite, planoDaCapitania, valorDoFormulario, type Capitania } from '../planoDoTime.js';
+import { blocoDoPlano, definirOnzeNoSite, formacaoValendo, nomeNaTela, planoDaCapitania, valorDoFormulario, type Capitania } from '../planoDoTime.js';
 import { chaveDaCopa, chaveamento } from './chave.js';
 import { abaDosJogos } from '../abaDosJogos.js';
 import { linhaDePartida, tabelaDeClassificacao } from './comum.js';
@@ -284,15 +284,15 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
   const inscritosAte = limite?.ate ?? null;
   const naCopa = limite?.estreia === 'LIGA';
   const onze = onzeEmCampo(temporadaDoApp(l) ?? 0);
-  definirOnzeNoSite(onze);
+  definirOnzeNoSite(onze, temporadaDoApp(l) ?? 0);
   const novatos = elenco.filter((j) => foraDoMataMata(j, inscritosAte));
   // Com o Plano do Capitão (ADR-0086), a escalação provável sai na Formação escolhida.
   const provavel = (formacao: Formacao | FormacaoT4 | null, fixados: readonly string[] = []) =>
-    html`<h2 class="secao">Escalação provável <small>${naCopa ? 'próximo jogo · Copa' : inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${formacao}` : ''}</small></h2>
+    html`<h2 class="secao">Escalação provável <small>${naCopa ? 'próximo jogo · Copa' : inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${nomeNaTela(formacao)}` : ''}</small></h2>
       ${campinho(
         // Sem Formação escolhida, a T2 em diante escala no 2-2-2 com fora de posição, como a Escalação (ADR-0044).
         (onze
-          ? escalacaoProvavelT4(elenco, inscritosAte, ehFormacaoT4(formacao) ? formacao : null, fixados)
+          ? escalacaoProvavelT4(elenco, inscritosAte, ehFormacaoT4(formacao) ? formacao : (formacaoValendo(null) as FormacaoT4), fixados)
           : escalacaoProvavel(elenco, inscritosAte, (ehFormacao(formacao) ? formacao : null) ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null), fixados)
         ).map((x) => ({
           posicao: x.posicao,

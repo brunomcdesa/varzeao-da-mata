@@ -140,7 +140,31 @@ export function habilidadesComOvrT4(posicao: PosicaoT4, h: HabilidadesT4, alvo: 
 
 // ── Formações ──────────────────────────────────────────────────────────────────────────────
 export const FORMACOES_T4 = ['4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2'] as const;
-export type FormacaoT4 = (typeof FORMACOES_T4)[number];
+/** As 4 Formações pedidas no Mural de ideias, a partir da T5 (ADR-0212). */
+export const FORMACOES_NOVAS_T5 = ['4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4'] as const;
+/**
+ * O 4-4-2 da T5 (ADR-0212): dois volantes no meio, como no futebol de verdade, no lugar dos dois
+ * meias da T4. Por dentro é outra Formação; na tela continua "4-4-2" (`nomeDaFormacaoT4`).
+ */
+export const QUATRO_QUATRO_DOIS_T5 = '4-4-2 (T5)' as const;
+/** As 10 Formações de 11 da T5: o 4-4-2 dela, as outras 5 da T4 e as 4 novas. */
+export const FORMACOES_T5 = [QUATRO_QUATRO_DOIS_T5, '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', ...FORMACOES_NOVAS_T5] as const;
+/** Todas as Formações de 11 que existem (T4 e T5). */
+export const FORMACOES_DO_ONZE = [...FORMACOES_T4, QUATRO_QUATRO_DOIS_T5, ...FORMACOES_NOVAS_T5] as const;
+/** Uma Formação de 11 (T4 em diante). Em que Temporada vale: `formacoesDoOnze`. */
+export type FormacaoT4 = (typeof FORMACOES_DO_ONZE)[number];
+export const PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS = 5;
+/** As Formações de 11 que o Técnico pode escolher na Temporada. */
+export const formacoesDoOnze = (numeroDaTemporada: number): readonly FormacaoT4[] =>
+  numeroDaTemporada >= PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS ? FORMACOES_T5 : FORMACOES_T4;
+/** A Formação de quem não escolheu: o 4-4-2 da Temporada. */
+export const formacaoPadraoDoOnze = (numeroDaTemporada: number): FormacaoT4 =>
+  numeroDaTemporada >= PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS ? QUATRO_QUATRO_DOIS_T5 : FORMACAO_PADRAO_T4;
+/** O nome que aparece para as pessoas (o 4-4-2 da T5 é "4-4-2"). */
+export const nomeDaFormacaoT4 = (f: FormacaoT4): string => (f === QUATRO_QUATRO_DOIS_T5 ? '4-4-2' : f);
+/** A Formação é de 11 e vale na Temporada? */
+export const formacaoValeNaTemporada = (f: unknown, numeroDaTemporada: number): f is FormacaoT4 =>
+  typeof f === 'string' && (formacoesDoOnze(numeroDaTemporada) as readonly string[]).includes(f);
 export const FORMACAO_PADRAO_T4: FormacaoT4 = '4-4-2';
 
 /** Vagas de cada Posição em cada Formação da T4 (11 com o goleiro). */
@@ -151,9 +175,15 @@ export const VAGAS_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, Readonly<Record<P
   '4-2-3-1': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 1, PON: 2, ATA: 1 },
   '5-3-2': { GOL: 1, ZAG: 3, LAT: 2, VOL: 2, MEI: 1, PON: 0, ATA: 2 },
   '4-1-2-1-2': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 3, PON: 0, ATA: 2 },
+  '4-3-3 (2)': { GOL: 1, ZAG: 2, LAT: 2, VOL: 0, MEI: 3, PON: 2, ATA: 1 },
+  '4-4-2 (T5)': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 0, PON: 2, ATA: 2 },
+  '3-4-3': { GOL: 1, ZAG: 3, LAT: 2, VOL: 1, MEI: 1, PON: 2, ATA: 1 },
+  '5-4-1': { GOL: 1, ZAG: 3, LAT: 2, VOL: 2, MEI: 0, PON: 2, ATA: 1 },
+  '4-2-4': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 1, PON: 2, ATA: 2 },
 };
 
-export const ehFormacaoT4 = (x: unknown): x is FormacaoT4 => typeof x === 'string' && (FORMACOES_T4 as readonly string[]).includes(x);
+/** Formação de 11 conhecida (de qualquer Temporada). Para saber se vale na Temporada: `formacaoValeNaTemporada`. */
+export const ehFormacaoT4 = (x: unknown): x is FormacaoT4 => typeof x === 'string' && (FORMACOES_DO_ONZE as readonly string[]).includes(x);
 
 /** As Posições de uma Formação da T4, na ordem da Escalação. */
 export function posicoesDaFormacaoT4(f: FormacaoT4): PosicaoT4[] {
@@ -169,6 +199,58 @@ export const JOGADA_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, 'TABELA' | 'COBE
   '4-2-3-1': null,
   '5-3-2': 'COBERTURA',
   '4-1-2-1-2': 'TABELA',
+  '4-4-2 (T5)': null,
+  '4-3-3 (2)': null,
+  '3-4-3': null,
+  '5-4-1': null,
+  '4-2-4': null,
+};
+
+// ── Jogadas da T5 (ADR-0212) ─────────────────────────────────────────────────────────────
+/**
+ * Da T5 em diante, cada Formação tem a sua Jogada, que mexe de verdade no lance (na T4, a Tabela
+ * e a Ligação direta só mudavam a rota, e a Cobertura não fazia nada no jogo de 11).
+ */
+export const JOGADAS_T5 = ['BOLA_NA_AREA', 'UM_CONTRA_UM', 'LIGACAO_DIRETA', 'ENFIADA', 'COBERTURA', 'TABELA', 'CHEGADA', 'JOGO_DE_ALA', 'CONTRAGOLPE', 'BLITZ'] as const;
+export type JogadaT5 = (typeof JOGADAS_T5)[number];
+export const NOME_DA_JOGADA_T5: Readonly<Record<JogadaT5, string>> = {
+  BOLA_NA_AREA: 'Bola na área',
+  UM_CONTRA_UM: 'Um contra um',
+  LIGACAO_DIRETA: 'Ligação direta',
+  ENFIADA: 'Enfiada',
+  COBERTURA: 'Cobertura',
+  TABELA: 'Tabela',
+  CHEGADA: 'Chegada',
+  JOGO_DE_ALA: 'Jogo de ala',
+  CONTRAGOLPE: 'Contragolpe',
+  BLITZ: 'Blitz',
+};
+/** A Jogada de cada Formação na T5. O 4-4-2 da T4 não joga a T5. */
+export const JOGADA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, JogadaT5 | null>> = {
+  '4-4-2': null,
+  '4-4-2 (T5)': 'BOLA_NA_AREA',
+  '4-3-3': 'UM_CONTRA_UM',
+  '3-5-2': 'LIGACAO_DIRETA',
+  '4-2-3-1': 'ENFIADA',
+  '5-3-2': 'COBERTURA',
+  '4-1-2-1-2': 'TABELA',
+  '4-3-3 (2)': 'CHEGADA',
+  '3-4-3': 'JOGO_DE_ALA',
+  '5-4-1': 'CONTRAGOLPE',
+  '4-2-4': 'BLITZ',
+};
+/** O que a Jogada faz, em uma linha (site e Reels de novidades). */
+export const DESCRICAO_DA_JOGADA_T5: Readonly<Record<JogadaT5, string>> = {
+  BOLA_NA_AREA: 'Os pontas cruzam e a dupla de ataque ganha mais pelo alto.',
+  UM_CONTRA_UM: 'O ponta parte para cima do lateral e corta para dentro mais vezes.',
+  LIGACAO_DIRETA: 'O zagueiro lança direto e o passe longo chega mais.',
+  ENFIADA: 'O meia enfia a bola para o atacante sozinho.',
+  COBERTURA: 'Quando o atacante passa, o 3º zagueiro chega na cobertura.',
+  TABELA: 'Os meias tabelam e a criação pelo meio sai mais fácil.',
+  CHEGADA: 'Um meia infiltra na área para finalizar.',
+  JOGO_DE_ALA: 'O lateral vira ala, corre o corredor e cruza.',
+  CONTRAGOLPE: 'Rouba atrás e sai rápido: o rival recompõe com mais dificuldade.',
+  BLITZ: 'Pressiona a saída e rouba mais bolas no campo de ataque, mas deixa espaço atrás.',
 };
 
 /** O que cada Formação da T4 faz, em uma linha (seletor do Capitão no site). */
@@ -179,6 +261,11 @@ export const DESCRICAO_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, { nome: strin
   '4-2-3-1': { nome: '4-2-3-1', jogada: null, linha: 'Dois volantes protegem a defesa; um meia e dois pontas apoiam o atacante sozinho.' },
   '5-3-2': { nome: '5-3-2', jogada: 'Cobertura', linha: 'Defesa forte: o 3º zagueiro faz a Cobertura, com 2 volantes e 1 meia; o ataque perde força.' },
   '4-1-2-1-2': { nome: '4-1-2-1-2', jogada: 'Tabela', linha: 'Losango: um volante, três meias que tabelam e dupla de ataque; sem pontas, o jogo é pelo meio.' },
+  '4-3-3 (2)': { nome: '4-3-3 (2)', jogada: null, linha: 'O 4-3-3 ofensivo: três meias no lugar do volante, dois pontas e um centroavante.' },
+  '4-4-2 (T5)': { nome: '4-4-2', jogada: null, linha: 'Clássica: dois volantes, dois pontas e dupla de ataque.' },
+  '3-4-3': { nome: '3-4-3', jogada: null, linha: 'Três zagueiros, laterais de ala, um volante e um meia, e um trio de ataque com dois pontas.' },
+  '5-4-1': { nome: '5-4-1', jogada: null, linha: 'Retranca: cinco atrás e dois volantes; os pontas puxam o contra-ataque do atacante sozinho.' },
+  '4-2-4': { nome: '4-2-4', jogada: null, linha: 'Tudo ao ataque: só um volante e um meia, dois pontas e dupla de ataque.' },
 };
 
 // ── Desenho no campo ───────────────────────────────────────────────────────────────────────
@@ -195,6 +282,11 @@ export const LINHAS_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, readonly (readon
   '4-2-3-1': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'VOL'], ['PON', 'MEI', 'PON'], ['ATA']],
   '5-3-2': [['LAT', 'ZAG', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'MEI', 'VOL'], ['ATA', 'ATA']],
   '4-1-2-1-2': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL'], ['MEI', 'MEI'], ['MEI'], ['ATA', 'ATA']],
+  '4-3-3 (2)': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['MEI', 'MEI', 'MEI'], ['PON', 'ATA', 'PON']],
+  '4-4-2 (T5)': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['PON', 'VOL', 'VOL', 'PON'], ['ATA', 'ATA']],
+  '3-4-3': [['ZAG', 'ZAG', 'ZAG'], ['LAT', 'VOL', 'MEI', 'LAT'], ['PON', 'ATA', 'PON']],
+  '5-4-1': [['LAT', 'ZAG', 'ZAG', 'ZAG', 'LAT'], ['PON', 'VOL', 'VOL', 'PON'], ['ATA']],
+  '4-2-4': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'MEI'], ['PON', 'ATA', 'ATA', 'PON']],
 };
 
 /** Uma vaga desenhada: `x` de 0 (esquerda de quem ataca) a 1; `y` de 0 (linha da frente) a 1 (linha de trás). */
@@ -239,7 +331,7 @@ export function desenhoDaFormacaoT4(f: FormacaoT4): VagaDesenhadaT4[] {
 /** A Formação que tem exatamente estas Posições (goleiro incluso), ou null se nenhuma tem. */
 export function formacaoDasPosicoesT4(posicoes: readonly string[]): FormacaoT4 | null {
   const conta = (ps: readonly string[], p: string) => ps.filter((x) => x === p).length;
-  return FORMACOES_T4.find((f) => POSICOES_T4.every((p) => conta(posicoes, p) === VAGAS_DA_FORMACAO_T4[f][p])) ?? null;
+  return FORMACOES_DO_ONZE.find((f) => POSICOES_T4.every((p) => conta(posicoes, p) === VAGAS_DA_FORMACAO_T4[f][p])) ?? null;
 }
 
 /**
@@ -256,7 +348,7 @@ export function lugaresPorPosicaoT4(f: FormacaoT4): Readonly<Partial<Record<Posi
 // ── Limite por Posição e fora de posição ───────────────────────────────────────────────────
 /** O dobro da maior vaga da Posição entre as Formações da T4 (2 GOL, 6 ZAG, 4 LAT…, 30 por Time). */
 export const LIMITE_POR_POSICAO_T4: Readonly<Record<PosicaoT4, number>> = Object.fromEntries(
-  POSICOES_T4.map((p) => [p, 2 * Math.max(...FORMACOES_T4.map((f) => VAGAS_DA_FORMACAO_T4[f][p]))]),
+  POSICOES_T4.map((p) => [p, 2 * Math.max(...FORMACOES_DO_ONZE.map((f) => VAGAS_DA_FORMACAO_T4[f][p]))]),
 ) as Record<PosicaoT4, number>;
 
 export const VAGAS_POR_TIME_T4 = POSICOES_T4.reduce((s, p) => s + LIMITE_POR_POSICAO_T4[p], 0);

@@ -9,7 +9,7 @@
  */
 import { PRESSOES, type Pressao, ESTREIA_NA, FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, ehFormacaoT4, VAGAS_DA_FORMACAO_T4, type EstreiaDoNovato, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
-import { NOME_DA_POSTURA, descricaoDaFormacao, formacaoValendo, formacoesDaTemporada } from './planoDoTime.js';
+import { NOME_DA_POSTURA, descricaoDaFormacao, formacaoValendo, formacoesDaTemporada, nomeNaTela } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
 import { curto, escudoImg, html, NOME_DA_POSICAO, POSICOES_DO_ONZE_EM_ORDEM, pluralDaPosicao, type Html } from './ui.js';
 
@@ -80,7 +80,7 @@ const travaDoFixado = (pl: NonNullable<PainelDoTime['plano']>, id: string): stri
 function vagasDaFormacao(f: Formacao | FormacaoT4): Html | '' {
   if (!ehFormacaoT4(f)) return '';
   const vagas = POSICOES_DO_ONZE_EM_ORDEM.map((p) => [p, VAGAS_DA_FORMACAO_T4[f][p]] as const).filter(([, n]) => n > 0);
-  return html`<p class="legenda">Vagas na ${f}: ${vagas.map(([p, n]) => `${n} ${(n === 1 ? NOME_DA_POSICAO[p] : pluralDaPosicao(p)).toLowerCase()}`).join(', ')}.</p>`;
+  return html`<p class="legenda">Vagas na ${nomeNaTela(f)}: ${vagas.map(([p, n]) => `${n} ${(n === 1 ? NOME_DA_POSICAO[p] : pluralDaPosicao(p)).toLowerCase()}`).join(', ')}.</p>`;
 }
 /** Quantos titulares dá para fixar: 5 com 11 em campo (ADR-0148), 3 até a T3. */
 const maximoDeFixados = (p: PainelDoTime): number => (p.vagas.LAT !== undefined ? FIXADOS_T4 : 3);

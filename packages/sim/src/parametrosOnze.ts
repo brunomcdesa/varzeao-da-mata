@@ -3,7 +3,7 @@
  * para a média de gols, faltas e cartões ficar perto da T3 (Partida longa, ADR-0161).
  * Mudar qualquer valor muda resultados de seeds antigas: exige subir VERSAO_SIM_T4.
  */
-import type { FormacaoT4, PosicaoT4 } from '@liga/shared';
+import type { FormacaoT4, JogadaT5, PosicaoT4 } from '@liga/shared';
 
 export const PARAMETROS_ONZE = {
   /** Lances de ataque: o Ritmo da T3 vezes 1,6 (Partida longa, ADR-0161). */
@@ -19,7 +19,7 @@ export const PARAMETROS_ONZE = {
   ritmoMinimo: 14,
   ritmoMaximo: 34,
   ritmoDaPostura: { OFENSIVA: 2, EQUILIBRADA: 0, DEFENSIVA: -2 },
-  ritmoDaFormacao: { '4-4-2': 0, '4-3-3': 1, '3-5-2': 0, '4-2-3-1': 0, '5-3-2': -1, '4-1-2-1-2': 0 } as Readonly<Record<FormacaoT4, number>>,
+  ritmoDaFormacao: { '4-4-2': 0, '4-3-3': 1, '3-5-2': 0, '4-2-3-1': 0, '5-3-2': -1, '4-1-2-1-2': 0, '4-4-2 (T5)': 0, '4-3-3 (2)': 0, '3-4-3': 1, '5-4-1': -1, '4-2-4': 1 } as Readonly<Record<FormacaoT4, number>>,
   ritmoNoClassico: 2,
   /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
   rotas: { MEIO: 0.55, LADO: 0.3, LANCAMENTO: 0.15 },
@@ -41,6 +41,29 @@ export const PARAMETROS_ONZE = {
   posturaDefesa: { OFENSIVA: 0.065, EQUILIBRADA: 0, DEFENSIVA: -0.06 },
   /** Os dois Times com a mesma Postura: o que soma à chance de cada ataque. */
   posturaIgual: { OFENSIVA: 0.03, EQUILIBRADA: 0, DEFENSIVA: -0.05 },
+  /**
+   * Jogadas da T5 (ADR-0212): `chance` de a Jogada entrar quando o lance chega no ponto dela e
+   * `bonus` somado ao duelo que ela decide. A Blitz e o Contragolpe mexem na posse e no
+   * contra-ataque; `blitzExposta` é o espaço que a Blitz deixa atrás.
+   * Calibrado por `scripts/calibrar-formacoes-t5.ts` para nenhuma Formação vencer sozinha.
+   */
+  jogadas: {
+    BOLA_NA_AREA: { chance: 1, bonus: 0.1 },
+    UM_CONTRA_UM: { chance: 1, bonus: 0.08 },
+    LIGACAO_DIRETA: { chance: 1, bonus: 0.15 },
+    ENFIADA: { chance: 0.3, bonus: 0.08 },
+    COBERTURA: { chance: 0.5, bonus: 0 },
+    TABELA: { chance: 0.3, bonus: 0.08 },
+    CHEGADA: { chance: 0.5, bonus: 0.15 },
+    JOGO_DE_ALA: { chance: 0.5, bonus: 0.06 },
+    CONTRAGOLPE: { chance: 0.15, bonus: 0.06 },
+    BLITZ: { chance: 0.25, bonus: 0.08 },
+  } as Readonly<Record<JogadaT5, { chance: number; bonus: number }>>,
+  blitzExposta: 0.08,
+  /** Jogada de outra Formação (ADR-0212): sai nesta fração da chance que tem na Formação dela. */
+  jogadaForaDaFormacao: 0.25,
+  /** Cobertura: o zagueiro que cobre (Marcação) contra quem passou (Velocidade). */
+  baseCobertura: 0.4,
   /** Posse: volante com a bola (Passe) contra o volante rival (Marcação). */
   basePosse: 0.5,
   basePosseNaSaida: 0.8,
@@ -239,4 +262,28 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
   '4-1-2-1-2': { GOL: 0, ZAG: 0.34, LAT: 0.1, VOL: 0.41, MEI: -0.29, ATA: -0.27 },
   '3-5-2': { GOL: 0.04, ZAG: -0.03, LAT: 0.26, VOL: 0.44, MEI: -0.27, ATA: -0.35 },
   '5-3-2': { GOL: 0.02, ZAG: -0.01, LAT: 0.29, VOL: -0.76, MEI: 0.15, ATA: -0.13 },
+  // As da T5 (ADR-0212), acertadas do mesmo jeito.
+  '4-4-2 (T5)': { GOL: 0.01, ZAG: 0.88, LAT: -0.27, VOL: -0.77, PON: -0.03, ATA: -0.5 },
+  '4-3-3 (2)': { GOL: 0.06, ZAG: 0.9, LAT: -0.27, MEI: 0.21, PON: -0.07, ATA: 0.65 },
+  '3-4-3': { GOL: 0.01, ZAG: 0.39, LAT: -0.39, VOL: 0.41, MEI: 0.72, PON: -0.08, ATA: 0.63 },
+  '5-4-1': { GOL: -0.01, ZAG: -0.03, LAT: -0.31, VOL: 0.33, PON: -0.03, ATA: 0.83 },
+  '4-2-4': { GOL: 0.03, ZAG: 0.37, LAT: -0.29, VOL: 0.61, MEI: 0.17, PON: 0.02, ATA: -0.34 },
+};
+
+/**
+ * O mesmo ajuste na T5 (ADR-0212): com as Jogadas, cada Formação joga diferente da T4, então a
+ * T5 tem a sua tabela, acertada por `scripts/calibrar-formacoes-t5.ts`. A T4 segue com a de cima.
+ */
+export const EXPECTATIVA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
+  ...EXPECTATIVA_DA_FORMACAO,
+  '4-4-2 (T5)': { GOL: -0.04, ZAG: 0.16, LAT: -0.36, VOL: -0.46, PON: -0.06, ATA: -0.45 },
+  '4-3-3': { GOL: 0.05, ZAG: 0.31, LAT: -0.2, VOL: 0.48, MEI: -0.09, PON: 0.02, ATA: 0.56 },
+  '3-5-2': { GOL: 0.06, ZAG: -0.14, LAT: 0.34, VOL: 0.55, MEI: -0.19, ATA: -0.33 },
+  '4-2-3-1': { GOL: 0.04, ZAG: 0.23, LAT: -0.24, VOL: -0.92, MEI: 0.16, PON: -0.08, ATA: 1.14 },
+  '5-3-2': { GOL: -0.03, ZAG: -0.11, LAT: 0.34, VOL: -0.97, MEI: 0.17, ATA: -0.19 },
+  '4-1-2-1-2': { GOL: 0.08, ZAG: 0.2, LAT: 0.19, VOL: 0.5, MEI: -0.16, ATA: -0.24 },
+  '4-3-3 (2)': { GOL: 0.05, ZAG: 0.84, LAT: -0.22, MEI: 0.49, PON: -0.17, ATA: 0.13 },
+  '3-4-3': { GOL: 0.07, ZAG: -0.11, LAT: 0.15, VOL: 0.49, MEI: 0.18, PON: -0.35, ATA: 1.16 },
+  '5-4-1': { GOL: 0.1, ZAG: -0.14, LAT: -0.18, VOL: -0.48, PON: -0.08, ATA: 0.93 },
+  '4-2-4': { GOL: 0, ZAG: 0.3, LAT: -0.26, VOL: 0.46, MEI: 0.17, PON: -0.04, ATA: -0.3 },
 };

@@ -2,7 +2,7 @@
  * Tipos da simulação com onze em campo (T4, ADR-0160). Ficam ao lado dos de 7 em campo: até a
  * T3 nada daqui vale. O Lance é o mesmo da T3, com os campos das rotas novas.
  */
-import type { Canto, Especializacao, EspecializacaoNovaT4, FormacaoT4, HabilidadeT4, HabilidadesT4, PerfilDoJuiz, PosicaoT4, Postura, Pressao, TimeId } from '@liga/shared';
+import type { Canto, Especializacao, EspecializacaoNovaT4, FormacaoT4, HabilidadeT4, HabilidadesT4, JogadaT5, PerfilDoJuiz, PosicaoT4, Postura, Pressao, TimeId } from '@liga/shared';
 import type { Cobranca, Fase, Lado, Lance, SlotRef } from './tipos.js';
 
 export interface JogadorT4 {
@@ -43,6 +43,8 @@ export interface EntradaPartidaT4 {
   amistoso?: boolean;
   /** Pontos corridos (T5, ADR-0187): multiplica o ganho de Habilidade (0,5 nas Partidas da Liga). */
   escalaDoGanho?: number;
+  /** Regras da T5 em qualquer Partida dela (Liga, Copa, Supercopa): as Jogadas das Formações (ADR-0212). */
+  regrasT5?: true;
   /** T5 (ADR-0207): sem o Ganho maior da T2 (os ganhos valem 1 vez; o ganho ainda encolhe a partir de 70). */
   semGanhoMaior?: true;
   /** T6 (ADR-0210): a Postura muda no Intervalo pelo placar e o Mata-mata empatado vai à Prorrogação. */
@@ -65,6 +67,8 @@ export interface LanceT4 extends Lance {
   lancamento?: true;
   /** Meio: o volante que marcou o criador (`defensor` quando desarmou). */
   volante?: SlotRef;
+  /** A Jogada da Formação que decidiu o lance (T5, ADR-0212), e o lado que a fez (a Cobertura e a Blitz são de quem defende). */
+  jogada?: { tipo: JogadaT5; lado: Lado };
 }
 
 export interface DesempenhoT4 {

@@ -131,6 +131,26 @@ describe('seletor de Formação do Capitão na T4 (ADR-0148)', () => {
     definirOnzeNoSite(false);
   });
 
+  it('da T5 em diante, mais as 4 Formações do Mural de ideias (ADR-0212); na T4 elas caem na 4-4-2', async () => {
+    const { definirOnzeNoSite, formacoesDaTemporada, formacaoValendo, nomeNaTela, descricaoDaFormacao } = await import('../src/planoDoTime.js');
+    definirOnzeNoSite(true, 5);
+    expect(formacoesDaTemporada()).toEqual(['4-4-2 (T5)', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', '4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4']);
+    expect(formacaoValendo('3-4-3')).toBe('3-4-3');
+    // O 4-4-2 da T4 não vale na T5: cai no 4-4-2 dela, com dois volantes, que aparece como "4-4-2".
+    expect(formacaoValendo('4-4-2')).toBe('4-4-2 (T5)');
+    expect(nomeNaTela('4-4-2 (T5)')).toBe('4-4-2');
+    // Toda Formação tem Jogada na T5; na T4, só as três de antes.
+    expect(descricaoDaFormacao('4-2-4')).toMatchObject({ nome: '4-2-4', jogada: 'Blitz' });
+    expect(descricaoDaFormacao('4-2-4').linha).toContain('Pressiona a saída');
+    expect(descricaoDaFormacao('4-4-2 (T5)')).toMatchObject({ nome: '4-4-2', jogada: 'Bola na área' });
+    expect(descricaoDaFormacao('3-5-2').jogada).toBe('Ligação direta');
+    definirOnzeNoSite(true, 4);
+    expect(formacoesDaTemporada()).toHaveLength(6);
+    expect(formacaoValendo('3-4-3')).toBe('4-4-2');
+    expect(descricaoDaFormacao('4-3-3').jogada).toBeNull();
+    definirOnzeNoSite(false);
+  });
+
   it('cada Formação da T4 tem descrição e desenha 11 vagas, com laterais e pontas nas bordas', async () => {
     const { DESCRICAO_DA_FORMACAO_T4, FORMACOES_T4 } = await import('@liga/shared');
     const { vagasDoOnze } = await import('../src/formacao.js');
