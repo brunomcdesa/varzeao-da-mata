@@ -17,7 +17,7 @@ Até a T5 o jogo não para: aos 45' o Locutor avisa e as trocas acontecem com a 
 - **Postura pelo placar:** em cada parada, a partir da Postura do Corte, quem está perdendo sobe um degrau (Defensiva → Equilibrada → Ofensiva) e quem ganha por 2 ou mais desce um. É automático, para todos os Times. O Bônus tático continua pelas Posturas do Corte.
 - **Pressão final:** na Prorrogação, só depois do minuto 110.
 - **Sem** troca extra e sem cansaço na Prorrogação (o Bruno não quis).
-- **Placar:** os gols da Prorrogação entram no placar final (Palpite, Moedas, artilharia). A Chance de vitória continua sendo a dos 90 minutos.
+- **Placar:** os gols da Prorrogação entram no placar final (Palpite, Moedas, artilharia). (A Chance de vitória saiu no ADR-0209.)
 - **Duração do Ao Vivo:** 8 min 30 s na Liga e 13 min nos jogos eliminatórios. É fixa, para não entregar que o jogo empatou.
 - **Versão:** `VERSAO_SIM_T6` = 41. É ímpar, como a T5, para manter o movimento de quem está fora do lance (ADR-0202).
 

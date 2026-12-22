@@ -171,7 +171,7 @@ const NOME_DO_TROFEU: Record<TipoTrofeu, string> = {
   REI_DO_CLASSICO: 'Rei do Clássico',
 };
 
-/** Troféus do Mundial da Mata (ADR-0209): o Título e os prêmios individuais. */
+/** Troféus do Mundial da Mata (ADR-0211): o Título e os prêmios individuais. */
 const MUNDIAL_DA_SALA: ReadonlySet<TipoTrofeu> = new Set(['CAMPEAO_MUNDIAL', 'CHUTEIRA_DE_OURO', 'GARCOM_DE_OURO', 'MURALHA_DE_OURO', 'LUVA_DE_OURO']);
 
 function salaDeTrofeus(j: JogadorPublico): Html {

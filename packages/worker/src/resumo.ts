@@ -65,7 +65,7 @@ const golsNaRodada = (jogador: string) => `(SELECT coalesce(sum((d->>'gols')::in
  */
 export async function fecharRodada(banco: Banco, rodadaId: number): Promise<void> {
   const { final, copa, temporadaId, mundial } = await ehFinal(banco, rodadaId);
-  // Mundial da Mata (ADR-0209): sem Craque; os prêmios individuais saem na Final.
+  // Mundial da Mata (ADR-0211): sem Craque; os prêmios individuais saem na Final.
   if (mundial) return;
   if (copa) {
     await banco.query(
@@ -463,7 +463,7 @@ export async function craqueDaRodada(b: Banco, rodadaId: number, serie: Serie = 
 }
 
 /**
- * Mundial da Mata (ADR-0209) no Resumo do dia: a fase de hoje, os jogos de amanhã (criados logo
+ * Mundial da Mata (ADR-0211) no Resumo do dia: a fase de hoje, os jogos de amanhã (criados logo
  * antes deste Resumo) e, na Final, o campeão e os prêmios individuais.
  */
 async function mundialDoResumo(banco: Banco, temporadaId: number, temporada: number, rodada: number): Promise<{ dados: NonNullable<DadosDoResumo['mundial']>; jogos: { mandante: TimeId; visitante: TimeId; hora: number }[] }> {

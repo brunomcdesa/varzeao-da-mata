@@ -7,7 +7,7 @@
  * aparecem depois do Apito (o lance a lance) ou do fim do Ao Vivo (placar, tabela, Card).
  * Escalações aparecem assim que existem (a partir do Corte).
  */
-import { RODADA_DA_SUPERCOPA, timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temIntervalo, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type ChanceDaPartida, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
+import { RODADA_DA_SUPERCOPA, timesQueTrocamDeSerie, tituloGarantido, temPontosCorridos, IDENTIDADE, TIMES, brigaDaPartida, brigaNosCorridos, estrelasDosTimes, type PartidaParaBriga, duracaoAoVivoMs, temIntervalo, temPartidaLonga, mataMataDaPartida, rotuloDoCandidato, type Serie, ehClassico, etapaDa, type EscalacaoPublica, type Estatisticas, type JogadorPublico, type JogadorResumido, type TecnicoPublico, type TimePublico, type TemporadaNaHistoria, type LigaPublica, type PartidaNoCalendario, type PartidaPublica, type Posicao, type RodadaPublica, type SituacaoPartida, type TimeId, type Grupo, type Habilidades, type Aparencia, type Especializacao, type HabilidadeId, type EtapaDaCopa, temMoedas, temRegrasT2, temRegrasT3, perfilDoJuiz, timesQueCaem, GRUPOS, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, CLASSIFICAM_POR_GRUPO, grupoDoTime, destaquesDaRodada, destaquesDaTemporada, type Destaque, type ItensEquipados, type CartoesNoJogo, amarelosQueContam, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo, temEstatisticasDaPartida } from '@liga/shared';
 import { lerItens } from './escalacao.js';
 import { perfisDosTimes } from './perfilDoTime.js';
 import { fundadorDe } from './rebalanceamento.js';
@@ -52,7 +52,6 @@ interface LinhaPartida {
   serie: Serie;
   copa_etapa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null;
   amistoso: boolean;
-  chance_de_vitoria: ChanceDaPartida | null;
   temporada_id: number;
 }
 
@@ -200,7 +199,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // Todas as Partidas de todas as Temporadas: a carreira dos Jogadores atravessa Temporadas.
   const todas = (
     await banco.query<LinhaPartida & { temporada_id: number; resumo_status: string }>(
-      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa, p.amistoso, p.chance_de_vitoria
+      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa, p.amistoso
        FROM partida p JOIN rodada r ON r.id = p.rodada_id ORDER BY p.apito_inicial, p.serie`,
     )
   ).rows;
@@ -278,8 +277,6 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       situacao: situacao(p),
       classico: ehClassico(p.mandante_id, p.visitante_id),
       escalada: escalacoesDe.has(p.id),
-      // Chance de vitória (ADR-0142): junto com a Escalação.
-      ...(escalacoesDe.has(p.id) && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
       ...(p.vantagem_do_empate ? { vantagemDoEmpate: true } : {}),
       ...(r && p.fase === 'MATA_MATA' && r.vencedor && !p.amistoso ? { classificado: r.times[r.vencedor] } : {}),
       ...(r ? { placar: placarDe(r) } : {}),
@@ -692,7 +689,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         j.trofeus.push({ tipo: 'CAMPEAO_SUPERCOPA', temporada: t.numero, time: campeaoSupercopa, partidaId: jogoDaSupercopa!.id });
       }
     }
-    // Mundial da Mata (ADR-0209): o Título é de quem jogou o Mundial pelo campeão; os prêmios, de cada premiado.
+    // Mundial da Mata (ADR-0211): o Título é de quem jogou o Mundial pelo campeão; os prêmios, de cada premiado.
     const jogosDoMundial = ps.filter((p) => p.copa_etapa === 'MUNDIAL');
     const finalDoMundial = jogosDoMundial.find((p) => p.rodada === RODADA_DA_FINAL_DO_MUNDIAL) ?? null;
     const rfMundial = finalDoMundial && encerrada(finalDoMundial) ? finalDoMundial.resultado : null;
@@ -953,7 +950,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const daCopa = competicaoDe(p);
     const comCartoes = temRegrasT2(numeroDa.get(p.temporada_id) ?? 0) && daCopa !== 'SUPERCOPA' && daCopa !== 'AMISTOSO';
     const apitoDaP = apito(p).getTime();
-    // Mundial da Mata (ADR-0209): amarelo não pendura; só o vermelho tira do jogo seguinte.
+    // Mundial da Mata (ADR-0211): amarelo não pendura; só o vermelho tira do jogo seguinte.
     const pendurado = (e: LinhaEscalacao) => (comCartoes && daCopa !== 'MUNDIAL' && e.jogador_id && estaPendurado(jogosNaTemporada(e.jogador_id, p.temporada_id, daCopa, apitoDaP)) ? { pendurado: true as const } : {});
     /** Quem cumpre Suspensão nesta Partida: saiu do jogo anterior do Time, já encerrado. */
     const suspensosDe = (time: TimeId, doTime: LinhaEscalacao[]): NonNullable<EscalacaoPublica['fora']> => {
@@ -996,7 +993,6 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       classico: ehClassico(p.mandante_id, p.visitante_id),
       situacao: situacao(p),
       escalacoes: linhas ? { mandante: de(p.mandante_id), visitante: de(p.visitante_id) } : null,
-      ...(linhas && p.chance_de_vitoria ? { chance: p.chance_de_vitoria } : {}),
       ...(temPartidaLonga(numeroDa.get(p.temporada_id)) ? { longa: true as const } : {}),
       ...(temIntervalo(numeroDa.get(p.temporada_id)) ? { intervalo: true as const } : {}),
       // Estatísticas da Partida (ADR-0158): a partir da T4; o site conta pelos lances do resultado.
@@ -1107,5 +1103,5 @@ export function ovrPelasHabilidades(posicao: Posicao, ovr: number, habilidades: 
   return habilidades ? ovrDasHabilidades(posicao, habilidadesDe(posicao, ovr, habilidades)) : ovr;
 }
 
-/** O troféu de cada prêmio individual do Mundial da Mata (ADR-0209). */
+/** O troféu de cada prêmio individual do Mundial da Mata (ADR-0211). */
 const TROFEU_DO_PREMIO: Record<PremioDoMundial, TipoTrofeu> = { CHUTEIRA: 'CHUTEIRA_DE_OURO', GARCOM: 'GARCOM_DE_OURO', MURALHA: 'MURALHA_DE_OURO', LUVA: 'LUVA_DE_OURO' };

@@ -13,7 +13,7 @@ export interface Estrelas {
   bronze?: number;
   /** Supercopa: uma por Título, azul. */
   supercopa?: number;
-  /** Mundial da Mata (ADR-0209): uma por Título, branca brilhante; a mais rara, vem primeiro. */
+  /** Mundial da Mata (ADR-0211): uma por Título, branca brilhante; a mais rara, vem primeiro. */
   mundial?: number;
 }
 
@@ -26,7 +26,7 @@ export interface TituloDaTemporada {
   campeaoCopa?: TimeId | null;
   /** Campeão da Supercopa (ADR-0118), decidida no começo da Temporada. */
   campeaoSupercopa?: TimeId | null;
-  /** Campeão do Mundial da Mata (ADR-0209), decidido no começo da Temporada. */
+  /** Campeão do Mundial da Mata (ADR-0211), decidido no começo da Temporada. */
   campeaoMundial?: TimeId | null;
 }
 

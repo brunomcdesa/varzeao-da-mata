@@ -24,7 +24,7 @@ export const MOEDAS = {
   TITULO_COPA: 40,
   /** Supercopa (ADR-0118): jogo único, metade da Copa. */
   TITULO_SUPERCOPA: 20,
-  /** Mundial da Mata (ADR-0209): o Título mais raro, e cada prêmio individual. */
+  /** Mundial da Mata (ADR-0211): o Título mais raro, e cada prêmio individual. */
   TITULO_MUNDIAL: 60,
   PREMIO_MUNDIAL: 20,
   /** Técnico (ADR-0111): por vitória do Time dele. */

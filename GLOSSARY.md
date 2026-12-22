@@ -210,7 +210,7 @@ A conquista da Temporada. Conta para o Time campeão e para cada Jogador dele qu
 _Avoid_: taça, troféu (troféu é o nome genérico de qualquer conquista no Card)
 
 **Estrela de Título**:
-A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) azul para a Supercopa (ADR-0175) e branca para o Mundial da Mata, a primeira da fila (ADR-0209). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
+A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) azul para a Supercopa (ADR-0175) e branca para o Mundial da Mata, a primeira da fila (ADR-0211). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
 _Avoid_: estrelinha, selo (Selo é o da Temporada 1, do Jogador)
 
 **Temporada**:
@@ -302,11 +302,11 @@ Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Tempora
 _Avoid_: superfinal, desafio dos campeões
 
 **Mundial da Mata**:
-A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. O campeão ganha a estrela branca (ADR-0209).
+A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. O campeão ganha a estrela branca (ADR-0211).
 _Avoid_: Copa dos Campeões, Supercopa de 4, mundial de clubes
 
 **Prêmios do Mundial**:
-Chuteira de Ouro, Garçom de Ouro, Muralha de Ouro e Luva de Ouro: os prêmios individuais do Mundial da Mata, no lugar do Craque (ADR-0209).
+Chuteira de Ouro, Garçom de Ouro, Muralha de Ouro e Luva de Ouro: os prêmios individuais do Mundial da Mata, no lugar do Craque (ADR-0211).
 
 **Briga pelo Mata-mata**:
 Na **Reta final** (as 3 últimas Rodadas da Fase de Liga, ADR-0141), a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.
@@ -316,15 +316,8 @@ _Avoid_: classificado matematicamente, G4
 Na Reta final, a situação de quem pode cair, com a mesma conta da Briga pelo Mata-mata: **Salvo**, **Rebaixado** ou ameaçado. A plaquinha do Time fala dela quando ele já está fora do Mata-mata e ainda não está Salvo; o jogo em que só ela está em jogo "vale a permanência". ADR-0115.
 _Avoid_: briga contra a degola, Z4
 
-**Chance de vitória**:
-Porcentagem de vitória de cada Time e de empate numa Partida, calculada pelo próprio motor com a Escalação (2.000 simulações com sementes próprias, nunca a de verdade). Sai junto com a Escalação, no site e na abertura do Reels. ADR-0142.
-_Avoid_: odds, probabilidade de aposta
-
-**Zebra**:
-Vitória de quem tinha 25% ou menos de Chance de vitória; o Narrador diz "Deu zebra!" no fim. ADR-0142.
-
 **Números do jogo**:
-Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. Quando o favorito (o Time com mais Chance de vitória) não vence, a cartela mostra de novo a Chance de vitória e o Narrador explica com esses números. ADR-0158.
+Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. ADR-0158, ADR-0209.
 _Avoid_: scout, stats
 
 **Chances**:

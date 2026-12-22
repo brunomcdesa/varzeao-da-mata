@@ -61,7 +61,7 @@ export interface DadosDoResumo {
   /** Supercopa (ADR-0118): o campeão dela ganha a cartela de campeão. */
   campeaoSupercopa?: TimeId;
   /**
-   * Mundial da Mata (ADR-0209): a edição, a fase do dia e a de amanhã (os jogos dela vão em
+   * Mundial da Mata (ADR-0211): a edição, a fase do dia e a de amanhã (os jogos dela vão em
    * `final`). No dia da Final, o campeão (cartela de campeão) e os prêmios individuais.
    */
   mundial?: {
@@ -202,7 +202,7 @@ export class RoteiroResumo {
       if (dados.destinosDaCopa) cartelas.push('DESTINOS');
       if (dados.final?.length) cartelas.push('FINALISTAS');
       if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa || dados.mundial?.campeao) cartelas.push('CAMPEAO');
-      // Mundial da Mata (ADR-0209): os prêmios individuais, no lugar do Craque.
+      // Mundial da Mata (ADR-0211): os prêmios individuais, no lugar do Craque.
       if (dados.mundial?.premios?.length) cartelas.push('PREMIOS');
       if (dados.jaCampeao?.length) cartelas.push('JA_CAMPEAO');
       if (dados.fase === 'LIGA') cartelas.push('TABELA');
@@ -963,7 +963,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       // A Final de cada Série: os dois escudos frente a frente e o horário (ADR-0048).
       const jogos = d.final ?? [];
       titulo(d.mundial?.proxima ? (d.mundial.proxima === 'Final' ? 'Final do Mundial' : d.mundial.proxima === 'Semifinal' ? 'Semis do Mundial' : `${d.mundial.proxima} do Mundial`) : d.proximaEtapa === 'SEMIFINAL' ? 'Semis da Copa' : d.proximaEtapa ? 'Final da Copa' : 'A Final');
-      // Mundial com 16 (ADR-0209): as Quartas de amanhã são 4 jogos, em tábuas menores.
+      // Mundial com 16 (ADR-0211): as Quartas de amanhã são 4 jogos, em tábuas menores.
       if (jogos.length > 2) {
         jogos.forEach((j, k) => {
           const a = aparece(k, 0.4, 0.4);
@@ -1075,7 +1075,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       pin.ctx.globalAlpha = a;
       pin.texto('Campeão!', COLUNAS / 2, 96, 44, display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
       if (serie || daCopa || daSupercopa || doMundial) pin.texto(doMundial ? 'Mundial da Mata' : daSupercopa ? 'Supercopa' : daCopa ? 'Copa' : `Série ${serie}`, COLUNAS / 2, 60, 16, display, COR.placa, { contorno: COR.contorno });
-      // Mundial da Mata (ADR-0209): a estrela branca, a mais rara, brilhando ao lado do escudo.
+      // Mundial da Mata (ADR-0211): a estrela branca, a mais rara, brilhando ao lado do escudo.
       if (doMundial) {
         const brilho = 0.6 + 0.4 * Math.sin(tVideo * 5);
         pin.ctx.save();
@@ -1095,7 +1095,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       break;
     }
     case 'PREMIOS': {
-      // Mundial da Mata (ADR-0209): Chuteira, Garçom, Muralha e Luva de Ouro, um por tábua.
+      // Mundial da Mata (ADR-0211): Chuteira, Garçom, Muralha e Luva de Ouro, um por tábua.
       titulo('Prêmios do Mundial');
       const lista = d.mundial?.premios ?? [];
       const alto = Math.min(84, Math.floor(340 / Math.max(1, lista.length)));

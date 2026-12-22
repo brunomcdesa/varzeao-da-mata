@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chaveDoMundial, cicloDoMundial, diasDoMundial, horariosDaFaseDoMundial, mataMataDaPartida, nomeDaEtapa, nomeDaRodada, ordemDaChave, premiosDoMundial, rankingDoMundial, rodadaDoMundial, temMundial, timesDoMundial, type NumerosNoMundial, type TimeId, type TituloConquistado } from '@liga/shared';
 
-describe('Mundial da Mata: regras (ADR-0209)', () => {
+describe('Mundial da Mata: regras (ADR-0211)', () => {
   it('abre a T5, a T9, a T13…; o ciclo são as 4 Temporadas anteriores', () => {
     expect([4, 5, 6, 8, 9, 13].filter(temMundial)).toEqual([5, 9, 13]);
     expect(cicloDoMundial(5)).toEqual([1, 2, 3, 4]);

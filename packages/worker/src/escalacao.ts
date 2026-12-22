@@ -414,7 +414,7 @@ export async function fimDaInscricaoNaPartida(b: Banco, p: { temporada_id: numbe
   // Amistoso (ADR-0201): fora de Tabela, então o novato estreia nele, mesmo com o Time ainda na Copa ou no Mata-mata.
   if (p.amistoso) return null;
   if (p.fase !== 'MATA_MATA') return null;
-  // Mundial da Mata (ADR-0209): como na Supercopa, só joga o Elenco do fim da Temporada anterior.
+  // Mundial da Mata (ADR-0211): como na Supercopa, só joga o Elenco do fim da Temporada anterior.
   if (ehRodadaDaSupercopa(p.rodada) || ehRodadaDoMundial(p.rodada)) return fimDaInscricaoNaSupercopa(b, p.temporada_id);
   return ehRodadaDaCopa(p.rodada) ? fimDaInscricaoNaCopa(b, p.temporada_id) : fimDaInscricaoNoMataMata(b, p.temporada_id, time);
 }

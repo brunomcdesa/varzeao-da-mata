@@ -1,5 +1,5 @@
 /**
- * Mundial da Mata (ADR-0209): a cada 4 Temporadas, os campeões do ciclo num mata-mata nos
+ * Mundial da Mata (ADR-0211): a cada 4 Temporadas, os campeões do ciclo num mata-mata nos
  * primeiros dias da Pré-temporada seguinte, antes da Supercopa. Mora no Mata-mata da Temporada que
  * ele abre (Rodadas 91 a 95, `copa_etapa = 'MUNDIAL'`). Uma fase por dia, Final às 18h, jogo único
  * com pênaltis; manda quem está mais alto no ranking. O campeão ganha a estrela branca e 60 Moedas
