@@ -301,15 +301,8 @@ _Avoid_: classificado matematicamente, G4
 Na Reta final, a situação de quem pode cair, com a mesma conta da Briga pelo Mata-mata: **Salvo**, **Rebaixado** ou ameaçado. A plaquinha do Time fala dela quando ele já está fora do Mata-mata e ainda não está Salvo; o jogo em que só ela está em jogo "vale a permanência". ADR-0115.
 _Avoid_: briga contra a degola, Z4
 
-**Chance de vitória**:
-Porcentagem de vitória de cada Time e de empate numa Partida, calculada pelo próprio motor com a Escalação (2.000 simulações com sementes próprias, nunca a de verdade). Sai junto com a Escalação, no site e na abertura do Reels. ADR-0142.
-_Avoid_: odds, probabilidade de aposta
-
-**Zebra**:
-Vitória de quem tinha 25% ou menos de Chance de vitória; o Narrador diz "Deu zebra!" no fim. ADR-0142.
-
 **Números do jogo**:
-Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. Quando o favorito (o Time com mais Chance de vitória) não vence, a cartela mostra de novo a Chance de vitória e o Narrador explica com esses números. ADR-0158.
+Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. ADR-0158, ADR-0209.
 _Avoid_: scout, stats
 
 **Chances**:

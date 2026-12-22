@@ -16,7 +16,6 @@ import type { PerfilDoJuiz, TimeId } from '@liga/shared';
 import type { PartidaParaVideo } from '../src/video.js';
 import { Roteiro } from '../src/roteiro.js';
 import { Timeline } from '../src/timeline.js';
-import { chanceDeVitoria } from '@liga/sim';
 import { exportarEscudos, gravarReels, partidaDeTeste } from './gravacao.js';
 
 try {
@@ -59,9 +58,8 @@ const { values: args } = parseArgs({
     serie: { type: 'string' },
     /** Última Rodada (ADR-0053): usa a Briga de exemplo (Arara e Capivara garantidas, 16h e 18h depois). */
     briga: { type: 'boolean' },
-    // Reta final (ADR-0141): a Briga na Rodada 5 de 7. Chance de vitória (ADR-0142).
+    // Reta final (ADR-0141): a Briga na Rodada 5 de 7.
     reta: { type: 'boolean' },
-    chance: { type: 'boolean' },
     /** Última Rodada com Rebaixamento (ADR-0115): Grupo do Barro, Tamanduá × Sucuri brigando para não cair. */
     queda: { type: 'boolean' },
     /** Prévia do Amistoso (ADR-0129): selo e abertura sem valer pontos. */
@@ -146,10 +144,6 @@ async function main(): Promise<void> {
       }),
     };
     partida.subtitulo = 'Rodada 5 de 7, jogo das 14h';
-  }
-  if (args.chance) {
-    const { mandante, visitante } = partida.escalacoes;
-    partida.chance = chanceDeVitoria({ mandante, visitante, fase: 'LIGA' });
   }
   if (args.amistoso) {
     partida.amistoso = true;

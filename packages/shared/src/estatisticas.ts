@@ -1,7 +1,7 @@
 /**
  * Estatísticas da Partida (ADR-0158): chutes, chutes no gol e defesas de cada Time, contados
  * pelos lances que a Partida já guarda (a simulação não muda). Valem a partir da T4: no fim do
- * Reels, na página da Partida e na fala do Narrador quando o favorito não vence.
+ * Reels e na página da Partida.
  */
 export const PRIMEIRA_TEMPORADA_COM_ESTATISTICAS = 4;
 export function temEstatisticasDaPartida(numeroDaTemporada: number): boolean {
@@ -39,18 +39,4 @@ export function estatisticasDaPartida(lances: readonly LanceParaEstatisticas[]):
     if (l.tipo === 'DEFESA') e[l.ataque === 'mandante' ? 'visitante' : 'mandante'].defesas++;
   }
   return e;
-}
-
-/**
- * O favorito que não venceu no tempo normal (ADR-0158): o lado com mais chance de vitória que
- * empatou ou perdeu. null quando as chances empatam ou o favorito venceu.
- */
-export function favoritoQueNaoVenceu(
-  chance: { mandante: number; visitante: number } | null | undefined,
-  gols: Record<LadoDaPartida, number>,
-): LadoDaPartida | null {
-  if (!chance || chance.mandante === chance.visitante) return null;
-  const favorito: LadoDaPartida = chance.mandante > chance.visitante ? 'mandante' : 'visitante';
-  const rival: LadoDaPartida = favorito === 'mandante' ? 'visitante' : 'mandante';
-  return gols[favorito] > gols[rival] ? null : favorito;
 }

@@ -1,5 +1,5 @@
 /**
- * Chance de vitória (ADR-0142): a própria Partida simulada muitas vezes com a mesma entrada
+ * Chance de vitória (ADR-0142), só para calibração desde o ADR-0209: a própria Partida simulada muitas vezes com a mesma entrada
  * (Escalação, Formação, Postura, Clássico, Juiz…) e outras sementes, sem a semente de verdade.
  * Mostra o que o motor espera, não o resultado: a Partida real segue a semente dela.
  */

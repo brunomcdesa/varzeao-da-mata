@@ -48,13 +48,6 @@ export interface LinhaTabelaPublica {
 /** AGENDADA: antes do Apito. AO_VIVO: até ~5 min depois. ENCERRADA: daí em diante. */
 export type SituacaoPartida = 'AGENDADA' | 'AO_VIVO' | 'ENCERRADA';
 
-/** Chance de vitória (ADR-0142): porcentagens inteiras que somam 100, a partir da Escalação. */
-export interface ChanceDaPartida {
-  mandante: number;
-  empate: number;
-  visitante: number;
-}
-
 export interface PartidaNoCalendario {
   id: number;
   rodada: number;
@@ -68,8 +61,6 @@ export interface PartidaNoCalendario {
   placar?: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } };
   /** Já existe Escalação (a partir do Corte). */
   escalada: boolean;
-  /** Chance de vitória (ADR-0142), a partir da Escalação. */
-  chance?: ChanceDaPartida;
   /** Legado (regra antiga da Vantagem do Empate); hoje o Mata-mata vai para os pênaltis. */
   vantagemDoEmpate?: boolean;
   /** Mata-mata encerrado: quem avançou (ou foi campeão). */
@@ -366,8 +357,6 @@ export interface PartidaPublica {
   classico: boolean;
   situacao: SituacaoPartida;
   escalacoes: { mandante: EscalacaoPublica; visitante: EscalacaoPublica } | null;
-  /** Chance de vitória (ADR-0142), a partir da Escalação. */
-  chance?: ChanceDaPartida;
   /** Estatísticas da Partida (ADR-0158): a partir da T4, "Números do jogo" no Replay. */
   estatisticas?: true;
   /** ResultadoPartida completo (lances, desempenhos), só depois do Apito Inicial. */
