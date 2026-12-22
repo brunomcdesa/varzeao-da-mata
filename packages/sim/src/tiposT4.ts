@@ -41,6 +41,8 @@ export interface EntradaPartidaT4 {
   amistoso?: boolean;
   /** Pontos corridos (T5, ADR-0187): multiplica o ganho de Habilidade (0,5 nas Partidas da Liga). */
   escalaDoGanho?: number;
+  /** T5 (ADR-0207): sem o Ganho maior da T2 (os ganhos valem 1 vez; o ganho ainda encolhe a partir de 70). */
+  semGanhoMaior?: true;
   /** T6 (ADR-0208): a Postura muda no Intervalo pelo placar e o Mata-mata empatado vai à Prorrogação. */
   intervalo?: true;
 }

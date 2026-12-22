@@ -116,7 +116,7 @@ export const VERSAO_SIM_T3 = 24;
  */
 export const VERSAO_SIM_T4 = 36;
 
-/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 36 (par = T4, ímpar = T5); a 26, a 29 e a 31 nunca foram usadas. */
+/** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 36 (par = T4, ímpar = T5); da 37 em diante, toda Partida da T5 vem sem o Ganho maior da T2 (ADR-0207); a 26, a 29 e a 31 nunca foram usadas. */
 export const VERSAO_SIM_T5 = 37;
 
 /**

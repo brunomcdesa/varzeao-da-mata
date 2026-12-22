@@ -198,6 +198,8 @@ describe('rota /ao-vivo/:id', () => {
       'partidas/7.json': { id: 7, apito: '2026-11-07T15:00:00.000Z', fase: 'LIGA' },
       'partidas/9.json': { id: 9, apito: '2026-11-07T15:00:00.000Z', fase: 'LIGA', longa: true },
       'partidas/10.json': { id: 10, apito: '2026-11-07T15:00:00.000Z', fase: 'MATA_MATA', longa: true },
+      'partidas/11.json': { id: 11, apito: '2026-11-07T15:00:00.000Z', fase: 'LIGA', longa: true, intervalo: true },
+      'partidas/12.json': { id: 12, apito: '2026-11-07T15:00:00.000Z', fase: 'MATA_MATA', longa: true, intervalo: true },
     }),
     SALAS: {
       idFromName: (n: string) => n,
@@ -226,6 +228,14 @@ describe('rota /ao-vivo/:id', () => {
     expect((await em(9, '15:08:00')).status).toBe(410);
     expect(await (await em(10, '15:09:00')).text()).toBe('ok-sala');
     expect((await em(10, '15:10:00')).status).toBe(410);
+  });
+
+  it('com Intervalo (T6, ADR-0208): 8 min 30 s na Liga e 13 no Mata-mata', async () => {
+    const em = (id: number, hora: string) => responder(new Request(`https://e/ao-vivo/${id}`, ws), env, new Date(`2026-11-07T${hora}Z`));
+    expect(await (await em(11, '15:08:20')).text()).toBe('ok-sala');
+    expect((await em(11, '15:08:30')).status).toBe(410);
+    expect(await (await em(12, '15:12:50')).text()).toBe('ok-sala');
+    expect((await em(12, '15:13:00')).status).toBe(410);
   });
 
   it('Partida que não existe, ou pedido sem WebSocket', async () => {

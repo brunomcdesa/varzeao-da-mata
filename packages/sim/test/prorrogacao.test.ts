@@ -4,11 +4,12 @@ import { posturaPeloPlacar, simularPartidaT4 } from '../src/partidaT4.js';
 import type { EntradaPartidaT4 } from '../src/tiposT4.js';
 import { escalacaoT4 } from './fabricasT4.js';
 
-const jogo = (seed: number, o: Partial<EntradaPartidaT4> = {}) =>
+type Muda = { [K in keyof EntradaPartidaT4]?: EntradaPartidaT4[K] | undefined };
+const jogo = (seed: number, o: Muda = {}) =>
   simularPartidaT4({
     mandante: escalacaoT4('ONC', 70), visitante: escalacaoT4('CAP', 70), seed, fase: 'MATA_MATA', juiz: 'NORMAL', escalaDoGanho: 0.5, intervalo: true,
     formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' }, ...o,
-  });
+  } as EntradaPartidaT4);
 const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);
 const golsAte = (r: ReturnType<typeof jogo>, minuto: number) => {
   const g = { mandante: 0, visitante: 0 };
