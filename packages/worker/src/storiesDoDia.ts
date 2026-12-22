@@ -2,7 +2,7 @@
  * Stories do dia (ADR-0126): os dados para as artes de Stories que chamam a galera para os jogos
  * (Jogos de hoje e um Próximo jogo por Partida) e o mapa das Vagas por Posição. Só leitura.
  */
-import { LIMITE_POR_POSICAO_T4, NOME_DO_GRUPO, POSICOES, POSICOES_T4, nomeDoClassico, type Posicao, type TimeId } from '@liga/shared';
+import { nomeDaFaseDoMundial, LIMITE_POR_POSICAO_T4, NOME_DO_GRUPO, POSICOES, POSICOES_T4, nomeDoClassico, type Posicao, type TimeId } from '@liga/shared';
 import type { JogoDoDia, StoryDoDia, VagasDoTime } from '@liga/renderer';
 import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO, onzeAgora } from './coletar.js';
@@ -19,6 +19,7 @@ export function vagasLivres(elenco: Partial<Record<Posicao, number>>, onze = fal
 /** Fase mostrada no Story: "Rodada 7", "Mata-mata" ou a etapa da Copa. */
 export function faseDoJogo(fase: string, rodada: number, copaEtapa: string | null, amistoso = false): string {
   if (amistoso) return 'Amistoso';
+  if (copaEtapa === 'MUNDIAL') return `Mundial · ${nomeDaFaseDoMundial(rodada)}`;
   if (copaEtapa) return copaEtapa === 'SUPERCOPA' ? 'Supercopa' : `Copa · ${NOME_DA_ETAPA[copaEtapa] ?? copaEtapa}`;
   return fase === 'MATA_MATA' ? 'Mata-mata' : `Rodada ${rodada}`;
 }

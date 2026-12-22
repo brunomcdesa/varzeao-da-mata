@@ -314,7 +314,7 @@ function momento(
   const artigo = (l: Lado) => cap(FALA_DO_TIME[time(l)].artigo);
   const mm = o.mataMata;
   if (o.emPenaltis) {
-    const vale = mm ? [mm.supercopa ? (mm.etapa === 'SEMIFINAL' ? `A vaga na final da Supercopa vai ser decidida nos pênaltis!` : `A Supercopa vai ser decidida nos pênaltis!`) : mm.copa ? (mm.copa === 'FINAL' ? `A taça da Copa vai ser decidida nos pênaltis!` : `A vaga na Copa vai ser decidida nos pênaltis!`) : mm.etapa === 'FINAL' ? `O título vai ser decidido nos pênaltis!` : `A vaga na Final vai ser decidida nos pênaltis!`] : [];
+    const vale = mm ? [mm.mundial ? (mm.etapa === 'FINAL' ? `O Mundial da Mata vai ser decidido nos pênaltis!` : `A vaga no Mundial vai ser decidida nos pênaltis!`) : mm.supercopa ? `A Supercopa vai ser decidida nos pênaltis!` : mm.copa ? (mm.copa === 'FINAL' ? `A taça da Copa vai ser decidida nos pênaltis!` : `A vaga na Copa vai ser decidida nos pênaltis!`) : mm.etapa === 'FINAL' ? `O título vai ser decidido nos pênaltis!` : `A vaga na Final vai ser decidida nos pênaltis!`] : [];
     return { primeiro: [], doMomento: [], contexto: [`Tensão total na marca do pênalti.`, `A torcida não respira!`, `Quem vai bater agora?`, `Goleiro se ajeita na linha.`, `Silêncio na Mata...`, ...vale] };
   }
   const minuto = Math.max(1, Math.round(tl.minutoEm(o.tJogo)));
@@ -400,7 +400,7 @@ function momento(
   if (minuto >= 87 && !naProrrogacao) doMomento.push(`Acréscimos no Varzeão!`, `O juiz já olha o relógio...`, `Última chance pra alguém!`);
   // Mata-mata (ADR-0048): o que está em jogo. A tela mostra "Semifinal" ou "Final" no topo.
   if (mm) {
-    contexto.push(...(mm.supercopa ? (mm.etapa === 'SEMIFINAL' ? [`Vale vaga na final da Supercopa!`, `Campeão contra campeão no Varzeão!`, `Quem perder tá fora da Supercopa!`] : [`Vale a taça da Supercopa!`, `Campeão contra campeão no Varzeão!`]) : mm.copa && mm.copa !== 'FINAL' ? [`Quem perder tá fora da Copa!`, tl.resultado.intervalo ? `É Copa: hoje sai um classificado!` : `É Copa: noventa minutos e acabou.`, `Ninguém quer cair cedo na Copa.`] : mm.copa ? [`Vale a taça da Copa!`, `É a Final da Copa, cada lance vale ouro!`] : mm.etapa === 'SEMIFINAL' ? [`Quem perder tá fora!`, `Vale vaga na Final!`, `É Semifinal, ninguém quer voltar pra casa.`] : [`Vale a taça!`, `É Final, cada lance vale ouro!`, `Noventa minutos pra entrar na história da Temporada ${mm.temporada}.`]));
+    contexto.push(...(mm.mundial ? (mm.etapa === 'FINAL' ? [`Vale a estrela branca do Mundial!`, `É a Final do Mundial da Mata!`] : [`Quem perder tá fora do Mundial!`, `Só tem campeão em campo hoje!`]) : mm.supercopa ? [`Vale a taça da Supercopa!`, `Campeão contra campeão no Varzeão!`] : mm.copa && mm.copa !== 'FINAL' ? [`Quem perder tá fora da Copa!`, tl.resultado.intervalo ? `É Copa: hoje sai um classificado!` : `É Copa: noventa minutos e acabou.`, `Ninguém quer cair cedo na Copa.`] : mm.copa ? [`Vale a taça da Copa!`, `É a Final da Copa, cada lance vale ouro!`] : mm.etapa === 'SEMIFINAL' ? [`Quem perder tá fora!`, `Vale vaga na Final!`, `É Semifinal, ninguém quer voltar pra casa.`] : [`Vale a taça!`, `É Final, cada lance vale ouro!`, `Noventa minutos pra entrar na história da Temporada ${mm.temporada}.`]));
     if (noFim && placar.mandante === placar.visitante) doMomento.push(tl.resultado.intervalo && !naProrrogacao ? `Se ficar assim, vai pra prorrogação!` : `Se ficar assim, vai pros pênaltis!`);
   }
 
