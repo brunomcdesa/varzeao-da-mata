@@ -4,6 +4,7 @@ import { Timeline, VELOCIDADE_AO_VIVO, DURACAO_JOGO } from '../src/timeline.js';
 import { CLARAO_DO_GOL, TREMOR_DO_GOL, cartaoGiganteEm, efeitosDoSite } from '../src/efeitosDoSite.js';
 import { DURACAO_DO_CARTAO } from '../src/video.js';
 import { COLUNAS, LINHAS } from '../src/pixel.js';
+import { lugarDoLetreiroDoGol, noCampo } from '../src/desenho.js';
 
 describe('efeitos de momento no Ao Vivo e no Replay (ADR-0095)', () => {
   const casos = [3, 8, 42, 77].map((seed) => {
@@ -34,6 +35,22 @@ describe('efeitos de momento no Ao Vivo e no Replay (ADR-0095)', () => {
         expect(em(TREMOR_DO_GOL + 0.05).tremor).toBeUndefined();
       }
     expect(gols).toBeGreaterThan(0);
+  });
+
+  it('a faixa do gol, a tag e a torcida ficam longe de quem comemora', () => {
+    for (const { tl } of casos)
+      for (const j of tl.janelas) {
+        if (j.lance.tipo !== 'GOL') continue;
+        // A Comemoração da Loja dura os primeiros 27% do destaque (20 s de jogo).
+        for (let d = 1; d < 20; d += 3) {
+          const e = tl.estado(j.resolucao + d);
+          const autor = e.jogadores.find((x) => x.slot.lado === j.lance.finalizador!.lado && x.slot.indice === j.lance.finalizador!.indice)!;
+          const l = lugarDoLetreiroDoGol(e.destaque!.golEmCima!);
+          const y = noCampo(autor.pos).y;
+          if (e.destaque!.golEmCima) expect(y + 10).toBeLessThan(l.faixa);
+          else expect(y - 45).toBeGreaterThan(l.torcida + 72);
+        }
+      }
   });
 
   it('fora do gol, nada treme nem clareia', () => {

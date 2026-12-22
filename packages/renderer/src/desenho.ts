@@ -187,7 +187,7 @@ export function desenharPlacarELetreiros(pin: Pincel, estado: EstadoQuadro, o: O
   if (estado.penaltis) desenharFaixaDosPenaltis(pin, estado, o, display, texto);
   if (estado.destaque && !o.semLetreiro) desenharDestaque(pin, estado, o, display, texto);
   else if (estado.trocas) desenharLetreiroDaTroca(pin, estado, o, display, texto);
-  if (estado.t2) desenharCloseDaTorcida(pin, estado, o.times, texto, o.gritos, o.natal);
+  if (estado.t2) desenharCloseDaTorcida(pin, estado, o.times, texto, lugarDoLetreiroDoGol(estado.destaque?.golEmCima ?? true), o.gritos, o.natal);
 }
 
 export function visualDe(j: JogadorNoQuadro, o: OpcoesDesenho, e?: EstadoQuadro): Visual {
@@ -976,6 +976,16 @@ export function desenharLetreiroDaTroca(pin: Pincel, e: EstadoQuadro, o: OpcoesD
   });
 }
 
+/**
+ * Letreiro do gol: a faixa, a tag com o autor e a torcida ficam na metade da tela oposta à do gol,
+ * para nunca cobrir a comemoração. `faixa`, `tag` e `torcida` são o alto de cada um.
+ */
+const ALTURA_DA_FAIXA_DO_GOL = 46;
+export function lugarDoLetreiroDoGol(golEmCima: boolean): { faixa: number; tag: number; torcida: number; sai: 1 | -1 } {
+  const faixa = golEmCima ? 268 : 68;
+  return { faixa, tag: faixa + 54, torcida: faixa + 82, sai: golEmCima ? 1 : -1 };
+}
+
 export function desenharDestaque(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, display: string, texto: string): void {
   const d = e.destaque!;
   const id = IDENTIDADE[o.times[d.lado]];
@@ -985,20 +995,22 @@ export function desenharDestaque(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho,
   if (d.tipo === 'GOL' && !d.penalti) {
     const abre = Math.min(1, p / 0.12);
     const some = p > 0.86 ? (p - 0.86) / 0.14 : 0;
-    const y = 196 - Math.round(some * some * 260);
+    const lugar = lugarDoLetreiroDoGol(d.golEmCima ?? true);
+    const desliza = lugar.sai * Math.round(some * some * 260);
+    const y = lugar.faixa + desliza;
     const fase = p * 38;
-    const onda = faixaDeTorcida(pin, y, 66, id, fase, abre);
+    const onda = faixaDeTorcida(pin, y, ALTURA_DA_FAIXA_DO_GOL, id, fase, abre);
     if (abre >= 0.6) {
       // T3: o Gol de placa ganha letreiro próprio (ADR-0094).
       const titulo = d.golDePlaca ? 'Gol de placa!' : TITULO.GOL;
-      const tam = pin.caber(titulo, 240, 58, display);
+      const tam = pin.caber(titulo, 240, 46, display);
       pin.ctx.font = `400 ${tam * pin.px}px ${display}`;
       const larguras = [...titulo].map((ch) => pin.ctx.measureText(ch).width / pin.px);
       let x = COLUNAS / 2 - larguras.reduce((s, w) => s + w, 0) / 2;
       const cor = contraste(id.primaria);
       [...titulo].forEach((ch, i) => {
         const cx = x + larguras[i]! / 2;
-        pin.texto(ch, cx, y + 33 + onda(Math.round(cx)), tam, display, cor, cor === '#FFFFFF' ? { contorno: COR.contorno } : {});
+        pin.texto(ch, cx, y + ALTURA_DA_FAIXA_DO_GOL / 2 + onda(Math.round(cx)), tam, display, cor, cor === '#FFFFFF' ? { contorno: COR.contorno } : {});
         x += larguras[i]!;
       });
     }
@@ -1006,11 +1018,11 @@ export function desenharDestaque(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho,
     if (p > 0.08) {
       pin.ctx.font = `700 ${11 * pin.px}px ${texto}`;
       const largura = Math.min(230, pin.ctx.measureText(nome).width / pin.px + 46);
-      const ty = y + 76 + onda(COLUNAS / 2);
-      pin.r(COLUNAS / 2 - 1, y + 70 + onda(COLUNAS / 2), 2, 6, COR.corda);
-      pin.tabua(COLUNAS / 2 - largura / 2, ty, largura, 26);
-      desenharEscudo(pin, o.times[d.lado], COLUNAS / 2 - largura / 2 + 6, ty + 3, 0.85);
-      pin.texto(nome, COLUNAS / 2 + 11, ty + 13, pin.caber(nome, largura - 40, 11, texto, 700), texto, COR.placa, { peso: 700 });
+      const ty = lugar.tag + desliza + onda(COLUNAS / 2);
+      pin.r(COLUNAS / 2 - 1, ty - 6, 2, 6, COR.corda);
+      pin.tabua(COLUNAS / 2 - largura / 2, ty, largura, 24);
+      desenharEscudo(pin, o.times[d.lado], COLUNAS / 2 - largura / 2 + 6, ty + 2, 0.85);
+      pin.texto(nome, COLUNAS / 2 + 11, ty + 12, pin.caber(nome, largura - 40, 11, texto, 700), texto, COR.placa, { peso: 700 });
     }
     return;
   }

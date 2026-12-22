@@ -64,7 +64,9 @@ export function desenharPorCimaDo3D(ctx: CanvasRenderingContext2D, tl: Timeline,
   // Plaquinha atrás do relógio: no 3D o que passa ali é torcida e mata, não a beira lisa do campo.
   const meia = e.encerrada || e.pausa || e.minuto > 90 ? 48 : e.acrescimo ? 20 : 14;
   pin.placa(COLUNAS / 2 - meia, 45, meia * 2, 14, { fundo: COR.mata, contorno: COR.contorno });
-  desenharPlacarELetreiros(pin, e, { ...o, ...(semLetreiro ? { semLetreiro: true } : {}) });
+  // Letreiro do gol sempre embaixo: a câmera 3D põe o gol e a comemoração na metade de cima.
+  const estado = e.destaque ? { ...e, destaque: { ...e.destaque, golEmCima: true } } : e;
+  desenharPlacarELetreiros(pin, estado, { ...o, ...(semLetreiro ? { semLetreiro: true } : {}) });
   const parada = cartelaDaPausaEm(tl, t);
   if (parada) desenharCartelaDaPausa(pin, tl, parada.pausa, parada.s, parada.alfa, o);
   else if (cartao) desenharCartaoGigante(pin, cartao.momento, cartao.f, o);

@@ -7,7 +7,7 @@ import { escudo } from '../escudos.js';
 import { COLUNAS, COR, LINHAS, ruido } from '../pixel.js';
 import type { Visual } from '../sprites.js';
 import { DEGRAUS } from './boneco.js';
-import { FUNDO, LARGURA, MEIO_GOL, TRAVESSAO } from './medidas.js';
+import { FOLGA_DO_CAMPO as K, FUNDO, LARGURA, MEIO_GOL, TRAVESSAO } from './medidas.js';
 
 /** O gramado da Liga (faixas, terrão e cal), pintado liso. */
 function gramado(): HTMLCanvasElement {
@@ -27,9 +27,9 @@ function gramado(): HTMLCanvasElement {
   g.fillStyle = COR.gramaFaixa;
   g.fillRect(X - 12, Y - 18, W + 24, 18);
   g.fillRect(X - 12, Y + H, W + 24, 18);
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 16000; i++) {
     g.fillStyle = i % 2 ? 'rgba(255,255,210,0.09)' : 'rgba(10,40,10,0.12)';
-    g.fillRect(X + ruido(i, 1, 21) * W, Y + ruido(i, 2, 21) * H, 0.35, 1.6 + ruido(i, 3, 21));
+    g.fillRect(X + ruido(i, 1, 21) * W, Y + ruido(i, 2, 21) * H, 0.24, 1.1 + ruido(i, 3, 21) * 0.7);
   }
   for (const [cx, cy, rx, ry] of [[X + W / 2, Y + 16, 36, 20], [X + W / 2, Y + H - 16, 36, 20], [X + W / 2, Y + H / 2, 28, 18]] as const) {
     for (let i = 0; i < 260; i++) {
@@ -43,7 +43,7 @@ function gramado(): HTMLCanvasElement {
     }
   }
   g.strokeStyle = COR.cal;
-  g.lineWidth = 1.2;
+  g.lineWidth = 0.85;
   g.strokeRect(X, Y, W, H);
   g.beginPath();
   g.moveTo(X, Y + H / 2);
@@ -272,7 +272,7 @@ export interface Rede {
 /** Rede do gol: fios em grade no fundo, no teto e dos lados. */
 function rede(lado: number): Rede {
   const pontos: number[] = [];
-  const [w, h, d, passo] = [MEIO_GOL, TRAVESSAO, 1.25, 0.28];
+  const [w, h, d, passo] = [MEIO_GOL, TRAVESSAO, 1.75, 0.35];
   const fio = (a: [number, number, number], b: [number, number, number], n: number) => {
     for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) pontos.push(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, lado * (FUNDO + a[2] + (b[2] - a[2]) * f));
   };
@@ -306,14 +306,18 @@ export interface Estadio {
   pontas: [THREE.Group, THREE.Group];
 }
 
+/** Largura da arquibancada atrás de cada gol e quantos cabem numa fila. */
+const ARQUIBANCADA = 41;
+const NA_FILA = 33;
+
 export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, visualDoTorcedor: (time: TimeId, nome: string) => Visual): Estadio {
   const tex = new THREE.CanvasTexture(gramado());
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  const chao = new THREE.Mesh(new THREE.PlaneGeometry(27, 48), new THREE.MeshBasicMaterial({ map: tex }));
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(27 * K, 48 * K), new THREE.MeshBasicMaterial({ map: tex }));
   chao.rotation.x = -Math.PI / 2;
-  chao.position.z = -2.2;
-  const mata = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshBasicMaterial({ color: COR.mataClara }));
+  chao.position.z = -2.2 * K;
+  const mata = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: COR.mataClara }));
   mata.rotation.x = -Math.PI / 2;
   mata.position.y = -0.05;
   cena.add(mata, chao);
@@ -352,67 +356,67 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
     redes.push(r);
     cena.add(r.malha);
     // Cerca, degraus da arquibancada e torcida.
-    for (let i = -14; i <= 14; i += 2) b.caixa(0.22, 1.15, 0.22, COR.madeira, i, 0.57, z(2.6));
-    b.caixa(29, 0.18, 0.12, COR.madeiraLuz, 0, 1, z(2.6));
+    for (let i = -20; i <= 20; i += 2) b.caixa(0.22, 1.15, 0.22, COR.madeira, i, 0.57, z(2.6));
+    b.caixa(ARQUIBANCADA, 0.18, 0.12, COR.madeiraLuz, 0, 1, z(2.6));
     for (let fila = 0; fila < 3; fila++) {
       const alto = 0.5 + fila * 0.7;
-      b.caixa(29, alto, 1.3, COR.madeiraEscura, 0, alto / 2, z(3.8 + fila * 1.3));
-      b.caixa(29, 0.08, 0.1, COR.madeiraLuz, 0, alto, z(3.2 + fila * 1.3));
-      for (let i = 0; i < 24; i++) {
+      b.caixa(ARQUIBANCADA, alto, 1.3, COR.madeiraEscura, 0, alto / 2, z(3.8 + fila * 1.3));
+      b.caixa(ARQUIBANCADA, 0.08, 0.1, COR.madeiraLuz, 0, alto, z(3.2 + fila * 1.3));
+      for (let i = 0; i < NA_FILA; i++) {
         const k = gente.length;
         gente.push({
-          x: -13.4 + i * 1.16 + (fila % 2) * 0.4 + (ruido(i, fila, 31) - 0.5) * 0.3,
+          x: -ARQUIBANCADA / 2 + 0.9 + i * 1.22 + (fila % 2) * 0.4 + (ruido(i, fila, 31) - 0.5) * 0.3,
           y: alto,
           z: z(3.8 + fila * 1.3),
           rumo: (s > 0 ? Math.PI : 0) + (ruido(i, fila, 32) - 0.5) * 0.5,
           // Cada torcida do seu lado, com uns misturados.
-          lado: (i < 12) === (ruido(i, fila, 33 + n) < 0.86) ? 'mandante' : 'visitante',
+          lado: (i < NA_FILA / 2) === (ruido(i, fila, 33 + n) < 0.86) ? 'mandante' : 'visitante',
           fase: ruido(k, 1, 34) * 6.28,
           bracoLevantado: ruido(k, 2, 34) < 0.22,
         });
       }
     }
     // Placas na frente da cerca.
-    [-8.4, 0, 8.4].forEach((x, i) => {
+    [-15, -7.6, 0, 7.6, 15].forEach((x, i) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.95), placas[(i + n) % 2]);
       m.position.set(x, 0.55, z(2.4));
       if (s > 0) m.rotation.y = Math.PI;
       cena.add(m);
     });
     // Varal de bandeirinhas e árvores: somem quando a câmera está atrás deste gol.
-    for (const x of [-14.4, -4.8, 4.8, 14.4]) atras.por(tubo, '#5a3a24', x, 2.8, z(7.6), { escala: [0.1, 5.6, 0.1] });
-    for (const de of [-14.4, -4.8, 4.8]) {
-      const curva = new THREE.QuadraticBezierCurve3(new THREE.Vector3(de, 5.5, z(7.6)), new THREE.Vector3(de + 4.8, 4.3, z(7.6)), new THREE.Vector3(de + 9.6, 5.5, z(7.6)));
+    for (const x of [-19.2, -9.6, 0, 9.6, 19.2]) atras.por(tubo, '#5a3a24', x, 2.8, z(7.6), { escala: [0.1, 5.6, 0.1] });
+    for (const de of [-19.2, -9.6, 0, 9.6]) {
+      const curva = new THREE.QuadraticBezierCurve3(new THREE.Vector3(de, 5.5, z(7.6)), new THREE.Vector3(de + 4.8, 4.5, z(7.6)), new THREE.Vector3(de + 9.6, 5.5, z(7.6)));
       atras.por(new THREE.TubeGeometry(curva, 16, 0.02, 3), '#2a1a0e', 0, 0, 0);
       for (let i = 1; i < 17; i++) {
         const p = curva.getPoint(i / 17);
         atras.por(bandeira, cores[i % 5]!, p.x, p.y - 0.24, p.z, { giro: [Math.PI, 0, 0], escala: [1, 1, 0.15] });
       }
     }
-    for (let i = 0; i < 34; i++) arvore(atras, i, (ruido(i, 2, 3 + n) - 0.5) * 54, z(9.4 + ruido(i, 4, 3 + n) * 11));
+    for (let i = 0; i < 40; i++) arvore(atras, i, (ruido(i, 2, 3 + n) - 0.5) * 66, z(9.4 + ruido(i, 4, 3 + n) * 11));
     pontas[n]!.add(atras.fechar());
     // Laterais desta metade do campo.
-    for (let i = 0; i < 44; i++) arvore(b, i, (i % 2 ? 1 : -1) * (16.6 + ruido(i, 1, 5 + n) * 13), s * ruido(i, 3, 5 + n) * 28);
+    for (let i = 0; i < 44; i++) arvore(b, i, (i % 2 ? 1 : -1) * (16.6 * K + ruido(i, 1, 5 + n) * 13), s * ruido(i, 3, 5 + n) * 28 * K);
     for (const x of [-LARGURA / 2, LARGURA / 2]) {
       b.por(tubo, '#f4f1e6', x, 0.75, z(0), { escala: [0.04, 1.5, 0.04] });
       b.caixa(0.5, 0.32, 0.03, '#f2b705', x + 0.27, 1.34, z(0));
     }
     // Banco de reservas à esquerda e o bar à direita.
-    const [bx, bz] = [-LARGURA / 2 - 2.2, s * 7];
+    const [bx, bz] = [-LARGURA / 2 - 2.2, s * 7 * K];
     b.caixa(0.9, 0.14, 5, '#8a5a36', bx, 0.6, bz);
     for (const dz of [-2.2, 2.2]) b.caixa(0.7, 0.55, 0.16, '#5a3a24', bx, 0.28, bz + dz);
     b.caixa(1.8, 0.12, 5.6, visualDoTorcedor(times[s < 0 ? 'mandante' : 'visitante'], 'banco').camisa, bx - 0.3, 2.6, bz);
     for (const dz of [-2.7, 2.7]) b.caixa(0.14, 2.6, 0.14, '#5a3a24', bx - 1, 1.3, bz + dz);
-    const [cx, cz] = [LARGURA / 2 + 3.4, s * 8 + 1];
+    const [cx, cz] = [LARGURA / 2 + 3.4, s * 8 * K + 1];
     b.caixa(2.6, 2.3, 4, s < 0 ? '#e8d9b0' : '#c96f4a', cx, 1.15, cz);
     for (const k of [-1, 1]) b.caixa(1.9, 0.14, 4.6, '#a8452f', cx + k * 0.8, 2.75, cz, [0, 0, -k * 0.42]);
     b.caixa(0.1, 1, 2.2, '#3a2517', cx - 1.32, 1.35, cz);
     for (let i = 0; i < 44; i++) {
-      const [x, q, raio] = [(i % 2 ? 1 : -1) * (LARGURA / 2 + 1.2 + ruido(i, 7, 9 + n) * 2.4), s * ruido(i, 8, 9 + n) * 22, 0.2 + ruido(i, 9, 9 + n) * 0.45];
+      const [x, q, raio] = [(i % 2 ? 1 : -1) * (LARGURA / 2 + 1.2 + ruido(i, 7, 9 + n) * 2.4), s * ruido(i, 8, 9 + n) * 22 * K, 0.2 + ruido(i, 9, 9 + n) * 0.45];
       const ehPedra = i % 7 === 0;
       b.por(ehPedra ? pedra : copa, ehPedra ? '#8d8a7d' : tons[i % 3]!, x, raio * 0.5, q, { escala: [raio, raio * 0.75, raio] });
     }
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 130; i++) {
       const naLinha = i % 3 === 0;
       const x = naLinha ? (ruido(i, 10, 4 + n) - 0.5) * LARGURA : (i % 2 ? 1 : -1) * (LARGURA / 2 + 0.35 + ruido(i, 10, 4 + n) * 0.7);
       const q = naLinha ? z(0.5 + ruido(i, 11, 4 + n) * 1.5) : s * ruido(i, 11, 4 + n) * (FUNDO + 1);
@@ -424,7 +428,7 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
   const torcida = new Torcida(cena, gente, (t, i) => visualDoTorcedor(times[t.lado], `torcida-${i}`));
   const bandeiras = montarBandeiras(
     cena,
-    [-1, 1].flatMap((s) => ([[-11, 'mandante'], [-5.6, 'mandante'], [3, 'visitante'], [8.6, 'visitante']] as const).map(([x, lado]) => ({ x, z: s * (FUNDO + 7.1), lado }))),
+    [-1, 1].flatMap((s) => ([[-17, 'mandante'], [-10.5, 'mandante'], [-4.5, 'mandante'], [2, 'visitante'], [8, 'visitante'], [14.5, 'visitante']] as const).map(([x, lado]) => ({ x, z: s * (FUNDO + 7.1), lado }))),
     times,
     visualDoTorcedor,
   );

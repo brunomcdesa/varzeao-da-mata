@@ -1,16 +1,20 @@
-/** Medidas do mundo da Visão 3D. O campo mantém a proporção do 2D (234×400): 10 px lógicos = 1 unidade. */
+/**
+ * Medidas do mundo da Visão 3D. O campo mantém a proporção do 2D (234×400), 1,5 vez maior que a do
+ * boneco 2D: em 3D, com onze de cada lado, o tamanho do 2D dava sensação de campo lotado.
+ */
 import { VELOCIDADE_AO_VIVO, type Ponto } from '../timeline.js';
 
-export const LARGURA = 23.4;
-export const COMPRIMENTO = 40;
+export const FOLGA_DO_CAMPO = 1.5;
+export const LARGURA = 23.4 * FOLGA_DO_CAMPO;
+export const COMPRIMENTO = 40 * FOLGA_DO_CAMPO;
 /** Linha de fundo (z) do gol de baixo; o de cima fica em -FUNDO. */
 export const FUNDO = COMPRIMENTO / 2;
 /** 1 pixel do boneco 2D, em unidades do mundo. */
 export const U = 0.155;
 /** Altura do travessão. */
-export const TRAVESSAO = 2.72;
+export const TRAVESSAO = 3.2;
 /** Meia largura do gol. */
-export const MEIO_GOL = 2.8;
+export const MEIO_GOL = 2.8 * FOLGA_DO_CAMPO;
 
 export const mundoX = (p: Ponto): number => (p.x - 0.5) * LARGURA;
 export const mundoZ = (p: Ponto): number => (p.y - 0.5) * COMPRIMENTO;
@@ -29,4 +33,4 @@ export const suave = (x: number): number => {
 /** 0 fora de [de, ate], 1 dentro, com rampas suaves de `entra` e `sai`. */
 export const janela = (t: number, de: number, ate: number, entra: number, sai: number): number => suave((t - de) / entra) * (1 - suave((t - ate) / sai));
 /** Altura da bola no mundo: voo e, no cabeceio, a altura da cabeça. */
-export const alturaDaBola = (altura: number, cabeca = 0): number => 0.28 + altura * 3.2 + cabeca * 1.9;
+export const alturaDaBola = (altura: number, cabeca = 0): number => 0.28 + altura * 3.7 + cabeca * 1.9;

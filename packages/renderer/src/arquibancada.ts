@@ -115,17 +115,19 @@ function desenharPiscaPisca(pin: Pincel, t: number, x: number): void {
  * Close na torcida de quem marcou (T2): uma tábua com torcedores grandes pulando e a faixa
  * com o Grito de guerra, enquanto o letreiro do gol está na tela.
  */
-export function desenharCloseDaTorcida(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>, texto: string, gritos?: Partial<Record<Lado, string>>, natal = false): void {
+export function desenharCloseDaTorcida(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>, texto: string, lugar: { torcida: number; sai: 1 | -1 }, gritos?: Partial<Record<Lado, string>>, natal = false): void {
   const d = e.destaque;
   if (!e.t2 || !d || d.tipo !== 'GOL' || e.penaltis) return;
   const p = d.progresso;
   if (p < 0.24 || p > 0.88) return;
   const entra = Math.min(1, (p - 0.24) / 0.08);
   const sai = p > 0.8 ? (p - 0.8) / 0.08 : 0;
-  const y0 = 330 + Math.round((1 - entra) * 140 + sai * 140);
+  // Gol embaixo: a tábua fica no alto e entra pelo lado, para não passar por cima do placar.
+  const falta = Math.round((1 - entra + sai) * 260);
+  const y0 = lugar.torcida + (lugar.sai > 0 ? falta : 0);
   const id = IDENTIDADE[times[d.lado]];
   const w = 232;
-  const x0 = (COLUNAS - w) / 2;
+  const x0 = (COLUNAS - w) / 2 - (lugar.sai < 0 ? falta : 0);
   pin.tabua(x0, y0, w, 72);
   // Torcedores grandes, pulando fora de compasso.
   for (let i = 0; i < 11; i++) {
@@ -148,7 +150,7 @@ export function desenharCloseDaTorcida(pin: Pincel, e: EstadoQuadro, times: Reco
   pin.r(x0 + 8, y0 + 6, w - 16, 18, id.primaria);
   pin.r(x0 + 8, y0 + 6, w - 16, 2, id.secundaria);
   pin.r(x0 + 8, y0 + 22, w - 16, 2, id.secundaria);
-  pin.texto(grito, COLUNAS / 2, y0 + 15, pin.caber(grito, w - 28, 11, texto, 700), texto, contraste(id.primaria), { peso: 700 });
+  pin.texto(grito, x0 + w / 2, y0 + 15, pin.caber(grito, w - 28, 11, texto, 700), texto, contraste(id.primaria), { peso: 700 });
   if (natal) for (let i = 0; i < 20; i++) lampada(pin, x0 + 6 + i * 11.5, y0 - 1 + (i % 2) * 2, i, e.t);
 }
 

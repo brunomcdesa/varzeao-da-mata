@@ -7,7 +7,7 @@ import type { AcaoNoTempo, Timeline } from '../timeline.js';
 import { LARGURA, COMPRIMENTO, alturaDaBola, emJogo, emVivo, limitar, suave } from './medidas.js';
 
 /** q quadril, j joelho, o ombro (frente/trás), a ombro (abre), c cotovelo (E/D); t tronco, h cabeça; y, dx, dz e r movem o corpo todo. */
-export const JUNTAS = ['qE', 'qD', 'jE', 'jD', 'oE', 'oD', 'aE', 'aD', 'cE', 'cD', 'tx', 'ty', 'hx', 'y', 'rx', 'rz', 'dx', 'dz'] as const;
+export const JUNTAS = ['qE', 'qD', 'jE', 'jD', 'oE', 'oD', 'aE', 'aD', 'cE', 'cD', 'gE', 'gD', 'pE', 'pD', 'tx', 'ty', 'hx', 'hz', 'y', 'rx', 'ry', 'rz', 'dx', 'dz'] as const;
 export type Junta = (typeof JUNTAS)[number];
 export type Pose = Partial<Record<Junta, number>>;
 type Chaves = [number, Pose][];
@@ -222,9 +222,8 @@ export function parado(s: number, goleiroEmPerigo: boolean, semente: number): Po
   return { aE: 0.13 + r * 0.03, aD: 0.13 + r * 0.03, cE: -0.25, cD: -0.25, tx: 0.03, y: r * 0.012 };
 }
 
-/** Comemoração: quem marcou desliza de joelhos de braços abertos; os outros pulam. */
-export function comemorar(s: number, autor: boolean, semente: number): Pose {
-  if (autor) return { qE: 0.1, qD: 0.1, jE: 2, jD: 2, aE: 2.2, aD: 2.2, cE: -0.3, cD: -0.3, tx: -0.35, hx: -0.35, y: -0.3 + Math.abs(Math.sin(s * 6)) * 0.08 };
+/** Os companheiros de quem marcou pulam de braços para cima. */
+export function comemorar(s: number, semente: number): Pose {
   const p = Math.abs(Math.sin(s * 7 + semente));
   return { aE: 2.7, aD: 2.7, cE: -0.4 - p * 0.6, cD: -0.4 - p * 0.6, y: p * 0.6, jE: (1 - p) * 0.9, jD: (1 - p) * 0.9, qE: -(1 - p) * 0.4, qD: -(1 - p) * 0.4 };
 }

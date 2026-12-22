@@ -191,6 +191,8 @@ export interface Destaque {
   golDePlaca?: true;
   rebote?: true;
   chuteDeLonge?: true;
+  /** Gol: a bola entrou no gol do alto da tela. A faixa do gol fica do outro lado, longe da comemoração. */
+  golEmCima?: boolean;
 }
 
 /** T3 (ADR-0094): a Partida tem as novidades de campo da Temporada 3. */
@@ -1445,6 +1447,7 @@ export class Timeline {
           ...(j.lance.golDePlaca ? { golDePlaca: true as const } : {}),
           ...(j.lance.rebote ? { rebote: true as const } : {}),
           ...(j.lance.chuteDeLonge ? { chuteDeLonge: true as const } : {}),
+          ...(tipo === 'GOL' ? { golEmCima: this.bolaNoInstante(j.resolucao).pos.y < 0.5 } : {}),
         };
       }
     }

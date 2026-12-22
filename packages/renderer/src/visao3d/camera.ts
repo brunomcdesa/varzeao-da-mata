@@ -3,7 +3,7 @@
  * o mesmo instante dá sempre o mesmo quadro, no Ao Vivo, no Replay e depois de pular na barra.
  */
 import type { Lance, SlotRef } from '@liga/sim';
-import type { Timeline } from '../timeline.js';
+import type { Ponto, Timeline } from '../timeline.js';
 import { FUNDO, emJogo, emVivo, janela, limitar, mundoX, mundoZ, suave } from './medidas.js';
 
 export interface Camera3D {
@@ -20,7 +20,7 @@ export interface Virada {
 }
 
 /** Quanto dura a meia volta da câmera (s de Ao Vivo). */
-export const DURACAO_DA_VIRADA = 1.8;
+export const DURACAO_DA_VIRADA = 2.25;
 /** Depois do gol, a câmera fica na comemoração antes de virar (s de Ao Vivo). */
 const FICA_NO_GOL = 3.6;
 
@@ -72,13 +72,41 @@ function media(t: number, raio: number, fim: number, onde: (t: number) => { x: n
   return { x: x / peso, z: z / peso };
 }
 
+/**
+ * Onde quem marcou comemora, e de quando a quando fica ali (s de Ao Vivo depois do gol): na Timeline ele
+ * volta logo para o meio; na Visão 3D segura um pouco, para dar tempo de ver a comemoração.
+ */
+export interface PalcoDoGol {
+  pos: Ponto;
+  segura: number;
+  volta: number;
+}
+const palcos = new WeakMap<Lance, PalcoDoGol>();
+export function palcoDoGol(tl: Timeline, j: Timeline['janelas'][number]): PalcoDoGol | null {
+  const quem = j.lance.finalizador;
+  if (!quem) return null;
+  let p = palcos.get(j.lance);
+  if (!p) {
+    // Se ele logo precisa tocar na bola (saída, próximo lance), volta antes.
+    const toca = Math.min(
+      ...tl.acoesPerto(j.resolucao, emJogo(6)).filter((a) => a.acao !== 'COMEMORANDO' && a.slot.lado === quem.lado && a.slot.indice === quem.indice && a.inicio > j.resolucao + emJogo(0.5)).map((a) => emVivo(a.inicio - j.resolucao)),
+      99,
+    );
+    const volta = Math.min(3.7, toca - 0.3);
+    palcos.set(j.lance, (p = { pos: tl.posicaoNoInstante(quem, j.resolucao + emJogo(0.45)), segura: Math.max(0, volta - 1), volta }));
+  }
+  return p;
+}
+/** 1 enquanto quem marcou fica no palco; cai para 0 quando volta ao lugar da Timeline. */
+export const noPalco = (p: PalcoDoGol, s: number): number => suave((s - 0.25) / 0.4) * (1 - suave((s - p.segura) / Math.max(0.01, p.volta - p.segura)));
+
 export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null; semMovimento?: boolean } = {}): Camera3D {
   const fim = tl.duracaoDoJogo;
   const angulo = anguloEm(tl, t, o.semMovimento);
   const seguido = o.seguido ?? null;
   const foco = seguido ? media(t, 0.6, fim, (x) => tl.posicaoNoInstante(seguido, x)) : media(t, 1.1, fim, (x) => tl.bolaNoInstante(x).pos);
   // Altura, distância para trás e deslocamento para o lado.
-  let [alto, longe, lado] = seguido ? [7.5, 9.5, 0.8] : [14, 18.5, 2.2];
+  let [alto, longe, lado] = seguido ? [8.2, 11, 0.8] : [16.5, 22, 2.4];
   let [mira, puxa] = [0.9, 0.5];
   // Segue menos para os lados do que para a frente: o gol fica no quadro mesmo com a bola na ponta.
   let lateral = seguido ? 1 : 0.82;
@@ -90,20 +118,20 @@ export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null;
   };
   if (!o.semMovimento) {
     for (const j of tl.janelas) {
-      if (t < j.inicio - 40 || t > Math.max(j.fim, j.resolucao + emJogo(5))) continue;
+      if (t < j.inicio - 40 || t > Math.max(j.fim, j.resolucao + emJogo(5.5))) continue;
       const l = j.lance;
       if (!seguido) {
         const parada = l.bolaParada;
         // Pênalti e falta: ângulo próprio, mais baixo e perto, com o gol inteiro no quadro.
         const naBola = janela(t, j.inicio, j.resolucao + emJogo(0.6), 24, 24);
         if (parada === 'PENALTI') {
-          misturar(naBola, 10.5, 14, 3.6);
-          foco.z += (Math.sign(foco.z || 1) * (FUNDO - 3.6) - foco.z) * naBola;
-        } else if (parada === 'FALTA_DIRETA') misturar(naBola, 9, 14.5, 3.4);
+          misturar(naBola, 11.5, 16.5, 3.6);
+          foco.z += (Math.sign(foco.z || 1) * (FUNDO - 5) - foco.z) * naBola;
+        } else if (parada === 'FALTA_DIRETA') misturar(naBola, 11, 17.5, 3.4);
         // Escanteio: quem cobra e a beira da área cabem juntos; depois a câmera corre com a bola.
-        else if (parada === 'ESCANTEIO') misturar(naBola, 12.5, 18, -1);
+        else if (parada === 'ESCANTEIO') misturar(naBola, 14, 20, -1);
         // Chute: aproxima um pouco até a bola chegar.
-        if (FINALIZOU.has(l.tipo) && parada !== 'PENALTI') misturar(0.75 * janela(t, j.resolucao - emJogo(1.4), j.resolucao + emJogo(0.7), emJogo(1), emJogo(0.8)), 10, 14, 2.6);
+        if (FINALIZOU.has(l.tipo) && parada !== 'PENALTI') misturar(0.75 * janela(t, j.resolucao - emJogo(1.4), j.resolucao + emJogo(0.7), emJogo(1), emJogo(0.8)), 11.5, 16.5, 2.6);
       }
       if (l.tipo !== 'GOL') continue;
       const dt = emVivo(t - j.resolucao);
@@ -112,16 +140,16 @@ export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null;
       sobe += 0.12 * janela(t, j.resolucao, j.resolucao + emJogo(0.8), emJogo(0.3), emJogo(0.8));
       // Comemoração: perto de quem marcou.
       if (!seguido && l.finalizador) {
-        const peso = janela(t, j.resolucao + emJogo(0.7), j.resolucao + emJogo(2.6), emJogo(0.8), emJogo(0.9));
+        const palco = palcoDoGol(tl, j)!;
+        const peso = janela(t, j.resolucao + emJogo(0.35), j.resolucao + emJogo(palco.segura), emJogo(0.65), emJogo(0.9));
         if (peso > 0) {
-          const autor = media(t, 0.4, fim, (x) => tl.posicaoNoInstante(l.finalizador!, x));
-          foco.x += (autor.x - foco.x) * peso;
-          foco.z += (autor.z - foco.z) * peso;
-          misturar(peso, 6.4, 10.5, 3);
+          foco.x += (mundoX(palco.pos) - foco.x) * peso;
+          foco.z += (mundoZ(palco.pos) - foco.z) * peso;
+          misturar(peso, 5.2, 10.5, 2.4);
           lateral += (1 - lateral) * peso;
           mira += 0.5 * peso;
           puxa -= 0.5 * peso;
-          sobe += 0.24 * peso;
+          sobe += 0.17 * peso;
         }
       }
     }

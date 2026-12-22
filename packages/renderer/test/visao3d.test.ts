@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { habilidadesDoPerfil, type EscalacaoPublica, type Posicao, type TimeId } from '@liga/shared';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { IDENTIDADE, habilidadesDoPerfil, type ComemoracaoDaLoja, type EscalacaoPublica, type Posicao, type TimeId } from '@liga/shared';
 import { simularPartida } from '@liga/sim';
 import { timelineDaPartida } from '../src/partidaPublica.js';
 import { nomesNaTela } from '../src/porCimaDo3D.js';
-import { cameraEm, viradas } from '../src/visao3d/camera.js';
+import { lugarDoLetreiroDoGol } from '../src/desenho.js';
+import { LINHAS } from '../src/pixel.js';
+import { cameraEm, noPalco, palcoDoGol, viradas } from '../src/visao3d/camera.js';
+import { COMEMORA, comemorarOGol, efeitoDaComemoracao } from '../src/visao3d/comemoracoes.js';
+import { mundoX, mundoZ } from '../src/visao3d/medidas.js';
 import { Gestos, poseDoGesto } from '../src/visao3d/gestos.js';
 import { Ritmo } from '../src/visao3d/ritmo.js';
 
@@ -94,5 +99,50 @@ describe('Visão 3D: nomes', () => {
     const perto = [...e.jogadores].sort((a, b) => d(a) - d(b));
     expect(nomesNaTela(e, juntos, () => 3).map((n) => n.j)).toEqual([perto[0]]);
     expect(nomesNaTela(e, juntos, () => 3, perto.at(-1)).map((n) => n.j)).toEqual([perto.at(-1)]);
+  });
+});
+
+const TODAS: ComemoracaoDaLoja[] = ['AVIAOZINHO', 'MORTAL', 'JOELHADA', 'DANCINHA', 'CORACAO', 'SILENCIO', 'CONTINENCIA', 'ARQUEIRO', 'PRESENTE', 'BICHO', 'SURFE', 'SELFIE', 'FRIO', 'MEDITACAO'];
+
+describe('Visão 3D: comemorações', () => {
+  it('toda Comemoração da Loja, e o bicho de todo Time, tem pose própria, sempre com números válidos', () => {
+    const casos = [...TODAS.map((c) => [c, 'JAC'] as const), ...(Object.keys(IDENTIDADE) as TimeId[]).map((x) => ['BICHO', x] as const)];
+    for (const [c, time] of casos) {
+      const semItem = JSON.stringify(comemorarOGol(undefined, 1.7, time, 0));
+      expect(JSON.stringify(comemorarOGol(c, 1.7, time, 0)), `${c} ${time}`).not.toBe(semItem);
+      for (let s = 0; s < 4; s += 1 / 30) for (const [k, n] of Object.entries(comemorarOGol(c, s, time, 0))) expect(Number.isFinite(n), `${c} ${time} ${k} ${s}`).toBe(true);
+    }
+  });
+
+  it('o efeito em volta só aparece durante a comemoração', () => {
+    expect(efeitoDaComemoracao('SURFE', 1.5, 'JAC').length).toBeGreaterThan(20);
+    expect(efeitoDaComemoracao('SURFE', 0.1, 'JAC')).toEqual([]);
+    expect(efeitoDaComemoracao('SURFE', COMEMORA.ate + 0.1, 'JAC')).toEqual([]);
+    expect(efeitoDaComemoracao(undefined, 1.5, 'JAC')).toEqual([]);
+  });
+
+  it('quem marcou fica no palco durante a comemoração e fica acima da faixa do gol', () => {
+    let gols = 0;
+    for (const tl of tls)
+      for (const j of tl.janelas) {
+        if (j.lance.tipo !== 'GOL') continue;
+        const palco = palcoDoGol(tl, j)!;
+        expect(palco.volta).toBeGreaterThan(1.5);
+        const seguinte = tl.janelas.find((x) => x.resolucao > j.resolucao);
+        if (palco.volta < 3.6 || (seguinte && seguinte.inicio < j.resolucao + 100)) continue;
+        gols++;
+        expect(noPalco(palco, 1.2)).toBeGreaterThan(0.95);
+        const c = cameraEm(tl, j.resolucao + 1.6 * 20);
+        const cam = new PerspectiveCamera(46, 9 / 16, 1, 125);
+        cam.position.set(...c.pos);
+        cam.lookAt(...c.alvo);
+        if (c.sobe > 0) cam.setViewOffset(9, 16, 0, 16 * c.sobe, 9, 16);
+        cam.updateMatrixWorld();
+        const [x, z] = [mundoX(palco.pos), mundoZ(palco.pos)];
+        const y = (alto: number) => (1 - (new Vector3(x, alto, z).project(cam).y + 1) / 2) * LINHAS;
+        expect(y(0), `pé em ${j.resolucao}`).toBeLessThan(lugarDoLetreiroDoGol(true).faixa);
+        expect(y(1.8), `cabeça em ${j.resolucao}`).toBeGreaterThan(44);
+      }
+    expect(gols).toBeGreaterThan(0);
   });
 });
