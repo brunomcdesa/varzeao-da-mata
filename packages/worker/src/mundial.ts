@@ -56,10 +56,10 @@ async function viceDe(b: Banco, t: LinhaDaTemporada, tipo: TituloDoMundial, camp
       ? `p.copa_etapa = 'SUPERCOPA'`
       : tipo === 'COPA'
         ? `p.copa_etapa = 'FINAL'`
-        : `p.copa_etapa IS NULL AND NOT p.amistoso AND r.fase = 'MATA_MATA' AND r.numero = ${SQL_RODADA_DA_FINAL()} AND (p.serie = '${tipo}' OR $2 = 1)`;
+        : `p.copa_etapa IS NULL AND NOT p.amistoso AND r.fase = 'MATA_MATA' AND r.numero = ${SQL_RODADA_DA_FINAL()} AND (p.serie = '${tipo}' OR $2::int = 1)`;
   const p = (
     await b.query<{ mandante_id: TimeId; visitante_id: TimeId }>(
-      `SELECT p.mandante_id, p.visitante_id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND ${filtro} AND (p.mandante_id = $3 OR p.visitante_id = $3) LIMIT 1`,
+      `SELECT p.mandante_id, p.visitante_id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND $2::int > 0 AND ${filtro} AND (p.mandante_id = $3 OR p.visitante_id = $3) LIMIT 1`,
       [t.id, t.numero, campeao],
     )
   ).rows[0];

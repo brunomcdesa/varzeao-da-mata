@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { ehRodadaDoMundial, NOME_DO_PREMIO_DO_MUNDIAL, MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { acessoEQueda, momentosDoAoVivo, ocupanteNoLance, titularesDoResultado } from '@liga/renderer';
@@ -305,7 +305,7 @@ export function legendaDaPartida(d: DadosDoVideo, rodada: number): string {
     autores.length ? `Gols: ${[...new Set(autores)].join(', ')}` : '',
     'Replay e escalações no site (link na bio).',
     '',
-    `#varzeaodamata ${d.amistoso ? '#amistoso' : ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
+    `#varzeaodamata ${d.amistoso ? '#amistoso' : ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDoMundial(rodada) ? '#mundialdamata' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
   ];
   return linhas.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
@@ -691,6 +691,7 @@ function doDia(fase: 'LIGA' | 'MATA_MATA', rodada: number, copaDeVinte = false):
 
 export function legendaDoResumo(d: DadosDoResumo): string {
   const etapa = etapaDa(d.fase, d.rodada);
+  if (etapa === 'MUNDIAL' && d.mundial) return legendaDoMundial(d, d.mundial);
   // Na Copa (ADR-0088), os jogos são das duas Séries juntas: os placares não se dividem por Série.
   // A Supercopa (ADR-0118) segue a Copa: jogo das duas Séries, sem divisão por Série.
   const supercopa = etapa === 'SUPERCOPA';
@@ -768,6 +769,35 @@ export function legendaDoResumo(d: DadosDoResumo): string {
     etapa === 'LIGA' ? `#varzeaodamata #rodada${d.rodada}` : supercopa ? '#varzeaodamata #supercopa' : copa ? '#varzeaodamata #copa' : `#varzeaodamata #matamata`,
   ];
   return linhas.join('\n');
+}
+
+/** Legenda do Resumo de um dia do Mundial da Mata (ADR-0207): placares, a fase de amanhã ou o campeão e os prêmios. Sem votação. */
+export function legendaDoMundial(d: DadosDoResumo, m: NonNullable<DadosDoResumo['mundial']>): string {
+  const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
+  const placar = (p: DadosDoResumo['placares'][number]) =>
+    `${p.hora}h  ${curto(p.mandante)} ${p.golsMandante} × ${p.golsVisitante} ${curto(p.visitante)}${p.penaltis ? ` (pênaltis ${p.penaltis.mandante}–${p.penaltis.visitante})` : ''}`;
+  const nomeDaProxima = m.proxima === 'Final' ? 'a Final' : m.proxima === 'Semifinal' ? 'as Semifinais' : `as ${m.proxima}`;
+  const linhas = [
+    `🌍 Mundial da Mata, ${m.edicao}ª edição · ${m.fase === 'Semifinal' ? 'Semifinais' : m.fase}`,
+    ...d.placares.map(placar),
+    '',
+    ...(d.final?.length && m.proxima ? [`📅 Amanhã, ${nomeDaProxima}:`, ...d.final.map((j) => `${j.hora}h  ${curto(j.mandante)} × ${curto(j.visitante)}`), ''] : []),
+    ...(m.campeao
+      ? [
+          `🏆 ${IDENTIDADE[m.campeao].nome} é campeão do Mundial da Mata! A estrela branca, a mais rara do Varzeão, vai para o escudo.`,
+          '',
+          ...(m.premios ?? []).map((x) => `${x.premio === 'LUVA' ? '🧤' : x.premio === 'CHUTEIRA' ? '👟' : x.premio === 'GARCOM' ? '🎯' : '🧱'} ${NOME_DO_PREMIO_DO_MUNDIAL[x.premio]}: @${x.username} (${curto(x.time)}), ${x.legenda}`),
+          ...(m.premios?.length ? [''] : []),
+          'Amanhã a Supercopa abre a Temporada.',
+        ]
+      : []),
+    '',
+    O_QUE_E,
+    d.totalNovos ? `${d.totalNovos} ${d.totalNovos === 1 ? 'novo contratado' : 'novos contratados'} hoje. Quer jogar? Comente ENTRO + Time + posição.` : 'Quer jogar? Comente ENTRO + Time + posição.',
+    '',
+    '#varzeaodamata #mundialdamata',
+  ];
+  return linhas.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
 
 /**

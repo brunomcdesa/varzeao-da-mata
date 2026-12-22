@@ -156,9 +156,14 @@ function medalhas(j: JogadorPublico): [string, number][] {
 }
 
 const NOME_DO_TROFEU: Record<TipoTrofeu, string> = {
+  CAMPEAO_MUNDIAL: 'Campeão do Mundial da Mata',
   CAMPEAO: 'Campeão',
   CAMPEAO_COPA: 'Campeão da Copa',
   CAMPEAO_SUPERCOPA: 'Campeão da Supercopa',
+  CHUTEIRA_DE_OURO: 'Chuteira de Ouro',
+  GARCOM_DE_OURO: 'Garçom de Ouro',
+  MURALHA_DE_OURO: 'Muralha de Ouro',
+  LUVA_DE_OURO: 'Luva de Ouro',
   CRAQUE_TEMPORADA: 'Craque da Temporada',
   SELECAO_TEMPORADA: 'Seleção da Temporada',
   CRAQUE_RODADA: 'Craque da Rodada',
@@ -166,18 +171,21 @@ const NOME_DO_TROFEU: Record<TipoTrofeu, string> = {
   REI_DO_CLASSICO: 'Rei do Clássico',
 };
 
+/** Troféus do Mundial da Mata (ADR-0207): o Título e os prêmios individuais. */
+const MUNDIAL_DA_SALA: ReadonlySet<TipoTrofeu> = new Set(['CAMPEAO_MUNDIAL', 'CHUTEIRA_DE_OURO', 'GARCOM_DE_OURO', 'MURALHA_DE_OURO', 'LUVA_DE_OURO']);
+
 function salaDeTrofeus(j: JogadorPublico): Html {
   if (!j.trofeus.length) return html``;
   const tipos = ORDEM_DOS_TROFEUS.filter((t) => j.trofeus.some((x) => x.tipo === t));
   const quando = (t: Trofeu) =>
     (t.posicao ? `${DESTAQUE_DA_POSICAO[t.posicao]} · ` : '') +
-    (t.tipo === 'CAMPEAO' || t.tipo === 'CAMPEAO_COPA' || t.tipo === 'CAMPEAO_SUPERCOPA' || t.tipo === 'CRAQUE_TEMPORADA' || t.tipo === 'SELECAO_TEMPORADA' ? `Temporada ${t.temporada}` : `${t.rodada && t.fase ? nomeDaEtapa(t.fase, t.rodada) : ''}, T${t.temporada}`);
+    (MUNDIAL_DA_SALA.has(t.tipo) ? `Mundial da Mata, T${t.temporada}` : t.tipo === 'CAMPEAO' || t.tipo === 'CAMPEAO_COPA' || t.tipo === 'CAMPEAO_SUPERCOPA' || t.tipo === 'CRAQUE_TEMPORADA' || t.tipo === 'SELECAO_TEMPORADA' ? `Temporada ${t.temporada}` : `${t.rodada && t.fase ? nomeDaEtapa(t.fase, t.rodada) : ''}, T${t.temporada}`);
   return html`<section class="sala" aria-labelledby="titulo-sala">
     <h2 id="titulo-sala" class="secao">Sala de troféus</h2>
     <ul class="sala-lista">${tipos.map((tipo) => {
       const deste = j.trofeus.filter((t) => t.tipo === tipo);
       return html`<li class="sala-item sala-${tipo.toLowerCase()}">
-        <span class="sala-icone">${tipo === 'CAMPEAO' || tipo === 'CAMPEAO_COPA' || tipo === 'CAMPEAO_SUPERCOPA' ? taca(30, 'trofeu') : html`<span class="estrela" aria-hidden="true"></span>`}</span>
+        <span class="sala-icone">${tipo === 'CAMPEAO_MUNDIAL' ? taca(30, 'trofeu trofeu-mundial') : tipo === 'CAMPEAO' || tipo === 'CAMPEAO_COPA' || tipo === 'CAMPEAO_SUPERCOPA' ? taca(30, 'trofeu') : html`<span class="estrela" aria-hidden="true"></span>`}</span>
         <span class="sala-nome">${NOME_DO_TROFEU[tipo]}<b>${deste.length}</b></span>
         <span class="sala-quando">${deste.map((t) => (t.partidaId ? html`<a href="#/partida/${t.partidaId}">${quando(t)}</a>` : html`<span>${quando(t)}</span>`))}</span>
       </li>`;

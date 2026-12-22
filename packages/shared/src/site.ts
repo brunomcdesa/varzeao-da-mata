@@ -186,6 +186,13 @@ export interface TemporadaNaHistoria {
   tabela: LinhaTabelaPublica[];
   /** Supercopa (ADR-0118): o jogo que abriu a Temporada. */
   supercopa?: { campeao: TimeId | null; partidaId: number; mandante: TimeId; visitante: TimeId; placar: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } } | null };
+  /** Mundial da Mata (ADR-0207) que abriu a Temporada: o campeão, a Final e os premiados. */
+  mundial?: {
+    edicao: number;
+    campeao: TimeId | null;
+    final: { partidaId: number; mandante: TimeId; visitante: TimeId; placar: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } } | null } | null;
+    premios: { premio: 'CHUTEIRA' | 'GARCOM' | 'MURALHA' | 'LUVA'; jogadorId: string; username: string; time: TimeId; numero: number }[];
+  };
   /** Copa (ADR-0088): campeão, vice e Final. */
   copa?: {
     campeao: TimeId | null;
@@ -218,9 +225,9 @@ export interface Estatisticas {
   derrotas: number;
 }
 
-export type TipoTrofeu = 'CAMPEAO' | 'CAMPEAO_COPA' | 'CAMPEAO_SUPERCOPA' | 'CRAQUE_TEMPORADA' | 'SELECAO_TEMPORADA' | 'CRAQUE_RODADA' | 'SELECAO_RODADA' | 'REI_DO_CLASSICO';
+export type TipoTrofeu = 'CAMPEAO_MUNDIAL' | 'CAMPEAO' | 'CAMPEAO_COPA' | 'CAMPEAO_SUPERCOPA' | 'CHUTEIRA_DE_OURO' | 'GARCOM_DE_OURO' | 'MURALHA_DE_OURO' | 'LUVA_DE_OURO' | 'CRAQUE_TEMPORADA' | 'SELECAO_TEMPORADA' | 'CRAQUE_RODADA' | 'SELECAO_RODADA' | 'REI_DO_CLASSICO';
 /** Ordem em que os troféus aparecem no site. */
-export const ORDEM_DOS_TROFEUS: readonly TipoTrofeu[] = ['CAMPEAO', 'CAMPEAO_COPA', 'CAMPEAO_SUPERCOPA', 'CRAQUE_TEMPORADA', 'SELECAO_TEMPORADA', 'CRAQUE_RODADA', 'SELECAO_RODADA', 'REI_DO_CLASSICO'];
+export const ORDEM_DOS_TROFEUS: readonly TipoTrofeu[] = ['CAMPEAO_MUNDIAL', 'CAMPEAO', 'CAMPEAO_COPA', 'CAMPEAO_SUPERCOPA', 'CHUTEIRA_DE_OURO', 'GARCOM_DE_OURO', 'MURALHA_DE_OURO', 'LUVA_DE_OURO', 'CRAQUE_TEMPORADA', 'SELECAO_TEMPORADA', 'CRAQUE_RODADA', 'SELECAO_RODADA', 'REI_DO_CLASSICO'];
 
 export interface Trofeu {
   tipo: TipoTrofeu;
