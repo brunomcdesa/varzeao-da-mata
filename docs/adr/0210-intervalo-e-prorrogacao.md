@@ -1,6 +1,6 @@
 # 0210 — Intervalo e Prorrogação
 
-- Status: regras aceitas pelo Bruno em 22/12/2026; o visual espera a aprovação da prévia (`packages/renderer/scripts/previa-prorrogacao.ts`)
+- Status: aceito (prévia aprovada pelo Bruno em 22/12/2026)
 - Data: 2026-12-22
 
 ## Contexto
@@ -9,7 +9,7 @@ Até a T5 o jogo não para: aos 45' o Locutor avisa e as trocas acontecem com a 
 
 ## Decisão
 
-- **Quando:** a partir da T6 (`PRIMEIRA_TEMPORADA_COM_INTERVALO`). As Partidas até a T5 não mudam.
+- **Quando:** a partir da T6 (`PRIMEIRA_TEMPORADA_COM_INTERVALO`). As Partidas até a T5 não mudam. O Mundial de dezembro de 2026 abre a T5 e joga sem; o seguinte abre a T9 e já entra.
 - **Intervalo:** em todo jogo, pausa de 30 s no Ao Vivo com uma cartela: placar, números do 1º tempo, gols, trocas e a Postura que muda. No Reels, a mesma cartela por 3 s.
 - **Prorrogação:** todo jogo eliminatório (fase `MATA_MATA`: Copa, Supercopa e Mundial da Mata) empatado nos 90 minutos tem mais 2 × 15 minutos, no ritmo normal do Ao Vivo. Os pênaltis só vêm se ela também terminar empatada. Amistoso e Fase de Liga não têm.
 - **Mundial da Mata:** segue a mesma regra e as mesmas telas, pela Temporada da Partida. Sem código próprio: basta a Partida usar a fase `MATA_MATA`.
