@@ -31,3 +31,5 @@ export type { JogoDoDia, StoryDoDia, VagasDoTime } from './storiesDoDia.js';
 export { desenharCenaDoTreino, NOME_DO_TREINO, LARGURA_DA_CENA, ALTURA_DA_CENA, type HabilidadeDoTreino, type ToqueNaCena, type QuemTreina } from './treino.js';
 export { desenharPresente } from './presente.js';
 export { CAIXA_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';
+export { desenharPorCimaDo3D, coresPara3D, nomesNaTela, type Projetar } from './porCimaDo3D.js';
+export { Ritmo, type Qualidade } from './visao3d/ritmo.js';

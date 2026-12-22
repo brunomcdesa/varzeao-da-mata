@@ -30,18 +30,21 @@
   },
   "dependencies": {
     "@liga/shared": "workspace:*",
-    "@liga/sim": "workspace:*"
+    "@liga/sim": "workspace:*",
+    "three": "0.180.0"
   },
   "devDependencies": {
     "@fontsource/archivo": "5.3.0",
     "@fontsource/barlow-condensed": "5.3.0",
     "@fontsource/jersey-10": "5.3.0",
     "@fontsource/pixelify-sans": "5.3.0",
+    "@types/three": "0.180.0",
     "esbuild": "^0.24.0",
     "playwright": "1.63.0"
   },
   "exports": {
     ".": "./src/index.ts",
+    "./visao3d": "./src/visao3d/index.ts",
     "./gravacao": "./scripts/gravacao.ts",
     "./explicacao": "./src/explicacaoEscalacao.ts",
     "./destaquesDoPerfil": "./src/destaquesDoPerfil.ts"

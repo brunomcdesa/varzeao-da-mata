@@ -1,8 +1,9 @@
-/** Botões de visão do Ao Vivo e do Replay: TV ou Tática, e Seguir um Jogador. */
+/** Botões de visão do Ao Vivo e do Replay: 2D ou 3D, TV ou Tática, e Seguir um Jogador. */
 import { todosDaEscalacao } from '@liga/renderer';
 import type { EscalacaoPublica, PartidaPublica } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import type { SituacaoDoSeguido } from './legendaDoLance.js';
+import { guardarPreferencia, prefere3d, temWebGL, type Recado } from './tela3d.js';
 import type { TransmissaoComVisao } from './transmissao.js';
 import { bonecoImg, curto, escudoImg, html, type Html } from './ui.js';
 
@@ -22,6 +23,10 @@ export function controlesDaVisao(p: PartidaPublica, meu: string | null): Html {
   const lados = ['mandante', 'visitante'] as const;
   const eu = lados.flatMap((lado) => todosDaEscalacao(p.escalacoes![lado]).map((j, k) => ({ lado, k, j }))).find((x) => meu && x.j.jogadorId === meu);
   return html`<div class="visao">
+    <div class="velocidades visoes" role="group" aria-label="Desenho" data-dimensoes hidden>
+      <button type="button" data-dimensao="2D" aria-pressed="true">2D</button>
+      <button type="button" data-dimensao="3D" aria-pressed="false">3D</button>
+    </div>
     <div class="velocidades visoes" role="group" aria-label="Visão">
       <button type="button" data-visao="TV" aria-pressed="true">TV</button>
       <button type="button" data-visao="TATICA" aria-pressed="false">Tática</button>
@@ -29,6 +34,7 @@ export function controlesDaVisao(p: PartidaPublica, meu: string | null): Html {
     ${eu ? html`<button type="button" class="botao seguir-meu" data-seguir="${eu.lado}:${eu.k}" data-nome="${chamado(eu.j)}" data-posicao="${eu.j.posicao}" aria-pressed="false">Seguir meu Jogador</button>` : ''}
     <button type="button" class="botao secundario" data-acao="escolher-seguido" aria-expanded="false">${eu ? 'Outro' : 'Seguir um Jogador'}</button>
   </div>
+  <p class="recado-3d" role="status" data-recado-3d hidden></p>
   <div class="seguido placa" data-seguido hidden></div>
   <div class="seguir-lista placa" data-lista-seguir hidden>${lados.map((l) => fichas(p.escalacoes![l], l))}</div>
   <template data-bonecos>${lados.map((lado) => todosDaEscalacao(p.escalacoes![lado]).map((j, k) => html`<span data-boneco="${lado}:${k}">${bonecoImg(p.escalacoes![lado].time, j.posicao, j.username, 3)}</span>`))}</template>`;
@@ -39,6 +45,43 @@ export function resumoDoSeguido(s: SituacaoDoSeguido): string {
   const feitos = [conta(s.gols, 'gol', 'gols'), conta(s.assistencias, 'assistência', 'assistências'), conta(s.finalizacoes, 'finalização', 'finalizações'), conta(s.defesas, 'defesa', 'defesas'), conta(s.desarmes, 'desarme', 'desarmes')].filter(Boolean);
   const texto = feitos.length ? `Até aqui: ${feitos.join(' · ')}` : 'Ainda sem lances';
   return s.emCampo ? texto : `Fora de campo agora. ${texto}`;
+}
+
+export const RECADO_3D: Record<Recado, string> = {
+  CARREGANDO: 'Abrindo o 3D…',
+  PRONTO: '',
+  FALHOU: 'O 3D não abriu neste aparelho. Voltamos ao 2D.',
+  LENTO: 'O 3D ficou pesado neste aparelho. Voltamos ao 2D.',
+};
+
+/** A chave 2D | 3D. Quem nunca escolheu vê 2D; a escolha fica só neste aparelho. */
+function ligarDimensao(raiz: HTMLElement, tx: TransmissaoComVisao, irParaTv: () => void): { usar3d: (sim: boolean) => void } {
+  const grupo = raiz.querySelector<HTMLElement>('[data-dimensoes]');
+  const recado = raiz.querySelector<HTMLElement>('[data-recado-3d]');
+  if (!grupo || !recado || !temWebGL()) return { usar3d: () => {} };
+  const botoes = [...grupo.querySelectorAll<HTMLButtonElement>('[data-dimensao]')];
+  const marcar = (sim: boolean) => {
+    for (const b of botoes) b.setAttribute('aria-pressed', String((b.dataset.dimensao === '3D') === sim));
+  };
+  const usar3d = (sim: boolean) => {
+    marcar(sim);
+    if (!sim) recado.hidden = true;
+    tx.em3d(sim, (r) => {
+      recado.textContent = RECADO_3D[r];
+      recado.hidden = !RECADO_3D[r];
+      if (r === 'LENTO') guardarPreferencia(false);
+      if (r === 'LENTO' || r === 'FALHOU') marcar(false);
+    });
+  };
+  for (const b of botoes)
+    b.addEventListener('click', () => {
+      guardarPreferencia(b.dataset.dimensao === '3D');
+      if (b.dataset.dimensao === '3D') irParaTv();
+      else usar3d(false);
+    });
+  grupo.hidden = false;
+  if (prefere3d()) usar3d(true);
+  return { usar3d };
 }
 
 export function ligarVisao(raiz: HTMLElement, tx: TransmissaoComVisao): void {
@@ -52,11 +95,14 @@ export function ligarVisao(raiz: HTMLElement, tx: TransmissaoComVisao): void {
     lista.hidden = !sim;
     abrir.setAttribute('aria-expanded', String(sim));
   };
-  for (const b of visoes)
-    b.addEventListener('click', () => {
-      tx.verComo(b.dataset.visao === 'TATICA' ? 'TATICA' : 'TV');
-      for (const x of visoes) x.setAttribute('aria-pressed', String(x === b));
-    });
+  const { usar3d } = ligarDimensao(raiz, tx, () => verComo('TV'));
+  function verComo(qual: 'TV' | 'TATICA'): void {
+    tx.verComo(qual);
+    for (const x of visoes) x.setAttribute('aria-pressed', String(x.dataset.visao === qual));
+    // A Tática é só do 2D: a escolha do aparelho fica guardada para quando voltar à TV.
+    usar3d(qual === 'TV' && prefere3d());
+  }
+  for (const b of visoes) b.addEventListener('click', () => verComo(b.dataset.visao === 'TATICA' ? 'TATICA' : 'TV'));
   abrir.addEventListener('click', () => mostrarLista(lista.hidden));
   const parar = () => {
     tx.seguir(null);

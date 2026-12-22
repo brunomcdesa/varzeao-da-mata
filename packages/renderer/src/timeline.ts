@@ -273,6 +273,18 @@ export interface CartaoNoJogo {
 /** Fração do letreiro da falta em que o cartão já está no ar (o juiz levanta entre 0,06 e 0,2). */
 export const CARTAO_NO_AR = 0.2;
 
+/** Uma ação especial da Timeline, em s de jogo (Visão 3D). */
+export interface AcaoNoTempo {
+  slot: SlotRef;
+  acao: AcaoJogador;
+  inicio: number;
+  fim: number;
+  /** Quando a bola sai de quem faz a ação (chute, passe, cabeceio, arremesso). */
+  sai?: number;
+}
+
+const mesmoSlot = (a: SlotRef, b: SlotRef): boolean => a.lado === b.lado && a.indice === b.indice;
+
 /** Um Jogador na tela, com a Posição da vaga dele. */
 export interface JogadorNoToque {
   slot: SlotRef;
@@ -1008,6 +1020,29 @@ export class Timeline {
     const dt = 0.25;
     const a = this.bolaEm(Math.max(0, t - dt), this.faixaEm(Math.max(0, t - dt))).pos;
     return { x: (bola.x - a.x) / dt, y: (bola.y - a.y) / dt };
+  }
+
+  /**
+   * Visão 3D: as ações especiais (chute, passe, defesa...) que tocam `t` ± `folga` (s de jogo). O 3D
+   * precisa saber antes, para o boneco armar o gesto e encostar na bola na hora certa. `sai` é o
+   * instante em que a bola sai daquele Jogador, quando a ação é um toque nela.
+   */
+  acoesPerto(t: number, folga: number): AcaoNoTempo[] {
+    const saida: AcaoNoTempo[] = [];
+    for (const f of this.faixas) {
+      if (f.fim < t - folga || f.inicio > t + folga) continue;
+      const dura = f.fim - f.inicio;
+      const em = (x: number) => f.inicio + x * dura;
+      for (const a of f.plano.acoes) {
+        const [inicio, fim] = [em(a.de), em(a.ate)];
+        if (fim < t - folga || inicio > t + folga) continue;
+        const trecho = f.plano.bola.find(
+          (b) => b.tipo === 'VOO' && b.de >= a.de - 1e-6 && b.de <= a.ate && ('ator' in b.origem ? mesmoSlot(b.origem.ator, a.slot) : a.acao === 'CHUTE' && b.chute === true),
+        );
+        saida.push({ slot: a.slot, acao: a.acao, inicio, fim, ...(trecho ? { sai: em(trecho.de) } : {}) });
+      }
+    }
+    return saida;
   }
 
   /** Faixa (jogada ou toque de bola) em andamento em t, ou -1 (antes do 1º lance ou depois do último, nas partidas antigas). */

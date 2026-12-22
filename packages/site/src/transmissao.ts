@@ -6,6 +6,7 @@
 import { DURACAO_JOGO, Timeline, VELOCIDADE_AO_VIVO, desenharQuadroDoSite, penduradosDaEscalacao, timelineDaPartida, type SuspensaoNaPartida, type VisaoDoSite } from '@liga/renderer';
 import { ehJogoDeNatal, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Lado, ResultadoPartida } from '@liga/sim';
+import { Tela3D, type Recado } from './tela3d.js';
 import { escudoImg, html } from './ui.js';
 import { legendaDoLance, situacaoDoSeguido, type SituacaoDoSeguido } from './legendaDoLance.js';
 
@@ -14,6 +15,8 @@ export interface TransmissaoComVisao {
   irPara(t: number): void;
   verComo(visao: VisaoDoSite): void;
   seguir(quem: { lado: Lado; ocupante: number } | null): void;
+  /** Liga ou desliga a Visão 3D; `avisar` conta se abriu ou se voltou ao 2D. */
+  em3d(sim: boolean, avisar: (r: Recado) => void): void;
   /** Para o cartão de quem está sendo seguido. */
   aoVivoDoSeguido(avisar: (s: SituacaoDoSeguido | null) => void): void;
 }
@@ -99,6 +102,10 @@ export function transmitir(
     if (botao) botao.textContent = tocando ? 'Pausar' : t >= FIM ? 'Ver de novo' : 'Tocar';
   };
 
+  const opcoesDoQuadro = () => ({ times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, natal, visao, seguindo, ...(formacoes ? { formacoes } : {}), ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
+  let avisar3d: ((r: Recado) => void) | null = null;
+  const tela3d = new Tela3D(canvas, timeline, opcoesDoQuadro, (r) => avisar3d?.(r));
+
   function quadro(agora: number): void {
     const dt = (agora - ultimo) / 1000;
     ultimo = agora;
@@ -109,7 +116,8 @@ export function transmitir(
       marcar();
     }
     // Efeitos de momento do Reels (ADR-0095); quem pediu menos movimento fica sem tremor e clarão.
-    desenharQuadroDoSite(ctx, timeline, t, { times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, natal, visao, seguindo, ...(formacoes ? { formacoes } : {}), ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
+    const opcoes = opcoesDoQuadro();
+    if (visao === 'TATICA' || !tela3d.desenhar(ctx, t, agora)) desenharQuadroDoSite(ctx, timeline, t, opcoes);
     if (barra) barra.value = String(Math.round(t));
     escrever();
     if (seguindo) avisarSeguido?.(situacaoDoSeguido(timeline, t, seguindo));
@@ -178,10 +186,16 @@ export function transmitir(
     parar: () => {
       cancelAnimationFrame(quadroId);
       clearInterval(idSinc);
+      tela3d.desligar();
       audio?.pause();
     },
     verComo(v) {
       visao = v;
+    },
+    em3d(sim, avisar) {
+      avisar3d = avisar;
+      if (sim) void tela3d.ligar();
+      else tela3d.desligar();
     },
     seguir(quem) {
       seguindo = quem;

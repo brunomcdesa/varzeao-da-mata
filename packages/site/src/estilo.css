@@ -5980,6 +5980,12 @@ body.com-folha .abas-app {
 .legenda-do-lance[data-tipo='DESFECHO'] { background: var(--placa); color: var(--tinta); }
 .visao { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
 .visoes button { min-height: 44px; padding-inline: 16px; }
+.visoes[hidden], .recado-3d[hidden] { display: none; }
+.recado-3d { width: 100%; margin: 0; text-align: center; font-weight: 600; }
+/* Visão 3D: o canvas do WebGL fica embaixo; o de sempre leva só nomes, placar e letreiros. */
+.campo-do-replay { position: relative; }
+.transmissao canvas.tela-3d { position: absolute; max-width: none; aspect-ratio: auto; box-shadow: none; }
+.transmissao canvas.sobre-3d { position: relative; background: transparent; }
 .seguido { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 10px 12px; }
 .seguido[hidden], .seguir-lista[hidden] { display: none; }
 .seguido > div { flex: 1; min-width: 0; display: grid; }

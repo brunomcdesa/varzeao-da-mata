@@ -34,7 +34,7 @@ await writeFile(resolve(saida, 'index.html'), versionarIndex(html, versao));
 await writeFile(resolve(saida, 'sw.js'), versionarServiceWorker(await readFile(resolve(raiz, 'public/sw.js'), 'utf8'), versao));
 
 const opcoes = {
-  entryPoints: { app: resolve(raiz, 'src/main.ts'), estilo: resolve(raiz, 'src/estilo.css') },
+  entryPoints: { app: resolve(raiz, 'src/main.ts'), visao3d: resolve(raiz, 'src/visao3d.ts'), estilo: resolve(raiz, 'src/estilo.css') },
   outdir: saida,
   bundle: true,
   format: 'esm',

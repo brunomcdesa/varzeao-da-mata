@@ -92,7 +92,6 @@ export const noCampo = (p: Ponto): Ponto => ({ x: CAMPO.x + p.x * CAMPO.w, y: CA
 
 export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuadro, o: OpcoesDesenho): void {
   const pin = new Pincel(ctx);
-  const display = o.fonteDisplay ?? FONTE_DISPLAY;
   const texto = o.fonteTexto ?? FONTE_TEXTO;
 
   ctx.imageSmoothingEnabled = false;
@@ -177,6 +176,13 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   if (estado.t2) desenharClimaNoAr(pin, estado);
   if (cam?.flash) pin.r(0, 0, COLUNAS, LINHAS, `rgba(255,250,235,${(0.45 * cam.flash).toFixed(3)})`);
 
+  desenharPlacarELetreiros(pin, estado, o);
+}
+
+/** O que fica por cima do campo, igual na visão TV e na Visão 3D: placar, letreiros e close da torcida. */
+export function desenharPlacarELetreiros(pin: Pincel, estado: EstadoQuadro, o: OpcoesDesenho): void {
+  const display = o.fonteDisplay ?? FONTE_DISPLAY;
+  const texto = o.fonteTexto ?? FONTE_TEXTO;
   desenharPlacar(pin, estado, o, display, texto);
   if (estado.penaltis) desenharFaixaDosPenaltis(pin, estado, o, display, texto);
   if (estado.destaque && !o.semLetreiro) desenharDestaque(pin, estado, o, display, texto);
@@ -254,14 +260,14 @@ function desenharMarcaDoSeguido(pin: Pincel, p: Ponto, k: number): void {
 }
 
 /** Seta em cima da cabeça de quem a câmera segue (grade da tela). */
-function desenharSetaDoSeguido(pin: Pincel, p: Ponto, altura: number, t: number): void {
+export function desenharSetaDoSeguido(pin: Pincel, p: Ponto, altura: number, t: number): void {
   const y = p.y - altura - 11 + (Math.floor(t / 10) % 2);
   for (const [dx, dy, w] of [[-5, 0, 11], [-4, 2, 9], [-3, 4, 7], [-2, 6, 5]] as const) pin.r(p.x + dx, y + dy, w, 3, COR.contorno);
   for (const [dx, dy, w] of [[-4, 1, 9], [-3, 2, 7], [-2, 4, 5], [-1, 6, 3]] as const) pin.r(p.x + dx, y + dy, w, 2, COR.amarelo);
 }
 
 /** Bola fora da tela (a câmera está no Jogador): uma bolinha na beira mostra para que lado ela está. */
-function desenharSetaDaBola(pin: Pincel, p: Ponto): void {
+export function desenharSetaDaBola(pin: Pincel, p: Ponto): void {
   if (p.x >= 0 && p.x <= COLUNAS && p.y >= 62 && p.y <= LINHAS) return;
   const x = Math.min(COLUNAS - 13, Math.max(13, p.x));
   const y = Math.min(LINHAS - 13, Math.max(76, p.y));
@@ -396,15 +402,15 @@ export function rotulo(o: Pick<OpcoesDesenho, 'nomes' | 'apelidos'>, lado: Lado,
 }
 
 /** O @ embaixo do boneco: `p` é o pé na tela (grade lógica) e `abaixo`, a distância até o texto. */
-function desenharNome(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fonte: string, p: Ponto, abaixo: number, cartoes?: CartaoNoJogo[]): void {
+export function desenharNome(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fonte: string, p: Ponto, abaixo: number, cartoes?: CartaoNoJogo[], tamanho = 6.5): void {
   const quem = j.ocupante ?? j.slot.indice;
   const nome = rotulo(o, j.slot.lado, quem) ?? 'Base';
-  pin.texto(nome, p.x, p.y + abaixo, 6.5, fonte, '#FFFFFF', { contorno: 'rgba(20,14,8,0.9)', peso: 600, espessura: 0.5 });
+  pin.texto(nome, p.x, p.y + abaixo, tamanho, fonte, '#FFFFFF', { contorno: 'rgba(20,14,8,0.9)', peso: 600, espessura: 0.5 });
   // Quem levou cartão carrega um cartãozinho antes do @ até o fim do jogo (ADR-0074).
   const dele = cartoes?.filter((c) => c.lado === j.slot.lado && c.ocupante === quem);
   if (!dele?.length) return;
   const cor = dele.some((c) => c.cartao === 'VERMELHO') ? 'VERMELHO' : 'AMARELO';
-  pin.ctx.font = `600 ${6.5 * pin.px}px ${fonte}`;
+  pin.ctx.font = `600 ${tamanho * pin.px}px ${fonte}`;
   const meia = pin.ctx.measureText(nome).width / pin.px / 2;
   desenharCartaozinho(pin, p.x - meia - 6, p.y + abaixo - 3, cor, 1.5);
 }
