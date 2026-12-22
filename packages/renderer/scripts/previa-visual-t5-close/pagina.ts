@@ -1,5 +1,5 @@
 /**
- * Página da prévia em close de cada mudança do visual da T5 (ADR-0209): procura, em algumas
+ * Página da prévia em close de cada mudança do visual da T5 (ADR-0211): procura, em algumas
  * Partidas, um momento de cada tipo e desenha antes e depois com a câmera colada nele.
  */
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
@@ -60,7 +60,7 @@ achar('Corrida: disparada', (q) => jog(q, (j) => j.acao === 'CORRENDO' && tela(j
 achar('Corrida: trote', (q) => jog(q, (j) => j.acao === 'CORRENDO' && tela(j.vel) > 12 && tela(j.vel) < 20), 4, 30, 3);
 achar('Bola alta: tamanho e sombra', (q) => (q.bolaAltura > 0.45 ? { tipo: 'BOLA' } : null), 25, 25, 2.5);
 achar('Bola forte: giro e rastro', (q) => (q.bolaVel && tela(q.bolaVel) > 200 ? { tipo: 'BOLA' } : null), 10, 25, 2.5);
-// Física da bola (ADR-0209).
+// Física da bola (ADR-0211).
 const alturaEm = (p: number, t: number) => partidas[p]!.depois.estado(t).bolaAltura;
 const acharNaPartida = (nome: string, teste: (p: number, t: number) => Foco | null, antes: number, depois: number, zoom: number) => {
   for (let p = 0; p < partidas.length; p++) {

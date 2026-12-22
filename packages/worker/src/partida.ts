@@ -8,10 +8,10 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
+import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
-import { chanceDeVitoria, chanceDeVitoriaT4, simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
+import { simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
 import { destinosNaCopa } from './copa.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
@@ -57,8 +57,6 @@ export interface DadosDoVideo {
   mataMata?: MataMataDaPartida | null;
   /** Última Rodada da Fase de Liga (ADR-0053): quem já está Garantido e o que vale a Partida. */
   briga?: BrigaPeloMataMata | null;
-  /** Chance de vitória (ADR-0142): barra na abertura e fala do Narrador. */
-  chance?: ChanceDaPartida | null;
   /** Grupo da Partida na Fase de Liga com Grupos (T2), mostrado na capa do Reels (ADR-0106). */
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo "Amistoso" e abertura "sem valer pontos"; o cartão fica nele. */
@@ -182,15 +180,15 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),
           // Sem o Ganho maior da T2 (ADR-0207): toda Partida da T5, Copa e Amistoso incluídos.
           ...(temPontosCorridos(p.temporada) ? { semGanhoMaior: true as const } : {}),
+          // Intervalo e Prorrogação (T6, ADR-0210).
+          ...(temIntervalo(p.temporada) ? { intervalo: true as const } : {}),
           // Pressão sem a bola (T5, ADR-0208): só a Liga em pontos corridos; antes, todo mundo no Normal.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
-          // Jogada em passos (ADR-0210): toda Partida de onze da T5 em diante.
+          // Jogada em passos (ADR-0212): toda Partida de onze da T5 em diante.
           ...(temJogadaEmPassos(p.temporada) ? { t5: true as const } : {}),
         }
       : null;
     const resultado = entradaT4 ? (simularPartidaT4({ ...entradaT4, seed }) as unknown as ResultadoPartida) : simularPartida({ ...entrada, seed });
-    // Chance de vitória (ADR-0142): a mesma entrada com outras sementes, nunca a de verdade.
-    const chance = entradaT4 ? chanceDeVitoriaT4(entradaT4) : chanceDeVitoria(entrada);
 
     for (const d of resultado.desempenhos) {
       const time = resultado.times[d.slot.lado];
@@ -212,7 +210,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
     }
     await b.query(
       `UPDATE partida SET status = 'SIMULADA', seed = $2, versao_sim = $3, gols_mandante = $4, gols_visitante = $5,
-              penaltis = $6, lances = $7, resultado = $8, chance_de_vitoria = $9 WHERE id = $1`,
+              penaltis = $6, lances = $7, resultado = $8 WHERE id = $1`,
       [
         partidaId,
         seed,
@@ -222,7 +220,6 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
         resultado.penaltis ? JSON.stringify(resultado.penaltis) : null,
         JSON.stringify(resultado.lances),
         JSON.stringify(resultado),
-        JSON.stringify(chance),
       ],
     );
     // Moedas (ADR-0087): gols, assistências, Palpites e Conquistas, visíveis no fim do Ao Vivo.
@@ -303,9 +300,6 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   // Arquibancada natalina (ADR-0177): pelo dia do Apito Inicial.
   if (ehJogoDeNatal(p.apito_inicial)) dados.natal = true;
   if (briga) dados.briga = briga;
-  // Chance de vitória (ADR-0142): guardada pela simulação.
-  const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;
-  if (chance) dados.chance = chance;
   // Estatísticas da Partida (ADR-0158): a partir da T4.
   if (temEstatisticasDaPartida(p.temporada)) dados.estatisticas = true;
   // Capa do Reels (ADR-0106): o Grupo só existe na Fase de Liga com Grupos.

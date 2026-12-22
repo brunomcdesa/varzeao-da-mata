@@ -26,6 +26,8 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
   const quem = (s: SlotRef | undefined, em = t) => (s ? (nomes[s.lado][tl.ocupanteEm(s, em)] ?? 'Jogador da Base') : '');
   if (t > tl.duracaoDoJogo) return { lado: null, texto: 'Disputa de pênaltis', tipo: 'TOQUE' };
   if (t >= tl.duracaoDoJogo) return { lado: null, texto: 'Fim de jogo', tipo: 'DESFECHO' };
+  const parada = tl.pausaEm(t);
+  if (parada) return { lado: null, texto: parada.tipo === 'INTERVALO' ? 'Intervalo' : parada.tipo === 'PRORROGACAO' ? 'Empate nos 90 minutos: vem a prorrogação' : 'Os Times trocam de lado', tipo: 'TOQUE' };
   let atual: number | null = null;
   for (let i = 0; i < tl.janelas.length; i++) {
     const j = tl.janelas[i]!;
@@ -35,8 +37,8 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
   if (atual !== null) {
     const j = tl.janelas[atual]!;
     if (t >= j.resolucao) return { lado: donoDoDesfecho(j.lance), texto: textoDoLance(r, nomes, atual), tipo: j.lance.tipo === 'GOL' ? 'GOL' : 'DESFECHO' };
-    // T5 (ADR-0210): na construção, o passo que está na tela (a tentativa, nunca o resultado).
-    const passo = tl.passoEm(atual, t);
+    // T5 (ADR-0212): na construção, o passo que está na tela (a tentativa, nunca o resultado).
+    const passo = tl.passoDaConstrucao(atual, t);
     if (passo) return { lado: j.lance.ataque, texto: textoDoPasso(passo, quem), tipo: 'JOGADA' };
     // O passe já chegou (a bola está no pé de quem finaliza, como na tela).
     const f = j.lance.finalizador;

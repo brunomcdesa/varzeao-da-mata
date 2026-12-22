@@ -125,7 +125,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   // O juiz (T2, ADR-0054) entra na mesma ordem de profundidade, com a sua sombra.
   const juiz = estado.juiz;
   if (estado.t5) {
-    // T5 (ADR-0209): sombra oval que encolhe e clareia quando o boneco sobe.
+    // T5 (ADR-0211): sombra oval que encolhe e clareia quando o boneco sobe.
     for (const j of ordem) desenharSombraT5(pin, noCampo(j.pos), k, puloT5(j, estado.t));
     if (juiz) desenharSombraT5(pin, noCampo(juiz.pos), k, 0);
   } else {
@@ -498,12 +498,12 @@ const ALTURA_DO_CABECEIO_T5 = 11.5 + SALTO_DO_CABECEIO;
 /** Velocidade na tela (pixels lógicos por s de Ao Vivo) de um deslocamento por s de jogo. */
 const naTelaPorSegundo = (vel: Ponto): number => Math.hypot(vel.x * CAMPO.w, vel.y * CAMPO.h) * VELOCIDADE_AO_VIVO;
 
-/** T5 (ADR-0209): fase da corrida em passos, no ritmo da velocidade; `desvio` separa os Jogadores. */
+/** T5 (ADR-0211): fase da corrida em passos, no ritmo da velocidade; `desvio` separa os Jogadores. */
 function passoDaCorrida(vel: Ponto, t: number, desvio: number): number {
   return (t / VELOCIDADE_AO_VIVO) * passosPorSegundo(naTelaPorSegundo(vel)) + desvio;
 }
 
-/** T5: a pose do Jogador (ADR-0209), a mesma para o boneco e para a sombra. */
+/** T5: a pose do Jogador (ADR-0211), a mesma para o boneco e para a sombra. */
 function poseT5(j: JogadorNoQuadro, t: number): ReturnType<typeof escolherPoseT5> {
   const olhar = { x: j.olhar.x - j.pos.x, y: j.olhar.y - j.pos.y };
   const passo = passoDaCorrida(j.vel, t, j.slot.indice * 0.37 + (j.slot.lado === 'visitante' ? 0.5 : 0));
@@ -707,7 +707,7 @@ export function desenharPlacar(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, d
     return;
   }
   // T3: nos Acréscimos o relógio mostra 90+n (ADR-0094).
-  const rotulo = e.encerrada ? 'Fim de jogo' : e.acrescimo ? `90+${e.acrescimo}'` : `${e.minuto}'`;
+  const rotulo = e.encerrada ? 'Fim de jogo' : e.pausa ? (e.pausa.tipo === 'INTERVALO' ? 'Intervalo' : e.pausa.tipo === 'PRORROGACAO' ? 'Vai pra prorrogação' : 'Troca de lado') : e.minuto > 90 ? `${e.minuto}' · prorrogação` : e.acrescimo ? `90+${e.acrescimo}'` : `${e.minuto}'`;
   pin.texto(rotulo, COLUNAS / 2, 52, 9, texto, COR.amarelo, { contorno: COR.mata, peso: 700 });
   if (!e.encerrada) desenharMarcasDaT3(pin, e, texto);
   if (o.briga) desenharBriga(pin, o.briga, e, o, texto);

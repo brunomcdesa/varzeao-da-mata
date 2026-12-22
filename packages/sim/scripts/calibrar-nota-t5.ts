@@ -1,5 +1,5 @@
 /**
- * Nota na T5 (ADR-0210): com a Jogada em passos, cada Posição faz coisas a mais. Mede a Nota média
+ * Nota na T5 (ADR-0212): com a Jogada em passos, cada Posição faz coisas a mais. Mede a Nota média
  * por Formação e Posição na T4 e na T5 (mesmas seeds, Times de 55 a 80) e imprime a correção
  * `AJUSTE_DA_EXPECTATIVA_T5` que deixa a média da T5 igual à da T4 (rodar de novo até parar de mudar). Mede também o ganho por jogo de
  * cada Posição: a razão T4/T5 multiplica o `AJUSTE_DO_GANHO_T5` atual.

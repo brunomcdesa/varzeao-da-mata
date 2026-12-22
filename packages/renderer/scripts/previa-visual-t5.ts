@@ -1,5 +1,5 @@
 /**
- * Vídeo da prévia do visual da T5 (ADR-0209): antes e depois lado a lado, uma jogada de cada tipo,
+ * Vídeo da prévia do visual da T5 (ADR-0211): antes e depois lado a lado, uma jogada de cada tipo,
  * na câmera do Reels.
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-visual-t5.ts <pasta>

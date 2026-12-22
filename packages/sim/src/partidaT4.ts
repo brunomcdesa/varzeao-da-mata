@@ -26,7 +26,7 @@ import {
 } from '@liga/shared';
 import { duelo as dueloDe } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
-import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, VERSAO_SIM_T4, VERSAO_SIM_T5 } from './parametros.js';
+import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, PRORROGACAO, VERSAO_SIM_T4, VERSAO_SIM_T5, VERSAO_SIM_T6 } from './parametros.js';
 import { ACOES_ONZE, AJUSTE_DA_EXPECTATIVA_T5, AJUSTE_DO_GANHO_T5, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PARAMETROS_PASSOS as PP, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
 import { chanceDeDriblar, chanceDeFora, chanceDePenalti } from './partida.js';
 import { criarRng, type Rng } from './rng.js';
@@ -58,7 +58,7 @@ interface Conta {
   /** Pênaltis perdidos com a bola rolando (a disputa no fim não conta, ADR-0189). */
   penaltisPerdidos: number;
   lances: number;
-  /** T5 (ADR-0210): dos desarmes e dribles, quantos foram na construção (valem menos na Nota). */
+  /** T5 (ADR-0212): dos desarmes e dribles, quantos foram na construção (valem menos na Nota). */
   cortesNoMeio?: number;
   driblesNoMeio?: number;
 }
@@ -112,6 +112,16 @@ export function ritmoDoOnze(seed: number, postura: Record<Lado, Postura>, formac
   const sorteio = P.ritmoDe + Math.round(((r.next() + r.next()) / 2) * (P.ritmoAte - P.ritmoDe));
   const jeito = LADOS.reduce((s, l) => s + P.ritmoDaPostura[postura[l]] + P.ritmoDaFormacao[formacao[l]], 0);
   return limitar(sorteio + jeito + (classico ? P.ritmoNoClassico : 0), P.ritmoMinimo, P.ritmoMaximo);
+}
+
+/**
+ * T6 (ADR-0210): a Postura que o Técnico pede na parada, pelo placar. Perdendo, solta o Time um
+ * degrau; ganhando por 2 ou mais, segura um degrau; senão, fica a do Corte.
+ */
+export function posturaPeloPlacar(doCorte: Postura, saldo: number): Postura {
+  const degraus: Postura[] = ['DEFENSIVA', 'EQUILIBRADA', 'OFENSIVA'];
+  const passo = saldo < 0 ? 1 : saldo >= 2 ? -1 : 0;
+  return degraus[limitar(degraus.indexOf(doCorte) + passo, 0, 2)]!;
 }
 
 export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 {
@@ -179,7 +189,10 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     return validos.at(-1)?.[0][0];
   };
 
-  const postura = entrada.postura;
+  // A Postura de agora: a do Corte e, na T6, a que o placar pede em cada parada (ADR-0210).
+  let postura = entrada.postura;
+  /** Último minuto do tempo em andamento: a bola parada não passa dele. */
+  let fimDoTempo = 90;
   const pressaoDoTime: Record<Lado, Pressao> = { mandante: entrada.pressao?.mandante ?? 'NORMAL', visitante: entrada.pressao?.visitante ?? 'NORMAL' };
   // Posturas iguais já aparecem no Ritmo: aqui somam menos, para dois Ofensivos não virarem chuva de gols (ADR-0193).
   const ataqueP = (lado: Lado) =>
@@ -189,7 +202,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   const lances: LanceT4[] = [];
   let pressionando: ReadonlySet<Lado> = new Set();
   const quemPressiona = (minuto: number): ReadonlySet<Lado> => {
-    if (minuto <= PARAMETROS_T3.pressaoDesde) return new Set();
+    if (minuto <= (minuto > 90 ? PRORROGACAO.pressaoDesde : PARAMETROS_T3.pressaoDesde)) return new Set();
     const s = new Set<Lado>();
     for (const lado of LADOS) {
       const deficit = gols[outro(lado)] - gols[lado];
@@ -200,8 +213,9 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   const pressao = (lado: Lado) => (pressionando.has(lado) && !pressionando.has(outro(lado)) ? PARAMETROS_T3.pressaoAtaque : 0);
   /** Bônus tático (ADR-0158): o lado com Técnico que decidiu a Postura e escolheu a que vence a do rival. */
   const vantagemTatica = (lado: Lado): number =>
-    entrada.tecnicoDecidiu?.[lado] && PARAMETROS_T3.posturaVence[postura[lado]] === postura[outro(lado)] ? PARAMETROS_T3.bonusTatico : 0;
-  /** Jogada em passos (T5, ADR-0210): bônus da construção do lance em andamento (só de quem ataca nele). */
+    // Sempre pelas Posturas do Corte: a mudança pelo placar é automática e não dá nem tira o Bônus.
+    entrada.tecnicoDecidiu?.[lado] && PARAMETROS_T3.posturaVence[entrada.postura[lado]] === entrada.postura[outro(lado)] ? PARAMETROS_T3.bonusTatico : 0;
+  /** Jogada em passos (T5, ADR-0212): bônus da construção do lance em andamento (só de quem ataca nele). */
   let bonusDaConstrucao: { lado: Lado; valor: number } | null = null;
   /**
    * Construção (T5): a Postura de quem ataca (`posturaNaConstrucao`) no lugar da exposição do rival,
@@ -294,7 +308,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   function talvezEscanteio(minuto: number, ataque: Lado): void {
     if (!rngBP.chance(P.chanceEscanteio)) return;
     const defesa = outro(ataque);
-    const min = Math.min(90, minuto + 1);
+    const min = Math.min(fimDoTempo, minuto + 1);
     const cobradores = linha(ataque).filter((s) => ['PON', 'LAT', 'MEI'].includes(vagas[ataque][s.indice]!));
     const cobrador = [...(cobradores.length ? cobradores : linha(ataque))].sort((a, b) => hab(b, 'CRU') - hab(a, 'CRU'))[0]!;
     const z = um(rngBP, daPos(defesa, 'ZAG', 'LAT', 'VOL'), () => linha(defesa));
@@ -424,7 +438,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
 
   /**
-   * Jogada em passos (T5, ADR-0210): de 0 a `maxPassos` escolhas de quem tem a bola, pelas
+   * Jogada em passos (T5, ADR-0212): de 0 a `maxPassos` escolhas de quem tem a bola, pelas
    * Habilidades dele e pela Postura. Devolve quem ficou com a bola e o progresso, ou null se a
    * bola foi perdida (o lance já foi fechado: desarme ou falta).
    */
@@ -545,7 +559,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const ca = contraAtaque ? { contraAtaque } : {};
     bonusDaConstrucao = null;
 
-    // 2b. Jogada em passos (T5, ADR-0210): quem tem a bola toca, conduz ou dribla antes da rota.
+    // 2b. Jogada em passos (T5, ADR-0212): quem tem a bola toca, conduz ou dribla antes da rota.
     let portador: SlotRef | null = null;
     if (entrada.t5 && !contraAtaque) {
       const r = construir(minuto, ataque, sai.lado === ataque ? sai : rival);
@@ -782,6 +796,12 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   const nosAcrescimos = Math.min(Math.round(acrescimos * (P.fatorLances / 2)), total - 1);
   const noTempo = total - nosAcrescimos;
   const janelas = JANELAS_DE_TROCA_T4.map((j) => ({ j, minuto: j === 'INTERVALO' ? 45 : j, feita: false }));
+  const posturaDaParada = (): Record<Lado, Postura> => ({
+    mandante: posturaPeloPlacar(entrada.postura.mandante, gols.mandante - gols.visitante),
+    visitante: posturaPeloPlacar(entrada.postura.visitante, gols.visitante - gols.mandante),
+  });
+  let segundoTempo = false;
+  if (entrada.intervalo) fimDoTempo = 45;
   for (let n = 1; n <= total; n++) {
     const noAcrescimo = n > noTempo;
     const minuto = noAcrescimo ? 90 : Math.min(90, Math.floor(((n - 1 + (rng.int(3) + 0.5) / 3) * 90) / noTempo) + 1);
@@ -791,6 +811,12 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         trocar(w.j, w.minuto, n - 1, total);
       }
     }
+    if (entrada.intervalo && !segundoTempo && minuto > 45) {
+      segundoTempo = true;
+      recuperou = null;
+      fimDoTempo = 90;
+      postura = posturaDaParada();
+    }
     pressionando = quemPressiona(minuto);
     const antes = lances.length;
     jogarLance(minuto);
@@ -799,6 +825,28 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       if (pressionando.has(l.ataque)) l.pressao = true;
       if (acrescimo) l.acrescimo = acrescimo;
     }
+  }
+  const posturaNoSegundoTempo = postura;
+
+  // ── Prorrogação (T6, ADR-0210): dois tempos de 15, no mesmo ritmo dos 90 minutos ───────────
+  const tempoNormal = entrada.intervalo && entrada.fase === 'MATA_MATA' && gols.mandante === gols.visitante ? { ...gols } : null;
+  let jogadosNoTotal = total;
+  if (tempoNormal) {
+    const porTempo = Math.max(1, Math.round((noTempo * PRORROGACAO.minutosPorTempo) / 90));
+    for (const tempo of [0, 1]) {
+      const de = 90 + tempo * PRORROGACAO.minutosPorTempo;
+      fimDoTempo = de + PRORROGACAO.minutosPorTempo;
+      postura = posturaDaParada();
+      recuperou = null;
+      for (let n = 1; n <= porTempo; n++) {
+        const minuto = Math.min(fimDoTempo, de + Math.floor(((n - 1 + (rng.int(3) + 0.5) / 3) * PRORROGACAO.minutosPorTempo) / porTempo) + 1);
+        pressionando = quemPressiona(minuto);
+        const antes = lances.length;
+        jogarLance(minuto);
+        for (const l of lances.slice(antes)) if (pressionando.has(l.ataque)) l.pressao = true;
+      }
+    }
+    jogadosNoTotal += 2 * porTempo;
   }
   lances.forEach((l, i) => (l.numero = i + 1));
 
@@ -849,7 +897,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const lugar = i < titulares ? i : substituicoes.find((s) => s.lado === lado && s.banco === i - titulares)!.lugar;
       const posicao = vagas[lado][lugar]!;
       const saiu = saiuNoLance[lado].get(i);
-      const jogados = (saiu ?? total) - (entrou ?? 0);
+      const jogados = (saiu ?? jogadosNoTotal) - (entrou ?? 0);
       const k = conta[lado][i]!;
       const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado], !!entrada.t5);
       // Evolução (ADR-0160): só sobe (regra da T3); ganho maior da T2, Clássico e Amistoso.
@@ -918,7 +966,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   }
 
   return {
-    versaoSim: entrada.escalaDoGanho === undefined && !entrada.semGanhoMaior && !entrada.t5 ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
+    versaoSim: entrada.intervalo ? VERSAO_SIM_T6 : entrada.escalaDoGanho === undefined && !entrada.semGanhoMaior && !entrada.t5 ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
     seed: entrada.seed,
     times,
     classico,
@@ -929,7 +977,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     desempenhos,
     decisivo,
     decisivoJogadorId,
-    postura,
+    postura: entrada.postura,
     formacao: entrada.formacao,
     ritmo: total,
     substituicoes,
@@ -937,5 +985,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     acrescimos,
     longa: true,
     onze: true,
+    ...(entrada.intervalo ? { intervalo: true as const, posturaNoSegundoTempo } : {}),
+    ...(tempoNormal ? { prorrogacao: { tempoNormal } } : {}),
   };
 }

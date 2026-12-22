@@ -13,7 +13,6 @@ import type { Timeline } from '@liga/renderer';
 import { bonecoImg, campinho, curto, duelaDeForcas, escudoImg, html, jogadorLink, nota, NOME_DA_POSICAO, rotuloClassico, type Html, comCamisa, comFaixa, cartaozinho } from '../ui.js';
 import type { Pagina } from './tipos.js';
 import { abas, mostrarAba } from '../abas.js';
-import { barraDaChance } from './comum.js';
 import { numerosDoJogo } from './numerosDoJogo.js';
 import { NOME_DA_POSTURA, descricaoDaFormacao } from '../planoDoTime.js';
 
@@ -25,14 +24,16 @@ const CORTE_MIN = 30;
  */
 function linhaDoTempo(r: ResultadoPartida, timeline: Timeline): Html {
   const cor = { mandante: IDENTIDADE[r.times.mandante].primaria, visitante: IDENTIDADE[r.times.visitante].primaria };
-  const faixas = Array.from({ length: 9 }, (_, k) => ({ mandante: 0, visitante: 0, k }));
-  for (const l of r.lances) faixas[Math.min(8, Math.floor((l.minuto - 1) / 10))]![l.ataque]++;
+  // Com Prorrogação (T6), a linha vai até os 120 minutos.
+  const ultimoMinuto = timeline.tempos.at(-1)!.minutoAte;
+  const faixas = Array.from({ length: ultimoMinuto / 10 }, (_, k) => ({ mandante: 0, visitante: 0, k }));
+  for (const l of r.lances) faixas[Math.min(faixas.length - 1, Math.floor((l.minuto - 1) / 10))]![l.ataque]++;
   const maior = Math.max(1, ...faixas.flatMap((f) => [f.mandante, f.visitante]));
   const marcos = r.lances.flatMap((l, i) => {
     const tipo = l.tipo === 'GOL' ? 'gol' : l.falta?.cartao === 'VERMELHO' ? 'vermelho' : l.falta?.cartao === 'AMARELO' ? 'amarelo' : l.bolaParada === 'ESCANTEIO' ? 'escanteio' : l.contraAtaque ? 'contra' : null;
     if (!tipo) return [];
     const nome = { gol: 'Gol', vermelho: 'Cartão vermelho', amarelo: 'Cartão amarelo', escanteio: 'Escanteio', contra: 'Contra-ataque' }[tipo];
-    const x = Math.min(100, (timeline.instanteDoLance(i) / timeline.duracaoDoJogo) * 100);
+    const x = Math.min(100, (timeline.minutoEm(timeline.instanteDoLance(i)) / ultimoMinuto) * 100);
     return [html`<button type="button" class="lance marco marco-${tipo} ${l.ataque}" data-indice="${i}" style="left:${x.toFixed(2)}%;--cor:${cor[l.ataque]}" title="${l.minuto}' ${nome} ${curto(r.times[l.ataque])}" aria-label="${l.minuto} minutos: ${nome} do ${curto(r.times[l.ataque])}"></button>`];
   });
   return html`<section class="linha-do-tempo" aria-labelledby="titulo-ldt">
@@ -41,7 +42,7 @@ function linhaDoTempo(r: ResultadoPartida, timeline: Timeline): Html {
       <div class="ldt-pressao mandante" aria-hidden="true">${faixas.map((f) => html`<span style="height:${Math.round((f.mandante / maior) * 100)}%;background:${cor.mandante}"></span>`)}</div>
       <div class="ldt-eixo"><span class="ldt-cursor" data-cursor></span>${marcos}</div>
       <div class="ldt-pressao visitante" aria-hidden="true">${faixas.map((f) => html`<span style="height:${Math.round((f.visitante / maior) * 100)}%;background:${cor.visitante}"></span>`)}</div>
-      <div class="ldt-minutos" aria-hidden="true"><span>0'</span><span>45'</span><span>90'</span></div>
+      <div class="ldt-minutos" aria-hidden="true">${(ultimoMinuto > 90 ? [0, 30, 60, 90, 120] : [0, 45, 90]).map((m) => html`<span>${m}'</span>`)}</div>
     </div>
     <p class="legenda">Barras: lances de ataque a cada 10 minutos (${curto(r.times.mandante)} em cima, ${curto(r.times.visitante)} embaixo). ● gol · ⚑ escanteio · » contra-ataque · ▮ cartão. Toque num marco para ver o lance.</p>
   </section>`;
@@ -161,6 +162,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
             ${mostrarFinal && r.penaltis && r.vencedor
               ? html`<span class="penaltis-placa">${curto(r.times[r.vencedor])} venceu nos pênaltis, ${r.penaltis.placar[r.vencedor]} a ${r.penaltis.placar[r.vencedor === 'mandante' ? 'visitante' : 'mandante']}</span>`
               : ''}
+            ${mostrarFinal && r.prorrogacao && !r.penaltis && r.vencedor ? html`<span class="penaltis-placa">${curto(r.times[r.vencedor])} venceu na prorrogação</span>` : ''}
             ${s === 'AO_VIVO' && timeline?.disputa ? html`<span class="penaltis-placa" data-penaltis hidden></span>` : ''}
             ${desfecho && (mostrarFinal || s === 'AO_VIVO')
               ? html`<span class="mata-mata-placa${p.mataMata!.etapa === 'FINAL' ? ' campeao' : ''}" data-desfecho ${mostrarFinal ? '' : 'hidden'}>${desfecho}</span>`
@@ -171,7 +173,6 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
           </div>
           <a class="tabua-time" href="#/time/${p.visitante}">${escudoImg(p.visitante, 3)}<span>${curto(p.visitante)}</span></a>
         </div>
-        ${p.chance ? barraDaChance(p.mandante, p.visitante, p.chance) : ''}
       </header>
 
       ${abas('partida', [
@@ -191,7 +192,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
                     <button type="button" data-velocidade="120" aria-pressed="false">120×</button>
                   </div>
                 </div>`
-              : html`<p class="legenda">Ao vivo no tempo da Liga: 90 minutos em 4 e meio. Não dá para adiantar.</p>`}
+              : html`<p class="legenda">Ao vivo no tempo da Liga: 90 minutos em ${p.longa ? '7' : '4'} e meio${p.intervalo ? ', com 30 segundos de intervalo' : ''}. Não dá para adiantar.</p>`}
             ${pacote && p.escalacoes ? controlesDaVisao(p, jogadorVinculado()) : ''}
             ${p.narracao
               ? html`<p><button type="button" class="botao" data-acao="narracao" aria-pressed="false">🔊 Ligar narração</button> <span class="legenda">Narração: ${p.resultado ? narradorDa((p.resultado as { seed: number }).seed).nome : ''}</span></p>`
@@ -279,7 +280,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
         elPlacar.mandante.textContent = String(pl.mandante);
         elPlacar.visitante!.textContent = String(pl.visitante);
       }
-      if (elMinuto) elMinuto.textContent = t > timeline.duracaoDoJogo ? 'pênaltis' : `${Math.min(90, Math.floor(t / timeline.segundosPorMinuto))}'`;
+      if (elMinuto) elMinuto.textContent = t > timeline.duracaoDoJogo ? 'pênaltis' : timeline.pausaEm(t) ? (timeline.pausaEm(t)!.tipo === 'INTERVALO' ? 'intervalo' : 'prorrogação') : `${Math.floor(timeline.minutoEm(t))}'`;
       // Mata-mata (ADR-0048): no apito final do Ao Vivo aparece quem foi pra Final ou o campeão.
       if (elDesfecho) elDesfecho.hidden = t < timeline.duracao;
       if (elPen && timeline.disputa) {
@@ -288,7 +289,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
         if (e) elPen.textContent = `pênaltis ${e.placar.mandante}–${e.placar.visitante}`;
       }
       for (const b of botoes) b.classList.toggle('futuro', t < timeline.instanteDoLance(Number(b.dataset.indice)));
-      if (cursor) cursor.style.left = `${Math.min(100, (t / timeline.duracaoDoJogo) * 100).toFixed(2)}%`;
+      if (cursor) cursor.style.left = `${Math.min(100, (timeline.minutoEm(t) / timeline.tempos.at(-1)!.minutoAte) * 100).toFixed(2)}%`;
     },
   });
   ligarVisao(caixa, tx);

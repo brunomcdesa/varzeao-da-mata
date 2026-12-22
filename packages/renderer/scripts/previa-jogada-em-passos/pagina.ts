@@ -1,5 +1,5 @@
 /**
- * Página da prévia da Jogada em passos (ADR-0210): o Ao Vivo em tempo real, a T5 sem os passos
+ * Página da prévia da Jogada em passos (ADR-0212): o Ao Vivo em tempo real, a T5 sem os passos
  * (antes) e com eles (depois), com a legenda do que está na tela.
  */
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
@@ -41,7 +41,7 @@ const legenda = (tl: Timeline, t: number): string => {
   const i = tl.janelas.findIndex((j) => j.inicio <= t && t < j.fim);
   if (i < 0) return 'toque de bola';
   const j = tl.janelas[i]!;
-  const p = tl.passoEm(i, t);
+  const p = tl.passoDaConstrucao(i, t);
   if (p) return p.tipo === 'TOQUE' ? `${nome(p.de)} toca para ${nome(p.para)}` : p.tipo === 'CONDUCAO' ? `${nome(p.de)} conduz` : `${nome(p.de)} parte para cima de ${nome(p.marcador)}`;
   return t < j.resolucao ? `jogada: ${(j.lance as LanceT4).rota ?? j.lance.bolaParada ?? ''}` : j.lance.tipo.toLowerCase();
 };

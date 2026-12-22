@@ -1,4 +1,4 @@
-# 0210 — Jogada em passos (T5)
+# 0212 — Jogada em passos (T5)
 
 - Status: aceito (prévia em vídeo aprovada pelo Bruno em 22/12/2026)
 - Data: 2026-12-22
@@ -13,7 +13,7 @@ Decisões do Bruno (22/12/2026): mexer também na simulação (caminho B); mante
 
 ### Simulação (só na T5)
 
-- **Quando vale:** toda Partida de onze da T5 em diante (Liga, Copa e Amistoso): `temJogadaEmPassos(temporada)` liga `t5` na entrada da sim. `VERSAO_SIM_T5` sobe para 41 (a 39 era a T5 com a Pressão do ADR-0208, sem os passos); a T4 continua na 38 (nada da T4 muda). Depois de juntar com a Pressão e o goleiro mais lento, a calibração foi refeita: gols e faltas iguais, Nota e ganho com as tabelas recalibradas. A paridade do ADR-0202 continua: T5 é ímpar.
+- **Quando vale:** toda Partida de onze da T5 em diante (Liga, Copa e Amistoso): `temJogadaEmPassos(temporada)` liga `t5` na entrada da sim. `VERSAO_SIM_T5` sobe para 43 (a 39 era a T5 com a Pressão do ADR-0208, sem os passos; a 41 já é da T6) e a `VERSAO_SIM_T6` para 45 (a T6 também tem os passos); a T4 continua na 38 (nada da T4 muda). Depois de juntar com a Pressão e o goleiro mais lento, a calibração foi refeita: gols e faltas iguais, Nota e ganho com as tabelas recalibradas. A paridade do ADR-0202 continua: T5 é ímpar.
 - **Construção:** depois da disputa da posse e antes da rota (Meio, Lado, Lançamento), quem tem a bola faz de 0 a 3 **passos** (`PassoT5`), contra o marcador mais perto pela Posição (zagueiro e volante são pressionados pelo atacante e pelo meia rival; o meia, pelo volante; o lateral e o ponta, pelo ponta e pelo lateral do lado; o atacante, pelo zagueiro):
   - **Toque** (Passe × Marcação): passa a um companheiro (peso por Posição: o meia recebe mais). Cortado = o marcador intercepta.
   - **Condução** (Velocidade × Marcação): leva a bola para a frente.

@@ -37,7 +37,7 @@ describe('Legenda do lance (ADR-0179)', () => {
       }
   });
 
-  it('T5 (ADR-0210): na construção diz o passo que está na tela, sem contar se deu certo', () => {
+  it('T5 (ADR-0212): na construção diz o passo que está na tela, sem contar se deu certo', () => {
     const e = { mandante: esc('ONC', 72), visitante: esc('CAP', 70) };
     const r = simularPartidaT4({ ...e, seed: 21, fase: 'LIGA', formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', t5: true } as unknown as Parameters<typeof simularPartidaT4>[0]);
     const tl = new Timeline(r as unknown as ConstructorParameters<typeof Timeline>[0], e);
@@ -45,7 +45,7 @@ describe('Legenda do lance (ADR-0179)', () => {
     tl.janelas.forEach((j, i) => {
       if (!j.inicioDaJogada) return;
       for (let t = j.inicio + 8; t < j.inicioDaJogada; t += 6) {
-        const passo = tl.passoEm(i, t);
+        const passo = tl.passoDaConstrucao(i, t);
         if (!passo || t >= j.resolucao) continue;
         const x = legendaDoLance(tl, t, nomes);
         expect(x.tipo).toBe('JOGADA');

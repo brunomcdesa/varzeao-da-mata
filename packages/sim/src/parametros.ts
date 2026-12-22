@@ -119,10 +119,20 @@ export const VERSAO_SIM_T4 = 38;
 /**
  * Temporada 5 (ADR-0187): o jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos.
  * Tem tudo da 38 (par = T4, ímpar = T5); da 37 em diante, toda Partida da T5 vem sem o Ganho maior
- * da T2 (ADR-0207); da 41 em diante, com a Jogada em passos (ADR-0210), em toda Partida de onze da
+ * da T2 (ADR-0207); da 43 em diante, com a Jogada em passos (ADR-0212), em toda Partida de onze da
  * T5 (`t5`). A 26, a 29 e a 31 nunca foram usadas; a 35 era a T5 sem a Jogada em passos.
  */
-export const VERSAO_SIM_T5 = 41;
+export const VERSAO_SIM_T5 = 43;
+
+/**
+ * Temporada 6 (ADR-0210): Intervalo com mudança de Postura e Prorrogação. Só com `intervalo`.
+ * Ímpar, como a T5, para manter o movimento de quem está fora do lance (ADR-0202). 45 com a
+ * Jogada em passos (ADR-0212), que vale da T5 em diante.
+ */
+export const VERSAO_SIM_T6 = 45;
+
+/** Prorrogação (T6, ADR-0210): dois tempos de 15 minutos; a Pressão final só no fim do segundo. */
+export const PRORROGACAO = { minutosPorTempo: 15, pressaoDesde: 110 } as const;
 
 /**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque

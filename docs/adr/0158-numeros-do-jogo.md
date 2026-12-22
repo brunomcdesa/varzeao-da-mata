@@ -1,6 +1,6 @@
 # 0158 — Números do jogo (Estatísticas da Partida) na T4
 
-- Status: aceito (dono, 08/12/2026). Vale a partir da T4; nada muda na T3. Prévia aprovada antes de ir ao master.
+- Status: aceito (dono, 08/12/2026). Vale a partir da T4; nada muda na T3. Prévia aprovada antes de ir ao master. A barra da Chance e a fala do favorito saíram no ADR-0209.
 - Data: 2026-12-08
 
 ## Contexto

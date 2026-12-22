@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, destinoDoVencedor, NOME_DA_ETAPA_DA_COPA, type ChanceDaPartida, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId, estatisticasDaPartida, favoritoQueNaoVenceu } from '@liga/shared';
+import { FALA_DO_TIME, destinoDoVencedor, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -84,8 +84,6 @@ export interface OpcoesNarracao {
   aoVivo?: boolean;
   /** Última Rodada da Fase de Liga (ADR-0053): quem já garantiu e o que a Partida vale. */
   briga?: BrigaPeloMataMata | null;
-  /** Chance de vitória (ADR-0142): dita na abertura; a zebra é lembrada no fim. */
-  chance?: ChanceDaPartida | null;
   /** Técnico de cada lado (ADR-0111): o Narrador fala dele na Escalação e quando vibra no gol. */
   tecnicos?: Partial<Record<Lado, { apelido?: string | null }>> | null;
   /** Marcação individual (ADR-0112), pelos lugares na Escalação: dita na fala da Escalação. */
@@ -203,7 +201,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
         : classico
           ? `${o.aoVivo ? 'É o' : 'Melhores momentos do'} ${classico}! ${curto('mandante')} contra ${curto('visitante')}!`
           : `${o.aoVivo ? 'Bola rolando no' : 'Melhores momentos do'} Varzeão da Mata! ${curto('mandante')} contra ${curto('visitante')}!`
-    }${o.briga ? ` ${aberturaDaBriga(o.briga, r.times)}` : ''}${o.chance ? ` ${falaDaChance(o.chance, r.times)}` : ''}${tl.t2 ? ` ${FALA_DO_CLIMA[tl.t2.clima]}` : ''}${r.juiz ? ` ${FALA_DO_JUIZ[r.juiz]}` : ''}`,
+    }${o.briga ? ` ${aberturaDaBriga(o.briga, r.times)}` : ''}${tl.t2 ? ` ${FALA_DO_CLIMA[tl.t2.clima]}` : ''}${r.juiz ? ` ${FALA_DO_JUIZ[r.juiz]}` : ''}`,
     inicio: 0.25,
     limite: segs[0]!.fim,
     tom: 'animado',
@@ -492,6 +490,19 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     }
   });
 
+  // Intervalo e Prorrogação (T6, ADR-0210): uma fala com o placar, que está na cartela.
+  segs.forEach((s, indice) => {
+    if (s.tipo !== 'PAUSA') return;
+    const p = tl.placarEm(s.pausa!.inicio);
+    const rng = criarRng(((r.seed >>> 0) ^ (s.pausa!.tipo === 'INTERVALO' ? 0x3c6ef372 : 0xa54ff53a)) >>> 0);
+    const quanto = p.mandante !== p.visitante ? `${curto('mandante')} ${p.mandante}, ${curto('visitante')} ${p.visitante}` : p.mandante === 0 ? 'zero a zero' : `tudo igual, ${p.mandante} a ${p.visitante}`;
+    const texto =
+      s.pausa!.tipo === 'INTERVALO'
+        ? escolher(rng, [`Intervalo no Varzeão! ${cap(quanto)}.`, `Fim do primeiro tempo! ${cap(quanto)}.`])
+        : escolher(rng, [`Acabaram os noventa minutos e ninguém venceu! Vamos pra prorrogação!`, `Tudo igual! Tem mais trinta minutos de prorrogação!`]);
+    falas.push({ id: `pausa-${s.pausa!.tipo.toLowerCase()}`, texto, inicio: s.inicio + 0.2, limite: s.fim, tom: 'animado', segmento: indice, parte: 'antes' });
+  });
+
   // Pênaltis: abertura, cada cobrança e o vencedor.
   const iPen = segs.findIndex((s) => s.tipo === 'PENALTIS');
   if (iPen >= 0 && tl.disputa) {
@@ -500,7 +511,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     const rng = criarRng(((r.seed >>> 0) ^ 0x9e3779b9) >>> 0);
     falas.push({
       id: 'penaltis-abertura',
-      texto: escolher(rng, [`Empate no tempo normal! Vai para os pênaltis!`, `Tudo igual! A decisão vai para os pênaltis!`]),
+      texto: escolher(rng, r.prorrogacao ? [`Empate também na prorrogação! Vai para os pênaltis!`, `Nem a prorrogação resolveu! A decisão vai para os pênaltis!`] : [`Empate no tempo normal! Vai para os pênaltis!`, `Tudo igual! A decisão vai para os pênaltis!`]),
       inicio: s.inicio + 0.2,
       limite: s.fim,
       tom: 'animado',
@@ -531,33 +542,6 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     });
   }
 
-  // Números do jogo (ADR-0158, a partir da T4): quando o favorito não vence, o Narrador explica
-  // com o que a cartela mostra (chutes, chutes no gol, defesas e a chance de vitória).
-  const iNumeros = segs.findIndex((s) => s.tipo === 'NUMEROS');
-  const favorito = iNumeros >= 0 ? favoritoQueNaoVenceu(o.chance, r.gols) : null;
-  if (favorito && o.chance) {
-    const rival: Lado = favorito === 'mandante' ? 'visitante' : 'mandante';
-    const e = estatisticasDaPartida(r.lances);
-    const f = e[favorito];
-    const v = e[rival];
-    const vezes = (n: number) => `${n} ${n === 1 ? 'vez' : 'vezes'}`;
-    const abre = `${cap(artigoDe(time(favorito)))} ${curto(favorito)} era o favorito, com ${o.chance[favorito]} por cento`;
-    // O goleiro rival: quem fez a última defesa num chute do favorito.
-    const defesa = [...r.lances].reverse().find((l) => l.ataque === favorito && l.tipo === 'DEFESA');
-    const goleiro = defesa ? referencia(defesa.defensor, true, r.lances.indexOf(defesa)) : `o goleiro ${doTime(time(rival))}`;
-    const texto =
-      f.chutes > v.chutes && v.defesas >= 3
-        ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. Mas ${goleiro} fez ${v.defesas} defesas e fechou o gol!`
-        : f.chutes > v.chutes && f.noGol * 2 <= f.chutes
-          ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. Mas ${f.noGol === 0 ? 'nenhum foi' : f.noGol === 1 ? 'só 1 foi' : `só ${f.noGol} foram`} no gol: faltou pontaria!`
-          : f.chutes > v.chutes
-            ? `${abre}, e chutou ${vezes(f.chutes)}, contra ${v.chutes}. ${r.gols.mandante === r.gols.visitante ? 'Mas parou no empate!' : `Mas ${artigoDe(time(rival))} ${curto(rival)} aproveitou melhor!`}`
-          : f.chutes === v.chutes
-            ? `${abre}, mas os dois chutaram igual: ${vezes(f.chutes)} cada. ${r.gols.mandante === r.gols.visitante ? 'E deu empate!' : `E ${artigoDe(time(rival))} ${curto(rival)} aproveitou melhor!`}`
-            : `${abre}, mas quem criou mais foi ${artigoDe(time(rival))} ${curto(rival)}: ${v.chutes} chutes, contra ${f.chutes}.`;
-    falas.push({ id: 'numeros', texto, inicio: segs[iNumeros]!.inicio + 0.35, limite: segs[iNumeros]!.fim, tom: 'normal', segmento: iNumeros, parte: 'antes' });
-  }
-
   // Fim
   const fim = segs[segs.length - 1]!;
   const g = r.gols;
@@ -571,11 +555,10 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   };
   const vencedor = r.penaltis && r.vencedor
     ? `${cap(artigoDe(time(r.vencedor)))} ${curto(r.vencedor)} venceu nos pênaltis!`
+    : r.vencedor && r.prorrogacao ? `${cap(artigoDe(time(r.vencedor)))} ${curto(r.vencedor)} venceu na prorrogação!`
     : r.vencedor ? vitoria(r.vencedor) : 'Tudo igual no Varzeão!';
-  // Chance de vitória (ADR-0142): quem venceu com 25% ou menos no tempo normal é zebra.
-  const zebra = ehZebra(o.chance, r);
   const consequencia = o.mataMata && r.vencedor ? ` ${desfechoDoMataMata(o.mataMata, time(r.vencedor), r.vencedor)}` : briga ? desfechoDaBriga(briga, r.times, g).map((t) => ` ${t}`).join('') : '';
-  falas.push({ id: 'fim', texto: `Fim de jogo! ${placar}. ${zebra ? 'Deu zebra! ' : ''}${vencedor}${consequencia} ${o.aoVivo ? 'Curtiu? Compartilha com a galera!' : `O jogo completo, Ao Vivo e no Replay, tá ${ONDE_VER_O_JOGO(!!tl.t2)}!`} ${narrador.despedida}`, inicio: fim.inicio + 0.35, limite: fim.fim, tom: 'animado', segmento: segs.length - 1, parte: 'antes' });
+  falas.push({ id: 'fim', texto: `Fim de jogo! ${placar}. ${vencedor}${consequencia} ${o.aoVivo ? 'Curtiu? Compartilha com a galera!' : `O jogo completo, Ao Vivo e no Replay, tá ${ONDE_VER_O_JOGO(!!tl.t2)}!`} ${narrador.despedida}`, inicio: fim.inicio + 0.35, limite: fim.fim, tom: 'animado', segmento: segs.length - 1, parte: 'antes' });
   // Apelidos (ADR-0059): a primeira vez de cada Jogador vem com a posição e o Time.
   const apresentados = new Set<string>();
   for (const f of falas) f.texto = resolverApelidos(f.texto, apresentados, (lado, indice) => ({
@@ -685,19 +668,6 @@ const FALA_DO_CLIMA = {
   LAMA: 'Muita lama no gramado hoje!',
 } as const;
 const artigoDe = (t: TimeId) => FALA_DO_TIME[t].artigo;
-
-/** "Na conta da Liga, a Onça tem 52 por cento de chance de vitória, o Tatu 25, e o empate 23." */
-export function falaDaChance(c: ChanceDaPartida, times: Record<Lado, TimeId>): string {
-  const t = (l: Lado) => `${artigoDe(times[l])} ${FALA_DO_TIME[times[l]].curto}`;
-  return `Na conta da Liga, ${t('mandante')} tem ${c.mandante} por cento de chance de vitória, ${t('visitante')} ${c.visitante}, e o empate ${c.empate}.`;
-}
-
-/** Zebra (ADR-0142): o vencedor no tempo normal tinha 25% ou menos de chance. */
-export const LIMITE_DA_ZEBRA = 25;
-export function ehZebra(c: ChanceDaPartida | null | undefined, r: { gols: Record<Lado, number> }): boolean {
-  if (!c || r.gols.mandante === r.gols.visitante) return false;
-  return c[r.gols.mandante > r.gols.visitante ? 'mandante' : 'visitante'] <= LIMITE_DA_ZEBRA;
-}
 
 /** "da Série B" quando a Temporada tem duas Séries; vazio com Série única. */
 const daSerie = (m: MataMataDaPartida) => (m.serie ? ` da Série ${m.serie}` : '');

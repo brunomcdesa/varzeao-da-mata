@@ -121,7 +121,7 @@ export const PARAMETROS_ONZE = {
 } as const;
 
 /**
- * Jogada em passos (T5, ADR-0210): antes da rota, quem está com a bola faz de 0 a `maxPassos`
+ * Jogada em passos (T5, ADR-0212): antes da rota, quem está com a bola faz de 0 a `maxPassos`
  * escolhas (tocar, conduzir ou driblar) contra o marcador mais perto. Cada uma pode dar errado
  * (o lance acaba ali, em desarme ou falta); cada passo certo dá `bonusPorPasso` à jogada (até
  * `bonusMaximo`). Calibrado por `scripts/calibrar-onze.ts` (T5=1) para a média de gols, faltas e
@@ -204,7 +204,7 @@ export const ESPECIALIZACAO_ONZE: Readonly<Record<string, Readonly<Record<string
 
 /** Pontos de Habilidade por ação na T4 (cada Habilidade nova sobe com a sua ação). */
 export const ACOES_ONZE = {
-  // Jogada em passos (T5, ADR-0210): passos certos valem pouco; erros e cortes, um pouco mais.
+  // Jogada em passos (T5, ADR-0212): passos certos valem pouco; erros e cortes, um pouco mais.
   toqueCerto: { hab: 'PAS', valor: 0.01 },
   toqueCortado: { hab: 'PAS', valor: -0.05 },
   interceptou: { hab: 'MAR', valor: 0.05 },
@@ -303,7 +303,7 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
 };
 
 /**
- * T5 (ADR-0210): somado à expectativa da Nota pela Formação, para a Nota média de cada Posição na
+ * T5 (ADR-0212): somado à expectativa da Nota pela Formação, para a Nota média de cada Posição na
  * Jogada em passos continuar a da T4. Calibrado por `scripts/calibrar-nota-t5.ts`.
  */
 export const AJUSTE_DA_EXPECTATIVA_T5: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
@@ -315,5 +315,5 @@ export const AJUSTE_DA_EXPECTATIVA_T5: Readonly<Record<FormacaoT4, Partial<Recor
   '5-3-2': { GOL: -0.13, ZAG: -0.05, LAT: 0, VOL: 0.1, MEI: -0.04, ATA: -0.16 },
 };
 
-/** T5 (ADR-0210): multiplica `escalaDosPontos`, para o ganho por jogo de cada Posição continuar o da T4. */
+/** T5 (ADR-0212): multiplica `escalaDosPontos`, para o ganho por jogo de cada Posição continuar o da T4. */
 export const AJUSTE_DO_GANHO_T5: Readonly<Record<PosicaoT4, number>> = { GOL: 1.04, ZAG: 1.11, LAT: 1.02, VOL: 0.88, MEI: 0.71, PON: 0.99, ATA: 1.01 };
