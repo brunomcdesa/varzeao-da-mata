@@ -707,7 +707,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const daBase = j.jogadorId === null;
       const mult = classico ? MULTIPLICADOR_CLASSICO : 1;
       const teto = classico ? LIMITE_DELTA_HABILIDADE_CLASSICO : LIMITE_DELTA_HABILIDADE;
-      const ganhos = PARAMETROS_T2.multiplicadorGanho + (j.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0);
+      const ganhos = (entrada.semGanhoMaior ? 1 : PARAMETROS_T2.multiplicadorGanho) + (j.resenha ? PARAMETROS.multiplicadorResenha - 1 : 0);
       const escala = P.escalaDosPontos[posicao] * (entrada.amistoso ? PARAMETROS_T3.escalaDoGanhoNoAmistoso : 1);
       // Pontos corridos (ADR-0187): reduz o ganho já limitado, para o teto da Partida também cair.
       const daLiga = entrada.escalaDoGanho ?? 1;
@@ -766,7 +766,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   }
 
   return {
-    versaoSim: entrada.escalaDoGanho === undefined ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
+    versaoSim: entrada.escalaDoGanho === undefined && !entrada.semGanhoMaior ? VERSAO_SIM_T4 : VERSAO_SIM_T5,
     seed: entrada.seed,
     times,
     classico,
