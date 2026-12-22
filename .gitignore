@@ -13,3 +13,6 @@ packages/site/.previa-telas.*
 packages/site/.previa-conta.*
 packages/site/.previa-apagar-conta.*
 packages/site/.previa-boas-vindas.*
+
+# Vídeos e quadros das prévias (scripts/previa-*.ts)
+/previas/
