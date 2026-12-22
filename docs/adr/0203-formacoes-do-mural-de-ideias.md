@@ -1,40 +1,68 @@
-# 0203 — Quatro Formações novas na T5, pedidas no Mural de ideias
+# 0203 — Formações da T5: quatro novas do Mural de ideias e uma Jogada para cada uma
 
-- Status: proposto (Formações e T5 escolhidas pelo Bruno em 21/12/2026; prévia aguardando aprovação)
-- Data: 2026-12-21
+- Status: proposto (Formações e T5 escolhidas pelo Bruno em 21/12/2026; "ajuste todas para entrar na
+  T5 já certo" em 22/12/2026; prévia em vídeo aguardando aprovação)
+- Data: 2026-12-22
 
 ## Contexto
 
 No Reels de ideias (ADR-0196), um Técnico pediu mais Formações para "elencos limitados": 3-4-3,
 5-4-1, 4-5-1, um 4-3-3 com meia no lugar do volante e 4-2-4. A T4 tem 6 Formações de 11 (ADR-0148).
+Duas perguntas do dono na revisão: as Formações batem com o futebol de verdade? E por que só três
+têm Jogada? Na T4 as Jogadas do 3-5-2, do 5-3-2 e do 4-1-2-1-2 estavam só no texto do site: o motor
+de 11 não fazia nada com elas.
 
 ## Decisão
 
-- Entram 4, só da T5 em diante (`formacoesDoOnze`, `PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS`):
+- A T5 tem 10 Formações (`formacoesDoOnze(5)`); na T4 continuam as 6 de sempre.
 
-  | Formação | ZAG | LAT | VOL | MEI | PON | ATA |
-  |---|---|---|---|---|---|---|
-  | 4-3-3 (2) | 2 | 2 | 0 | 3 | 2 | 1 |
-  | 3-4-3 | 3 | 2 | 0 | 2 | 2 | 1 |
-  | 5-4-1 | 3 | 2 | 1 | 1 | 2 | 1 |
-  | 4-2-4 | 2 | 2 | 1 | 1 | 2 | 2 |
+  | Formação | ZAG | LAT | VOL | MEI | PON | ATA | Jogada |
+  |---|---|---|---|---|---|---|---|
+  | 4-4-2 | 2 | 2 | 2 | 0 | 2 | 2 | Bola na área |
+  | 4-3-3 | 2 | 2 | 1 | 2 | 2 | 1 | Um contra um |
+  | 3-5-2 | 3 | 2 | 1 | 2 | 0 | 2 | Ligação direta |
+  | 4-2-3-1 | 2 | 2 | 2 | 1 | 2 | 1 | Enfiada |
+  | 5-3-2 | 3 | 2 | 1 | 2 | 0 | 2 | Cobertura |
+  | 4-1-2-1-2 | 2 | 2 | 1 | 3 | 0 | 2 | Tabela |
+  | 4-3-3 (2) | 2 | 2 | 0 | 3 | 2 | 1 | Chegada |
+  | 3-4-3 | 3 | 2 | 1 | 1 | 2 | 1 | Jogo de ala |
+  | 5-4-1 | 3 | 2 | 2 | 0 | 2 | 1 | Contragolpe |
+  | 4-2-4 | 2 | 2 | 1 | 1 | 2 | 2 | Blitz |
 
-- O 4-3-3 ofensivo se chama **4-3-3 (2)**, por escolha do dono. O 4-5-1 fica de fora: tem as mesmas
-  vagas do 4-3-3, então só mudaria o desenho.
-- Nenhuma delas tem Jogada da Formação. Ritmo: +1 no 4-3-3 (2), no 3-4-3 e no 4-2-4; -1 no 5-4-1.
-- O ajuste da Nota por Formação (`EXPECTATIVA_DA_FORMACAO`, ADR-0189) foi acertado com
-  `scripts/calibrar-formacoes-t5.ts`, em 6 rodadas de 8 mil Partidas, até a Nota média dos titulares
-  de cada Posição ficar a até 0,13 da média das 6 da T4. Entram na conta os titulares que saíram:
-  contar só quem terminou o jogo esconde as Notas baixas de quem foi trocado.
-- O banco aceita as 4 no `postura_formacao_check` (migração 054). Em que Temporada cada uma vale,
+  (O 3-5-2 e o 5-3-2 têm as vagas da T4; mudam o desenho e a Jogada.)
+- **Mais perto do futebol de verdade.** O 4-4-2 da T5 tem dois volantes no meio, em vez de dois meias.
+  Por dentro é uma Formação à parte, `'4-4-2 (T5)'`, mostrada como "4-4-2" (`nomeDaFormacaoT4`): o
+  desenho e o motor não precisam saber a Temporada. Quem tinha 4-4-2 da T4 salvo cai no 4-4-2 da T5. O
+  3-4-3 tem um volante e um meia no meio (antes, dois meias). O 5-4-1 tem dois volantes (antes,
+  volante e meia), o que também evita ter as mesmas vagas do 3-4-3.
+- O 4-3-3 ofensivo se chama **4-3-3 (2)**, por escolha do dono. O 4-5-1 fica de fora: tem as vagas
+  do 4-3-3, então só mudaria o desenho.
+- **Uma Jogada por Formação**, sorteada no lance com chance própria (`P.jogadas`), só com
+  `regrasT5` (o worker liga em toda Partida da T5). Quem ataca: Bola na área (cruzamento e cabeceio),
+  Um contra um (o ponta corta mais e melhor), Ligação direta (o zagueiro lança; lançamento e corrida
+  melhores), Enfiada (o meia acha o atacante, que finaliza), Tabela (criação pelo meio), Chegada (um
+  meia infiltra e finaliza), Jogo de ala (o lateral corre o corredor e cruza), Contragolpe (mais
+  contra-ataques e recomposição mais difícil para o rival). Quem defende: Cobertura (o zagueiro que
+  sobra tenta o desarme quando o atacante passa) e Blitz (rouba mais no ataque, mas o rival tem mais
+  contra-ataque).
+- O lance guarda a Jogada (`lance.jogada`, com o lado de quem fez). No vídeo, o nome aparece embaixo
+  do placar, do lado de quem fez, enquanto o lance dura (como o "pressão!"); o Narrador diz o nome.
+  No site, o seletor mostra a Jogada de cada Formação e o que ela faz.
+- A T4 não muda: sem `regrasT5` o motor não sorteia nada a mais (300 jogos com o mesmo resultado
+  antes e depois). `VERSAO_SIM_T4` 36 e `VERSAO_SIM_T5` 37. Com `regrasT5` toda Partida da T5 sai
+  com a versão da T5, não só a da Liga: Copa e Supercopa da T5 também ganham o Movimento sem bola
+  (ADR-0202).
+- **Nota.** A T5 tem tabela própria de ajuste por Formação (`EXPECTATIVA_DA_FORMACAO_T5`, ADR-0189),
+  acertada com `scripts/calibrar-formacoes-t5.ts` (6 rodadas de 8 mil Partidas com Jogadas) até a
+  Nota média dos titulares de cada Posição ficar a até 0,15 da média das 6 da T4. Entram na conta os
+  titulares que saíram: contar só quem terminou o jogo esconde as Notas baixas de quem foi trocado.
+- O banco aceita as novas no `postura_formacao_check` (migração 054). Em que Temporada cada uma vale,
   quem decide é o código: na T4, o Técnico que pede uma delas recebe "Formação desconhecida".
-- `VERSAO_SIM_T4` 36 e `VERSAO_SIM_T5` 37 (o jogo das 6 da T4 não muda; a paridade segue separando
-  T4 de T5 no renderer).
 
 ## Consequências
 
-- Entre Times iguais, em 20 mil Partidas, cada Formação vence de 34,8% (3-4-3) a 40,1% (4-1-2-1-2).
-  As 4 novas ficam dentro dessa faixa: o 4-3-3 (2) e o 3-4-3 colados no 4-4-2, o mais fraco da T4
-  (35,4%); o 4-2-4 e o 5-4-1 no meio.
-- O Limite por Posição não muda: nenhuma Formação nova passa da maior vaga de antes.
+- Entre Times iguais (OVR 70, 20 mil Partidas, com Jogadas), cada Formação vence de 36,0% (3-5-2) a
+  38,8% (4-2-4). Na T4 a faixa era de 35,4% a 40,1%.
+- Jogadas por jogo, em média: de 0,7 (Cobertura, só quando o atacante passa) a 4,3 (Chegada).
+- O Limite por Posição não muda: nenhuma Formação passa da maior vaga de antes.
 - Falta anunciar no Reels de novidades da T5.

@@ -7,7 +7,7 @@
  *
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
-import type { Escalacao, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
+import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type ResultadoPartida, type SlotRef } from '@liga/sim';
 import {
@@ -152,6 +152,8 @@ export interface EstadoQuadro {
   placaDosAcrescimos?: { minutos: number; progresso: number };
   /** T3: o Time que está na Pressão final no lance em andamento. */
   pressao?: Lado[];
+  /** A Jogada da Formação no lance (T5, ADR-0203): o nome aparece embaixo do placar, do lado de quem fez. */
+  jogada?: { tipo: JogadaT5; lado: Lado };
   /** T3 (ADR-0094): o Perfil do Juiz, mostrado no começo da Partida (0 → 1 enquanto aparece). */
   placaDoJuiz?: { perfil: PerfilDoJuiz; progresso: number };
 }
@@ -675,6 +677,10 @@ export class Timeline {
       jogadores,
       destaque,
       lanceAtual: indice,
+      ...(() => {
+        const jogada = indice >= 0 ? (this.resultado.lances[indice] as Lance & { jogada?: { tipo: JogadaT5; lado: Lado } }).jogada : undefined;
+        return jogada ? { jogada } : {};
+      })(),
       ...(indice >= 0 && this.resultado.lances[indice]?.tipo === 'GOL' && this.resultado.lances[indice]!.finalizador ? { golDe: this.resultado.lances[indice]!.finalizador! } : {}),
       estilo: indice >= 0 ? this.planos[indice]!.estilo : null,
       encerrada: t >= this.duracaoDoJogo && !this.disputa,

@@ -3,7 +3,7 @@
  * Formação e a Postura que o Capitão escolheu para o próximo jogo. Os outros não veem: o
  * adversário não pode saber antes do Corte.
  */
-import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, formacoesDoOnze, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, formacoesDoOnze, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4, JOGADA_DA_FORMACAO_T4, JOGADA_DA_FORMACAO_T5, NOME_DA_JOGADA_T5, DESCRICAO_DA_JOGADA_T5, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { contraO, quandoDoJogo } from './presenca.js';
 import { html } from './ui.js';
@@ -42,7 +42,17 @@ export const definirOnzeNoSite = (onze: boolean, numero?: number) => {
 export const formacoesDaTemporada = (): readonly (Formacao | FormacaoT4)[] => (onzeNoSite ? formacoesDoOnze(temporadaNoSite) : FORMACOES);
 /** O nome na tela: o 4-4-2 da T5 aparece como "4-4-2" (ADR-0203). */
 export const nomeNaTela = (f: Formacao | FormacaoT4): string => (ehFormacaoT4(f) ? nomeDaFormacaoT4(f) : f);
-export const descricaoDaFormacao = (f: Formacao | FormacaoT4) => (ehFormacaoT4(f) ? DESCRICAO_DA_FORMACAO_T4[f] : DESCRICAO_DA_FORMACAO[f]);
+/**
+ * Nome, Jogada e linha de cada Formação. Da T5 em diante (ADR-0203) toda Formação tem Jogada; a
+ * linha ganha o que ela faz, menos nas três que já a explicavam (Tabela, Ligação direta, Cobertura).
+ */
+export function descricaoDaFormacao(f: Formacao | FormacaoT4): { nome: string; jogada: string | null; linha: string } {
+  if (!ehFormacaoT4(f)) return DESCRICAO_DA_FORMACAO[f];
+  const d = DESCRICAO_DA_FORMACAO_T4[f];
+  const j = onzeNoSite && temporadaNoSite >= PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS ? JOGADA_DA_FORMACAO_T5[f] : null;
+  if (!j) return d;
+  return { ...d, jogada: NOME_DA_JOGADA_T5[j], linha: JOGADA_DA_FORMACAO_T4[f] ? d.linha : `${d.linha} ${DESCRICAO_DA_JOGADA_T5[j]}` };
+}
 /** A Formação guardada se valer na Temporada; senão a padrão (4-4-2 na T4, 2-2-2 antes). */
 export function formacaoValendo(f: unknown): Formacao | FormacaoT4 {
   if (onzeNoSite) return formacaoValeNaTemporada(f, temporadaNoSite) ? f : formacaoPadraoDoOnze(temporadaNoSite);
