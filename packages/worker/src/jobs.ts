@@ -32,6 +32,7 @@ import { CHAVE_TOKEN, gravarNaAgenda, type Agenda, type Armazenamento, type Item
 import { ajustarUltimaRodada, avancarMataMata, estrelasNoBanco, estruturaDaTemporada } from './mataMata.js';
 import { avancarCopaPendente } from './copa.js';
 import { criarAmistososPendentes } from './amistosos.js';
+import { avancarMundialPendente, diasDoMundialNoBanco } from './mundial.js';
 import { fecharSupercopaPendente, haveraSupercopa, supercopaDaTemporada } from './supercopa.js';
 import { pagarRodada, pagarTitulos } from './moedas.js';
 import { rebalancear } from './rebalanceamento.js';
@@ -454,6 +455,9 @@ export async function jobEscalar(c: ContextoDoJob, o: { janelaMin?: number; espe
   // Copa (ADR-0088): a etapa seguinte nasce assim que a anterior termina (Semifinais no mesmo dia das Quartas).
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') logDe(c)(`Copa: ${copa}.`);
+  // Mundial da Mata (ADR-0207): a fase seguinte nasce quando a do dia termina.
+  const mundial = await avancarMundialPendente(c.banco);
+  if (mundial !== 'NADA') logDe(c)(`Mundial: ${mundial}.`);
   // Amistosos (ADR-0129): o dia novo da Copa ou do Mata-mata ganha os seus.
   const amistosos = await criarAmistososPendentes(c.banco, agoraDe(c));
   if (amistosos) logDe(c)(`Amistosos: ${amistosos} criados.`);
@@ -791,7 +795,9 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
   await lerVotosAteOFechamento(c, t.final_id, fechaEm);
   // A próxima Temporada já nasce aqui: Rodada 1 dois dias depois deste anúncio. Com Supercopa
   // (ADR-0118), ela é no dia seguinte (domingo) e a Copa começa um dia depois (terça).
-  const proxima = await garantirProximaTemporada(c.banco, t.numero, somarDias(dia, (await haveraSupercopa(c.banco, t.numero + 1)) ? 4 : 3));
+  // Mundial da Mata (ADR-0207): os dias dele vêm antes da Supercopa, e a Temporada anda junto.
+  const diasDoMundial = await diasDoMundialNoBanco(c.banco, t.numero + 1);
+  const proxima = await garantirProximaTemporada(c.banco, t.numero, somarDias(dia, ((await haveraSupercopa(c.banco, t.numero + 1)) || diasDoMundial ? 4 : 3) + diasDoMundial));
   // Ao abrir a Pré-temporada da T2, sozinhos: Rebalanceamento dentro da Série A (ADR-0058:
   // ninguém desce para a B) e Recompensa da Temporada 1 (ADR-0047), antes do Reels de
   // agradecimento (Programado, ADR-0051).
@@ -1007,6 +1013,9 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   // Copa (ADR-0088): avança antes de escolher a Rodada, para o Resumo do dia das Quartas sair com as Semifinais.
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') log(`Copa: ${copa}.`);
+  // Mundial da Mata (ADR-0207): a fase seguinte nasce quando a do dia termina.
+  const mundial = await avancarMundialPendente(c.banco);
+  if (mundial !== 'NADA') log(`Mundial: ${mundial}.`);
   const supercopa = await c.banco.transacao((b) => fecharSupercopaPendente(b));
   if (supercopa) log(`Supercopa: campeão ${supercopa}.`);
   // A Rodada mais recente com todas as Partidas simuladas e o Resumo ainda não agendado.

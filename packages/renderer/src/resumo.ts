@@ -4,7 +4,7 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, textoDoTitulo, textoDoAcesso, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
+import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, textoDoTitulo, textoDoAcesso, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados, type PremioDoMundial } from '@liga/shared';
 import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import { aPosicao, apelidoFalavel, nomeDaPosicao, type Fala } from './narracao.js';
@@ -13,7 +13,7 @@ import type { Segmento } from './roteiro.js';
 import { aparencia, itensDe, sprite } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
 
-type EtapaDoPlacar = EtapaDaCopa | 'SUPERCOPA';
+type EtapaDoPlacar = EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL';
 
 export interface DadosDoResumo {
   temporada: number;
@@ -59,6 +59,17 @@ export interface DadosDoResumo {
   campeaoCopa?: TimeId;
   /** Supercopa (ADR-0118): o campeão dela ganha a cartela de campeão. */
   campeaoSupercopa?: TimeId;
+  /**
+   * Mundial da Mata (ADR-0207): a edição, a fase do dia e a de amanhã (os jogos dela vão em
+   * `final`). No dia da Final, o campeão (cartela de campeão) e os prêmios individuais.
+   */
+  mundial?: {
+    edicao: number;
+    fase: string;
+    proxima?: string;
+    campeao?: TimeId;
+    premios?: { premio: PremioDoMundial; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; valor: number; legenda: string }[];
+  };
   /** Na Final os Candidatos são da Temporada inteira (nota = nota média). */
   votacao?: 'RODADA' | 'TEMPORADA';
   /**
@@ -254,10 +265,10 @@ export class RoteiroResumo {
 
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 /** "Nas Quartas de final", "Na Semifinal" → falado como "Nas Semifinais" (ADR-0137). */
-const naEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Na Supercopa' : e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
-const dasEtapas = (e: EtapaDoPlacar) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ');
+const naEtapa = (e: EtapaDoPlacar) => (e === 'MUNDIAL' ? 'No Mundial da Mata' : e === 'SUPERCOPA' ? 'Na Supercopa' : e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
+const dasEtapas = (e: EtapaDoPlacar) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ').replace(/^No /, 'do ');
 /** Título da cartela de placares de uma etapa da Copa ou da Supercopa. */
-const tituloDaEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Supercopa' : e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
+const tituloDaEtapa = (e: EtapaDoPlacar) => (e === 'MUNDIAL' ? 'Mundial' : e === 'SUPERCOPA' ? 'Supercopa' : e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
 /** "da Rodada 3", "das Semifinais". */
 const daRodada = (r: { fase: 'LIGA' | 'MATA_MATA'; rodada: number }, copaDeVinte = false) => {
   const n = nomeDaRodada(r.fase, r.rodada, copaDeVinte);

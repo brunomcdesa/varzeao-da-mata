@@ -8,8 +8,9 @@
  * (8 Times) faz turno e returno em 14 Rodadas, para as duas terminarem juntas.
  * O Mata-mata é criado depois, quando a Fase de Liga termina.
  */
-import { temPontosCorridos, diasDaCopa, DIAS_DA_SUPERCOPA_ANTES_DA_COPA, GRUPOS, HORA_DA_SUPERCOPA, RODADA_DA_SUPERCOPA, TIMES_FUNDADORES, temCopa, temMoedas, type Serie, type TimeId } from '@liga/shared';
+import { temPontosCorridos, diasDaCopa, DIAS_DA_SUPERCOPA_ANTES_DA_COPA, GRUPOS, HORA_DA_SUPERCOPA, RODADA_DA_SUPERCOPA, TIMES_FUNDADORES, temCopa, temMoedas, temMundial, type Serie, type TimeId } from '@liga/shared';
 import { criarRng } from '@liga/sim';
+import { criarMundial, diasDoMundialNoBanco } from './mundial.js';
 import type { Banco } from './banco.js';
 import { gravarSeries, gruposPara, seriesDaProximaTemporada, seriesComTimes, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
 import { tabela } from './tabela.js';
@@ -183,6 +184,11 @@ export async function criarTemporada(banco: Banco, o: { numero: number; primeira
     if (comCopa) await criarOitavas(b, temporadaId, o.primeiraRodada, (t) => (series!.B.includes(t) ? 'B' : 'A'), formato);
     // Supercopa (ADR-0118): campeão da Série A × campeão da Copa da anterior, 2 dias antes da Copa (o domingo).
     if (comCopa) await criarSupercopa(b, temporadaId, o.numero, o.primeiraRodada);
+    // Mundial da Mata (ADR-0207): a cada 4 Temporadas, uma fase por dia, terminando na véspera da Supercopa.
+    if (comCopa && temMundial(o.numero)) {
+      const dias = await diasDoMundialNoBanco(b, o.numero);
+      if (dias) await criarMundial(b, temporadaId, o.numero, somarDias(o.primeiraRodada, -DIAS_DA_SUPERCOPA_ANTES_DA_COPA - dias));
+    }
     const inicioDaLiga = comCopa ? somarDias(o.primeiraRodada, diasDaCopa(formato)) : o.primeiraRodada;
     // Moedas (ADR-0087): a primeira Temporada com elas abre a Loja com o bônus de largada dos veteranos.
     if (temMoedas(o.numero) && !temMoedas(o.numero - 1)) await pagarBonusDeLargada(b, new Date());
