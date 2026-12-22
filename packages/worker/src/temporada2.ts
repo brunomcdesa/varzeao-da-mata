@@ -6,6 +6,8 @@
  * as escolhas são recusadas e a Escalação e a simulação seguem como antes.
  */
 import {
+  PRESSAO_PADRAO,
+  type Pressao,
   CANTOS,
   estaPendurado,
   suspensaoPeloJogo,
@@ -185,6 +187,13 @@ export async function posturasDaPartida(b: Banco, partidaId: number, mandante: T
   return { mandante: de(mandante), visitante: de(visitante) };
 }
 
+/** Pressão de cada Time na Partida (T5, ADR-0208; sem escolha, Normal). */
+export async function pressoesDaPartida(b: Banco, partidaId: number, mandante: TimeId, visitante: TimeId): Promise<{ mandante: Pressao; visitante: Pressao }> {
+  const planos = await planosDaPartida(b, partidaId);
+  const de = (t: TimeId) => planos.get(t)?.pressao ?? PRESSAO_PADRAO;
+  return { mandante: de(mandante), visitante: de(visitante) };
+}
+
 /** Formação de cada Time na Partida (ADR-0044; sem escolha, 2-2-2). */
 export async function formacoesDaPartida(b: Banco, partidaId: number, mandante: TimeId, visitante: TimeId): Promise<{ mandante: Formacao; visitante: Formacao }> {
   const planos = await planosDaPartida(b, partidaId);
@@ -302,6 +311,7 @@ export type Escolha =
   | { tipo: 'CANTO'; valor: Canto | null }
   | { tipo: 'PRESENCA' }
   | { tipo: 'POSTURA'; valor: Postura }
+  | { tipo: 'PRESSAO'; valor: string }
   | { tipo: 'FORMACAO'; valor: Formacao }
   /** Batedores (ADR-0091): ids dos Jogadores do Time, em ordem; lista vazia volta à ordem automática. */
   | { tipo: 'BATEDORES'; valor: string[] }
@@ -487,8 +497,9 @@ async function escolhaDoTecnico(
   };
   switch (e.tipo) {
     case 'POSTURA':
+    case 'PRESSAO':
     case 'FORMACAO':
-      return decidirPlano(b, pessoaId, e.tipo === 'POSTURA' ? 'postura' : 'formacao', v, agora, await comVinculo());
+      return decidirPlano(b, pessoaId, e.tipo === 'POSTURA' ? 'postura' : e.tipo === 'PRESSAO' ? 'pressao' : 'formacao', v, agora, await comVinculo());
     case 'FIXADOS':
       return decidirPlano(b, pessoaId, 'fixados', v, agora, await comVinculo());
     case 'PEDIDO': {

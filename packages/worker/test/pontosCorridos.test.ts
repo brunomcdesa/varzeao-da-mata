@@ -13,7 +13,7 @@ import { exportarSite } from '../src/site.js';
 import { timesDaSupercopa } from '../src/supercopa.js';
 import { tabela } from '../src/tabela.js';
 import { rodarPartida } from '../src/partida.js';
-import { VERSAO_SIM_T4, VERSAO_SIM_T5 } from '@liga/sim';
+import { VERSAO_SIM_T5 } from '@liga/sim';
 import { RoteiroResumo, narracaoDoResumo } from '@liga/renderer';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -187,7 +187,7 @@ describe('Temporada em pontos corridos no banco (ADR-0187)', () => {
     expect((await banco.query(`SELECT 1 FROM conquista WHERE jogador_id = $1 AND codigo = 'PRIMEIRO_TITULO'`, [id])).rows).toHaveLength(1);
   });
 
-  it('metade do ganho de Habilidade na Liga, na versão nova da simulação; na Copa, o ganho de sempre', async () => {
+  it('metade do ganho de Habilidade na Liga e sem o Ganho maior em toda Partida, na versão da T5 (ADR-0207)', async () => {
     const [liga] = await jogosDa(1);
     const copa = (await banco.query<{ id: number }>(`SELECT p.id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa = 'CLASSICO' ORDER BY p.id LIMIT 1`, [t])).rows[0]!;
     const versao = async (id: number) => {
@@ -195,7 +195,7 @@ describe('Temporada em pontos corridos no banco (ADR-0187)', () => {
       return (await banco.query<{ versao_sim: number }>(`SELECT versao_sim FROM partida WHERE id = $1`, [id])).rows[0]!.versao_sim;
     };
     expect(await versao(liga!.id)).toBe(VERSAO_SIM_T5);
-    expect(await versao(copa.id)).toBe(VERSAO_SIM_T4);
+    expect(await versao(copa.id)).toBe(VERSAO_SIM_T5);
   });
 
   it('uma Transferência por turno, sem acumular', async () => {

@@ -291,6 +291,12 @@ export interface JogadorEscalado {
 export const POSTURAS = ['OFENSIVA', 'EQUILIBRADA', 'DEFENSIVA'] as const;
 export type Postura = (typeof POSTURAS)[number];
 
+/** Pressão do Time sem a bola (T5, ADR-0208): baixa espera atrás, alta sobe a linha para roubar. Normal é o padrão. */
+export const PRESSOES = ['BAIXA', 'NORMAL', 'ALTA'] as const;
+export type Pressao = (typeof PRESSOES)[number];
+export const PRESSAO_PADRAO: Pressao = 'NORMAL';
+export const ehPressao = (v: unknown): v is Pressao => (PRESSOES as readonly unknown[]).includes(v);
+
 /**
  * Temporada 2 (ADR-0044): o desenho do Time em campo, escolhido pelo Capitão junto da Postura.
  * Os números contam os Jogadores de linha: zagueiros, meias e atacantes (o goleiro é sempre um).
