@@ -32,8 +32,8 @@ import { CHAVE_AVISO_PESSOAL, ligarAparelhoAPessoa, tomarAvisosPessoais } from '
 const ESCALACAO_DESDE_MIN = 30;
 /** O aviso do jogo sai antes do Apito, para a pessoa pegar o Ao Vivo desde o começo. */
 export const AVISO_ANTES_DO_APITO_MIN = 5;
-/** O Ao Vivo do Mata-mata dura até 10 min (Partida longa, ADR-0161); folga de 2. */
-const DEPOIS_DO_APITO_MIN = 12;
+/** O Ao Vivo do Mata-mata dura até 13 min (com Prorrogação, ADR-0208); folga de 2. */
+const DEPOIS_DO_APITO_MIN = 15;
 export const ENVIOS_POR_MINUTO = 200;
 /** A borda abre no máximo 6 conexões de saída ao mesmo tempo. */
 const ENVIOS_JUNTOS = 6;

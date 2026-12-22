@@ -8,15 +8,16 @@
  */
 import type { TipoLance } from '@liga/sim';
 import { INTRO_PENALTIS } from './penaltis.js';
-import { type Timeline } from './timeline.js';
+import { type Pausa, type Timeline } from './timeline.js';
 import { DURACAO_TROCA } from './substituicao.js';
 
 /** Segundos de vídeo da disputa de pênaltis: abertura, cada cobrança e o fim. */
 export const VIDEO_PENALTIS = { intro: 2.4, cobranca: 3, fim: 3 };
 
 /** TROCA: a Substituição do intervalo (ADR-0061), com a placa do juiz. */
+/** PAUSA (T6, ADR-0208): a cartela do Intervalo e a da Prorrogação. */
 /** NUMEROS (ADR-0158, T4): cartela com as Estatísticas da Partida, logo antes do FIM. */
-export type TipoSegmento = 'ABERTURA' | 'LANCE' | 'TROCA' | 'PENALTIS' | 'NUMEROS' | 'FIM';
+export type TipoSegmento = 'ABERTURA' | 'LANCE' | 'TROCA' | 'PAUSA' | 'PENALTIS' | 'NUMEROS' | 'FIM';
 
 export interface Segmento {
   tipo: TipoSegmento;
@@ -31,6 +32,8 @@ export interface Segmento {
   /** Só em LANCE: instante de vídeo da resolução. */
   resolucao?: number;
   lance?: number;
+  /** Só em PAUSA: a parada mostrada. */
+  pausa?: Pausa;
 }
 
 export interface QuadroRoteiro {
@@ -110,6 +113,8 @@ export const CAMERA_LENTA_DO_GOL_DE_PLACA = 1.7;
 
 /** Quanto a Substituição dura no Reels (s de vídeo), antes de esticar para a fala caber. */
 const DURACAO_TROCA_NO_VIDEO = 3.5;
+/** Quanto a cartela do Intervalo e a da Prorrogação ficam no Reels (s de vídeo). */
+export const DURACAO_PAUSA_NO_VIDEO = 3;
 
 export class Roteiro {
   readonly segmentos: Segmento[];
@@ -131,8 +136,10 @@ export class Roteiro {
     // T3 (ADR-0094): o Rebote mostra junto o chute que o goleiro soltou, num trecho só.
     const soltouParaORebote = new Set(escolhidos.filter((i) => i > 0 && lances[i]!.rebote && lances[i - 1]!.tipo === 'DEFESA').map((i) => i - 1));
     escolhidos = escolhidos.filter((i) => !soltouParaORebote.has(i));
+    // Intervalo e Prorrogação (T6, ADR-0208); a virada de lado da Prorrogação não vai ao Reels.
+    const paradas = timeline.pausas.filter((p) => p.tipo !== 'VIRADA');
     const total = (lista: number[]) =>
-      o.duracaoAbertura + o.duracaoFim + (opcoes.numeros ? DURACAO_NUMEROS : 0) + lista.reduce((s, i) => s + o.duracaoLance[lances[i]!.tipo], 0);
+      o.duracaoAbertura + paradas.length * DURACAO_PAUSA_NO_VIDEO + o.duracaoFim + (opcoes.numeros ? DURACAO_NUMEROS : 0) + lista.reduce((s, i) => s + o.duracaoLance[lances[i]!.tipo], 0);
 
     // Falta (T2) que vira gol (pênalti ou cobrança) ou dá vermelho fica junto com o gol:
     // sem ela o pênalti apareceria do nada e o expulso sumiria sem explicação.
@@ -163,7 +170,18 @@ export class Roteiro {
       segmentos.push({ tipo: 'TROCA', inicio, fim: cursor, jogoInicio: t, jogoFim: t + DURACAO_TROCA });
     };
     const primeiroDoSegundoTempo = Math.min(...trocas.map((x) => x.antesDoLance));
+    /** As cartelas das paradas que já passaram em `t` (s de jogo), na ordem; a troca sai antes da Prorrogação. */
+    const mostrarParadas = (t: number) => {
+      while (paradas.length && t >= paradas[0]!.fim) {
+        const pausa = paradas.shift()!;
+        if (pausa.tipo === 'PRORROGACAO') mostrarTroca();
+        const inicio = cursor;
+        cursor += Math.max(DURACAO_PAUSA_NO_VIDEO, minimo(segmentos.length).antes ?? 0);
+        segmentos.push({ tipo: 'PAUSA', inicio, fim: cursor, jogoInicio: pausa.inicio, jogoFim: pausa.fim, pausa });
+      }
+    };
     for (const i of escolhidos) {
+      mostrarParadas(timeline.janelas[i]!.inicio);
       if (i >= primeiroDoSegundoTempo) mostrarTroca();
       const lance = lances[i]!;
       const janela = timeline.janelas[i]!;
@@ -173,7 +191,8 @@ export class Roteiro {
       let jogoInicio = janela.inicio + (janela.fim - janela.inicio) * de;
       const soltou = lance.rebote && soltouParaORebote.has(i - 1) ? timeline.janelas[i - 1]! : null;
       if (soltou) jogoInicio = soltou.inicio + (soltou.fim - soltou.inicio) * RECORTE.DEFESA.de;
-      let jogoFim = Math.min(timeline.duracaoDoJogo, janela.resolucao + recorte.extraDepois);
+      const fimDoTempo = timeline.fimDoTempoEm(janela.inicio);
+      let jogoFim = Math.min(fimDoTempo, janela.resolucao + recorte.extraDepois);
       const base = o.duracaoLance[lance.tipo];
       const m = minimo(segmentos.length);
       const antes = Math.max(base * PIVO[lance.tipo] + (soltou ? o.duracaoLance.DEFESA * PIVO.DEFESA : 0), m.antes ?? 0);
@@ -187,13 +206,14 @@ export class Roteiro {
       const escalaAntes = antes / (base * PIVO[lance.tipo] + (soltou ? o.duracaoLance.DEFESA * PIVO.DEFESA : 0));
       if (escalaAntes > 1 && !lance.bolaParada && !soltou) jogoInicio = Math.max(livre.de, Math.min(jogoInicio, janela.resolucao - (janela.resolucao - jogoInicio) * escalaAntes));
       const escalaDepois = depois / (base * (1 - PIVO[lance.tipo]));
-      if (escalaDepois > 1) jogoFim = Math.max(jogoFim, Math.min(livre.ate, timeline.duracaoDoJogo, janela.resolucao + (jogoFim - janela.resolucao) * escalaDepois));
+      if (escalaDepois > 1) jogoFim = Math.max(jogoFim, Math.min(livre.ate, fimDoTempo, janela.resolucao + (jogoFim - janela.resolucao) * escalaDepois));
       const inicio = cursor;
       // T3: o Gol de placa passa em câmera lenta até a bola entrar (o trecho de jogo é o mesmo).
       const resolucao = inicio + antes * (lance.golDePlaca ? CAMERA_LENTA_DO_GOL_DE_PLACA : 1);
       const fim = (cursor = resolucao + depois);
       segmentos.push({ tipo: 'LANCE', inicio, fim, jogoInicio, jogoFim, jogoResolucao: janela.resolucao, resolucao, lance: i });
     }
+    mostrarParadas(Infinity);
     mostrarTroca();
     const d = timeline.disputa;
     if (d) {
@@ -264,6 +284,7 @@ export class Roteiro {
           : segmento.jogoResolucao! + (segmento.jogoFim! - segmento.jogoResolucao!) * ((progresso - pivo) / (1 - pivo));
     }
     else if (segmento.tipo === 'TROCA') tJogo = segmento.jogoInicio! + (segmento.jogoFim! - segmento.jogoInicio!) * progresso;
+    else if (segmento.tipo === 'PAUSA') tJogo = segmento.jogoInicio!;
     else if (segmento.tipo === 'PENALTIS') tJogo = this.jogoDosPenaltis(segmento, tVideo);
     else if (segmento.tipo === 'FIM' || segmento.tipo === 'NUMEROS') tJogo = this.timeline.duracao;
 

@@ -41,6 +41,8 @@ export interface EntradaPartidaT4 {
   amistoso?: boolean;
   /** Pontos corridos (T5, ADR-0187): multiplica o ganho de Habilidade (0,5 nas Partidas da Liga). */
   escalaDoGanho?: number;
+  /** T6 (ADR-0208): a Postura muda no Intervalo pelo placar e o Mata-mata empatado vai à Prorrogação. */
+  intervalo?: true;
 }
 
 export type RotaT4 = 'MEIO' | 'LADO' | 'LANCAMENTO';
@@ -126,4 +128,10 @@ export interface ResultadoPartidaT4 {
   acrescimos: number;
   longa: true;
   onze: true;
+  /** T6 (ADR-0208): o jogo para no Intervalo e os Times trocam de lado. */
+  intervalo?: true;
+  /** T6: a Postura de cada Time no 2º tempo (`postura` é a do Corte). */
+  posturaNoSegundoTempo?: Record<Lado, Postura>;
+  /** T6: houve Prorrogação; os gols dos 90 minutos (`gols` já soma os da Prorrogação). */
+  prorrogacao?: { tempoNormal: Record<Lado, number> };
 }

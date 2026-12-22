@@ -33,6 +33,9 @@ describe('Partida longa a partir da T4 (ADR-0161)', () => {
   it('duração do Ao Vivo por Temporada: 5/7 min até a T3, 8/10 min a partir da T4', () => {
     expect([duracaoAoVivoMs('LIGA', 3), duracaoAoVivoMs('MATA_MATA', 3), duracaoAoVivoMs('LIGA'), duracaoAoVivoMs('MATA_MATA')]).toEqual([5, 7, 5, 7].map((m) => m * 60_000));
     expect([duracaoAoVivoMs('LIGA', 4), duracaoAoVivoMs('MATA_MATA', 4), duracaoAoVivoMs('LIGA', 5)]).toEqual([8, 10, 8].map((m) => m * 60_000));
+    // T6 (ADR-0208): Intervalo de 30 s e lugar para a Prorrogação no Mata-mata.
+    expect([duracaoAoVivoMs('LIGA', 6), duracaoAoVivoMs('MATA_MATA', 6)]).toEqual([8.5, 13].map((m) => m * 60_000));
+    expect(duracaoAoVivoDaPartidaMs({ fase: 'MATA_MATA', longa: true, intervalo: true })).toBe(13 * 60_000);
     expect(duracaoAoVivoDaPartidaMs({ fase: 'MATA_MATA', longa: true })).toBe(10 * 60_000);
     expect(duracaoAoVivoDaPartidaMs({ fase: 'LIGA' })).toBe(5 * 60_000);
   });

@@ -29,7 +29,7 @@ export function timelineDaPartida(p: Pick<PartidaPublica, 'resultado' | 'escalac
  * Em que instante do Ao Vivo cada gol aparece na tela, o fim do Ao Vivo e o placar final.
  * É o que a borda usa para os Avisos do App (ADR-0042).
  */
-export function momentosDoAoVivo(p: Pick<PartidaPublica, 'resultado' | 'escalacoes' | 'torcida' | 'fase'> & { longa?: boolean }): MomentosDoAoVivo | null {
+export function momentosDoAoVivo(p: Pick<PartidaPublica, 'resultado' | 'escalacoes' | 'torcida' | 'fase'> & { longa?: boolean; intervalo?: boolean }): MomentosDoAoVivo | null {
   const tl = timelineDaPartida(p);
   if (!tl) return null;
   const placar = { mandante: 0, visitante: 0 };
@@ -43,7 +43,7 @@ export function momentosDoAoVivo(p: Pick<PartidaPublica, 'resultado' | 'escalaco
   return {
     gols,
     // Partida longa (ADR-0161): o resultado da T4 já diz; o campo da Partida vale também.
-    fimMs: duracaoAoVivoDaPartidaMs({ fase: p.fase, longa: p.longa || (p.resultado as ResultadoPartida).longa === true }),
+    fimMs: duracaoAoVivoDaPartidaMs({ fase: p.fase, longa: p.longa || (p.resultado as ResultadoPartida).longa === true, intervalo: p.intervalo || (p.resultado as ResultadoPartida).intervalo === true }),
     placar: { mandante: r.gols.mandante, visitante: r.gols.visitante },
     ...(r.penaltis ? { penaltis: { mandante: r.penaltis.placar.mandante, visitante: r.penaltis.placar.visitante } } : {}),
   };

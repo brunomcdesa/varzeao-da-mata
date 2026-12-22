@@ -20,7 +20,8 @@ import { criarRng, type Lado } from '@liga/sim';
 import { falaDosGarantidos, falasDaNecessidade, montarNarracao, seAcabarAssim, type EventoSonoro, type OpcoesNarracao, type Tom } from './narracao.js';
 import { instanteDaCobranca } from './penaltis.js';
 import { Roteiro } from './roteiro.js';
-import { VELOCIDADE_AO_VIVO, type BolaNoToque, type Timeline } from './timeline.js';
+import { resumoDaPausa } from './pausa.js';
+import { VELOCIDADE_AO_VIVO, type BolaNoToque, type Pausa, type Timeline } from './timeline.js';
 import { olhoNaTabelaNosCorridos } from './brigaCorridos.js';
 
 export interface FalaAoVivo {
@@ -139,9 +140,16 @@ export function ancorasAoVivo(tl: Timeline, apelidos?: Record<Lado, (string | nu
       else if (f.id === 'penaltis-abertura') falas.push({ ...base, em: aoVivo(d.inicio) + 0.3, modo: 'de' });
       else falas.push({ ...base, em: aoVivo(instanteDaCobranca(d, d.cobrancas.length - 1)) + 1.5, modo: 'de' });
     } else if (s.tipo === 'TROCA') falas.push({ ...base, em: aoVivo(s.jogoInicio!) + 0.2, modo: 'de' });
+    else if (s.tipo === 'PAUSA') falas.push({ ...base, em: aoVivo(s.jogoInicio!) + 0.4, modo: 'de' });
     else if (s.tipo === 'FIM') falas.push({ ...base, em: aoVivo(tl.duracao) + 0.2, modo: 'de' });
   }
-  // Intervalo: no meio do jogo o Locutor marca os 45 minutos.
+  // T6 (ADR-0208): o jogo para no Intervalo, e a fala dele vem do trecho PAUSA.
+  if (tl.pausas.length) {
+    const virada = tl.pausas.find((p) => p.tipo === 'VIRADA');
+    if (virada) falas.push({ id: 'pausa-virada', texto: `Trocam de lado! Faltam quinze minutos.`, tom: 'normal', tipo: 'ancora', em: aoVivo(virada.inicio) + 0.4, modo: 'de' });
+    return falas;
+  }
+  // Até a T5: no meio do jogo o Locutor marca os 45 minutos.
   const meio = aoVivo(tl.duracaoDoJogo / 2);
   const p45 = tl.placarEm(tl.duracaoDoJogo / 2);
   falas.push({ id: 'meio', texto: `Quarenta e cinco minutos! ${placarFalado(tl, p45)}`, tom: 'normal', tipo: 'ancora', em: meio, modo: 'de' });
@@ -246,7 +254,8 @@ function enchimento(
   const naoDitasPrimeiro = (lista: string[]) => [...lista.filter((t) => !ditas.has(t)), ...lista.filter((t) => ditas.has(t))];
   // Ordem fixa por vão (sorteio pelo seed), conferida a cada frase na tela daquele instante.
   const ordemDaTela = embaralhar(rng, Array.from({ length: 24 }, (_, k) => k));
-  const curtas = embaralhar(rng, [`Segue o jogo.`, `Bola rolando.`, `Vamos lá!`, `Que partida!`]);
+  /** Com o jogo parado (T6), nada de "bola rolando". */
+  const curtas = tl.pausaEm(((o.de + o.ate) / 2) * VELOCIDADE_AO_VIVO) ? [] : embaralhar(rng, [`Segue o jogo.`, `Bola rolando.`, `Vamos lá!`, `Que partida!`]);
   let cursor = o.de;
   for (let guarda = 0; guarda < 40; guarda++) {
     const tJogo = Math.min(cursor * VELOCIDADE_AO_VIVO, tl.duracao);
@@ -308,8 +317,13 @@ function momento(
     const vale = mm ? [mm.supercopa ? (mm.etapa === 'SEMIFINAL' ? `A vaga na final da Supercopa vai ser decidida nos pênaltis!` : `A Supercopa vai ser decidida nos pênaltis!`) : mm.copa ? (mm.copa === 'FINAL' ? `A taça da Copa vai ser decidida nos pênaltis!` : `A vaga na Copa vai ser decidida nos pênaltis!`) : mm.etapa === 'FINAL' ? `O título vai ser decidido nos pênaltis!` : `A vaga na Final vai ser decidida nos pênaltis!`] : [];
     return { primeiro: [], doMomento: [], contexto: [`Tensão total na marca do pênalti.`, `A torcida não respira!`, `Quem vai bater agora?`, `Goleiro se ajeita na linha.`, `Silêncio na Mata...`, ...vale] };
   }
-  const minuto = Math.min(90, Math.max(1, Math.round(o.tJogo / tl.segundosPorMinuto)));
+  const minuto = Math.max(1, Math.round(tl.minutoEm(o.tJogo)));
   const placar = tl.placarEm(o.tJogo);
+  const parada = tl.pausaEm(o.tJogo);
+  if (parada) return { primeiro: [], doMomento: [], contexto: frasesDaPausa(tl, parada, placar) };
+  const naProrrogacao = minuto > 90;
+  /** Os últimos minutos do jogo (ou da Prorrogação). */
+  const noFim = naProrrogacao ? minuto >= 113 : minuto >= 80;
   // Quem está com a bola agora (no toque de bola) ou quem ataca no próximo lance.
   const naTela = tl.bolaNoToque(o.tJogo);
   const proximo = tl.janelas.find((j) => j.resolucao > o.tJogo);
@@ -368,25 +382,26 @@ function momento(
   if (o.inicioDoVao && anterior && anterior.lance.tipo !== 'GOL' && naTela && naTela.lado !== anterior.lance.ataque) contexto.push(`Recupera ${de(naTela.lado)}, e começa tudo de novo.`);
   if (diff < 0) contexto.push(`${curto(posse)} está atrás no placar e vai pra cima.`, `${curto(outro)} administra a vantagem.`);
   if (diff > 0) contexto.push(`${curto(posse)} na frente, controla o jogo.`, `${curto(outro)} precisa do gol.`);
-  if (minuto >= 80) contexto.push(`Reta final de jogo!`, `O tempo está acabando!`, `Últimos minutos no Varzeão!`);
+  if (noFim) contexto.push(`Reta final de jogo!`, `O tempo está acabando!`, `Últimos minutos no Varzeão!`);
   if (minuto <= 8) contexto.push(`Começo de jogo, as equipes ainda se estudando.`);
   // Contexto do jogo (frases aprovadas em 11/11, ADR-0045).
   const ataques = r.lances.filter((l) => !l.bolaParada).length;
   if (minuto >= 20 && ataques <= 10) contexto.push(`Jogo truncado, poucas chances até aqui.`, `Muita marcação e pouco espaço no Varzeão.`);
   if (minuto >= 20 && ataques >= 24) contexto.push(`Jogo lá e cá, ninguém se segura!`, `Que jogo aberto! Chance pra todo lado.`);
-  if (minuto >= 80 && placar.mandante === placar.visitante) doMomento.push(`Tudo igual e o tempo acabando!`, `Quem vai ter coragem de decidir?`);
-  if (minuto >= 80 && Math.abs(diff) === 1) {
+  if (naProrrogacao) contexto.push(`É prorrogação, as pernas já pesam!`, `Prorrogação no Varzeão, ninguém quer errar!`);
+  if (noFim && placar.mandante === placar.visitante) doMomento.push(`Tudo igual e o tempo acabando!`, `Quem vai ter coragem de decidir?`);
+  if (noFim && Math.abs(diff) === 1) {
     const frente: Lado = diff > 0 ? posse : outro;
     const atras: Lado = frente === 'mandante' ? 'visitante' : 'mandante';
     doMomento.push(`${artigo(frente)} ${curto(frente)} segura o resultado, faltam poucos minutos.`, `${artigo(atras)} ${curto(atras)} tem pouco tempo pra buscar o empate!`);
   }
   if (minuto >= 38 && minuto <= 45) contexto.push(`Fim de primeiro tempo se aproximando.`);
   if (minuto >= 46 && minuto <= 52) contexto.push(`Começa a segunda etapa, bola rolando de novo.`);
-  if (minuto >= 87) doMomento.push(`Acréscimos no Varzeão!`, `O juiz já olha o relógio...`, `Última chance pra alguém!`);
+  if (minuto >= 87 && !naProrrogacao) doMomento.push(`Acréscimos no Varzeão!`, `O juiz já olha o relógio...`, `Última chance pra alguém!`);
   // Mata-mata (ADR-0048): o que está em jogo. A tela mostra "Semifinal" ou "Final" no topo.
   if (mm) {
-    contexto.push(...(mm.supercopa ? (mm.etapa === 'SEMIFINAL' ? [`Vale vaga na final da Supercopa!`, `Campeão contra campeão no Varzeão!`, `Quem perder tá fora da Supercopa!`] : [`Vale a taça da Supercopa!`, `Campeão contra campeão no Varzeão!`]) : mm.copa && mm.copa !== 'FINAL' ? [`Quem perder tá fora da Copa!`, `É Copa: noventa minutos e acabou.`, `Ninguém quer cair cedo na Copa.`] : mm.copa ? [`Vale a taça da Copa!`, `É a Final da Copa, cada lance vale ouro!`] : mm.etapa === 'SEMIFINAL' ? [`Quem perder tá fora!`, `Vale vaga na Final!`, `É Semifinal, ninguém quer voltar pra casa.`] : [`Vale a taça!`, `É Final, cada lance vale ouro!`, `Noventa minutos pra entrar na história da Temporada ${mm.temporada}.`]));
-    if (minuto >= 80 && placar.mandante === placar.visitante) doMomento.push(`Se ficar assim, vai pros pênaltis!`);
+    contexto.push(...(mm.supercopa ? (mm.etapa === 'SEMIFINAL' ? [`Vale vaga na final da Supercopa!`, `Campeão contra campeão no Varzeão!`, `Quem perder tá fora da Supercopa!`] : [`Vale a taça da Supercopa!`, `Campeão contra campeão no Varzeão!`]) : mm.copa && mm.copa !== 'FINAL' ? [`Quem perder tá fora da Copa!`, tl.resultado.intervalo ? `É Copa: hoje sai um classificado!` : `É Copa: noventa minutos e acabou.`, `Ninguém quer cair cedo na Copa.`] : mm.copa ? [`Vale a taça da Copa!`, `É a Final da Copa, cada lance vale ouro!`] : mm.etapa === 'SEMIFINAL' ? [`Quem perder tá fora!`, `Vale vaga na Final!`, `É Semifinal, ninguém quer voltar pra casa.`] : [`Vale a taça!`, `É Final, cada lance vale ouro!`, `Noventa minutos pra entrar na história da Temporada ${mm.temporada}.`]));
+    if (noFim && placar.mandante === placar.visitante) doMomento.push(tl.resultado.intervalo && !naProrrogacao ? `Se ficar assim, vai pra prorrogação!` : `Se ficar assim, vai pros pênaltis!`);
   }
 
   // Última Rodada (ADR-0053): a viga no topo e as plaquinhas embaixo do placar mostram o mesmo.
@@ -419,6 +434,31 @@ function momento(
     );
   }
   return { primeiro, doMomento, contexto };
+}
+
+/** Frases com o jogo parado (T6, ADR-0208): só o que a cartela mostra e o que já aconteceu. */
+function frasesDaPausa(tl: Timeline, pausa: Pausa, placar: Record<Lado, number>): string[] {
+  const t = tl.resultado.times;
+  const curto = (l: Lado) => FALA_DO_TIME[t[l]].curto;
+  const { numeros: n, trocas, postura } = resumoDaPausa(tl, pausa);
+  const gols = placar.mandante + placar.visitante;
+  const chutes = (l: Lado) => `${curto(l)} chutou ${n[l].chutes} ${n[l].chutes === 1 ? 'vez' : 'vezes'}, ${n[l].noGol} no gol.`;
+  const mais: Lado | null = n.mandante.chutes === n.visitante.chutes ? null : n.mandante.chutes > n.visitante.chutes ? 'mandante' : 'visitante';
+  if (pausa.tipo !== 'INTERVALO') return [`Os Times respiram na beira do campo.`, `Agora é na raça!`, `A torcida não arreda o pé!`, `Quem tiver mais perna leva essa.`];
+  return [
+    placarFalado(tl, placar),
+    chutes('mandante'),
+    chutes('visitante'),
+    mais ? `Quem mais chutou até aqui foi ${FALA_DO_TIME[t[mais]].artigo} ${curto(mais)}.` : `Até nos chutes tá tudo igual!`,
+    gols === 0 ? `Ainda falta o gol nesse jogo!` : gols >= 3 ? `Que primeiro tempo, choveu gol no Varzeão!` : `Bom primeiro tempo aqui no Varzeão.`,
+    ...(['mandante', 'visitante'] as const).flatMap((l) => (postura[l] ? [`${curto(l)} volta com postura ${postura[l]!.toLowerCase()} pro segundo tempo.`] : [])),
+    trocas.mandante.length + trocas.visitante.length ? `Vem mudança aí pro segundo tempo!` : `Ninguém mexe no time por enquanto.`,
+    `Hora de água e de conversa na beira do campo.`,
+    `Os técnicos aproveitam pra acertar o time.`,
+    `A torcida aproveita pra respirar também.`,
+    `No segundo tempo, os times trocam de lado.`,
+    `Fica por aí, que já já a bola volta a rolar!`,
+  ];
 }
 
 /**
@@ -494,6 +534,7 @@ export function eventosAoVivo(tl: Timeline): EventoSonoro[] {
       else if (tipo === 'FORA') ev.push({ tipo: 'QUASE', t: t + 0.1 });
     }
   }
+  for (const p of tl.pausas) ev.push({ tipo: 'APITO_FINAL', t: aoVivo(p.inicio) }, { tipo: 'APITO_INICIAL', t: aoVivo(p.fim) });
   if (tl.disputa) {
     ev.push({ tipo: 'APITO_FINAL', t: aoVivo(tl.duracaoDoJogo) });
     tl.disputa.cobrancas.forEach((_, k) => ev.push({ tipo: 'CHUTE', t: aoVivo(instanteDaCobranca(tl.disputa!, k)) - 0.1 }));
