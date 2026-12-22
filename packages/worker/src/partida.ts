@@ -182,7 +182,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),
           // Sem o Ganho maior da T2 (ADR-0207): toda Partida da T5, Copa e Amistoso incluídos.
           ...(temPontosCorridos(p.temporada) ? { semGanhoMaior: true as const } : {}),
-          // Intervalo e Prorrogação (T6, ADR-0208).
+          // Intervalo e Prorrogação (T6, ADR-0210).
           ...(temIntervalo(p.temporada) ? { intervalo: true as const } : {}),
         }
       : null;

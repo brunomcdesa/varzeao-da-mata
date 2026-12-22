@@ -43,7 +43,7 @@ export interface EntradaPartidaT4 {
   escalaDoGanho?: number;
   /** T5 (ADR-0207): sem o Ganho maior da T2 (os ganhos valem 1 vez; o ganho ainda encolhe a partir de 70). */
   semGanhoMaior?: true;
-  /** T6 (ADR-0208): a Postura muda no Intervalo pelo placar e o Mata-mata empatado vai à Prorrogação. */
+  /** T6 (ADR-0210): a Postura muda no Intervalo pelo placar e o Mata-mata empatado vai à Prorrogação. */
   intervalo?: true;
 }
 
@@ -130,7 +130,7 @@ export interface ResultadoPartidaT4 {
   acrescimos: number;
   longa: true;
   onze: true;
-  /** T6 (ADR-0208): o jogo para no Intervalo e os Times trocam de lado. */
+  /** T6 (ADR-0210): o jogo para no Intervalo e os Times trocam de lado. */
   intervalo?: true;
   /** T6: a Postura de cada Time no 2º tempo (`postura` é a do Corte). */
   posturaNoSegundoTempo?: Record<Lado, Postura>;

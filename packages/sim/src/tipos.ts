@@ -215,7 +215,7 @@ export interface ResultadoPartida {
   acrescimos?: number;
   /** T4 (ADR-0161): Partida longa. O Ao Vivo dura 8 min (10 no Mata-mata): os 90 minutos ocupam 9000 s de Timeline. */
   longa?: true;
-  /** T6 (ADR-0208): o jogo para no Intervalo e os Times trocam de lado. */
+  /** T6 (ADR-0210): o jogo para no Intervalo e os Times trocam de lado. */
   intervalo?: true;
   /** T6: a Postura de cada Time no 2º tempo (`postura` é a do Corte). */
   posturaNoSegundoTempo?: Record<Lado, Postura>;

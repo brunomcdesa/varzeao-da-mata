@@ -120,12 +120,12 @@ export const VERSAO_SIM_T4 = 36;
 export const VERSAO_SIM_T5 = 37;
 
 /**
- * Temporada 6 (ADR-0208): Intervalo com mudança de Postura e Prorrogação. Só com `intervalo`.
+ * Temporada 6 (ADR-0210): Intervalo com mudança de Postura e Prorrogação. Só com `intervalo`.
  * Ímpar, como a T5, para manter o movimento de quem está fora do lance (ADR-0202).
  */
 export const VERSAO_SIM_T6 = 41;
 
-/** Prorrogação (T6, ADR-0208): dois tempos de 15 minutos; a Pressão final só no fim do segundo. */
+/** Prorrogação (T6, ADR-0210): dois tempos de 15 minutos; a Pressão final só no fim do segundo. */
 export const PRORROGACAO = { minutosPorTempo: 15, pressaoDesde: 110 } as const;
 
 /**

@@ -15,7 +15,7 @@ import { DURACAO_TROCA } from './substituicao.js';
 export const VIDEO_PENALTIS = { intro: 2.4, cobranca: 3, fim: 3 };
 
 /** TROCA: a Substituição do intervalo (ADR-0061), com a placa do juiz. */
-/** PAUSA (T6, ADR-0208): a cartela do Intervalo e a da Prorrogação. */
+/** PAUSA (T6, ADR-0210): a cartela do Intervalo e a da Prorrogação. */
 /** NUMEROS (ADR-0158, T4): cartela com as Estatísticas da Partida, logo antes do FIM. */
 export type TipoSegmento = 'ABERTURA' | 'LANCE' | 'TROCA' | 'PAUSA' | 'PENALTIS' | 'NUMEROS' | 'FIM';
 
@@ -136,7 +136,7 @@ export class Roteiro {
     // T3 (ADR-0094): o Rebote mostra junto o chute que o goleiro soltou, num trecho só.
     const soltouParaORebote = new Set(escolhidos.filter((i) => i > 0 && lances[i]!.rebote && lances[i - 1]!.tipo === 'DEFESA').map((i) => i - 1));
     escolhidos = escolhidos.filter((i) => !soltouParaORebote.has(i));
-    // Intervalo e Prorrogação (T6, ADR-0208); a virada de lado da Prorrogação não vai ao Reels.
+    // Intervalo e Prorrogação (T6, ADR-0210); a virada de lado da Prorrogação não vai ao Reels.
     const paradas = timeline.pausas.filter((p) => p.tipo !== 'VIRADA');
     const total = (lista: number[]) =>
       o.duracaoAbertura + paradas.length * DURACAO_PAUSA_NO_VIDEO + o.duracaoFim + (opcoes.numeros ? DURACAO_NUMEROS : 0) + lista.reduce((s, i) => s + o.duracaoLance[lances[i]!.tipo], 0);

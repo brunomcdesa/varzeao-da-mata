@@ -50,7 +50,7 @@ export function chanceDeVitoriaT4(entrada: Omit<EntradaPartidaT4, 'seed'>, n = S
   const conta = { mandante: 0, empate: 0, visitante: 0 };
   for (let k = 0; k < n; k++) {
     const r = simularPartidaT4({ ...entrada, seed: (SEMENTE_DA_CHANCE + k * 2_654_435_761) >>> 0 });
-    // No tempo normal: o que se decide na Prorrogação (ADR-0208) conta como empate.
+    // No tempo normal: o que se decide na Prorrogação (ADR-0210) conta como empate.
     const gols = r.prorrogacao?.tempoNormal ?? r.gols;
     const d = gols.mandante - gols.visitante;
     conta[d > 0 ? 'mandante' : d < 0 ? 'visitante' : 'empate']++;

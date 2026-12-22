@@ -1,5 +1,5 @@
 /**
- * Cartela das paradas do jogo (T6, ADR-0208): no Intervalo e antes da Prorrogação, o placar, os
+ * Cartela das paradas do jogo (T6, ADR-0210): no Intervalo e antes da Prorrogação, o placar, os
  * números, quem marcou, quem troca e a Postura que muda. Só com o que já aconteceu até ali. Vale
  * no Ao Vivo, no Replay e no Reels.
  */

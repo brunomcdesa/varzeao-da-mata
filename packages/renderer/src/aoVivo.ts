@@ -143,7 +143,7 @@ export function ancorasAoVivo(tl: Timeline, apelidos?: Record<Lado, (string | nu
     else if (s.tipo === 'PAUSA') falas.push({ ...base, em: aoVivo(s.jogoInicio!) + 0.4, modo: 'de' });
     else if (s.tipo === 'FIM') falas.push({ ...base, em: aoVivo(tl.duracao) + 0.2, modo: 'de' });
   }
-  // T6 (ADR-0208): o jogo para no Intervalo, e a fala dele vem do trecho PAUSA.
+  // T6 (ADR-0210): o jogo para no Intervalo, e a fala dele vem do trecho PAUSA.
   if (tl.pausas.length) {
     const virada = tl.pausas.find((p) => p.tipo === 'VIRADA');
     if (virada) falas.push({ id: 'pausa-virada', texto: `Trocam de lado! Faltam quinze minutos.`, tom: 'normal', tipo: 'ancora', em: aoVivo(virada.inicio) + 0.4, modo: 'de' });
@@ -436,7 +436,7 @@ function momento(
   return { primeiro, doMomento, contexto };
 }
 
-/** Frases com o jogo parado (T6, ADR-0208): só o que a cartela mostra e o que já aconteceu. */
+/** Frases com o jogo parado (T6, ADR-0210): só o que a cartela mostra e o que já aconteceu. */
 function frasesDaPausa(tl: Timeline, pausa: Pausa, placar: Record<Lado, number>): string[] {
   const t = tl.resultado.times;
   const curto = (l: Lado) => FALA_DO_TIME[t[l]].curto;

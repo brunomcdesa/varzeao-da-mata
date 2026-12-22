@@ -492,7 +492,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     }
   });
 
-  // Intervalo e Prorrogação (T6, ADR-0208): uma fala com o placar, que está na cartela.
+  // Intervalo e Prorrogação (T6, ADR-0210): uma fala com o placar, que está na cartela.
   segs.forEach((s, indice) => {
     if (s.tipo !== 'PAUSA') return;
     const p = tl.placarEm(s.pausa!.inicio);

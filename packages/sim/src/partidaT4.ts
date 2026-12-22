@@ -111,7 +111,7 @@ export function ritmoDoOnze(seed: number, postura: Record<Lado, Postura>, formac
 }
 
 /**
- * T6 (ADR-0208): a Postura que o Técnico pede na parada, pelo placar. Perdendo, solta o Time um
+ * T6 (ADR-0210): a Postura que o Técnico pede na parada, pelo placar. Perdendo, solta o Time um
  * degrau; ganhando por 2 ou mais, segura um degrau; senão, fica a do Corte.
  */
 export function posturaPeloPlacar(doCorte: Postura, saldo: number): Postura {
@@ -185,7 +185,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     return validos.at(-1)?.[0][0];
   };
 
-  // A Postura de agora: a do Corte e, na T6, a que o placar pede em cada parada (ADR-0208).
+  // A Postura de agora: a do Corte e, na T6, a que o placar pede em cada parada (ADR-0210).
   let postura = entrada.postura;
   /** Último minuto do tempo em andamento: a bola parada não passa dele. */
   let fimDoTempo = 90;
@@ -676,7 +676,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   }
   const posturaNoSegundoTempo = postura;
 
-  // ── Prorrogação (T6, ADR-0208): dois tempos de 15, no mesmo ritmo dos 90 minutos ───────────
+  // ── Prorrogação (T6, ADR-0210): dois tempos de 15, no mesmo ritmo dos 90 minutos ───────────
   const tempoNormal = entrada.intervalo && entrada.fase === 'MATA_MATA' && gols.mandante === gols.visitante ? { ...gols } : null;
   let jogadosNoTotal = total;
   if (tempoNormal) {

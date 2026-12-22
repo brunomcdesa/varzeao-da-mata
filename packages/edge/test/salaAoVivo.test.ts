@@ -230,7 +230,7 @@ describe('rota /ao-vivo/:id', () => {
     expect((await em(10, '15:10:00')).status).toBe(410);
   });
 
-  it('com Intervalo (T6, ADR-0208): 8 min 30 s na Liga e 13 no Mata-mata', async () => {
+  it('com Intervalo (T6, ADR-0210): 8 min 30 s na Liga e 13 no Mata-mata', async () => {
     const em = (id: number, hora: string) => responder(new Request(`https://e/ao-vivo/${id}`, ws), env, new Date(`2026-11-07T${hora}Z`));
     expect(await (await em(11, '15:08:20')).text()).toBe('ok-sala');
     expect((await em(11, '15:08:30')).status).toBe(410);

@@ -23,7 +23,7 @@ const nosNoventa = todos.find((r) => !r.prorrogacao)!;
 const tres = [nosNoventa, naProrrogacao, nosPenaltis];
 const tl = (r: ResultadoPartida) => new Timeline(r, escalacoes);
 
-describe('Intervalo e Prorrogação na tela (T6, ADR-0208)', () => {
+describe('Intervalo e Prorrogação na tela (T6, ADR-0210)', () => {
   it('30 s de Intervalo; a Prorrogação tem 2 tempos de 75 s de Ao Vivo', () => {
     const s = (x: number) => x / VELOCIDADE_AO_VIVO;
     const n = temposDoJogo(nosNoventa);

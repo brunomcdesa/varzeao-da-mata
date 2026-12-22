@@ -1,4 +1,4 @@
-# 0208 — Intervalo e Prorrogação
+# 0210 — Intervalo e Prorrogação
 
 - Status: regras aceitas pelo Bruno em 22/12/2026; o visual espera a aprovação da prévia (`packages/renderer/scripts/previa-prorrogacao.ts`)
 - Data: 2026-12-22

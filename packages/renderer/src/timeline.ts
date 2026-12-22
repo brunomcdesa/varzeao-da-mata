@@ -49,7 +49,7 @@ export const DURACAO_JOGO = 90 * 60;
  */
 export const DURACAO_JOGO_LONGA = 150 * 60;
 export const duracaoDoJogo = (r: Pick<ResultadoPartida, 'longa' | 'intervalo' | 'prorrogacao'>): number => temposDoJogo(r).tempos.at(-1)!.fim;
-/** T6 (ADR-0208): quanto o jogo para em cada pausa (s de Timeline, a 20×): 30 s, 10 s e 5 s de Ao Vivo. */
+/** T6 (ADR-0210): quanto o jogo para em cada pausa (s de Timeline, a 20×): 30 s, 10 s e 5 s de Ao Vivo. */
 export const DURACAO_DA_PAUSA = { INTERVALO: 600, PRORROGACAO: 200, VIRADA: 100 } as const;
 /** INTERVALO: entre os dois tempos; PRORROGACAO: antes dela; VIRADA: entre os dois tempos dela. */
 export type TipoDePausa = keyof typeof DURACAO_DA_PAUSA;
@@ -205,7 +205,7 @@ export interface EstadoQuadro {
   pressao?: Lado[];
   /** T3 (ADR-0094): o Perfil do Juiz, mostrado no começo da Partida (0 → 1 enquanto aparece). */
   placaDoJuiz?: { perfil: PerfilDoJuiz; progresso: number };
-  /** T6 (ADR-0208): o jogo está parado (Intervalo ou Prorrogação), com a cartela (0 → 1). */
+  /** T6 (ADR-0210): o jogo está parado (Intervalo ou Prorrogação), com a cartela (0 → 1). */
   pausa?: { tipo: TipoDePausa; progresso: number };
   /** T6: os Times trocaram de lado (o mandante ataca para baixo). */
   trocado?: true;
@@ -357,7 +357,7 @@ export class Timeline {
   /** Segundos de Timeline por minuto do relógio: 60, ou 100 na Partida longa. */
   readonly segundosPorMinuto: number;
   private readonly fimDaPlacaDosAcrescimos: number;
-  /** Os tempos do jogo e as paradas entre eles (T6, ADR-0208). */
+  /** Os tempos do jogo e as paradas entre eles (T6, ADR-0210). */
   readonly tempos: TempoDeJogo[];
   readonly pausas: Pausa[];
 

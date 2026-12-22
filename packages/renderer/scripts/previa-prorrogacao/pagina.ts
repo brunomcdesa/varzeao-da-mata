@@ -1,4 +1,4 @@
-/** Página da prévia do Intervalo e da Prorrogação (T6, ADR-0208): os quadros que a prévia salva. */
+/** Página da prévia do Intervalo e da Prorrogação (T6, ADR-0210): os quadros que a prévia salva. */
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
 import { simularPartidaT4, type EscalacaoT4, type ResultadoPartida } from '@liga/sim';
 import { desenharQuadroDoSite } from '../../src/efeitosDoSite.js';

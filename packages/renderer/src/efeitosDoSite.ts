@@ -124,7 +124,7 @@ export function desenharQuadroDoSite(ctx: CanvasRenderingContext2D, tl: Timeline
     if (slot) efeitos.camera = { ...efeitos.camera, ...cameraDoSeguido(tl, t, slot) };
     desenharQuadro(ctx, tl.estado(t), { ...o, ...efeitos });
   }
-  // Intervalo e Prorrogação (T6, ADR-0208): a cartela cobre o campo enquanto o jogo está parado.
+  // Intervalo e Prorrogação (T6, ADR-0210): a cartela cobre o campo enquanto o jogo está parado.
   const parada = cartelaDaPausaEm(tl, t);
   if (parada) desenharCartelaDaPausa(new Pincel(ctx), tl, parada.pausa, parada.s, parada.alfa, o);
   else if (cartao) desenharCartaoGigante(new Pincel(ctx), cartao.momento, cartao.f, o);

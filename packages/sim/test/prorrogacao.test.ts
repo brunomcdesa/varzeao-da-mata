@@ -17,7 +17,7 @@ const golsAte = (r: ReturnType<typeof jogo>, minuto: number) => {
   return g;
 };
 
-describe('Intervalo e Prorrogação (T6, ADR-0208)', () => {
+describe('Intervalo e Prorrogação (T6, ADR-0210)', () => {
   const copa = SEEDS.map((s) => jogo(s));
 
   it('a Postura muda um degrau pelo placar: perdendo solta, ganhando por 2 segura', () => {

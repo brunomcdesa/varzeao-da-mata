@@ -1,5 +1,5 @@
 /**
- * Prévia do Intervalo e da Prorrogação (T6, ADR-0208), em quadros parados do Ao Vivo e do Reels:
+ * Prévia do Intervalo e da Prorrogação (T6, ADR-0210), em quadros parados do Ao Vivo e do Reels:
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-prorrogacao.ts <pasta>
  *
