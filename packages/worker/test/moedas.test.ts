@@ -43,7 +43,7 @@ describe('Palpite (ADR-0089)', () => {
     expect(pontosDoPalpite({ mandante: 0, visitante: 1 }, { mandante: 2, visitante: 1 })).toBe(0);
   });
 
-  it('a página da Partida sai antes do Corte, só com o confronto e o Palpite (ADR-0213)', async () => {
+  it('a página da Partida sai antes do Corte, só com o confronto e o Palpite (ADR-0215)', async () => {
     const t = await criarTemporada(banco, { numero: 3, primeiraRodada: '2026-11-30', seed: 4, series });
     const p = await partidaDe(t, 'TAM');
     const site = async (min: number) => {

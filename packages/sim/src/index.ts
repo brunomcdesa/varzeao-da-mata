@@ -8,4 +8,4 @@ export type * from './tipos.js';
 export { chanceDeVitoria, chanceDeVitoriaT4, arredondar as arredondarChance, SIMULACOES_DA_CHANCE, type ChanceDeVitoria } from './chanceDeVitoria.js';
 export { simularPartidaT4, posturaPeloPlacar, notaOnze, chancesDasRotas } from './partidaT4.js';
 export { PARAMETROS_ONZE, ESPECIALIZACAO_ONZE, ACOES_ONZE, EXPECTATIVA_ONZE, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
-export type { EntradaPartidaT4, EscalacaoT4, JogadorT4, LanceT4, DesempenhoT4, ResultadoPartidaT4, RotaT4, SubstituicaoT4 } from './tiposT4.js';
+export type { EntradaPartidaT4, EscalacaoT4, JogadorT4, LanceT4, DesempenhoT4, PassoT5, ResultadoPartidaT4, RotaT4, SubstituicaoT4 } from './tiposT4.js';

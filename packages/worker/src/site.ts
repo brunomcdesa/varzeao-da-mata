@@ -1,6 +1,6 @@
 /**
  * Dados públicos do site (job `coletar`, passo 5): liga.json, jogadores.json e um
- * partidas/<id>.json por Partida já escalada ou aberta ao Palpite (ADR-0213).
+ * partidas/<id>.json por Partida já escalada ou aberta ao Palpite (ADR-0215).
  *
  * Regra de ouro: nada revela o resultado antes do Apito Inicial. A Partida é simulada no
  * Corte (30 min antes), então placar, lances, Notas, Candidatos e até o OVR que mudou só
@@ -945,7 +945,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     if (escalacoesDe.has(p.id) && temRegrasT2(numero)) planosDe.set(p.id, await planoPublicoDaPartida(banco, { id: p.id, mandante: p.mandante_id, visitante: p.visitante_id, temporada: numero }));
   }
   // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas) e,
-  // antes do Corte, por Partida que aceita Palpite (ADR-0213): só o confronto, sem Escalação.
+  // antes do Corte, por Partida que aceita Palpite (ADR-0215): só o confronto, sem Escalação.
   // Copa de 20 (ADR-0182): para onde vai o vencedor de cada jogo.
   const destinos: Awaited<ReturnType<typeof destinosNaCopa>> = new Map();
   for (const id of new Set(todas.filter((p) => p.copa_etapa === 'CLASSICO').map((p) => p.temporada_id))) for (const [k, v] of await destinosNaCopa(banco, id)) destinos.set(k, v);

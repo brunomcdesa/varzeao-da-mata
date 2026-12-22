@@ -1,4 +1,4 @@
-# 0213 — Página da Partida antes do Corte, para o Palpite
+# 0215 — Página da Partida antes do Corte, para o Palpite
 
 - Status: aceito (pedido do dono)
 - Data: 2026-12-22

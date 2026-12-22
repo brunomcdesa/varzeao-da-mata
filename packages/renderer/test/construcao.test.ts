@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
+import { simularPartidaT4, VERSAO_SIM_T4, type EscalacaoT4, type LanceT4, type ResultadoPartida } from '@liga/sim';
+import { DURACAO_DO_CORTE, DURACAO_PASSO, duracaoDesejada, fracaoDaConstrucao, primeiroComBola, terminaNoCorte } from '../src/construcao.js';
+import { DURACAO_JOGADA, Timeline } from '../src/timeline.js';
+
+/** Jogada em passos (T5, ADR-0214): a construção desenhada antes da jogada. */
+const esc = (time: TimeId): EscalacaoT4 => ({
+  time,
+  jogadores: posicoesDaFormacaoT4('4-4-2').map((p, i) => ({ jogadorId: `${time}${i}`, posicao: p, ovr: 70, habilidades: habilidadesDoPerfilT4(p, 70) })),
+  banco: (['ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'] as PosicaoT4[]).map((p, i) => ({ jogadorId: `${time}b${i}`, posicao: p, ovr: 67, habilidades: habilidadesDoPerfilT4(p, 67) })),
+});
+const e = { mandante: esc('ONC'), visitante: esc('CAP') };
+const escalacoes = e as unknown as Record<'mandante' | 'visitante', Escalacao>;
+const jogo = (seed: number) =>
+  simularPartidaT4({ ...e, seed, fase: 'LIGA', formacao: { mandante: '4-4-2' as FormacaoT4, visitante: '4-4-2' as FormacaoT4 }, postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', t5: true }) as unknown as ResultadoPartida;
+
+describe('Construção da jogada no desenho (T5, ADR-0214)', () => {
+  it('a duração pedida: um passo a mais = DURACAO_PASSO a mais; o corte troca a jogada pelo final curto', () => {
+    const base = { numero: 1, minuto: 10, ataque: 'mandante', criador: { lado: 'mandante', indice: 5 }, tipo: 'DESARME', defensor: { lado: 'visitante', indice: 6 } } as LanceT4;
+    expect(duracaoDesejada(base, DURACAO_JOGADA)).toBe(DURACAO_JOGADA);
+    expect(fracaoDaConstrucao(base, DURACAO_JOGADA)).toBe(0);
+    const de = { lado: 'mandante', indice: 5 } as const, para = { lado: 'mandante', indice: 7 } as const, marcador = { lado: 'visitante', indice: 8 } as const;
+    const dois = { ...base, tipo: 'GOL', passos: [{ tipo: 'TOQUE', de, para, marcador, ok: true }, { tipo: 'DRIBLE', de: para, marcador, ok: true }] } as LanceT4;
+    expect(duracaoDesejada(dois, DURACAO_JOGADA)).toBe(2 * DURACAO_PASSO + DURACAO_JOGADA);
+    expect(primeiroComBola(dois)).toEqual(de);
+    const corte = { ...base, passos: [{ tipo: 'TOQUE', de, para, marcador, ok: false }] } as LanceT4;
+    expect(terminaNoCorte(corte)).toBe(true);
+    expect(duracaoDesejada(corte, DURACAO_JOGADA)).toBe(DURACAO_PASSO + DURACAO_DO_CORTE);
+    // Drible errado: o passo errado é a própria jogada (o desarme de sempre).
+    const dribleErrado = { ...base, passos: [{ tipo: 'TOQUE', de, para, marcador, ok: true }, { tipo: 'DRIBLE', de: para, marcador, ok: false }] } as LanceT4;
+    expect(terminaNoCorte(dribleErrado)).toBe(false);
+    expect(duracaoDesejada(dribleErrado, DURACAO_JOGADA)).toBe(DURACAO_PASSO + DURACAO_JOGADA);
+  });
+
+  it('a bola nunca teleporta e a jogada com passos dura mais que a sem passos', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const r = jogo(seed);
+      const t = new Timeline(r, escalacoes);
+      let antes = t.estado(0).bola;
+      let maior = 0;
+      for (let s = 0.5; s < t.duracao; s += 0.5) {
+        const b = t.estado(s).bola;
+        maior = Math.max(maior, Math.hypot(b.x - antes.x, b.y - antes.y));
+        antes = b;
+      }
+      // Meio segundo de jogo: nem o chute mais forte anda um quinto do campo.
+      expect(maior).toBeLessThan(0.2);
+    }
+  });
+
+  it('o primeiro a tocar na bola na construção é quem a sim diz', () => {
+    const r = jogo(2);
+    const t = new Timeline(r, escalacoes);
+    let vistos = 0;
+    r.lances.forEach((l, i) => {
+      const p = (l as LanceT4).passos;
+      if (!p) return;
+      const plano = t.planos[i]!;
+      const posse = plano.bola.find((b) => b.tipo === 'POSSE');
+      expect(posse && 'ator' in posse ? posse.ator : null).toEqual(p[0]!.de);
+      vistos++;
+    });
+    expect(vistos).toBeGreaterThan(5);
+  });
+
+  it('no passe cortado, o marcador fica com a bola e ela termina parada', () => {
+    let vistos = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const r = jogo(seed);
+      const t = new Timeline(r, escalacoes);
+      r.lances.forEach((l, i) => {
+        if (!terminaNoCorte(l)) return;
+        const ultimo = (l as LanceT4).passos!.at(-1)!;
+        const plano = t.planos[i]!;
+        expect(plano.bola.some((b) => b.tipo === 'POSSE' && b.ator.lado === ultimo.marcador.lado && b.ator.indice === ultimo.marcador.indice)).toBe(true);
+        expect(plano.bola.at(-1)!.tipo).toBe('PARADA');
+        vistos++;
+      });
+    }
+    expect(vistos).toBeGreaterThan(0);
+  });
+
+  it('sem a T5 (mesmo jogo, versão da T4) não há construção desenhada', () => {
+    const r = { ...jogo(3), versaoSim: VERSAO_SIM_T4 } as ResultadoPartida;
+    const t5 = new Timeline(jogo(3), escalacoes);
+    const t4 = new Timeline(r, escalacoes);
+    expect(t4.planos.map((p) => p.bola.length)).not.toEqual(t5.planos.map((p) => p.bola.length));
+    const i = r.lances.findIndex((l) => (l as LanceT4).passos && !terminaNoCorte(l));
+    expect(t4.janelas[i]!.fim - t4.janelas[i]!.inicio).toBeLessThan(t5.janelas[i]!.fim - t5.janelas[i]!.inicio + 1e-9);
+  });
+});
+
+describe('Bola solta buscada (T5, ADR-0214)', () => {
+  it('a bola solta não voa sozinha até o pé: só sai de um ponto quando alguém chuta dali', () => {
+    for (let seed = 1; seed <= 3; seed++) {
+      const tl = new Timeline(jogo(seed), escalacoes) as unknown as { faixas: { inicio: number; fim: number; plano: import('../src/jogada.js').Plano }[]; bolaEm: (t: number, i: number) => { pos: { x: number; y: number } } };
+      tl.faixas.forEach((fx, idx) => {
+        fx.plano.bola.forEach((b) => {
+          if (b.tipo !== 'VOO' || !('ponto' in b.origem) || !('ator' in b.destino)) return;
+          const t0 = fx.inicio + b.de * (fx.fim - fx.inicio), t1 = fx.inicio + b.ate * (fx.fim - fx.inicio);
+          const a = tl.bolaEm(t0 + 0.01, idx).pos, c = tl.bolaEm(t1 - 0.01, idx).pos;
+          if (Math.hypot(a.x - c.x, a.y - c.y) < 0.05) return;
+          const chutou = fx.plano.acoes.some((x) => ['PASSE', 'CHUTE', 'ARREMESSO'].includes(x.acao) && Math.abs(x.de - b.de) < 0.05);
+          expect(chutou).toBe(true);
+        });
+      });
+    }
+  });
+
+  it('quem vai jogar chega na bola parada antes de levá-la (sem a bola pular para o pé)', () => {
+    for (let seed = 1; seed <= 3; seed++) {
+      const tl = new Timeline(jogo(seed), escalacoes) as unknown as { faixas: { inicio: number; fim: number; plano: import('../src/jogada.js').Plano }[]; bolaEm: (t: number, i: number) => { pos: { x: number; y: number } } };
+      tl.faixas.forEach((fx, idx) => {
+        fx.plano.bola.forEach((b, k) => {
+          if (b.tipo !== 'POSSE' || !b.buscada || fx.plano.bola[k - 1]?.tipo !== 'PARADA') return;
+          for (let f = b.de; f < b.ate; f += 0.01) {
+            const t = fx.inicio + f * (fx.fim - fx.inicio);
+            const a = tl.bolaEm(t, idx).pos, c = tl.bolaEm(t + 0.5, idx).pos;
+            expect(Math.hypot(a.x - c.x, a.y - c.y)).toBeLessThan(0.05);
+          }
+        });
+      });
+    }
+  });
+});

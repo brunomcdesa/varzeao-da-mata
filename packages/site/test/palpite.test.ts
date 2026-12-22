@@ -39,7 +39,7 @@ function pagina(mandante: number, visitante: number) {
   return { raiz, botao, estado, preventDefault, enviar: () => aoEnviar({ preventDefault }) };
 }
 
-describe('Palpite no site (ADRs 0089 e 0213)', () => {
+describe('Palpite no site (ADRs 0089 e 0215)', () => {
   it('fica aberto só até o Corte e só onde vale Palpite', () => {
     const t = Date.parse(APITO);
     expect(palpiteAberto(jogo, t - 31 * 60_000)).toBe(true);

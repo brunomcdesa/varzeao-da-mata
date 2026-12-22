@@ -9,6 +9,9 @@ import type { ESPECIALIZACOES, Posicao, PosicaoAteT3 } from './index.js';
 /** A primeira Temporada com 11 em campo. */
 export const TEMPORADA_DO_ONZE = 4;
 export const onzeEmCampo = (temporada: number): boolean => temporada >= TEMPORADA_DO_ONZE;
+/** Jogada em passos (ADR-0214): da T5 em diante, em toda Partida de onze (Liga, Copa e Amistoso). */
+export const TEMPORADA_DA_JOGADA_EM_PASSOS = 5;
+export const temJogadaEmPassos = (temporada: number): boolean => temporada >= TEMPORADA_DA_JOGADA_EM_PASSOS;
 
 // ── Posições ───────────────────────────────────────────────────────────────────────────────
 export const POSICOES_NOVAS_T4 = ['LAT', 'VOL', 'PON'] as const;

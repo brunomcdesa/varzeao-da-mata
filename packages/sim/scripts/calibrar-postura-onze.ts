@@ -10,6 +10,8 @@ import { simularPartidaT4 } from '../src/partidaT4.js';
 import { escalacaoT4 } from '../test/fabricasT4.js';
 
 const N = Number(process.env.N ?? 4000);
+/** T5=1: com a Jogada em passos (ADR-0214). */
+const T5 = process.env.T5 ? ({ t5: true } as const) : {};
 const P = PARAMETROS_ONZE as unknown as Record<string, Record<Postura, number>>;
 // Para testar valores: posturaDefesa="0.07,-0.06" (Ofensiva, Defensiva).
 for (const k of ['posturaPosse', 'posturaExposta', 'posturaAtaque', 'posturaDefesa']) {
@@ -25,6 +27,7 @@ function medir(m: Postura, v: Postura, tecnico: boolean): void {
       mandante: escalacaoT4('CAP', 70), visitante: escalacaoT4('ONC', 70, '4-4-2', 'R'), seed, fase: 'LIGA',
       formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: m, visitante: v }, juiz: 'NORMAL',
       ...(tecnico ? { tecnicoDecidiu: { mandante: true as const } } : {}),
+      ...T5,
     });
     for (const x of r.lances) {
       const meu = x.ataque === 'mandante';

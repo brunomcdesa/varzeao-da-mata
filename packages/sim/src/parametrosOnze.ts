@@ -144,6 +144,58 @@ export const PARAMETROS_ONZE = {
 } as const;
 
 /**
+ * Jogada em passos (T5, ADR-0214): antes da rota, quem está com a bola faz de 0 a `maxPassos`
+ * escolhas (tocar, conduzir ou driblar) contra o marcador mais perto. Cada uma pode dar errado
+ * (o lance acaba ali, em desarme ou falta); cada passo certo dá `bonusPorPasso` à jogada (até
+ * `bonusMaximo`). Calibrado por `scripts/calibrar-onze.ts` (T5=1) para a média de gols, faltas e
+ * Notas continuar a da T4. Mudar qualquer valor exige subir VERSAO_SIM_T5.
+ */
+export const PARAMETROS_PASSOS = {
+  /** Mais lances que a T4: os que acabam na construção não tiram ataques do jogo. */
+  fatorLances: 1.18,
+  /** Na Nota, cada corte ou desarme na construção vale esta fração de um desarme. */
+  pesoDoCorteNoMeio: 0.25,
+  maxPassos: 3,
+  /** Chance de ir direto para a rota sem nenhum passo, e de parar depois de cada passo certo. */
+  vaiDireto: 0.2,
+  paraDepoisDoPasso: 0.35,
+  /** Peso de cada escolha: a Habilidade de quem tem a bola dividida por 70, vezes isto. */
+  pesoToque: 1,
+  pesoConducao: 0.55,
+  pesoDrible: 0.45,
+  /** A Postura puxa a escolha: a Ofensiva dribla e conduz mais; a Defensiva toca mais. */
+  posturaToque: { OFENSIVA: 0.9, EQUILIBRADA: 1, DEFENSIVA: 1.15 },
+  posturaArrisca: { OFENSIVA: 1.2, EQUILIBRADA: 1, DEFENSIVA: 0.8 },
+  /** Soma à chance de cada passo de quem ataca (calibrado por `calibrar-postura-onze.ts` T5=1). */
+  posturaNaConstrucao: { OFENSIVA: 0.04, EQUILIBRADA: 0, DEFENSIVA: -0.02 },
+  /** Bases dos Duelos: toque (Passe × Marcação), condução (Velocidade × Marcação), drible (Drible × Marcação). */
+  baseToque: 0.86,
+  baseConducao: 0.78,
+  baseDrible: 0.66,
+  /** Quanto cada um vale de progresso e o bônus à chance da jogada por progresso. */
+  progresso: { TOQUE: 0.5, CONDUCAO: 1, DRIBLE: 2 },
+  bonusPorPasso: 0.01,
+  bonusMaximo: 0.03,
+  /** Falta quando a condução ou o drible dá errado (vezes o Perfil do Juiz). */
+  chanceFaltaNoPasso: 0.05,
+  /** Bola roubada na construção: a chance de contra-ataque vezes isto (a defesa ainda está montada). */
+  contraDoMeio: 0.5,
+  /** Quanto a Posição de quem termina com a bola puxa a rota (soma ao peso de cada uma). */
+  rotaDoPortador: {
+    LAT: { LADO: 0.25 },
+    PON: { LADO: 0.3 },
+    ZAG: { LANCAMENTO: 0.25 },
+    VOL: { LANCAMENTO: 0.08 },
+    MEI: { MEIO: 0.15 },
+    ATA: { MEIO: 0.1 },
+  } as Readonly<Partial<Record<PosicaoT4, Partial<Record<'MEIO' | 'LADO' | 'LANCAMENTO', number>>>>>,
+  /** Quanto cada Posição arrisca (conduzir ou driblar) em vez de tocar: o zagueiro quase só toca. */
+  arriscaDaPosicao: { GOL: 0, ZAG: 0.15, LAT: 0.8, VOL: 0.35, MEI: 1, PON: 1.4, ATA: 1.2 } as Readonly<Record<PosicaoT4, number>>,
+  /** Para quem vai o toque (peso por Posição). */
+  recebeToque: { ZAG: 0.4, LAT: 1, VOL: 1, MEI: 1.3, PON: 0.9, ATA: 0.5 } as Readonly<Partial<Record<PosicaoT4, number>>>,
+} as const;
+
+/**
  * Especializações na T4 (ADR-0160): soma à chance de quem ataca no Duelo indicado. As chaves
  * `contra*` são do defensor, do ponto de vista do ataque (negativo = defende melhor).
  */
@@ -175,6 +227,15 @@ export const ESPECIALIZACAO_ONZE: Readonly<Record<string, Readonly<Record<string
 
 /** Pontos de Habilidade por ação na T4 (cada Habilidade nova sobe com a sua ação). */
 export const ACOES_ONZE = {
+  // Jogada em passos (T5, ADR-0214): passos certos valem pouco; erros e cortes, um pouco mais.
+  toqueCerto: { hab: 'PAS', valor: 0.01 },
+  toqueCortado: { hab: 'PAS', valor: -0.05 },
+  interceptou: { hab: 'MAR', valor: 0.05 },
+  conduziu: { hab: 'VEL', valor: 0.02 },
+  conducaoDesarmada: { hab: 'VEL', valor: -0.05 },
+  dribleNoMeio: { hab: 'DRI', valor: 0.05 },
+  dribleNoMeioDesarmado: { hab: 'DRI', valor: -0.06 },
+  segurouNoMeio: { hab: 'MAR', valor: 0.05 },
   gol: { hab: 'FIN', valor: 0.75 },
   chuteDefendido: { hab: 'FIN', valor: -0.42 },
   chuteFora: { hab: 'FIN', valor: -0.4 },
@@ -287,3 +348,23 @@ export const EXPECTATIVA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, Partial<Rec
   '5-4-1': { GOL: 0.1, ZAG: -0.14, LAT: -0.18, VOL: -0.48, PON: -0.08, ATA: 0.93 },
   '4-2-4': { GOL: 0, ZAG: 0.3, LAT: -0.26, VOL: 0.46, MEI: 0.17, PON: -0.04, ATA: -0.3 },
 };
+
+/**
+ * T5 (ADR-0214): somado à expectativa da Nota pela Formação, para a Nota média de cada Posição na
+ * Jogada em passos continuar a da T4. Calibrado por `scripts/calibrar-nota-t5.ts`.
+ */
+export const AJUSTE_DA_EXPECTATIVA_T5: Readonly<Partial<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>>> = {
+  '4-4-2 (T5)': { GOL: -0.05, ZAG: -0.08, LAT: -0.02, VOL: 0.02, PON: 0.03, ATA: 0.12 },
+  '4-3-3': { GOL: -0.09, ZAG: -0.11, LAT: -0.04, VOL: 0.27, MEI: 0.03, PON: 0.16, ATA: -0.04 },
+  '3-5-2': { GOL: -0.02, ZAG: -0.09, LAT: -0.02, VOL: 0.14, MEI: -0.02, ATA: -0.11 },
+  '4-2-3-1': { GOL: 0.01, ZAG: -0.04, LAT: 0.03, VOL: 0.22, MEI: 0.1, PON: 0.08, ATA: -0.14 },
+  '5-3-2': { GOL: -0.02, ZAG: -0.02, LAT: 0.02, VOL: 0.21, MEI: 0.24, ATA: 0.03 },
+  '4-1-2-1-2': { GOL: 0.02, ZAG: -0.05, LAT: 0.07, VOL: 0.36, MEI: 0, ATA: -0.03 },
+  '4-3-3 (2)': { GOL: -0.06, ZAG: -0.13, LAT: -0.05, MEI: 0.13, PON: -0.05, ATA: -0.18 },
+  '3-4-3': { GOL: -0.1, ZAG: -0.08, LAT: 0.01, VOL: 0.26, MEI: 0.14, PON: 0.09, ATA: -0.1 },
+  '5-4-1': { GOL: -0.06, ZAG: -0.09, LAT: -0.08, VOL: 0.01, PON: 0.1, ATA: 0.1 },
+  '4-2-4': { GOL: -0.07, ZAG: -0.05, LAT: 0.01, VOL: 0.25, MEI: 0.09, PON: 0.1, ATA: -0.1 },
+};
+
+/** T5 (ADR-0214): multiplica `escalaDosPontos`, para o ganho por jogo de cada Posição continuar o da T4. */
+export const AJUSTE_DO_GANHO_T5: Readonly<Record<PosicaoT4, number>> = { GOL: 1.01, ZAG: 1.08, LAT: 0.99, VOL: 0.86, MEI: 0.71, PON: 0.92, ATA: 0.95 };

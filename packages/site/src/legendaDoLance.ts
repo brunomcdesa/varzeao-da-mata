@@ -5,7 +5,7 @@
  */
 import { VELOCIDADE_AO_VIVO, lugarDoSeguido, type Timeline } from '@liga/renderer';
 import { FALA_DO_TIME } from '@liga/shared';
-import type { Lado, Lance, SlotRef } from '@liga/sim';
+import type { Lado, Lance, PassoT5, SlotRef } from '@liga/sim';
 import { textoDoLance } from './textoDoLance.js';
 
 type Nomes = Record<Lado, (string | null)[]>;
@@ -37,6 +37,9 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
   if (atual !== null) {
     const j = tl.janelas[atual]!;
     if (t >= j.resolucao) return { lado: donoDoDesfecho(j.lance), texto: textoDoLance(r, nomes, atual), tipo: j.lance.tipo === 'GOL' ? 'GOL' : 'DESFECHO' };
+    // T5 (ADR-0214): na construção, o passo que está na tela (a tentativa, nunca o resultado).
+    const passo = tl.passoDaConstrucao(atual, t);
+    if (passo) return { lado: j.lance.ataque, texto: textoDoPasso(passo, quem), tipo: 'JOGADA' };
     // O passe já chegou (a bola está no pé de quem finaliza, como na tela).
     const f = j.lance.finalizador;
     if (f && !j.lance.bolaParada && j.lance.criador && f.indice !== j.lance.criador.indice) {
@@ -64,6 +67,13 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
     return { lado: b.lado, texto: `${time.charAt(0).toUpperCase()}${time.slice(1)} troca passes ${onde}`, tipo: 'TOQUE' };
   }
   return { lado: null, texto: t < 60 ? 'Começa o jogo' : b ? 'Bola parada' : 'Segue o jogo', tipo: 'TOQUE' };
+}
+
+/** Um passo da construção (T5): quem tem a bola e o que tenta. */
+function textoDoPasso(p: PassoT5, quem: (s: SlotRef | undefined) => string): string {
+  if (p.tipo === 'TOQUE') return `${quem(p.de)} toca para ${quem(p.para)}`;
+  if (p.tipo === 'CONDUCAO') return `${quem(p.de)} conduz, ${quem(p.marcador)} acompanha`;
+  return `${quem(p.de)} parte para cima de ${quem(p.marcador)}`;
 }
 
 /** De quem é o desfecho: do ataque no gol e no chute para fora; da defesa no desarme, no bloqueio, na defesa e na falta. */

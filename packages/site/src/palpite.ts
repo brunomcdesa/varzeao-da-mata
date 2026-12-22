@@ -1,5 +1,5 @@
 /**
- * Palpite do placar (ADR-0089, ADR-0213): o formulário na página da Partida, o convite nas listas
+ * Palpite do placar (ADR-0089, ADR-0215): o formulário na página da Partida, o convite nas listas
  * e o último Palpite deste navegador. Vai pela borda como escolha do site ("partida:2-1").
  */
 import type { PartidaNoCalendario, PartidaPublica } from '@liga/shared';

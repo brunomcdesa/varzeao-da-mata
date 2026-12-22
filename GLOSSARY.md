@@ -362,6 +362,14 @@ _Avoid_: voz de emergência, voz de backup
 O trecho entre um lance e outro, em que o Time que vai atacar troca passes até a jogada começar (ADR-0045). Depois de gol, começa com a saída de bola. No Ao Vivo, o Narrador preenche esse trecho com frases de jogo corrido, e as frases de posse só entram quando o toque de bola mostra aquilo na tela (ADR-0070).
 _Avoid_: enchimento (é o nome das frases, não do trecho), posse de bola, troca de passes
 
+**Jogada em passos**:
+Da T5 em diante, a construção de cada lance antes da rota: quem tem a bola faz até 3 escolhas (toque, condução ou drible), pelas Habilidades, pela Posição e pela Postura, contra o marcador mais perto. Errar um passo acaba o lance (desarme ou falta); acertar deixa a jogada mais perigosa. Cada escolha é um **Passo** (ADR-0214).
+_Avoid_: pré-jogada, troca de passes (é o Toque de bola)
+
+**Bola buscada**:
+No desenho da T5, a bola solta (parada onde o lance anterior a deixou) espera no lugar até quem vai jogar correr até ela; não volta sozinha ao pé (ADR-0214).
+_Avoid_: bola voltando, bola teleguiada
+
 **Série**:
 Cada uma das duas divisões da Liga: a Série A, de cima, e a Série B. A T2 tem só a Série A, com 16 Times em dois Grupos; da T3 em diante, cada Série tem 8 (ADR-0062 e ADR-0064). Cada Série tem a sua Fase de Liga, o seu Mata-mata, o seu Título e os seus Craques.
 _Avoid_: divisão, grupo, chave
