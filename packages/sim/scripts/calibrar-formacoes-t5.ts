@@ -1,5 +1,5 @@
 /**
- * Calibração das Formações e Jogadas da T5 (ADR-0203), só o motor (sem voz).
+ * Calibração das Formações e Jogadas da T5 (ADR-0212), só o motor (sem voz).
  * 1. Equilíbrio: cada Formação da T5 contra todas as outras, Times iguais (OVR 70), com as Jogadas:
  *    vitórias, empates, gols e quantas Jogadas por jogo.
  * 2. Nota: acerta `EXPECTATIVA_DA_FORMACAO_T5` até a Nota média dos titulares de cada Posição, em

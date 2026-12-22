@@ -1,5 +1,5 @@
 /**
- * Vídeo da prévia das Jogadas da T5 (ADR-0203): um lance de cada Formação fazendo a sua Jogada.
+ * Vídeo da prévia das Jogadas da T5 (ADR-0212): um lance de cada Formação fazendo a sua Jogada.
  *
  *   CHROME=/opt/pw-browsers/chromium pnpm --filter @liga/renderer exec tsx scripts/previa-jogadas-video.ts <pasta>
  */

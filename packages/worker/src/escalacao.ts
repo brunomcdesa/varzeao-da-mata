@@ -35,7 +35,7 @@ import { congelarTecnicos } from './beiraDoCampo.js';
 
 /** O Corte mora no shared: o site usa o mesmo número na escalação provável. */
 export { CORTE_MINUTOS } from '@liga/shared';
-import { CORTE_MINUTOS, ehFormacaoT4, formacaoPadraoDoOnze, formacaoValeNaTemporada, ehRodadaDaCopa, ehRodadaDaSupercopa, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados } from '@liga/shared';
+import { CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehRodadaDoMundial, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados, formacaoPadraoDoOnze, formacaoValeNaTemporada } from '@liga/shared';
 import { montarEscalacaoT4 } from './escalacaoT4.js';
 
 /**
@@ -388,7 +388,7 @@ export interface PartidaEscalada {
 export async function fimDaInscricaoNaCopa(b: Banco, temporadaId: number): Promise<Date | null> {
   const r = (
     await b.query<{ apito: string | Date | null }>(
-      `SELECT min(p.apito_inicial) AS apito FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa IS NOT NULL AND p.copa_etapa <> 'SUPERCOPA'`,
+      `SELECT min(p.apito_inicial) AS apito FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa IS NOT NULL AND p.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL')`,
       [temporadaId],
     )
   ).rows[0];
@@ -414,7 +414,8 @@ export async function fimDaInscricaoNaPartida(b: Banco, p: { temporada_id: numbe
   // Amistoso (ADR-0201): fora de Tabela, então o novato estreia nele, mesmo com o Time ainda na Copa ou no Mata-mata.
   if (p.amistoso) return null;
   if (p.fase !== 'MATA_MATA') return null;
-  if (ehRodadaDaSupercopa(p.rodada)) return fimDaInscricaoNaSupercopa(b, p.temporada_id);
+  // Mundial da Mata (ADR-0211): como na Supercopa, só joga o Elenco do fim da Temporada anterior.
+  if (ehRodadaDaSupercopa(p.rodada) || ehRodadaDoMundial(p.rodada)) return fimDaInscricaoNaSupercopa(b, p.temporada_id);
   return ehRodadaDaCopa(p.rodada) ? fimDaInscricaoNaCopa(b, p.temporada_id) : fimDaInscricaoNoMataMata(b, p.temporada_id, time);
 }
 

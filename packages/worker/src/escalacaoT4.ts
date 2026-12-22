@@ -52,7 +52,7 @@ export async function montarEscalacaoT4(
   o: {
     time: TimeId;
     temporadaId: number;
-    /** O 4-4-2 da Temporada (ADR-0203): mede quem a Formação escolhida cortou. */
+    /** O 4-4-2 da Temporada (ADR-0212): mede quem a Formação escolhida cortou. */
     formacaoPadrao?: FormacaoT4;
     corte: Date;
     craque?: string | null;

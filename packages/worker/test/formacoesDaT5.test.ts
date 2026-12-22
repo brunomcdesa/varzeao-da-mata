@@ -8,7 +8,7 @@ import { aplicarEscolha } from '../src/temporada2.js';
 import { planosDaPartida } from '../src/planoDoTime.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
-// As 4 Formações do Mural de ideias (ADR-0203): o Técnico só escolhe da T5 em diante.
+// As 4 Formações do Mural de ideias (ADR-0212): o Técnico só escolhe da T5 em diante.
 let banco: Banco;
 const PRE = new Date('2026-12-10T12:00:00Z');
 

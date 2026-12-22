@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { edicaoDoMundial, ehRodadaDoMundial, NOME_DO_PREMIO_DO_MUNDIAL, MARCA_DO_MURAL_DE_IDEIAS, temPontosCorridos, FALA_DO_TIME, IDENTIDADE, ehRodadaDaFinalDaCopa, rankingPorSaldoNaCopa, TIMES_DA_EXPANSAO, doTime, ehRodadaDaSupercopa, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, temMoedas, type LigaPublica, type PartidaPublica, duracaoAoVivoMs, PRIMEIRA_TEMPORADA_COM_INTERVALO, ehRodadaDaCopa, etapaDa, nomeDaRodada, nomeDaRodadaDaCopa, nomeDoClassico, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { temExpansao } from './expansao.js';
 import { colaboradoresDaPartida, perfisDosTimes } from './perfilDoTime.js';
 import { acessoEQueda, momentosDoAoVivo, ocupanteNoLance, titularesDoResultado } from '@liga/renderer';
@@ -32,6 +32,7 @@ import { CHAVE_TOKEN, gravarNaAgenda, type Agenda, type Armazenamento, type Item
 import { ajustarUltimaRodada, avancarMataMata, estrelasNoBanco, estruturaDaTemporada } from './mataMata.js';
 import { avancarCopaPendente } from './copa.js';
 import { criarAmistososPendentes } from './amistosos.js';
+import { avancarMundialPendente, diasDoMundialNoBanco, timesDoMundialNoBanco } from './mundial.js';
 import { fecharSupercopaPendente, haveraSupercopa, supercopaDaTemporada } from './supercopa.js';
 import { pagarRodada, pagarTitulos } from './moedas.js';
 import { rebalancear } from './rebalanceamento.js';
@@ -300,11 +301,11 @@ export function legendaDaPartida(d: DadosDoVideo, rodada: number): string {
     O_QUE_E,
     'Quer jogar? Comente ENTRO + seu Time + sua posição. Exemplo: ENTRO ONÇA ATACANTE',
     '',
-    `🏁 Resultado: ${nome(mandante)} ${g.mandante} × ${g.visitante} ${nome(visitante)}${d.resultado.penaltis ? ` (pênaltis ${d.resultado.penaltis.placar.mandante}–${d.resultado.penaltis.placar.visitante})` : ''}`,
+    `🏁 Resultado: ${nome(mandante)} ${g.mandante} × ${g.visitante} ${nome(visitante)}${d.resultado.prorrogacao && !d.resultado.penaltis ? ' (na prorrogação)' : ''}${d.resultado.penaltis ? ` (pênaltis ${d.resultado.penaltis.placar.mandante}–${d.resultado.penaltis.placar.visitante})` : ''}`,
     autores.length ? `Gols: ${[...new Set(autores)].join(', ')}` : '',
     'Replay e escalações no site (link na bio).',
     '',
-    `#varzeaodamata ${d.amistoso ? '#amistoso' : ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
+    `#varzeaodamata ${d.amistoso ? '#amistoso' : ehRodadaDaSupercopa(rodada) ? '#supercopa' : ehRodadaDoMundial(rodada) ? '#mundialdamata' : ehRodadaDaCopa(rodada) ? '#copa' : `#rodada${rodada}`} #${IDENTIDADE[mandante].bicho} #${IDENTIDADE[visitante].bicho}`,
   ];
   return linhas.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
@@ -345,7 +346,7 @@ async function existe(caminho: string): Promise<boolean> {
 
 /** Sobe a Partida completa (com lances) para o bucket privado: a borda só entrega depois do Apito. */
 async function guardarPartidaPrivada(c: ContextoDoJob, partidaId: number, apito: Date): Promise<void> {
-  const { arquivos } = await exportarSite(c.banco, new Date(apito.getTime() + duracaoAoVivoMs('MATA_MATA', PRIMEIRA_TEMPORADA_COM_PARTIDA_LONGA) + 60_000));
+  const { arquivos } = await exportarSite(c.banco, new Date(apito.getTime() + duracaoAoVivoMs('MATA_MATA', PRIMEIRA_TEMPORADA_COM_INTERVALO) + 60_000));
   const completa = arquivos.get(`partidas/${partidaId}.json`) as PartidaPublica | undefined;
   if (!completa) return;
   // Avisos do App (ADR-0042): a borda manda o aviso de gol só depois que ele aparece no Ao Vivo.
@@ -454,6 +455,9 @@ export async function jobEscalar(c: ContextoDoJob, o: { janelaMin?: number; espe
   // Copa (ADR-0088): a etapa seguinte nasce assim que a anterior termina (Semifinais no mesmo dia das Quartas).
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') logDe(c)(`Copa: ${copa}.`);
+  // Mundial da Mata (ADR-0211): a fase seguinte nasce quando a do dia termina.
+  const mundial = await avancarMundialPendente(c.banco);
+  if (mundial !== 'NADA') logDe(c)(`Mundial: ${mundial}.`);
   // Amistosos (ADR-0129): o dia novo da Copa ou do Mata-mata ganha os seus.
   const amistosos = await criarAmistososPendentes(c.banco, agoraDe(c));
   if (amistosos) logDe(c)(`Amistosos: ${amistosos} criados.`);
@@ -687,6 +691,7 @@ function doDia(fase: 'LIGA' | 'MATA_MATA', rodada: number, copaDeVinte = false):
 
 export function legendaDoResumo(d: DadosDoResumo): string {
   const etapa = etapaDa(d.fase, d.rodada);
+  if (etapa === 'MUNDIAL' && d.mundial) return legendaDoMundial(d, d.mundial);
   // Na Copa (ADR-0088), os jogos são das duas Séries juntas: os placares não se dividem por Série.
   // A Supercopa (ADR-0118) segue a Copa: jogo das duas Séries, sem divisão por Série.
   const supercopa = etapa === 'SUPERCOPA';
@@ -766,6 +771,35 @@ export function legendaDoResumo(d: DadosDoResumo): string {
   return linhas.join('\n');
 }
 
+/** Legenda do Resumo de um dia do Mundial da Mata (ADR-0211): placares, a fase de amanhã ou o campeão e os prêmios. Sem votação. */
+export function legendaDoMundial(d: DadosDoResumo, m: NonNullable<DadosDoResumo['mundial']>): string {
+  const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
+  const placar = (p: DadosDoResumo['placares'][number]) =>
+    `${p.hora}h  ${curto(p.mandante)} ${p.golsMandante} × ${p.golsVisitante} ${curto(p.visitante)}${p.penaltis ? ` (pênaltis ${p.penaltis.mandante}–${p.penaltis.visitante})` : ''}`;
+  const nomeDaProxima = m.proxima === 'Final' ? 'a Final' : m.proxima === 'Semifinal' ? 'as Semifinais' : `as ${m.proxima}`;
+  const linhas = [
+    `🌍 Mundial da Mata, ${m.edicao}ª edição · ${m.fase === 'Semifinal' ? 'Semifinais' : m.fase}`,
+    ...d.placares.map(placar),
+    '',
+    ...(d.final?.length && m.proxima ? [`📅 Amanhã, ${nomeDaProxima}:`, ...d.final.map((j) => `${j.hora}h  ${curto(j.mandante)} × ${curto(j.visitante)}`), ''] : []),
+    ...(m.campeao
+      ? [
+          `🏆 ${IDENTIDADE[m.campeao].nome} é campeão do Mundial da Mata! A estrela branca, a mais rara do Varzeão, vai para o escudo.`,
+          '',
+          ...(m.premios ?? []).map((x) => `${x.premio === 'LUVA' ? '🧤' : x.premio === 'CHUTEIRA' ? '👟' : x.premio === 'GARCOM' ? '🎯' : '🧱'} ${NOME_DO_PREMIO_DO_MUNDIAL[x.premio]}: @${x.username} (${curto(x.time)}), ${x.legenda}`),
+          ...(m.premios?.length ? [''] : []),
+          'Amanhã a Supercopa abre a Temporada.',
+        ]
+      : []),
+    '',
+    O_QUE_E,
+    d.totalNovos ? `${d.totalNovos} ${d.totalNovos === 1 ? 'novo contratado' : 'novos contratados'} hoje. Quer jogar? Comente ENTRO + Time + posição.` : 'Quer jogar? Comente ENTRO + Time + posição.',
+    '',
+    '#varzeaodamata #mundialdamata',
+  ];
+  return linhas.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+}
+
 /**
  * No dia seguinte à Final, às 18h, fecha a votação do Craque da Temporada, grava o anúncio e
  * agenda para as 19h. Devolve o id da Temporada (ou null se não era a hora).
@@ -791,7 +825,9 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
   await lerVotosAteOFechamento(c, t.final_id, fechaEm);
   // A próxima Temporada já nasce aqui: Rodada 1 dois dias depois deste anúncio. Com Supercopa
   // (ADR-0118), ela é no dia seguinte (domingo) e a Copa começa um dia depois (terça).
-  const proxima = await garantirProximaTemporada(c.banco, t.numero, somarDias(dia, (await haveraSupercopa(c.banco, t.numero + 1)) ? 4 : 3));
+  // Mundial da Mata (ADR-0211): os dias dele vêm antes da Supercopa, e a Temporada anda junto.
+  const diasDoMundial = await diasDoMundialNoBanco(c.banco, t.numero + 1);
+  const proxima = await garantirProximaTemporada(c.banco, t.numero, somarDias(dia, ((await haveraSupercopa(c.banco, t.numero + 1)) || diasDoMundial ? 4 : 3) + diasDoMundial));
   // Ao abrir a Pré-temporada da T2, sozinhos: Rebalanceamento dentro da Série A (ADR-0058:
   // ninguém desce para a B) e Recompensa da Temporada 1 (ADR-0047), antes do Reels de
   // agradecimento (Programado, ADR-0051).
@@ -857,7 +893,7 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
         ref: t.id,
         videoUrl: c.armazenamento.urlPublica(chave),
         capaEmMs: CAPA_DO_RESUMO_MS,
-        legenda: legendaDoFimDaTemporada(t.numero, historia, { username: s.username, time: s.time_id, jogos: Number(s.jogos), gols, media: Number(s.media), votos: Number(s.votos) }, proxima, craqueB, await temExpansao(c.banco, t.id), await supercopaDaTemporada(c.banco, proxima.numero)),
+        legenda: legendaDoFimDaTemporada(t.numero, historia, { username: s.username, time: s.time_id, jogos: Number(s.jogos), gols, media: Number(s.media), votos: Number(s.votos) }, proxima, craqueB, await temExpansao(c.banco, t.id), await supercopaDaTemporada(c.banco, proxima.numero), await mundialDaTemporada(c.banco, proxima.numero)),
         containerAtual: null,
         publicarEm,
         salvarContainer: async () => {},
@@ -924,6 +960,8 @@ export function legendaDoFimDaTemporada(
   expansao = false,
   /** A Supercopa que abre a próxima (ADR-0118): o jogo e o dia. */
   supercopa: { mandante: TimeId; visitante: TimeId; dia: string } | null = null,
+  /** O Mundial da Mata que abre a próxima (ADR-0211): quantos Times e o primeiro dia. */
+  mundial: { times: number; dia: string; edicao: number } | null = null,
 ): string {
   const nome = (t: TimeId) => FALA_DO_TIME[t].curto;
   const [, mes, dia] = proxima.inicio.split('-');
@@ -940,8 +978,11 @@ export function legendaDoFimDaTemporada(
       ? `🐾 A Liga cresceu! Na Temporada ${proxima.numero} entram 4 Times novos na Série B: ${TIMES_DA_EXPANSAO.map((t) => IDENTIDADE[t].nome).join(', ').replace(/, ([^,]*)$/, ' e $1')}. Desta vez ninguém cai da A, 2 sobem da B, e as duas Séries ficam com 10 Times. Quem começar num Time novo vira Fundador, e quem já joga pode trocar para eles de graça na Janela.`
       : '',
     '',
+    mundial
+      ? `🌍 Vem aí o ${mundial.edicao}º Mundial da Mata: os ${mundial.times} campeões das últimas 4 Temporadas num mata-mata, a partir de ${SEMANA[new Date(`${mundial.dia}T12:00:00Z`).getUTCDay()]} ${mundial.dia.slice(8, 10)}/${mundial.dia.slice(5, 7)}. Uma fase por dia, Final às 18h, e o campeão leva a estrela branca, a mais rara do Varzeão.`
+      : '',
     supercopa
-      ? `⚡ Supercopa: ${nome(supercopa.mandante)} × ${nome(supercopa.visitante)}, domingo ${supercopa.dia.slice(8, 10)}/${supercopa.dia.slice(5, 7)} às 18h, abrindo a Temporada ${proxima.numero}. A Janela de Transferências abre depois dela.`
+      ? `⚡ Supercopa: ${nome(supercopa.mandante)} × ${nome(supercopa.visitante)}, ${SEMANA[new Date(`${supercopa.dia}T12:00:00Z`).getUTCDay()]} ${supercopa.dia.slice(8, 10)}/${supercopa.dia.slice(5, 7)} às 18h, abrindo a Temporada ${proxima.numero}. A Janela de Transferências abre depois dela.`
       : '',
     `🏁 A Temporada ${proxima.numero} começa em ${dia}/${mes}${supercopa ? ', com a Copa' : ''}. Quer jogar? Comente ENTRO + Time + posição.`,
     O_QUE_E,
@@ -949,6 +990,16 @@ export function legendaDoFimDaTemporada(
     '#varzeaodamata #craquedatemporada',
   ];
   return linhas.filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n');
+}
+
+const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'] as const;
+
+/** O Mundial da Mata que abre a Temporada `numero` (ADR-0211), para a legenda do Resumo da anterior. */
+async function mundialDaTemporada(banco: Banco, numero: number): Promise<{ times: number; dia: string; edicao: number } | null> {
+  const times = await timesDoMundialNoBanco(banco, numero);
+  if (!times.length) return null;
+  const dia = (await banco.query<{ d: string | null }>(`SELECT to_char(min(r.data), 'YYYY-MM-DD') AS d FROM rodada r JOIN partida p ON p.rodada_id = r.id JOIN temporada t ON t.id = r.temporada_id WHERE t.numero = $1 AND p.copa_etapa = 'MUNDIAL'`, [numero])).rows[0]?.d;
+  return dia ? { times: times.length, dia, edicao: edicaoDoMundial(numero) } : null;
 }
 
 /** Rebalanceia a T2 uma vez, dentro da Série A; um erro só vira log (o Craque da Temporada segue). Os avisos por DM não saem daqui. */
@@ -1007,6 +1058,9 @@ export async function jobResumo(c: ContextoDoJob): Promise<number | null> {
   // Copa (ADR-0088): avança antes de escolher a Rodada, para o Resumo do dia das Quartas sair com as Semifinais.
   const copa = await avancarCopaPendente(c.banco);
   if (copa !== 'NADA') log(`Copa: ${copa}.`);
+  // Mundial da Mata (ADR-0211): a fase seguinte nasce quando a do dia termina.
+  const mundial = await avancarMundialPendente(c.banco);
+  if (mundial !== 'NADA') log(`Mundial: ${mundial}.`);
   const supercopa = await c.banco.transacao((b) => fecharSupercopaPendente(b));
   if (supercopa) log(`Supercopa: campeão ${supercopa}.`);
   // A Rodada mais recente com todas as Partidas simuladas e o Resumo ainda não agendado.

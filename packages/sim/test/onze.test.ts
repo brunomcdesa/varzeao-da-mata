@@ -32,7 +32,7 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
     for (const f of FORMACOES_DO_ONZE) expect(formacaoDasPosicoesT4(posicoesDaFormacaoT4(f))).toBe(f);
   });
 
-  it('as 4 Formações do Mural de ideias só valem da T5 em diante (ADR-0203)', () => {
+  it('as 4 Formações do Mural de ideias só valem da T5 em diante (ADR-0212)', () => {
     expect(formacoesDoOnze(4)).toEqual(FORMACOES_T4);
     expect(formacoesDoOnze(5)).toEqual(['4-4-2 (T5)', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', '4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4']);
     // O 4-4-2 da T5 tem dois volantes; na tela continua "4-4-2".

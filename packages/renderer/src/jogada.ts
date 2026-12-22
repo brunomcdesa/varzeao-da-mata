@@ -90,6 +90,8 @@ export interface Continuidade {
   duracao?: number;
   entrada?: Ponto;
   saida?: Ponto;
+  /** T5 (ADR-0206): o volante que a sim já sorteou na criação do Meio entra na jogada. */
+  movimentoDaT5?: boolean;
   /** O próximo lance é escanteio: a defesa ou o bloqueio manda a bola para a linha de fundo, aqui. */
   escanteio?: Ponto;
   /** Ritmo novo (ADR-0045): no gol, a bola fica na rede (quem sofreu vai buscá-la no toque de bola). */
@@ -283,6 +285,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
   if (lance.tipo === 'DESARME' && lance.bolaParada !== 'ESCANTEIO' && lance.bolaParada !== 'FALTA_CRUZADA') {
     // Ligação direta interceptada (ADR-0044): o zagueiro rival corta o lançamento no ar.
     if (lance.jogadaDaFormacao === 'LIGACAO_DIRETA' && !lance.finalizador) return planoInterceptacao(lance, P, cx, rng.next());
+    if (cont.movimentoDaT5 && t4.rota === 'MEIO' && t4.volante && !lance.finalizador && !lance.drible && lance.defensor.lado === def && lance.defensor.indice === t4.volante.indice) return planoDesarmeNaTabela(lance, P, cx, bases, rng.next());
     return lance.drible && lance.finalizador ? planoDesarmeNoDrible(lance, P, cx, bases, rng.next()) : planoDesarme(lance, P, cx, rng.next());
   }
   // Temporada 2: a falta (a jogada para, a bola fica no lugar da cobrança) e as cobranças.
@@ -417,6 +420,21 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
         const ax = bases[A.lado][A.indice]!.x;
         ator(A, [[0, null], [0.14, P(lerp(ax, cx, 0.3), 0.4)], [0.3, P(lerp(ax, cx, 0.35), 0.35)], [0.42, P(ax, 0.34)], [0.6, null]]);
       }
+      // T5 (ADR-0206): o volante da criação (o duelo de Passe × Marcação que a sim já fez) vai no criador
+      // para cortar a tabela, chega atrasado e fica para trás. Se tivesse vencido, o lance seria DESARME.
+      if (cont.movimentoDaT5 && t4.rota === 'MEIO' && t4.volante && lance.tipo !== 'DESARME') {
+        const lado = cx < 0.5 ? 1 : -1;
+        ator(t4.volante, [[0, null], [0.12, P(cx + lado * 0.1, 0.46)], [0.3, P(cx + lado * 0.03, 0.38)], [0.46, P(lerp(cx, 0.5, 0.2) + lado * 0.06, 0.35)], [0.72, null]]);
+        // A tentativa: o volante estica o pé no passe do criador e erra a bola.
+        acao(t4.volante, 0.27, 0.36, 'CARRINHO');
+        // Mais um adversário fecha a linha de passe entre o criador e o apoio.
+        const ax = bases[A.lado][A.indice]!.x;
+        const linha = P(lerp(cx, ax, 0.5), 0.36);
+        const fecha = escalacoes[def].jogadores
+          .flatMap((j, indice) => (['VOL', 'MEI', 'ZAG', 'LAT'].includes(j.posicao) && !mesmoSlot({ lado: def, indice }, t4.volante!) ? [{ lado: def, indice } as SlotRef] : []))
+          .sort((a, b) => Math.hypot(bases[def][a.indice]!.x - linha.x, bases[def][a.indice]!.y - linha.y) - Math.hypot(bases[def][b.indice]!.x - linha.x, bases[def][b.indice]!.y - linha.y))[0];
+        if (fecha) ator(fecha, [[0, null], [0.16, P(linha.x + lado * 0.07, 0.42)], [0.4, linha], [0.5, P(linha.x - lado * 0.02, 0.34)], [0.74, null]]);
+      }
       posse(0.08, 0.22, C);
       passe(0.22, 0.3, C, A);
       passe(0.3, 0.4, A, C); // de primeira
@@ -503,7 +521,8 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       inicioChute = 0.71;
       alturaChute = porCima ? 0.6 : 0.07;
       // O marcador (ou o zagueiro mais próximo) tenta o bote e fica para trás.
-      const zag = lance.marcador ?? zagueiroMaisProximo(escalacoes[def], bases[def], def, fx);
+      // T5 (ADR-0206): na criação do Meio, quem tenta o bote é o volante que a sim já sorteou.
+      const zag = (cont.movimentoDaT5 && t4.rota === 'MEIO' ? t4.volante : undefined) ?? lance.marcador ?? zagueiroMaisProximo(escalacoes[def], bases[def], def, fx);
       if (zag) {
         const bote = P(lerp(fx, 0.5, 0.25) + lateral * 0.05, 0.2);
         ator(zag, [[0, null], [0.4, null], [0.58, bote], [0.66, P(bote.x - lateral * 0.03, 0.22)], [0.8, P(bote.x, 0.16)], [1, null]]);
@@ -929,6 +948,50 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       acoes: [
         ...(passe ? [{ slot: l.criador, de: 0.29, ate: 0.315, acao: 'PASSE' as const }] : []),
         { slot: D, de: F_RESOLUCAO_DESARME - 0.05, ate: F_RESOLUCAO_DESARME + 0.04, acao: 'CARRINHO' },
+      ],
+    };
+  }
+
+  /**
+   * T5 (ADR-0206): o volante corta a tabela. O criador toca para o apoio, o volante chega na frente,
+   * pega a bola no meio do passe e sai jogando.
+   */
+  function planoDesarmeNaTabela(l: Lance, Pt: typeof P, x: number, b: Record<Lado, Ponto[]>, sorte: number): Plano {
+    const D = l.defensor;
+    const atqLado = l.ataque;
+    const apoio = escalacoes[atqLado].jogadores
+      .flatMap((j, indice) => (['MEI', 'ATA', 'PON'].includes(j.posicao) && indice !== l.criador.indice ? [indice] : []))
+      .sort((i, j) => Math.abs(b[atqLado][i]!.x - x) - Math.abs(b[atqLado][j]!.x - x))[0];
+    const A: SlotRef | null = apoio === undefined ? null : { lado: atqLado, indice: apoio };
+    const ax = A ? b[A.lado][A.indice]!.x : lerp(x, 0.5, 0.5);
+    const lado = x < ax ? 1 : -1;
+    const corte = Pt(lerp(x, ax, 0.55) + (sorte - 0.5) * 0.04, 0.33);
+    // A bola bate no pé dele e sai desviada para o lado de dentro; ele a domina e sai conduzindo.
+    const desvio = Pt(corte.x + lado * 0.045, 0.36);
+    const longe = Pt(desvio.x, 0.43);
+    const f = F_RESOLUCAO_DESARME;
+    return {
+      estilo: 'DESARME',
+      atores: [
+        { slot: l.criador, quadros: [[0, null], [0.08, Pt(x, 0.5)], [0.3, Pt(x, 0.44)], [0.7, null]] },
+        ...(A ? [{ slot: A, quadros: [[0, null], [0.18, Pt(ax, 0.34)], [f - 0.04, Pt(lerp(ax, corte.x, 0.3), 0.33)], [0.8, null]] as QuadroAtor[] }] : []),
+        // Antecipação: ele lê o passe, solta a marcação cedo, entra na linha de passe e chega na frente do apoio.
+        { slot: D, quadros: [[0, null], [0.1, Pt(corte.x + lado * 0.12, 0.47)], [0.3, Pt(corte.x + lado * 0.04, 0.38)], [0.48, corte], [f, corte], [0.68, desvio], [0.82, longe], [1, null]] },
+      ],
+      bola: [
+        { de: 0, ate: 0.08, tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: l.criador }, altura: 0 },
+        { de: 0.08, ate: 0.4, tipo: 'POSSE', ator: l.criador },
+        { de: 0.4, ate: f, tipo: 'VOO', origem: { ator: l.criador }, destino: { ponto: corte }, altura: 0 },
+        { de: f, ate: 0.68, tipo: 'VOO', origem: { ponto: corte }, destino: { ponto: desvio }, altura: 0.06 },
+        { de: 0.68, ate: 0.8, tipo: 'POSSE', ator: D },
+        { de: 0.8, ate: 0.96, tipo: 'VOO', origem: { ator: D }, destino: { ponto: saida }, altura: 0.45 },
+        { de: 0.96, ate: 1, tipo: 'PARADA', ponto: saida },
+      ],
+      acoes: [
+        { slot: l.criador, de: 0.39, ate: 0.42, acao: 'PASSE' },
+        // Corta de pé, sem carrinho: o toque na bola é um pequeno chute.
+        { slot: D, de: f - 0.02, ate: f + 0.03, acao: 'CHUTE' },
+        { slot: D, de: 0.79, ate: 0.82, acao: 'PASSE' },
       ],
     };
   }

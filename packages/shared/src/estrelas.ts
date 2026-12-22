@@ -13,6 +13,8 @@ export interface Estrelas {
   bronze?: number;
   /** Supercopa: uma por Título, azul. */
   supercopa?: number;
+  /** Mundial da Mata (ADR-0211): uma por Título, branca brilhante; a mais rara, vem primeiro. */
+  mundial?: number;
 }
 
 /** O que importa de cada Temporada para contar estrelas. */
@@ -24,6 +26,8 @@ export interface TituloDaTemporada {
   campeaoCopa?: TimeId | null;
   /** Campeão da Supercopa (ADR-0118), decidida no começo da Temporada. */
   campeaoSupercopa?: TimeId | null;
+  /** Campeão do Mundial da Mata (ADR-0211), decidido no começo da Temporada. */
+  campeaoMundial?: TimeId | null;
 }
 
 /** Quantas estrelas cabem desenhadas acima do escudo; Títulos além disso não aparecem. */
@@ -41,6 +45,7 @@ export function estrelasDosTimes(temporadas: readonly TituloDaTemporada[]): Part
     // A Copa acaba antes da Fase de Liga: a estrela da Copa aparece assim que ela termina.
     somar(t.campeaoCopa, 'bronze');
     somar(t.campeaoSupercopa, 'supercopa');
+    somar(t.campeaoMundial, 'mundial');
     if (t.numero >= ultima) continue;
     somar(t.campeao, 'ouro');
     somar(t.campeaoB, 'prata');

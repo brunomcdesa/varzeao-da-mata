@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estatisticasDaPartida, favoritoQueNaoVenceu, habilidadesDoPerfil, temEstatisticasDaPartida, type Escalacao, type Posicao, type TimeId } from '@liga/shared';
+import { estatisticasDaPartida, habilidadesDoPerfil, temEstatisticasDaPartida, type Escalacao, type Posicao, type TimeId } from '@liga/shared';
 import { simularPartida } from '@liga/sim';
 import { Timeline } from '../src/timeline.js';
 import { Roteiro } from '../src/roteiro.js';
@@ -33,15 +33,6 @@ describe('Estatísticas da Partida (ADR-0158)', () => {
     expect(e.visitante).toEqual({ chutes: 1, noGol: 1, defesas: 1 });
   });
 
-  it('favorito que não venceu: empatou ou perdeu; chances iguais não têm favorito', () => {
-    const c = { mandante: 57, empate: 24, visitante: 19 };
-    expect(favoritoQueNaoVenceu(c, { mandante: 0, visitante: 0 })).toBe('mandante');
-    expect(favoritoQueNaoVenceu(c, { mandante: 0, visitante: 1 })).toBe('mandante');
-    expect(favoritoQueNaoVenceu(c, { mandante: 2, visitante: 1 })).toBeNull();
-    expect(favoritoQueNaoVenceu({ mandante: 38, visitante: 38 }, { mandante: 0, visitante: 0 })).toBeNull();
-    expect(favoritoQueNaoVenceu(null, { mandante: 0, visitante: 0 })).toBeNull();
-  });
-
   it('a cartela NUMEROS entra antes do FIM só com a opção', () => {
     const e = { mandante: esc('JAC', 70), visitante: esc('PRE', 66) };
     const r = simularPartida({ ...e, seed: 7, fase: 'LIGA' });
@@ -51,36 +42,14 @@ describe('Estatísticas da Partida (ADR-0158)', () => {
     expect(com.segmentos.map((s) => s.tipo).slice(-2)).toEqual(['NUMEROS', 'FIM']);
   });
 
-  it('o Narrador explica com os números quando o favorito não vence, e fica quieto quando vence', () => {
+  it('o Narrador não fala de favorito, porcentagem nem zebra (ADR-0209)', () => {
     const e = { mandante: esc('JAC', 70), visitante: esc('PRE', 66) };
-    let explicou = 0;
-    let calado = 0;
-    let iguais = 0;
     for (let seed = 1; seed < 40; seed++) {
       const r = simularPartida({ ...e, seed, fase: 'LIGA' });
-      const chance = { mandante: 57, empate: 24, visitante: 19 };
-      const falas = montarNarracao(new Roteiro(new Timeline(r, e), { numeros: true }), undefined, { chance });
-      const fala = falas.find((f) => f.id === 'numeros');
-      const n = estatisticasDaPartida(r.lances);
-      if (r.gols.mandante > r.gols.visitante) {
-        expect(fala).toBeUndefined();
-        calado++;
-      } else {
-        expect(fala!.texto).toContain('O Jacaré era o favorito, com 57 por cento');
-        expect(fala!.texto).toContain(String(n.mandante.chutes));
-        // "Criou mais" só quando criou mesmo; com chutes iguais, diz que foi igual (ADR-0191).
-        expect(fala!.texto.includes('quem criou mais')).toBe(n.visitante.chutes > n.mandante.chutes);
-        if (n.mandante.chutes === n.visitante.chutes) {
-          expect(fala!.texto).toContain('chutaram igual');
-          iguais++;
-        }
-        explicou++;
-      }
-      // Sem a cartela, nunca há essa fala (o Narrador só comenta o que aparece na tela).
-      expect(montarNarracao(new Roteiro(new Timeline(r, e)), undefined, { chance }).some((f) => f.id === 'numeros')).toBe(false);
+      // Como num vídeo de Partida antiga, que ainda traz a chance guardada.
+      const opcoes = { chance: { mandante: 80, empate: 10, visitante: 10 } } as never;
+      const falas = montarNarracao(new Roteiro(new Timeline(r, e), { numeros: true }), undefined, opcoes);
+      expect(falas.map((f) => f.texto).join(' ')).not.toMatch(/favorito|por cento|chance de vitória|zebra/i);
     }
-    expect(explicou).toBeGreaterThan(0);
-    expect(calado).toBeGreaterThan(0);
-    expect(iguais).toBeGreaterThan(0);
   });
 });

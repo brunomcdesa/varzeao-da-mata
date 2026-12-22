@@ -1,5 +1,5 @@
 /**
- * Chance de vitória (ADR-0142): a própria Partida simulada muitas vezes com a mesma entrada
+ * Chance de vitória (ADR-0142), só para calibração desde o ADR-0209: a própria Partida simulada muitas vezes com a mesma entrada
  * (Escalação, Formação, Postura, Clássico, Juiz…) e outras sementes, sem a semente de verdade.
  * Mostra o que o motor espera, não o resultado: a Partida real segue a semente dela.
  */
@@ -50,7 +50,9 @@ export function chanceDeVitoriaT4(entrada: Omit<EntradaPartidaT4, 'seed'>, n = S
   const conta = { mandante: 0, empate: 0, visitante: 0 };
   for (let k = 0; k < n; k++) {
     const r = simularPartidaT4({ ...entrada, seed: (SEMENTE_DA_CHANCE + k * 2_654_435_761) >>> 0 });
-    const d = r.gols.mandante - r.gols.visitante;
+    // No tempo normal: o que se decide na Prorrogação (ADR-0210) conta como empate.
+    const gols = r.prorrogacao?.tempoNormal ?? r.gols;
+    const d = gols.mandante - gols.visitante;
     conta[d > 0 ? 'mandante' : d < 0 ? 'visitante' : 'empate']++;
   }
   return arredondar(conta, n);

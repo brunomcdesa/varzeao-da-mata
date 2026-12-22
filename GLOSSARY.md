@@ -115,12 +115,20 @@ O horário marcado de uma Partida (12h, 14h, 16h ou 18h). Antes dele, o resultad
 _Avoid_: kickoff, início, horário do jogo
 
 **Ao Vivo**:
-A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo acelerado. Até a Temporada 3 os 90 minutos passam em 4 min 30 s (o Ao Vivo dura 5 min, 7 no Mata-mata); a partir da T4, na Partida longa, em 7 min 30 s.
+A exibição de uma Partida no site a partir do Apito Inicial, com o relógio de jogo acelerado. Até a Temporada 3 os 90 minutos passam em 4 min 30 s (o Ao Vivo dura 5 min, 7 no Mata-mata); a partir da T4, na Partida longa, em 7 min 30 s. A partir da T6, com o Intervalo, dura 8 min 30 s (13 min nos jogos eliminatórios, com lugar para a Prorrogação e os pênaltis; ADR-0210).
 _Avoid_: live, transmissão, tempo real
 
 **Partida longa**:
 A Partida a partir da Temporada 4: o Ao Vivo dura 8 min (10 no Mata-mata e na Copa, por causa dos pênaltis) e a Partida tem cerca de 60% mais lances, com a mesma média de gols, faltas, Nota e evolução por jogo. ADR-0161.
 _Avoid_: jogo estendido, tempo extra
+
+**Intervalo**:
+A parada de 30 s do Ao Vivo entre os dois tempos, em toda Partida a partir da T6, com uma cartela: placar, números do 1º tempo, gols, trocas e mudança de Postura. Na volta, os Times trocam de lado. ADR-0210.
+_Avoid_: pausa, meio-tempo
+
+**Prorrogação**:
+Os dois tempos de 15 minutos a mais de um jogo eliminatório (Copa, Supercopa, Mundial da Mata) empatado nos 90 minutos, a partir da T6. Os gols dela entram no placar final; se seguir empatado, vem a Disputa de pênaltis. ADR-0210.
+_Avoid_: tempo extra, gol de ouro
 
 **Público**:
 Quantas pessoas estão assistindo a um Ao Vivo naquele momento, mostrado no placar da página da Partida ("37 assistindo"). Só existe durante o Ao Vivo (ADR-0046).
@@ -202,7 +210,7 @@ A conquista da Temporada. Conta para o Time campeão e para cada Jogador dele qu
 _Avoid_: taça, troféu (troféu é o nome genérico de qualquer conquista no Card)
 
 **Estrela de Título**:
-A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) e azul para a Supercopa (ADR-0175). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
+A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) azul para a Supercopa (ADR-0175) e branca para o Mundial da Mata, a primeira da fila (ADR-0211). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
 _Avoid_: estrelinha, selo (Selo é o da Temporada 1, do Jogador)
 
 **Temporada**:
@@ -293,6 +301,13 @@ _Avoid_: playoff, preliminar
 Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Temporada. Planejado para a T4 (ADR-0092).
 _Avoid_: superfinal, desafio dos campeões
 
+**Mundial da Mata**:
+A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. O campeão ganha a estrela branca (ADR-0211).
+_Avoid_: Copa dos Campeões, Supercopa de 4, mundial de clubes
+
+**Prêmios do Mundial**:
+Chuteira de Ouro, Garçom de Ouro, Muralha de Ouro e Luva de Ouro: os prêmios individuais do Mundial da Mata, no lugar do Craque (ADR-0211).
+
 **Briga pelo Mata-mata**:
 Na **Reta final** (as 3 últimas Rodadas da Fase de Liga, ADR-0141), a situação de cada Time em relação às 4 vagas do Mata-mata: **Garantido** (nenhum resultado que falta o tira dos 4 primeiros, contando os desempates), **Eliminado** (nenhum resultado o coloca entre os 4) ou "depende" (ainda depende de outros resultados). O Narrador e as plaquinhas embaixo do placar mostram também do que o Time precisa e o que acontece "se terminar assim". ADR-0053.
 _Avoid_: classificado matematicamente, G4
@@ -301,15 +316,8 @@ _Avoid_: classificado matematicamente, G4
 Na Reta final, a situação de quem pode cair, com a mesma conta da Briga pelo Mata-mata: **Salvo**, **Rebaixado** ou ameaçado. A plaquinha do Time fala dela quando ele já está fora do Mata-mata e ainda não está Salvo; o jogo em que só ela está em jogo "vale a permanência". ADR-0115.
 _Avoid_: briga contra a degola, Z4
 
-**Chance de vitória**:
-Porcentagem de vitória de cada Time e de empate numa Partida, calculada pelo próprio motor com a Escalação (2.000 simulações com sementes próprias, nunca a de verdade). Sai junto com a Escalação, no site e na abertura do Reels. ADR-0142.
-_Avoid_: odds, probabilidade de aposta
-
-**Zebra**:
-Vitória de quem tinha 25% ou menos de Chance de vitória; o Narrador diz "Deu zebra!" no fim. ADR-0142.
-
 **Números do jogo**:
-Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. Quando o favorito (o Time com mais Chance de vitória) não vence, a cartela mostra de novo a Chance de vitória e o Narrador explica com esses números. ADR-0158.
+Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. ADR-0158, ADR-0209.
 _Avoid_: scout, stats
 
 **Chances**:
@@ -319,7 +327,8 @@ _Avoid_: probabilidade, previsão, palpite (o Palpite é outra coisa)
 **Disputa de pênaltis**:
 Como se decide um jogo do Mata-mata (Semifinal ou Final) que termina empatado nos 90 minutos. Aparece cobrança por cobrança no Ao Vivo, no Replay e no Reels; o Ao Vivo do Mata-mata dura até 8 minutos para caber a disputa.
 Também decide os jogos empatados da Copa. A ordem é a dos Batedores escolhidos pelo Capitão; sem escolha, ATA, ATA, MEI, MEI, ZAG, ZAG, GOL (ADR-0091).
-_Avoid_: penalidades, prorrogação (não existe)
+A partir da T6, só depois de a Prorrogação também terminar empatada (ADR-0210).
+_Avoid_: penalidades
 
 **Duelo**:
 O confronto entre Jogadores envolvidos num lance, decidido pelas Habilidades de cada um somadas a uma dose moderada de sorte. Uma jogada tem até quatro: posse (Passe do meia contra Defesa do meia rival), criação (Passe do meia contra Defesa de um zagueiro), atacante contra o outro zagueiro (Drible ou Finalização contra Defesa: Drible, Bloqueio, desarme ou chute marcado) e finalização (Finalização contra Goleiro). O pênalti é Finalização contra Goleiro.
@@ -429,7 +438,7 @@ O pedaço da beira do campo, logo abaixo da faixa do Time na Arquibancada, com o
 _Avoid_: banco de reservas, casinha
 
 **Postura**:
-A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo até o Corte: pelo Capitão até a T2, pelo Capitão ou pelo Técnico na T3 e só pelo Técnico a partir da T4 (ADR-0158). Sem escolha, é Equilibrada. As três formam um ciclo: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva (Bônus tático).
+A atitude do Time numa Partida (Ofensiva, Equilibrada ou Defensiva), escolhida em segredo até o Corte e mostrada para todos junto com a Escalação (ADR-0203): pelo Capitão até a T2, pelo Capitão ou pelo Técnico na T3 e só pelo Técnico a partir da T4 (ADR-0158). Sem escolha, é Equilibrada. As três formam um ciclo: Ofensiva vence Equilibrada, que vence Defensiva, que vence Ofensiva (Bônus tático). A partir da T6, muda um degrau nas paradas conforme o placar: mais ofensiva para quem perde, mais defensiva para quem ganha por 2 ou mais (ADR-0210).
 _Avoid_: tática, estratégia, esquema
 
 **Batedores**:
@@ -440,7 +449,7 @@ _Avoid_: cobradores, lista de pênaltis
 A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
 
 **Formação**:
-O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148). Da T5 em diante, mais 4 pedidas no Mural de ideias: 4-3-3 (2), o 4-3-3 ofensivo, com três meias e sem volante; 3-4-3; 5-4-1; e 4-2-4 (ADR-0203). Na T5 são 10: as 6 da T4 (o 4-4-2 agora com dois volantes) e mais 4-3-3 (2), 3-4-3, 5-4-1 e 4-2-4 (ADR-0203).
+O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. Sai para todos junto com a Escalação (ADR-0203). As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148). Na T5 são 10: as 6 da T4 (o 4-4-2 agora com dois volantes) e mais 4-3-3 (2), o 4-3-3 ofensivo, com três meias e sem volante; 3-4-3; 5-4-1; e 4-2-4, pedidas no Mural de ideias (ADR-0212).
 _Avoid_: esquema tático, sistema, escalação (a Escalação é quem joga)
 
 **Fora de posição**:
@@ -448,7 +457,7 @@ O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gen
 _Avoid_: improvisado, adaptado
 
 **Jogada da Formação**:
-O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044. Na T5 qualquer Formação faz qualquer Jogada, e cada uma das 10 Formações de 11 tem a sua, que sai bem mais nela e de fato muda o lance: Bola na área (4-4-2), Um contra um (4-3-3), Ligação direta (3-5-2), Enfiada (4-2-3-1), Cobertura (5-3-2), Tabela (4-1-2-1-2), Chegada (4-3-3 (2)), Jogo de ala (3-4-3), Contragolpe (5-4-1) e Blitz (4-2-4). O nome aparece embaixo do placar durante o lance (ADR-0203).
+O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044. Na T5 qualquer Formação faz qualquer Jogada, e cada uma das 10 Formações de 11 tem a sua, que sai bem mais nela e de fato muda o lance: Bola na área (4-4-2), Um contra um (4-3-3), Ligação direta (3-5-2), Enfiada (4-2-3-1), Cobertura (5-3-2), Tabela (4-1-2-1-2), Chegada (4-3-3 (2)), Jogo de ala (3-4-3), Contragolpe (5-4-1) e Blitz (4-2-4). O nome aparece embaixo do placar durante o lance (ADR-0212).
 _Avoid_: jogada ensaiada (é a cobrança de falta curta)
 
 **Tabela**:
@@ -490,6 +499,10 @@ _Avoid_: pressão (é o "pressão!" da Postura), marcação alta
 **Movimento sem bola**:
 A partir da T5, com 11 em campo, quem não está na jogada também joga na tabela, no drible e na bola longa: o adversário mais perto pressiona o portador, o segundo faz a cobertura e dois companheiros se oferecem para o passe ou atacam a área. Só muda o desenho, nunca o resultado (ADR-0202).
 _Avoid_: animação extra, marcação
+
+**Pressão**:
+A partir da T5, com 11 em campo, como o Time defende sem a bola: Baixa (espera atrás), Normal (padrão) ou Alta (sobe a linha). Só o Técnico escolhe, no Plano do Time do site, em segredo até o Corte. Alta rouba mais na saída de bola e atrapalha a saída curta, mas deixa espaço nas costas (bola longa e contra-ataque do rival rendem mais); Baixa é o contrário.
+_Avoid_: marcação alta, pressing
 
 **Ligação direta**:
 Jogada da Formação do 3-1-2: um zagueiro lança direto para os atacantes, sem passar pela criação do meia. Ele leva a assistência; se o rival corta, é desarme.

@@ -42,7 +42,7 @@ export const PARAMETROS_ONZE = {
   /** Os dois Times com a mesma Postura: o que soma à chance de cada ataque. */
   posturaIgual: { OFENSIVA: 0.03, EQUILIBRADA: 0, DEFENSIVA: -0.05 },
   /**
-   * Jogadas da T5 (ADR-0203): `chance` de a Jogada entrar quando o lance chega no ponto dela e
+   * Jogadas da T5 (ADR-0212): `chance` de a Jogada entrar quando o lance chega no ponto dela e
    * `bonus` somado ao duelo que ela decide. A Blitz e o Contragolpe mexem na posse e no
    * contra-ataque; `blitzExposta` é o espaço que a Blitz deixa atrás.
    * Calibrado por `scripts/calibrar-formacoes-t5.ts` para nenhuma Formação vencer sozinha.
@@ -60,7 +60,7 @@ export const PARAMETROS_ONZE = {
     BLITZ: { chance: 0.25, bonus: 0.08 },
   } as Readonly<Record<JogadaT5, { chance: number; bonus: number }>>,
   blitzExposta: 0.08,
-  /** Jogada de outra Formação (ADR-0203): sai nesta fração da chance que tem na Formação dela. */
+  /** Jogada de outra Formação (ADR-0212): sai nesta fração da chance que tem na Formação dela. */
   jogadaForaDaFormacao: 0.25,
   /** Cobertura: o zagueiro que cobre (Marcação) contra quem passou (Velocidade). */
   baseCobertura: 0.4,
@@ -101,6 +101,22 @@ export const PARAMETROS_ONZE = {
   chanceZagueiroLanca: 0.35,
   /** Contra-ataque: chance e a corrida de quem sai (Velocidade) contra quem recompõe (Velocidade). */
   chanceContraAtaque: 0.3,
+  /**
+   * Pressão do Time sem a bola (T5, ADR-0208). Alta rouba mais a posse e atrapalha a saída curta
+   * (Meio), mas deixa a defesa exposta: a bola longa e o contra-ataque custam mais. Baixa é o inverso.
+   */
+  pressao: {
+    /** Soma à chance de quem tem a bola ganhar a posse: o que o rival que defende tira dela (alta tira, baixa dá). */
+    posse: { BAIXA: -0.03, NORMAL: 0, ALTA: 0.04 },
+    /** Soma à base da criação do Meio (Passe × Marcação) de quem ataca: a pressão do rival complica. */
+    criacao: { BAIXA: -0.05, NORMAL: 0, ALTA: 0.08 },
+    /** Soma à corrida do atacante no Lançamento: linha alta cede espaço nas costas. */
+    lancamento: { BAIXA: -0.2, NORMAL: 0, ALTA: 0.35 },
+    /** Soma à chance de contra-ataque de quem recuperou a bola contra a pressão do rival. */
+    contra: { BAIXA: -0.08, NORMAL: 0, ALTA: 0.11 },
+    /** Quem ganhou a posse contra uma pressão alta sai em contra-ataque com esta chance (o espaço nas costas). */
+    contraVencida: 0.1,
+  },
   baseRecomposicao: 0.6,
   /** Faltas por desarme (já com a Partida longa) e onde acontecem. */
   chanceFaltaNoMeio: 0.14,
@@ -121,8 +137,8 @@ export const PARAMETROS_ONZE = {
   notaParaSair: 5,
   faltasComAmareloParaSair: 2,
   trocasPorJanela: 2,
-  /** Evolução: pontos por ação multiplicados por isto, pela Posição (ganho por jogo perto da T3). */
-  escalaDosPontos: { GOL: 0.9, ZAG: 0.45, LAT: 0.46, VOL: 0.22, MEI: 1.9, PON: 0.55, ATA: 1.25 } as Readonly<Record<PosicaoT4, number>>,
+  /** Evolução: pontos por ação multiplicados por isto, pela Posição (ganho por jogo perto da T3; goleiro 0,55, era 0,9, ADR-0205). */
+  escalaDosPontos: { GOL: 0.55, ZAG: 0.45, LAT: 0.46, VOL: 0.22, MEI: 1.9, PON: 0.55, ATA: 1.25 } as Readonly<Record<PosicaoT4, number>>,
   /** Nota: cada desarme do volante e do zagueiro vale esta fração. */
   pesoDoDesarme: 0.5,
 } as const;
@@ -246,7 +262,7 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
   '4-1-2-1-2': { GOL: 0, ZAG: 0.34, LAT: 0.1, VOL: 0.41, MEI: -0.29, ATA: -0.27 },
   '3-5-2': { GOL: 0.04, ZAG: -0.03, LAT: 0.26, VOL: 0.44, MEI: -0.27, ATA: -0.35 },
   '5-3-2': { GOL: 0.02, ZAG: -0.01, LAT: 0.29, VOL: -0.76, MEI: 0.15, ATA: -0.13 },
-  // As da T5 (ADR-0203), acertadas do mesmo jeito.
+  // As da T5 (ADR-0212), acertadas do mesmo jeito.
   '4-4-2 (T5)': { GOL: 0.01, ZAG: 0.88, LAT: -0.27, VOL: -0.77, PON: -0.03, ATA: -0.5 },
   '4-3-3 (2)': { GOL: 0.06, ZAG: 0.9, LAT: -0.27, MEI: 0.21, PON: -0.07, ATA: 0.65 },
   '3-4-3': { GOL: 0.01, ZAG: 0.39, LAT: -0.39, VOL: 0.41, MEI: 0.72, PON: -0.08, ATA: 0.63 },
@@ -255,19 +271,19 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
 };
 
 /**
- * O mesmo ajuste na T5 (ADR-0203): com as Jogadas, cada Formação joga diferente da T4, então a
+ * O mesmo ajuste na T5 (ADR-0212): com as Jogadas, cada Formação joga diferente da T4, então a
  * T5 tem a sua tabela, acertada por `scripts/calibrar-formacoes-t5.ts`. A T4 segue com a de cima.
  */
 export const EXPECTATIVA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
   ...EXPECTATIVA_DA_FORMACAO,
-  '4-4-2 (T5)': { GOL: 0.07, ZAG: 0.26, LAT: -0.26, VOL: -0.49, PON: -0.02, ATA: -0.4 },
-  '4-3-3': { GOL: 0.04, ZAG: 0.24, LAT: -0.29, VOL: 0.54, MEI: -0.1, PON: 0.04, ATA: 0.56 },
-  '3-5-2': { GOL: 0.07, ZAG: -0.15, LAT: 0.37, VOL: 0.5, MEI: -0.24, ATA: -0.36 },
-  '4-2-3-1': { GOL: 0.1, ZAG: 0.24, LAT: -0.19, VOL: -0.87, MEI: 0.22, PON: -0.07, ATA: 1.24 },
-  '5-3-2': { GOL: -0.02, ZAG: -0.08, LAT: 0.27, VOL: -0.99, MEI: 0.15, ATA: -0.27 },
-  '4-1-2-1-2': { GOL: 0.07, ZAG: 0.19, LAT: 0.15, VOL: 0.46, MEI: -0.2, ATA: -0.28 },
-  '4-3-3 (2)': { GOL: 0.05, ZAG: 0.81, LAT: -0.18, MEI: 0.49, PON: -0.19, ATA: 0.1 },
-  '3-4-3': { GOL: 0.05, ZAG: -0.14, LAT: 0.06, VOL: 0.54, MEI: 0.19, PON: -0.36, ATA: 1.17 },
-  '5-4-1': { GOL: 0.08, ZAG: -0.11, LAT: -0.22, VOL: -0.54, PON: -0.08, ATA: 0.86 },
-  '4-2-4': { GOL: 0.04, ZAG: 0.28, LAT: -0.2, VOL: 0.56, MEI: 0.22, PON: 0.01, ATA: -0.28 },
+  '4-4-2 (T5)': { GOL: -0.04, ZAG: 0.16, LAT: -0.36, VOL: -0.46, PON: -0.06, ATA: -0.45 },
+  '4-3-3': { GOL: 0.05, ZAG: 0.31, LAT: -0.2, VOL: 0.48, MEI: -0.09, PON: 0.02, ATA: 0.56 },
+  '3-5-2': { GOL: 0.06, ZAG: -0.14, LAT: 0.34, VOL: 0.55, MEI: -0.19, ATA: -0.33 },
+  '4-2-3-1': { GOL: 0.04, ZAG: 0.23, LAT: -0.24, VOL: -0.92, MEI: 0.16, PON: -0.08, ATA: 1.14 },
+  '5-3-2': { GOL: -0.03, ZAG: -0.11, LAT: 0.34, VOL: -0.97, MEI: 0.17, ATA: -0.19 },
+  '4-1-2-1-2': { GOL: 0.08, ZAG: 0.2, LAT: 0.19, VOL: 0.5, MEI: -0.16, ATA: -0.24 },
+  '4-3-3 (2)': { GOL: 0.05, ZAG: 0.84, LAT: -0.22, MEI: 0.49, PON: -0.17, ATA: 0.13 },
+  '3-4-3': { GOL: 0.07, ZAG: -0.11, LAT: 0.15, VOL: 0.49, MEI: 0.18, PON: -0.35, ATA: 1.16 },
+  '5-4-1': { GOL: 0.1, ZAG: -0.14, LAT: -0.18, VOL: -0.48, PON: -0.08, ATA: 0.93 },
+  '4-2-4': { GOL: 0, ZAG: 0.3, LAT: -0.26, VOL: 0.46, MEI: 0.17, PON: -0.04, ATA: -0.3 },
 };

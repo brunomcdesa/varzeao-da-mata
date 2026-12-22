@@ -1,5 +1,5 @@
 /**
- * Página da prévia das Jogadas da T5 (ADR-0203): para cada Formação, um lance em que ela faz a
+ * Página da prévia das Jogadas da T5 (ADR-0212): para cada Formação, um lance em que ela faz a
  * sua Jogada, no ritmo do Ao Vivo, com o nome embaixo do placar.
  */
 import { FORMACOES_T5, JOGADA_DA_FORMACAO_T5, NOME_DA_JOGADA_T5, habilidadesDoPerfilT4, nomeDaFormacaoT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';

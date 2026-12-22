@@ -7,7 +7,7 @@
  * Os dados vêm da borda (`escolha/estado`) só para quem tem Vínculo; cada botão manda uma
  * escolha (`/escolha`) e a regra fica no worker.
  */
-import { ESTREIA_NA, FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, ehFormacaoT4, VAGAS_DA_FORMACAO_T4, type EstreiaDoNovato, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { PRESSOES, type Pressao, ESTREIA_NA, FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, ehFormacaoT4, VAGAS_DA_FORMACAO_T4, type EstreiaDoNovato, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { NOME_DA_POSTURA, descricaoDaFormacao, formacaoValendo, formacoesDaTemporada, nomeNaTela } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
@@ -32,6 +32,8 @@ export interface PainelDoTime {
   jogo: { apito: string; adversario: TimeId } | null;
   plano: {
     postura: Postura;
+    /** T5 (ADR-0208): só existe quando a Pressão vale. */
+    pressao?: Pressao;
     formacao: Formacao | FormacaoT4;
     fixados: string[];
     /** Fixados no jogo anterior (ADR-0111): neste jogo, só pela Presença. */
@@ -118,7 +120,7 @@ export function blocoDoPlanoT3(p: PainelDoTime, agora = new Date()): Html {
     <div class="quem-decide enxuto">${quemDecide}</div>
     <div class="plano-corpo">
       ${desenhoDaFormacao(formacaoValendo(pl.formacao))}
-      <div><p class="plano-escolha"><span>Formação <strong>${d.nome}</strong>${d.jogada ? html` <em class="jogada-formacao">${d.jogada}</em>` : ''}</span><span>Postura <strong>${NOME_DA_POSTURA[pl.postura]}</strong></span></p></div>
+      <div><p class="plano-escolha"><span>Formação <strong>${d.nome}</strong>${d.jogada ? html` <em class="jogada-formacao">${d.jogada}</em>` : ''}</span><span>Postura <strong>${NOME_DA_POSTURA[pl.postura]}</strong></span>${decide && pl.pressao ? html`<span>Pressão <strong>${NOME_DA_PRESSAO[pl.pressao]}</strong></span>` : ''}</p></div>
     </div>
     <div class="fixados-do-plano"><span>Titulares fixados</span>${
       pl.fixados.length ? html`<span class="fixados">${pl.fixados.map((id) => html`<span class="fixado">${nomeDe(p, id)}</span>`)}</span>` : html`<span class="legenda">Nenhum: todos pelo rodízio.</span>`
@@ -174,7 +176,7 @@ function formulariosLegado(p: PainelDoTime, sugere: boolean): Html {
   const postura = base.postura ?? pl.postura;
   const fixados = new Set(base.fixados ?? (sugere ? [] : pl.fixados));
   const eu = sugere ? 'Sugerir' : 'Salvar';
-  return html`<details class="dobra escolhas-no-time" data-dobra="plano-t3"><summary>${sugere ? 'Sugerir ao Técnico' : 'Mudar o plano'} <small>Formação, Postura e titulares</small></summary>
+  return html`<details class="dobra escolhas-no-time" data-dobra="plano-t3"><summary>${sugere ? 'Sugerir ao Técnico' : 'Mudar o plano'} <small>Formação, Postura${pl.pressao ? ', Pressão' : ''} e titulares</small></summary>
     <form class="escolha-t2" data-tipo="FORMACAO">
       <fieldset class="opcoes-t2 formacoes">${formacoesDaTemporada().map((f) => {
         const x = descricaoDaFormacao(f);
@@ -208,6 +210,22 @@ function bonusTatico(): Html {
   </div>`;
 }
 
+export const NOME_DA_PRESSAO: Record<Pressao, string> = { BAIXA: 'Baixa', NORMAL: 'Normal', ALTA: 'Alta' };
+export const DESCRICAO_DA_PRESSAO: Record<Pressao, string> = {
+  BAIXA: 'O Time espera atrás: rouba menos, mas deixa pouco espaço nas costas e a bola longa do rival rende pouco.',
+  NORMAL: 'Sem mudar nada (é a Pressão quando o Técnico não escolhe).',
+  ALTA: 'O Time sobe a linha e aperta a saída de bola: rouba mais no campo do rival, mas deixa espaço nas costas.',
+};
+
+/** Pressão sem a bola (ADR-0208, T5): só o Técnico vê e escolhe; fica em segredo até o Corte. */
+function formularioDaPressao(atual: Pressao): Html {
+  return html`<form class="escolha-t2" data-tipo="PRESSAO">
+      <p><strong>Pressão</strong>: como o Time defende sem a bola. Pressão alta ganha da saída curta pelo meio e perde para a bola longa; a baixa é o contrário. Em segredo até o Corte.</p>
+      <fieldset class="opcoes-t2">${PRESSOES.map((x) => html`<label class="opcao-t2"><input type="radio" name="valor" value="${x}" ${x === atual ? 'checked' : ''} /><span><strong>${NOME_DA_PRESSAO[x]}</strong><small>${DESCRICAO_DA_PRESSAO[x]}</small></span></label>`)}</fieldset>
+      <p><button type="submit" class="botao">Salvar a Pressão</button></p>${estado()}
+    </form>`;
+}
+
 /** Formação, Postura e titulares fixados: só o Técnico decide (ADR-0158). */
 function formulariosDoPlano(p: PainelDoTime): Html {
   const pl = p.plano!;
@@ -215,7 +233,7 @@ function formulariosDoPlano(p: PainelDoTime): Html {
   const postura = pl.postura;
   const fixados = new Set(pl.fixados);
   const eu = 'Salvar';
-  return html`<details class="dobra escolhas-no-time" data-dobra="plano-t3"><summary>Mudar o plano <small>Formação, Postura e titulares</small></summary>
+  return html`<details class="dobra escolhas-no-time" data-dobra="plano-t3"><summary>Mudar o plano <small>Formação, Postura${pl.pressao ? ', Pressão' : ''} e titulares</small></summary>
     <form class="escolha-t2" data-tipo="FORMACAO">
       <fieldset class="opcoes-t2 formacoes">${formacoesDaTemporada().map((f) => {
         const x = descricaoDaFormacao(f);
@@ -227,6 +245,7 @@ function formulariosDoPlano(p: PainelDoTime): Html {
       <fieldset class="opcoes-t2">${POSTURAS.map((x) => html`<label class="opcao-t2"><input type="radio" name="valor" value="${x}" ${x === postura ? 'checked' : ''} /><span><strong>${NOME_DA_POSTURA[x]}</strong></span></label>`)}</fieldset>
       <p><button type="submit" class="botao">${eu} a Postura</button></p>${estado()}
     </form>
+    ${pl.pressao ? formularioDaPressao(pl.pressao) : ''}
     <form class="escolha-t2" data-tipo="FIXADOS" data-maximo="${maximoDeFixados(p)}">
       <p><strong>Titulares fixados</strong>: até ${maximoDeFixados(p)} que entram mesmo sem Presença. Quem foi fixado no jogo anterior descansa neste: joga só pela Presença.</p>
       ${vagasDaFormacao(formacao)}

@@ -45,6 +45,8 @@ export type EscolhaDaT2 =
   | { tipo: 'CANTO'; valor: string | null }
   | { tipo: 'PRESENCA' }
   | { tipo: 'POSTURA'; valor: string }
+  /** T5 (ADR-0208): Pressão sem a bola; só o Técnico. */
+  | { tipo: 'PRESSAO'; valor: string }
   | { tipo: 'FORMACAO'; valor: string }
   /** T3 (ADR-0091): ids dos Batedores, em ordem (até 5). */
   | { tipo: 'BATEDORES'; valor: string[] }
@@ -59,7 +61,7 @@ export type EscolhaDaT2 =
   /** Uniforme montado (ADR-0153): o código curto do uniforme inteiro. */
   | { tipo: 'UNIFORME'; valor: string };
 const TIPOS_DE_ESCOLHA = [
-  'ESPECIALIZACAO', 'TREINO', 'CANTO', 'PRESENCA', 'POSTURA', 'FORMACAO', 'BATEDORES', 'PALPITE', 'COMPRA', 'EQUIPAR', 'TIRAR',
+  'ESPECIALIZACAO', 'TREINO', 'CANTO', 'PRESENCA', 'POSTURA', 'PRESSAO', 'FORMACAO', 'BATEDORES', 'PALPITE', 'COMPRA', 'EQUIPAR', 'TIRAR',
   'FIXADOS', 'ESCANTEIO', 'PEDIDO', 'CONVIDAR', 'CONVITE', 'CONVITE_ORIGEM', 'TROCA_PROPOR', 'TROCA', 'SER_TECNICO', 'MARCACAO', 'GRITO', 'SAIR_DO_CARGO', 'CHAMADA', 'UNIFORME',
 ] as const;
 /** Escolhas que são listas de ids (até quantos) e escolhas sem valor. O máximo de fixados da Temporada (3 até a T3) é do worker. */
@@ -85,6 +87,7 @@ const FORMATO: Partial<Record<(typeof TIPOS_DE_ESCOLHA)[number], RegExp>> = {
   TROCA_PROPOR: /^\d{1,12}:\d{1,12}$/,
   MARCACAO: /^(\d{1,12}:\d{1,12})?$/,
   GRITO: /^[0-2]$/,
+  PRESSAO: /^(BAIXA|NORMAL|ALTA)$/,
   UNIFORME: FORMATO_DO_CODIGO_DO_UNIFORME,
 };
 /** A Carteira de Moedas (ADR-0087): saldo e extrato só para o dono, pelo Vínculo. */

@@ -32,7 +32,7 @@ export function capitaniaAindaVale(c: Capitania | null | undefined, agora = Date
 /** A Temporada atual tem 11 em campo (T4 em diante)? O site liga isto ao carregar a Liga. */
 let onzeNoSite = false;
 let temporadaNoSite = 0;
-/** `numero`: a Temporada (as 4 Formações novas valem da T5, ADR-0203); sem ele, conta como a T4. */
+/** `numero`: a Temporada (as 4 Formações novas valem da T5, ADR-0212); sem ele, conta como a T4. */
 export const definirOnzeNoSite = (onze: boolean, numero?: number) => {
   onzeNoSite = onze;
   temporadaNoSite = numero ?? (onze ? 4 : 0);
@@ -40,10 +40,10 @@ export const definirOnzeNoSite = (onze: boolean, numero?: number) => {
 
 /** As Formações que o Técnico pode escolher: 10 de 11 da T5, as 6 de 11 na T4, as 4 de 7 até a T3. */
 export const formacoesDaTemporada = (): readonly (Formacao | FormacaoT4)[] => (onzeNoSite ? formacoesDoOnze(temporadaNoSite) : FORMACOES);
-/** O nome na tela: o 4-4-2 da T5 aparece como "4-4-2" (ADR-0203). */
+/** O nome na tela: o 4-4-2 da T5 aparece como "4-4-2" (ADR-0212). */
 export const nomeNaTela = (f: Formacao | FormacaoT4): string => (ehFormacaoT4(f) ? nomeDaFormacaoT4(f) : f);
 /**
- * Nome, Jogada e linha de cada Formação. Da T5 em diante (ADR-0203) toda Formação tem Jogada; a
+ * Nome, Jogada e linha de cada Formação. Da T5 em diante (ADR-0212) toda Formação tem Jogada; a
  * linha ganha o que ela faz, menos nas três que já a explicavam (Tabela, Ligação direta, Cobertura).
  */
 export function descricaoDaFormacao(f: Formacao | FormacaoT4): { nome: string; jogada: string | null; linha: string } {

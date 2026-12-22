@@ -582,7 +582,7 @@ export function desenharPlacar(pin: Pincel, e: EstadoQuadro, o: OpcoesDesenho, d
     return;
   }
   // T3: nos Acréscimos o relógio mostra 90+n (ADR-0094).
-  const rotulo = e.encerrada ? 'Fim de jogo' : e.acrescimo ? `90+${e.acrescimo}'` : `${e.minuto}'`;
+  const rotulo = e.encerrada ? 'Fim de jogo' : e.pausa ? (e.pausa.tipo === 'INTERVALO' ? 'Intervalo' : e.pausa.tipo === 'PRORROGACAO' ? 'Vai pra prorrogação' : 'Troca de lado') : e.minuto > 90 ? `${e.minuto}' · prorrogação` : e.acrescimo ? `90+${e.acrescimo}'` : `${e.minuto}'`;
   pin.texto(rotulo, COLUNAS / 2, 52, 9, texto, COR.amarelo, { contorno: COR.mata, peso: 700 });
   if (!e.encerrada) desenharMarcasDaT3(pin, e, texto);
   if (o.briga) desenharBriga(pin, o.briga, e, o, texto);
@@ -609,7 +609,7 @@ function desenharMarcasDaT3(pin: Pincel, e: EstadoQuadro, texto: string): void {
     const x = COLUNAS / 2 + (lado === 'mandante' ? -62 : 62);
     pin.texto('pressão!', x, 52, 7.5, texto, '#FF9F43', { contorno: COR.mata, peso: 700 });
   }
-  // Jogada da Formação (T5, ADR-0203): o nome dela, do lado de quem fez, enquanto o lance dura.
+  // Jogada da Formação (T5, ADR-0212): o nome dela, do lado de quem fez, enquanto o lance dura.
   if (e.jogada) {
     const x = COLUNAS / 2 + (e.jogada.lado === 'mandante' ? -62 : 62);
     const y = e.pressao?.includes(e.jogada.lado) ? 62 : 52;

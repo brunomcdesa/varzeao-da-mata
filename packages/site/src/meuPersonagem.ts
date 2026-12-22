@@ -122,7 +122,7 @@ export function adiantarEstadoDasEscolhas() {
 /** Capitania guardada neste navegador, para mostrar na hora (null sem Vínculo ou se o jogo já mudou). */
 /** Tudo o que se escolhe pela borda (`/escolha`). */
 export type TipoDeEscolha =
-  | 'POSTURA' | 'FORMACAO' | 'BATEDORES' | 'PALPITE' | 'COMPRA' | 'EQUIPAR' | 'TIRAR'
+  | 'POSTURA' | 'PRESSAO' | 'FORMACAO' | 'BATEDORES' | 'PALPITE' | 'COMPRA' | 'EQUIPAR' | 'TIRAR'
   | 'FIXADOS' | 'ESCANTEIO' | 'PEDIDO' | 'CONVIDAR' | 'CONVITE' | 'CONVITE_ORIGEM' | 'TROCA_PROPOR' | 'TROCA' | 'SER_TECNICO' | 'MARCACAO' | 'GRITO' | 'SAIR_DO_CARGO' | 'CHAMADA' | 'UNIFORME';
 
 export function capitaniaGuardada(): { jogadorId: string; capitania: Capitania } | null {

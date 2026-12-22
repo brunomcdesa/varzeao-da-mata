@@ -140,10 +140,10 @@ export function habilidadesComOvrT4(posicao: PosicaoT4, h: HabilidadesT4, alvo: 
 
 // ── Formações ──────────────────────────────────────────────────────────────────────────────
 export const FORMACOES_T4 = ['4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2'] as const;
-/** As 4 Formações pedidas no Mural de ideias, a partir da T5 (ADR-0203). */
+/** As 4 Formações pedidas no Mural de ideias, a partir da T5 (ADR-0212). */
 export const FORMACOES_NOVAS_T5 = ['4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4'] as const;
 /**
- * O 4-4-2 da T5 (ADR-0203): dois volantes no meio, como no futebol de verdade, no lugar dos dois
+ * O 4-4-2 da T5 (ADR-0212): dois volantes no meio, como no futebol de verdade, no lugar dos dois
  * meias da T4. Por dentro é outra Formação; na tela continua "4-4-2" (`nomeDaFormacaoT4`).
  */
 export const QUATRO_QUATRO_DOIS_T5 = '4-4-2 (T5)' as const;
@@ -206,7 +206,7 @@ export const JOGADA_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, 'TABELA' | 'COBE
   '4-2-4': null,
 };
 
-// ── Jogadas da T5 (ADR-0203) ─────────────────────────────────────────────────────────────
+// ── Jogadas da T5 (ADR-0212) ─────────────────────────────────────────────────────────────
 /**
  * Da T5 em diante, cada Formação tem a sua Jogada, que mexe de verdade no lance (na T4, a Tabela
  * e a Ligação direta só mudavam a rota, e a Cobertura não fazia nada no jogo de 11).

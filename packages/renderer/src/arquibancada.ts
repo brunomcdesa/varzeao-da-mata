@@ -21,7 +21,7 @@ function humorDe(e: EstadoQuadro, lado: Lado): Humor {
   const d = e.destaque;
   if (d?.tipo === 'GOL') return d.lado === lado ? 'FESTA' : 'SOFRENDO';
   // Bola perto do gol que este lado ataca (mandante ataca o de cima): a torcida levanta.
-  if (e.lanceAtual >= 0 && (lado === 'mandante' ? e.bola.y < 0.22 : e.bola.y > 0.78)) return 'DE_PE';
+  if (e.lanceAtual >= 0 && ((lado === 'mandante') !== !!e.trocado ? e.bola.y < 0.22 : e.bola.y > 0.78)) return 'DE_PE';
   return 'NORMAL';
 }
 

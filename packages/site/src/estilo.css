@@ -744,9 +744,6 @@ main:focus {
   font-size: 0.8125rem;
   color: var(--tinta-fraca);
 }
-.partida-linha .chance {
-  grid-column: 1 / -1;
-}
 .partida-linha .extra:empty {
   display: none;
 }
@@ -5493,9 +5490,12 @@ body.com-folha .abas-app {
 
 /* Cartela da Escalação (ADRs 0111 e 0112): Técnico, titular fixado e Marcação individual. */
 .escalacao .tecnico-da-escalacao,
+.escalacao .plano-da-escalacao,
 .escalacao .marcacao-da-escalacao { margin: 4px 0 8px; font-size: 0.92em; }
 .escalacao .tecnico-da-escalacao span,
+.escalacao .plano-da-escalacao span,
 .escalacao .marcacao-da-escalacao span { display: inline-block; padding: 1px 6px; margin-right: 4px; background: var(--tabua-escura, #6b4a2b); color: #fff8e6; font-size: 0.85em; }
+.escalacao .plano-da-escalacao strong + span { margin-left: 10px; }
 .escalacao .fixado-tag { justify-self: start; align-self: flex-start; width: auto; max-width: max-content; display: inline-block; margin-left: 6px; padding: 0 5px; border: 2px solid #20140b; background: #f6c400; color: #20140b; font-size: 0.75em; font-weight: 700; vertical-align: middle; }
 
 /* Fixado no jogo anterior (ADR-0111): não dá para fixar de novo neste jogo. */
@@ -5555,63 +5555,6 @@ body.com-folha .abas-app {
   font: 400 0.85rem/1 var(--display);
 }
 
-/* Chance de vitória (ADR-0142): Mandante / Empate / Visitante, nas cores dos Times. */
-.chance {
-  display: grid;
-  gap: 4px;
-  margin: 12px auto 0;
-  max-width: 420px;
-  width: 100%;
-}
-.chance.compacta {
-  margin: 6px 0 0;
-  max-width: none;
-}
-.chance-titulo {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--tinta-fraca);
-  text-align: center;
-}
-.chance-barra {
-  display: flex;
-  gap: 2px;
-  height: 22px;
-  clip-path: var(--canto);
-  overflow: hidden;
-}
-.chance.compacta .chance-barra {
-  height: 16px;
-}
-.chance-barra > span {
-  flex: 1 1 0;
-  min-width: 2.2rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  background: var(--cor);
-  color: #fff;
-  font-size: 0.75rem;
-  text-shadow: 1px 1px 0 rgb(0 0 0 / 0.55);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.chance.compacta .chance-barra > span {
-  font-size: 0.6875rem;
-  min-width: 1.9rem;
-}
-.chance-barra small {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  opacity: 0.9;
-}
-.tabua .chance-titulo {
-  color: var(--placa);
-}
-
 /* Copa e Supercopa na História e na Temporada (ADR-0146): taça verde-esmeralda e prata. */
 .trofeu-copa {
   color: #2fc27a;
@@ -5621,6 +5564,11 @@ body.com-folha .abas-app {
 }
 .trofeu-supercopa {
   color: #4aa8ff;
+}
+/* Mundial da Mata (ADR-0209): taça branca brilhante, a mais rara. */
+.trofeu-mundial {
+  color: #ffffff;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.8));
 }
 .fato-taca dt .taca {
   margin-right: 4px;

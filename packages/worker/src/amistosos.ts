@@ -17,7 +17,7 @@ import {
   HORARIOS_DA_COPA,
   HORARIOS_DA_COPA_DE_20,
   MESMO_DIA_DA_ANTERIOR,
-  ehRodadaDaSupercopa,
+  ehRodadaDaSupercopa, ehRodadaDoMundial,
   temRegrasT3,
   type EtapaDaCopa,
   type Serie,
@@ -133,7 +133,7 @@ export async function criarAmistososDoDia(b: Banco, rodadaId: number, agora: Dat
       [rodadaId],
     )
   ).rows[0];
-  if (!r || r.fase !== 'MATA_MATA' || !temRegrasT3(r.temporada) || ehRodadaDaSupercopa(r.numero)) return 0;
+  if (!r || r.fase !== 'MATA_MATA' || !temRegrasT3(r.temporada) || ehRodadaDaSupercopa(r.numero) || ehRodadaDoMundial(r.numero)) return 0;
   const jogos = (
     await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; copa_etapa: EtapaDaCopa | null; amistoso: boolean }>(
       `SELECT mandante_id, visitante_id, apito_inicial, copa_etapa, amistoso FROM partida WHERE rodada_id = $1`,

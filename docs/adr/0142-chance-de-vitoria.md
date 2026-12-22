@@ -1,6 +1,6 @@
 # 0142 — Chance de vitória em cada Partida
 
-- Status: aceito (aprovado pelo dono em 02/12/2026, com prévia)
+- Status: substituído pelo ADR-0209 (22/12/2026). Antes: aceito (aprovado pelo dono em 02/12/2026, com prévia)
 - Data: 2026-12-02
 
 ## Contexto

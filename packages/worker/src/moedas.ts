@@ -3,7 +3,7 @@
  * (`lancamento_moedas`). Cada pagamento tem referência única, então qualquer função aqui pode
  * rodar de novo sem pagar duas vezes. O que sai de uma Partida só aparece no fim do Ao Vivo.
  */
-import { temPontosCorridos,
+import { ehRodadaDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, temPontosCorridos,
   CONQUISTAS,
   MOEDAS,
   MOEDAS_DO_NIVEL,
@@ -129,7 +129,8 @@ export async function pagarRodada(b: Banco, rodadaId: number): Promise<void> {
   const anterior = (
     await b.query<{ id: number; numero: number; fase: 'LIGA' | 'MATA_MATA' }>(`SELECT id, numero, fase FROM rodada WHERE temporada_id = $1 AND data < $2 ORDER BY data DESC LIMIT 1`, [r.temporada_id, diaTexto(r.dia)])
   ).rows[0];
-  if (anterior) {
+  // No Mundial da Mata (ADR-0211) não tem Craque: os prêmios individuais saem na Final.
+  if (anterior && !ehRodadaDoMundial(anterior.numero)) {
     // O Craque do dia da Copa (ADR-0088) e o da Supercopa (ADR-0118) são um só; no extrato, o nome do dia.
     const etapa = etapaDa(anterior.fase, anterior.numero);
     for (const serie of ['A', 'B'] as const) {
@@ -164,7 +165,7 @@ export async function pagarTituloDaCopa(b: Banco, temporadaId: number): Promise<
   const t = (await b.query<{ numero: number; copa: TimeId | null }>(`SELECT numero, campeao_copa_id AS copa FROM temporada WHERE id = $1`, [temporadaId])).rows[0];
   if (!t?.copa || !temMoedas(t.numero)) return;
   const fim = (
-    await b.query<{ fim: Date | string }>(`SELECT max(p.apito_inicial) AS fim FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa IS NOT NULL AND p.copa_etapa <> 'SUPERCOPA'`, [temporadaId])
+    await b.query<{ fim: Date | string }>(`SELECT max(p.apito_inicial) AS fim FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa IS NOT NULL AND p.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL')`, [temporadaId])
   ).rows[0]!.fim;
   const visivelEm = new Date(new Date(fim).getTime() + duracaoAoVivoMs('MATA_MATA', t.numero));
   for (const j of [...(await quemJogouPor(b, temporadaId, t.copa, true)), ...(await tecnicoDoTitulo(b, t.copa))]) {
@@ -178,7 +179,7 @@ async function quemJogouPor(b: Banco, temporadaId: number, time: TimeId, soCopa:
   return (
     await b.query<{ id: string }>(
       `SELECT DISTINCT e.jogador_id::text AS id FROM escalacao e JOIN partida p ON p.id = e.partida_id JOIN rodada r ON r.id = p.rodada_id
-       WHERE r.temporada_id = $1 AND e.time_id = $2 AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL ${soCopa ? "AND p.copa_etapa IS NOT NULL AND p.copa_etapa <> 'SUPERCOPA'" : 'AND p.copa_etapa IS NULL'}`,
+       WHERE r.temporada_id = $1 AND e.time_id = $2 AND e.jogador_id IS NOT NULL AND e.nota IS NOT NULL ${soCopa ? "AND p.copa_etapa IS NOT NULL AND p.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL')" : 'AND p.copa_etapa IS NULL'}`,
       [temporadaId, time],
     )
   ).rows.map((r) => r.id);
@@ -205,6 +206,7 @@ interface LinhaDaConquista {
   id: number;
   apito: Date | string;
   fase: 'LIGA' | 'MATA_MATA';
+  rodada: number;
   temporada_id: number;
   temporada: number;
   copa_etapa: string | null;
@@ -223,7 +225,7 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
   );
   const partidas = (
     await b.query<LinhaDaConquista>(
-      `SELECT p.id, p.apito_inicial AS apito, r.fase, r.temporada_id, t.numero AS temporada, p.copa_etapa, p.serie,
+      `SELECT p.id, p.apito_inicial AS apito, r.fase, r.numero AS rodada, r.temporada_id, t.numero AS temporada, p.copa_etapa, p.serie,
               (p.copa_etapa IS NULL AND ${SQL_RODADA_DECISIVA()}) AS etapa_final,
               jsonb_build_object('times', p.resultado->'times', 'gols', p.resultado->'gols', 'vencedor', p.resultado->'vencedor', 'desempenhos', p.resultado->'desempenhos',
                 'lances', coalesce((SELECT jsonb_agg(l) FROM jsonb_array_elements(p.resultado->'lances') l WHERE l ? 'golDePlaca'), '[]'::jsonb)) AS resultado
@@ -232,19 +234,21 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
     )
   ).rows;
   const temporadas = (
-    await b.query<{ id: number; a: TimeId | null; b: TimeId | null; copa: TimeId | null; supercopa: TimeId | null }>(
-      `SELECT id, campeao_id AS a, campeao_b_id AS b, campeao_copa_id AS copa, campeao_supercopa_id AS supercopa FROM temporada`,
+    await b.query<{ id: number; a: TimeId | null; b: TimeId | null; copa: TimeId | null; supercopa: TimeId | null; mundial: TimeId | null }>(
+      `SELECT id, campeao_id AS a, campeao_b_id AS b, campeao_copa_id AS copa, campeao_supercopa_id AS supercopa, campeao_mundial_id AS mundial FROM temporada`,
     )
   ).rows;
   const campeaoDa = new Map(temporadas.map((t) => [t.id, t]));
   // Quem jogou por qual Time em cada Temporada (para os Títulos), e na Copa.
   const jogouPor = new Set<string>();
   const jogouNaCopa = new Set<string>();
+  const jogouNoMundial = new Set<string>();
   for (const p of partidas) {
     for (const d of p.resultado.desempenhos) {
       if (!d.jogadorId) continue;
       // Título da Série: só jogos da Série; da Copa: só os da Copa (a Supercopa é o próprio jogo, ADR-0118).
       if (!p.copa_etapa) jogouPor.add(`${p.temporada_id}:${p.resultado.times[d.slot.lado]}:${d.jogadorId}`);
+      else if (p.copa_etapa === 'MUNDIAL') jogouNoMundial.add(`${p.temporada_id}:${p.resultado.times[d.slot.lado]}:${d.jogadorId}`);
       else if (p.copa_etapa !== 'SUPERCOPA') jogouNaCopa.add(`${p.temporada_id}:${p.resultado.times[d.slot.lado]}:${d.jogadorId}`);
     }
   }
@@ -283,7 +287,16 @@ export async function atualizarConquistas(b: Banco): Promise<number> {
     // Nos pontos corridos (ADR-0187) o campeão pode nem vencer na última Rodada: vale ele ter jogado.
     const campeaoNaRodada = c && p.etapa_final && temPontosCorridos(p.temporada) ? [r.times.mandante, r.times.visitante].find((t) => t === c.a || t === c.b) : undefined;
     const campeaoDaPartida = campeaoNaRodada ?? (vencedor ? r.times[vencedor] : null);
-    if (c && campeaoDaPartida && p.copa_etapa === 'SUPERCOPA' && c.supercopa === campeaoDaPartida) {
+    if (c && campeaoDaPartida && p.copa_etapa === 'MUNDIAL') {
+      // Mundial da Mata (ADR-0211): na Final, o Título para quem jogou o Mundial pelo campeão.
+      if (p.rodada === RODADA_DA_FINAL_DO_MUNDIAL && c.mundial === campeaoDaPartida) {
+        for (const id of todos) {
+          if (!jogouNoMundial.has(`${p.temporada_id}:${campeaoDaPartida}:${id}`)) continue;
+          de(id).titulos++;
+          if (!nestaPartida.has(id)) nestaPartida.set(id, { golsNaPartida: 0, golDePlacaNaPartida: false, goleiroSemSofrer: false });
+        }
+      }
+    } else if (c && campeaoDaPartida && p.copa_etapa === 'SUPERCOPA' && c.supercopa === campeaoDaPartida) {
       for (const d of r.desempenhos) if (d.jogadorId && r.times[d.slot.lado] === campeaoDaPartida) de(d.jogadorId).titulos++;
     } else if (c && campeaoDaPartida && (p.copa_etapa === 'FINAL' ? c.copa === campeaoDaPartida : p.etapa_final && (c.a === campeaoDaPartida || c.b === campeaoDaPartida))) {
       for (const id of todos) {

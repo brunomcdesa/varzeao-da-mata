@@ -8,10 +8,10 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temPontosCorridos, ehJogoDeNatal, formacaoPadraoDoOnze, formacaoValeNaTemporada, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type ChanceDaPartida, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida } from '@liga/shared';
+import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida, formacaoPadraoDoOnze, formacaoValeNaTemporada, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
-import { chanceDeVitoria, chanceDeVitoriaT4, simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
+import { simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
 import { destinosNaCopa } from './copa.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
@@ -20,7 +20,7 @@ import { escalarPartida, type PartidaEscalada } from './escalacao.js';
 import { pagarPartida } from './moedas.js';
 import { capitaoEmCampo, gritosDaPartida, tecnicoDecidiuPostura } from './planoDoTime.js';
 import { beiraDaPartida, type BeiraDoCampo } from './beiraDoCampo.js';
-import { batedoresDaPartida, formacoesDaPartida, partidaTemRegrasT2, penduradosAntesDa, posturasDaPartida, tamanhoDosElencos } from './temporada2.js';
+import { batedoresDaPartida, formacoesDaPartida, partidaTemRegrasT2, penduradosAntesDa, posturasDaPartida, pressoesDaPartida, tamanhoDosElencos } from './temporada2.js';
 
 /** O que o renderer precisa para gravar o Reels (mesmo formato de PartidaParaVideo). */
 export interface DadosDoVideo {
@@ -57,8 +57,6 @@ export interface DadosDoVideo {
   mataMata?: MataMataDaPartida | null;
   /** Última Rodada da Fase de Liga (ADR-0053): quem já está Garantido e o que vale a Partida. */
   briga?: BrigaPeloMataMata | null;
-  /** Chance de vitória (ADR-0142): barra na abertura e fala do Narrador. */
-  chance?: ChanceDaPartida | null;
   /** Grupo da Partida na Fase de Liga com Grupos (T2), mostrado na capa do Reels (ADR-0106). */
   grupo?: Grupo | null;
   /** Amistoso (ADR-0129): selo "Amistoso" e abertura "sem valer pontos"; o cartão fica nele. */
@@ -88,7 +86,7 @@ interface LinhaPartida {
   serie: Serie;
   temporada_id: number;
   temporada: number;
-  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | null;
+  copa_etapa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null;
   amistoso: boolean;
 }
 
@@ -170,7 +168,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           visitante: escalada.escalacoes.visitante as unknown as EscalacaoT4,
           fase: p.amistoso ? 'LIGA' : p.fase,
           formacao: {
-            // A mesma regra da Escalação: Formação que não vale na Temporada cai no 4-4-2 dela (ADR-0203).
+            // A mesma regra da Escalação: Formação que não vale na Temporada cai no 4-4-2 dela (ADR-0212).
             mandante: formacaoValeNaTemporada(t2.formacao.mandante, p.temporada) ? t2.formacao.mandante : formacaoPadraoDoOnze(p.temporada),
             visitante: formacaoValeNaTemporada(t2.formacao.visitante, p.temporada) ? t2.formacao.visitante : formacaoPadraoDoOnze(p.temporada),
           },
@@ -179,15 +177,19 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           // Bônus tático (ADR-0158): vale para qualquer Postura, dos dois lados.
           tecnicoDecidiu: await tecnicoDecidiuPostura(b, partidaId, p.mandante_id, p.visitante_id),
           ...(p.amistoso ? { amistoso: true } : {}),
-          // Jogadas das Formações (ADR-0203): em toda Partida da T5 em diante.
+          // Jogadas das Formações (ADR-0212): em toda Partida da T5 em diante.
           ...(p.temporada >= PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS ? { regrasT5: true as const } : {}),
           // Pontos corridos (ADR-0187): o dobro de jogos com metade do ganho em cada um.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),
+          // Sem o Ganho maior da T2 (ADR-0207): toda Partida da T5, Copa e Amistoso incluídos.
+          ...(temPontosCorridos(p.temporada) ? { semGanhoMaior: true as const } : {}),
+          // Intervalo e Prorrogação (T6, ADR-0210).
+          ...(temIntervalo(p.temporada) ? { intervalo: true as const } : {}),
+          // Pressão sem a bola (T5, ADR-0208): só a Liga em pontos corridos; antes, todo mundo no Normal.
+          ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
         }
       : null;
     const resultado = entradaT4 ? (simularPartidaT4({ ...entradaT4, seed }) as unknown as ResultadoPartida) : simularPartida({ ...entrada, seed });
-    // Chance de vitória (ADR-0142): a mesma entrada com outras sementes, nunca a de verdade.
-    const chance = entradaT4 ? chanceDeVitoriaT4(entradaT4) : chanceDeVitoria(entrada);
 
     for (const d of resultado.desempenhos) {
       const time = resultado.times[d.slot.lado];
@@ -209,7 +211,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
     }
     await b.query(
       `UPDATE partida SET status = 'SIMULADA', seed = $2, versao_sim = $3, gols_mandante = $4, gols_visitante = $5,
-              penaltis = $6, lances = $7, resultado = $8, chance_de_vitoria = $9 WHERE id = $1`,
+              penaltis = $6, lances = $7, resultado = $8 WHERE id = $1`,
       [
         partidaId,
         seed,
@@ -219,7 +221,6 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
         resultado.penaltis ? JSON.stringify(resultado.penaltis) : null,
         JSON.stringify(resultado.lances),
         JSON.stringify(resultado),
-        JSON.stringify(chance),
       ],
     );
     // Moedas (ADR-0087): gols, assistências, Palpites e Conquistas, visíveis no fim do Ao Vivo.
@@ -239,7 +240,7 @@ async function mataMataDe(banco: Banco, p: LinhaPartida): Promise<MataMataDaPart
 }
 
 /** "Rodada 3, jogo das 14h" (ou "Semifinal…" no Mata-mata). `ultima`: última Rodada da Liga da Série. */
-export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | null = null): string {
+export function subtituloDaPartida(rodada: number, fase: 'LIGA' | 'MATA_MATA', apito: Date, ultima: boolean | number = false, copa: EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL' | null = null): string {
   const hora = (apito.getUTCHours() + FUSO_BRASILIA + 24) % 24;
   const nome = nomeDaEtapa(fase, rodada, copa);
   if (fase === 'LIGA' && ultima === true) return `Última Rodada, jogo das ${hora}h`;
@@ -300,9 +301,6 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   // Arquibancada natalina (ADR-0177): pelo dia do Apito Inicial.
   if (ehJogoDeNatal(p.apito_inicial)) dados.natal = true;
   if (briga) dados.briga = briga;
-  // Chance de vitória (ADR-0142): guardada pela simulação.
-  const chance = (await banco.query<{ c: ChanceDaPartida | null }>(`SELECT chance_de_vitoria AS c FROM partida WHERE id = $1`, [partidaId])).rows[0]?.c;
-  if (chance) dados.chance = chance;
   // Estatísticas da Partida (ADR-0158): a partir da T4.
   if (temEstatisticasDaPartida(p.temporada)) dados.estatisticas = true;
   // Capa do Reels (ADR-0106): o Grupo só existe na Fase de Liga com Grupos.

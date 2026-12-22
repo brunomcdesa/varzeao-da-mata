@@ -4,8 +4,9 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, textoDoTitulo, textoDoAcesso, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados } from '@liga/shared';
+import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, textoDoTitulo, textoDoAcesso, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados, type PremioDoMundial, NOME_DO_PREMIO_DO_MUNDIAL } from '@liga/shared';
 import { cenario } from './cenario.js';
+import { desenharEstrelaSolta } from './escudos.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import { aPosicao, apelidoFalavel, nomeDaPosicao, type Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel, contraste } from './pixel.js';
@@ -13,7 +14,7 @@ import type { Segmento } from './roteiro.js';
 import { aparencia, itensDe, sprite } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
 
-type EtapaDoPlacar = EtapaDaCopa | 'SUPERCOPA';
+type EtapaDoPlacar = EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL';
 
 export interface DadosDoResumo {
   temporada: number;
@@ -59,6 +60,17 @@ export interface DadosDoResumo {
   campeaoCopa?: TimeId;
   /** Supercopa (ADR-0118): o campeão dela ganha a cartela de campeão. */
   campeaoSupercopa?: TimeId;
+  /**
+   * Mundial da Mata (ADR-0211): a edição, a fase do dia e a de amanhã (os jogos dela vão em
+   * `final`). No dia da Final, o campeão (cartela de campeão) e os prêmios individuais.
+   */
+  mundial?: {
+    edicao: number;
+    fase: string;
+    proxima?: string;
+    campeao?: TimeId;
+    premios?: { premio: PremioDoMundial; username: string; apelido?: string | null; time: TimeId; posicao: Posicao; valor: number; legenda: string }[];
+  };
   /** Na Final os Candidatos são da Temporada inteira (nota = nota média). */
   votacao?: 'RODADA' | 'TEMPORADA';
   /**
@@ -107,7 +119,7 @@ export interface DadosDoResumo {
   estrelas?: Partial<Record<TimeId, Estrelas>>;
 }
 
-export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'DESTINOS' | 'FINALISTAS' | 'CAMPEAO' | 'JA_CAMPEAO' | 'TABELA' | 'ACESSO' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
+export type Cartela = 'ABERTURA' | 'PLACARES' | 'AMISTOSOS' | 'DESTINOS' | 'FINALISTAS' | 'CAMPEAO' | 'PREMIOS' | 'JA_CAMPEAO' | 'TABELA' | 'ACESSO' | 'CHANCES' | 'NOVOS' | 'CANDIDATOS' | 'CRAQUE' | 'DESTAQUES' | 'POSICOES' | 'APOIADORES' | 'CHAMADA' | 'COMPARTILHE';
 
 /**
  * Segmento do Roteiro com a cartela que ele mostra (tipo 'ABERTURA' = trilha cheia na mixagem).
@@ -147,7 +159,7 @@ export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posica
 /** Boneco feminino do Jogador (ADR-0156), pelo @: o Resumo diz "a goleira", "a lateral". */
 const ehFeminina = (d: Pick<DadosDoResumo, 'aparencias'>, username: string): boolean => ehFeminino(d.aparencias?.[username.toLowerCase()]);
 
-const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, DESTINOS: 8, FINALISTAS: 5, CAMPEAO: 6, JA_CAMPEAO: 6, TABELA: 6, ACESSO: 7, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
+const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, DESTINOS: 8, FINALISTAS: 5, CAMPEAO: 6, PREMIOS: 9, JA_CAMPEAO: 6, TABELA: 6, ACESSO: 7, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
 const CORTE = 0.3;
 /** Até onde as listas das cartelas podem ir, em pixels da grade (a tela tem 480). */
 export const RODAPE = 462;
@@ -189,7 +201,9 @@ export class RoteiroResumo {
       if (dados.placares.length) cartelas.push('PLACARES');
       if (dados.destinosDaCopa) cartelas.push('DESTINOS');
       if (dados.final?.length) cartelas.push('FINALISTAS');
-      if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa) cartelas.push('CAMPEAO');
+      if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa || dados.mundial?.campeao) cartelas.push('CAMPEAO');
+      // Mundial da Mata (ADR-0211): os prêmios individuais, no lugar do Craque.
+      if (dados.mundial?.premios?.length) cartelas.push('PREMIOS');
       if (dados.jaCampeao?.length) cartelas.push('JA_CAMPEAO');
       if (dados.fase === 'LIGA') cartelas.push('TABELA');
       // Última Rodada dos pontos corridos: quem sobe e quem cai (no lugar das Chances).
@@ -254,10 +268,10 @@ export class RoteiroResumo {
 
 const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
 /** "Nas Quartas de final", "Na Semifinal" → falado como "Nas Semifinais" (ADR-0137). */
-const naEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Na Supercopa' : e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
-const dasEtapas = (e: EtapaDoPlacar) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ');
+const naEtapa = (e: EtapaDoPlacar) => (e === 'MUNDIAL' ? 'No Mundial da Mata' : e === 'SUPERCOPA' ? 'Na Supercopa' : e === 'SEMIFINAL' ? 'Nas Semifinais' : e === 'QUARTAS' ? 'Nas Quartas de final' : e === 'OITAVAS' ? 'Nas Oitavas de Clássico' : `Na ${NOME_DA_ETAPA_DA_COPA[e]}`);
+const dasEtapas = (e: EtapaDoPlacar) => naEtapa(e).replace(/^Nas /, 'das ').replace(/^Na /, 'da ').replace(/^No /, 'do ');
 /** Título da cartela de placares de uma etapa da Copa ou da Supercopa. */
-const tituloDaEtapa = (e: EtapaDoPlacar) => (e === 'SUPERCOPA' ? 'Supercopa' : e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
+const tituloDaEtapa = (e: EtapaDoPlacar) => (e === 'MUNDIAL' ? 'Mundial' : e === 'SUPERCOPA' ? 'Supercopa' : e === 'SEMIFINAL' ? 'Semifinais' : e === 'QUARTAS' ? 'Quartas' : e === 'OITAVAS' ? 'Oitavas' : NOME_DA_ETAPA_DA_COPA[e]);
 /** "da Rodada 3", "das Semifinais". */
 const daRodada = (r: { fase: 'LIGA' | 'MATA_MATA'; rodada: number }, copaDeVinte = false) => {
   const n = nomeDaRodada(r.fase, r.rodada, copaDeVinte);
@@ -278,6 +292,10 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
           ? `Acabou a Temporada ${d.temporada} do Varzeão da Mata! Bora pro resumo!`
           : d.craqueDaTemporada
           ? `Chegou a hora! Quem é o Craque da Temporada ${d.temporada} do Varzeão da Mata?`
+          : d.mundial?.campeao
+            ? 'Acabou o Mundial da Mata! O torneio mais raro do Varzeão tem campeão!'
+          : d.mundial
+            ? `Fim ${d.mundial.fase === 'Semifinal' ? 'das Semifinais' : `das ${d.mundial.fase}`} do Mundial da Mata! Bora pro resumo!`
           : d.campeaoSupercopa
             ? 'Acabou a Supercopa do Varzeão da Mata!'
           : d.campeaoCopa
@@ -306,7 +324,11 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         const jogos = d.final ?? [];
         const confronto = (j: (typeof jogos)[number]) => `${curto(j.mandante)} contra ${curto(j.visitante)}`;
         const quando = `Amanhã, às ${jogos[0]!.hora} horas, no Varzeão!`;
-        texto = d.proximaEtapa === 'SEMIFINAL'
+        texto = d.mundial?.proxima === 'Final'
+          ? `Tá definida a Final do Mundial da Mata: ${confronto(jogos[0]!)}! ${quando}`
+          : d.mundial?.proxima
+          ? `Tão definidas as ${d.mundial.proxima === 'Semifinal' ? 'Semifinais' : d.mundial.proxima} do Mundial da Mata: ${jogos.map(confronto).join('; ')}! Amanhã no Varzeão, a partir das ${jogos[0]!.hora} horas!`
+          : d.proximaEtapa === 'SEMIFINAL'
           ? `Tão definidas as Semifinais da Copa: ${jogos.map(confronto).join('; e ')}! ${quando}`
           : d.proximaEtapa
           ? `Tá definida a Final da Copa: ${confronto(jogos[0]!)}! ${quando}`
@@ -316,14 +338,22 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         break;
       }
       case 'CAMPEAO': {
-        const t = s.serie === 'B' ? d.campeaoB! : (d.campeao ?? d.campeaoCopa ?? d.campeaoSupercopa!);
-        texto = s.serie === 'B'
+        const t = s.serie === 'B' ? d.campeaoB! : (d.mundial?.campeao ?? d.campeao ?? d.campeaoCopa ?? d.campeaoSupercopa!);
+        texto = d.mundial?.campeao
+          ? `${artigo(t, true)} ${curto(t)} é campeão do Mundial da Mata! A estrela branca, a mais rara do Varzeão, vai pro escudo! ${FALA_DO_TIME[t].bordao}`
+          : s.serie === 'B'
           ? `Na Série B, ${artigo(t)} ${curto(t)} é campeão! ${FALA_DO_TIME[t].bordao}`
           : !d.campeao && !d.campeaoCopa && d.campeaoSupercopa
             ? `${artigo(t, true)} ${curto(t)} é campeão da Supercopa da Temporada ${d.temporada}! ${FALA_DO_TIME[t].bordao}`
           : !d.campeao && d.campeaoCopa
             ? `${artigo(t, true)} ${curto(t)} é campeão da Copa da Temporada ${d.temporada}! ${FALA_DO_TIME[t].bordao}`
             : `${artigo(t, true)} ${curto(t)} é campeão da Temporada ${d.temporada}! ${FALA_DO_TIME[t].bordao}`;
+        break;
+      }
+      case 'PREMIOS': {
+        // Pela Posição e pelo Time, como na Seleção: os nomes estão na tela.
+        const lista = d.mundial?.premios ?? [];
+        texto = `Os prêmios do Mundial! ${lista.map((p) => `${NOME_DO_PREMIO_DO_MUNDIAL[p.premio]}: ${apelidoFalavel(p.apelido) ?? `${aPosicao(p.posicao, ehFeminina(d, p.username))} ${doTime(p.time)}`}, ${p.legenda.replace(/^1 /, 'um ').replace(/,/g, ' vírgula ')}`).join('. ')}.`;
         break;
       }
       case 'JA_CAMPEAO': {
@@ -432,7 +462,11 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         break;
       }
       case 'CHAMADA':
-        texto = d.fimDaTemporada?.proxima
+        texto = d.mundial?.campeao
+          ? 'Amanhã a Supercopa abre a Temporada. Quer jogar? Comente ENTRO, o time e a posição!'
+          : d.mundial
+          ? 'Amanhã tem mais Mundial da Mata. Quer jogar? Comente ENTRO, o time e a posição!'
+          : d.fimDaTemporada?.proxima
           ? `A Temporada ${d.fimDaTemporada.proxima.numero} começa ${diaFalado(d.fimDaTemporada.proxima.inicio)}. Quer jogar? Comente ENTRO, o time e a posição!`
           : d.candidatos.length
           ? `Vote no seu Craque${d.votacao === 'TEMPORADA' ? ' da Temporada' : ''} ${d.tabelaB ? 'de cada série comentando a letra e o número, como A3 ou B3' : 'comentando só o número dele'}, ou pelo site.${d.votacao === 'TEMPORADA' ? ' O resultado sai amanhã às sete da noite!' : ''}`
@@ -616,17 +650,17 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'ABERTURA': {
       if (o.escudo) desenharEscudoDaLiga(pin, o.escudo, COLUNAS / 2, 150 - (1 - entre(q.tempo, 0, 0.6)) * 12, 120);
       pin.ctx.globalAlpha = entre(q.tempo, 0.3, 0.8);
-      const [linha1, linha2] = d.fimDaTemporada ? ['Resumo da', `Temporada ${d.temporada}`] : d.craqueDaTemporada ? ['O Craque da', 'Temporada'] : ['Resumo da', nomeDaRodada(d.fase, d.rodada, d.copaDeVinte)];
+      const [linha1, linha2] = d.fimDaTemporada ? ['Resumo da', `Temporada ${d.temporada}`] : d.craqueDaTemporada ? ['O Craque da', 'Temporada'] : d.mundial ? ['Mundial da Mata', d.mundial.fase === 'Semifinal' ? 'Semifinais' : d.mundial.fase] : ['Resumo da', nomeDaRodada(d.fase, d.rodada, d.copaDeVinte)];
       pin.texto(linha1, COLUNAS / 2, 245, 26, display, COR.placa, { contorno: COR.mata });
       pin.texto(linha2, COLUNAS / 2, 280, pin.caber(linha2, 230, 48, display), display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
-      if (!d.fimDaTemporada) pin.texto(`Temporada ${d.temporada}`, COLUNAS / 2, 314, 10, texto, COR.placa, { peso: 600 });
+      if (!d.fimDaTemporada) pin.texto(d.mundial ? `${d.mundial.edicao}ª edição` : `Temporada ${d.temporada}`, COLUNAS / 2, 314, 10, texto, COR.placa, { peso: 600 });
       pin.ctx.globalAlpha = 1;
       break;
     }
     case 'AMISTOSOS':
     case 'PLACARES': {
       const amistosos = q.segmento.cartela === 'AMISTOSOS';
-      titulo(amistosos ? 'Amistosos' : q.segmento.etapa ? tituloDaEtapa(q.segmento.etapa) : 'Placares');
+      titulo(amistosos ? 'Amistosos' : q.segmento.etapa === 'MUNDIAL' && d.mundial ? `${d.mundial.fase === 'Semifinal' ? 'Semis' : d.mundial.fase} do Mundial` : q.segmento.etapa ? tituloDaEtapa(q.segmento.etapa) : 'Placares');
       const lista = amistosos ? (d.amistosos ?? []) : ds.placares;
       // Até 4 jogos, um por placa grande; com 8 (a Série A com 16 Times, ADR-0058), placas compactas.
       const compacto = lista.length > 4;
@@ -928,7 +962,26 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'FINALISTAS': {
       // A Final de cada Série: os dois escudos frente a frente e o horário (ADR-0048).
       const jogos = d.final ?? [];
-      titulo(d.proximaEtapa === 'SEMIFINAL' ? 'Semis da Copa' : d.proximaEtapa ? 'Final da Copa' : 'A Final');
+      titulo(d.mundial?.proxima ? (d.mundial.proxima === 'Final' ? 'Final do Mundial' : d.mundial.proxima === 'Semifinal' ? 'Semis do Mundial' : `${d.mundial.proxima} do Mundial`) : d.proximaEtapa === 'SEMIFINAL' ? 'Semis da Copa' : d.proximaEtapa ? 'Final da Copa' : 'A Final');
+      // Mundial com 16 (ADR-0211): as Quartas de amanhã são 4 jogos, em tábuas menores.
+      if (jogos.length > 2) {
+        jogos.forEach((j, k) => {
+          const a = aparece(k, 0.4, 0.4);
+          if (a <= 0) return;
+          const y = 88 + k * 84;
+          pin.ctx.save();
+          pin.ctx.globalAlpha = a;
+          pin.tabua(16, y, 238, 76);
+          desenharEscudo(pin, j.mandante, 30, y + 8, 2);
+          desenharEscudo(pin, j.visitante, 200, y + 8, 2);
+          pin.texto('x', COLUNAS / 2, y + 30, 22, display, COR.amarelo, { contorno: COR.contorno });
+          pin.texto(curto(j.mandante), 92, y + 26, pin.caber(curto(j.mandante), 70, 14, display), display, COR.placa);
+          pin.texto(curto(j.visitante), 178, y + 26, pin.caber(curto(j.visitante), 70, 14, display), display, COR.placa);
+          pin.texto(`Amanhã, ${j.hora}h`, COLUNAS / 2, y + 62, 10, texto, COR.amarelo, { peso: 700 });
+          pin.ctx.restore();
+        });
+        break;
+      }
       const alto = jogos.length > 1 ? 150 : 190;
       jogos.forEach((j, k) => {
         const a = aparece(k, 0.6, 0.4);
@@ -1009,7 +1062,8 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'CAMPEAO': {
       const daCopa = !d.campeao && !!d.campeaoCopa;
       const daSupercopa = !d.campeao && !d.campeaoCopa && !!d.campeaoSupercopa;
-      const t = serie === 'B' ? d.campeaoB! : (d.campeao ?? d.campeaoCopa ?? d.campeaoSupercopa!);
+      const doMundial = !!d.mundial?.campeao;
+      const t = serie === 'B' ? d.campeaoB! : (d.mundial?.campeao ?? d.campeao ?? d.campeaoCopa ?? d.campeaoSupercopa!);
       const id = IDENTIDADE[t];
       const a = entre(q.tempo, 0.2, 0.9);
       // Confete nas cores do Time, caindo devagar (determinístico pelo tempo).
@@ -1020,14 +1074,62 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       }
       pin.ctx.globalAlpha = a;
       pin.texto('Campeão!', COLUNAS / 2, 96, 44, display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
-      if (serie || daCopa || daSupercopa) pin.texto(daSupercopa ? 'Supercopa' : daCopa ? 'Copa' : `Série ${serie}`, COLUNAS / 2, 60, 16, display, COR.placa, { contorno: COR.contorno });
+      if (serie || daCopa || daSupercopa || doMundial) pin.texto(doMundial ? 'Mundial da Mata' : daSupercopa ? 'Supercopa' : daCopa ? 'Copa' : `Série ${serie}`, COLUNAS / 2, 60, 16, display, COR.placa, { contorno: COR.contorno });
+      // Mundial da Mata (ADR-0211): a estrela branca, a mais rara, brilhando ao lado do escudo.
+      if (doMundial) {
+        const brilho = 0.6 + 0.4 * Math.sin(tVideo * 5);
+        pin.ctx.save();
+        pin.ctx.globalAlpha = a * brilho;
+        desenharEstrelaSolta(ctx, 'mundial', 52 * pin.px, 150 * pin.px, 3 * pin.px);
+        desenharEstrelaSolta(ctx, 'mundial', 198 * pin.px, 150 * pin.px, 3 * pin.px);
+        pin.ctx.restore();
+        pin.ctx.globalAlpha = a;
+      }
       desenharEscudo(pin, t, COLUNAS / 2 - 50, 130 - (1 - a) * 20, 5, { estrelas: false }); // o título fica logo acima
       pin.texto(curto(t), COLUNAS / 2, 280, pin.caber(curto(t), 220, 40, display), display, COR.placa, { contorno: COR.contorno });
-      pin.texto(`Temporada ${d.temporada}`, COLUNAS / 2, 312, 11, texto, COR.placa, { peso: 600 });
+      pin.texto(doMundial ? `${d.mundial!.edicao}ª edição` : `Temporada ${d.temporada}`, COLUNAS / 2, 312, 11, texto, COR.placa, { peso: 600 });
       pin.ctx.globalAlpha = entre(q.tempo, 1.2, 1.8);
       pin.tabua(30, 340, 210, 44);
       pin.texto(`“${FALA_DO_TIME[t].bordao}”`, COLUNAS / 2, 362, pin.caber(`“${FALA_DO_TIME[t].bordao}”`, 190, 12, texto, 600), texto, COR.placa, { peso: 600 });
       pin.ctx.globalAlpha = 1;
+      break;
+    }
+    case 'PREMIOS': {
+      // Mundial da Mata (ADR-0211): Chuteira, Garçom, Muralha e Luva de Ouro, um por tábua.
+      titulo('Prêmios do Mundial');
+      const lista = d.mundial?.premios ?? [];
+      const alto = Math.min(84, Math.floor(340 / Math.max(1, lista.length)));
+      lista.forEach((p, k) => {
+        const a = aparece(k, 0.7, 0.4);
+        if (a <= 0) return;
+        const y = 82 + k * alto;
+        const id = IDENTIDADE[p.time];
+        pin.ctx.save();
+        pin.ctx.globalAlpha = a;
+        pin.ctx.translate((1 - a) * -20 * pin.px, 0);
+        pin.tabua(12, y, 246, alto - 6);
+        const goleiro = p.posicao === 'GOL';
+        const visual = {
+          camisa: goleiro ? id.secundaria : id.primaria,
+          detalhe: goleiro ? id.primaria : id.secundaria,
+          calcao: goleiro ? '#2B2B2B' : id.secundaria,
+          meiao: goleiro ? id.secundaria : id.primaria,
+          ...aparencia(`@${p.username}`),
+          ...itensDe(`@${p.username}`, goleiro),
+        };
+        const lado = alto - 14;
+        pin.placa(20, y + 4, lado * 0.75, lado, { fundo: COR.placa, luz: '#FFF8E6', sombra: COR.placaSombra });
+        const pose = Math.floor(tVideo * 3 + k) % 2 === 0 ? 'FRENTE_COMEMORA' : 'FRENTE_PARADO';
+        pin.ctx.drawImage(sprite(pose, visual), 22 * pin.px, (y + 6) * pin.px, (lado * 0.75 - 4) * pin.px, (lado - 4) * pin.px);
+        const x0 = 28 + lado * 0.75;
+        pin.texto(NOME_DO_PREMIO_DO_MUNDIAL[p.premio], x0, y + 14, pin.caber(NOME_DO_PREMIO_DO_MUNDIAL[p.premio], 150, 15, display), display, COR.amarelo, { contorno: COR.contorno, alinhar: 'left' });
+        const nome = p.apelido || `@${p.username}`;
+        pin.texto(nome, x0, y + 34, pin.caber(nome, 150, 13, display), display, '#FFFFFF', { contorno: COR.contorno, alinhar: 'left' });
+        pin.texto(`${nomeDaPosicao(p.posicao, ehFeminina(d, p.username))}, ${curto(p.time)}`, x0, y + 48, 8, texto, COR.placaSombra, { peso: 600, alinhar: 'left' });
+        pin.texto(p.legenda, x0, y + 62, pin.caber(p.legenda, 170, 9, texto, 700), texto, COR.placa, { peso: 700, alinhar: 'left' });
+        desenharEscudo(pin, p.time, 226, y + 8, 1);
+        pin.ctx.restore();
+      });
       break;
     }
     case 'CRAQUE': {

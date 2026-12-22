@@ -131,7 +131,7 @@ describe('seletor de Formação do Capitão na T4 (ADR-0148)', () => {
     definirOnzeNoSite(false);
   });
 
-  it('da T5 em diante, mais as 4 Formações do Mural de ideias (ADR-0203); na T4 elas caem na 4-4-2', async () => {
+  it('da T5 em diante, mais as 4 Formações do Mural de ideias (ADR-0212); na T4 elas caem na 4-4-2', async () => {
     const { definirOnzeNoSite, formacoesDaTemporada, formacaoValendo, nomeNaTela, descricaoDaFormacao } = await import('../src/planoDoTime.js');
     definirOnzeNoSite(true, 5);
     expect(formacoesDaTemporada()).toEqual(['4-4-2 (T5)', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', '4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4']);

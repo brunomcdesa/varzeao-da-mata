@@ -69,15 +69,12 @@ describe('dados públicos do site', () => {
     expect((await exportar(agora)).liga.times.find((x) => x.id === 'TAT')!.decide).toBeUndefined();
   });
 
-  it('Chance de vitória sai junto com a Escalação, no calendário e na Partida (ADR-0142)', async () => {
+  it('Chance de vitória não sai no site, nem a já guardada em Partida antiga (ADR-0209)', async () => {
     const p = partidas[0]!;
-    const antesDoApito = (await exportar(new Date(p.apito.getTime() - 5 * minuto)));
-    const c = antesDoApito.partida(p.id)!.chance!;
-    expect(c.mandante + c.empate + c.visitante).toBe(100);
-    expect(antesDoApito.liga.calendario.find((x) => x.id === p.id)!.chance).toEqual(c);
-    // Partida sem Escalação: sem Chance.
-    await banco.query(`UPDATE partida SET chance_de_vitoria = NULL WHERE id = $1`, [partidas[1]!.id]);
-    expect((await exportar(new Date(p.apito.getTime() - 5 * minuto))).liga.calendario.find((x) => x.id === partidas[1]!.id)!.chance).toBeUndefined();
+    await banco.query(`UPDATE partida SET chance_de_vitoria = '{"mandante":50,"empate":25,"visitante":25}' WHERE id = $1`, [p.id]);
+    const site = await exportar(new Date(p.apito.getTime() - 5 * minuto));
+    expect(site.partida(p.id)).not.toHaveProperty('chance');
+    expect(site.liga.calendario.find((x) => x.id === p.id)).not.toHaveProperty('chance');
   });
 
   it('Sem Time sai do jogadores.json e vai para o sem-time.json, com a Carreira (ADR-0140)', async () => {

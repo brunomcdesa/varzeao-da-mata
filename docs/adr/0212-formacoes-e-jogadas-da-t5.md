@@ -1,8 +1,8 @@
-# 0203 — Formações da T5: quatro novas do Mural de ideias e uma Jogada para cada uma
+# 0212 — Formações da T5: quatro novas do Mural de ideias e uma Jogada para cada uma
 
 - Status: aceito (Formações e T5 escolhidas pelo Bruno em 21/12/2026; "ajuste todas para entrar na
   T5 já certo" em 22/12/2026; prévia em vídeo aprovada em 22/12/2026)
-- Data: 2026-12-22
+- Data: 2026-12-22 (era o ADR-0203 no branch; renumerado ao juntar com o master)
 
 ## Contexto
 
@@ -54,20 +54,19 @@ de 11 não fazia nada com elas.
   do placar, do lado de quem fez, enquanto o lance dura (como o "pressão!"); o Narrador diz o nome.
   No site, o seletor mostra a Jogada de cada Formação e o que ela faz.
 - A T4 não muda: sem `regrasT5` o motor não sorteia nada a mais (300 jogos com o mesmo resultado
-  antes e depois). `VERSAO_SIM_T4` 36 e `VERSAO_SIM_T5` 37. Com `regrasT5` toda Partida da T5 sai
-  com a versão da T5, não só a da Liga: Copa e Supercopa da T5 também ganham o Movimento sem bola
-  (ADR-0202).
+  antes e depois). `VERSAO_SIM_T4` 40, `VERSAO_SIM_T5` 43 e `VERSAO_SIM_T6` 45 (a T6 também tem as
+  Jogadas). Com `regrasT5` toda Partida da T5 sai com a versão da T5, como já fazia o ADR-0207.
 - **Nota.** A T5 tem tabela própria de ajuste por Formação (`EXPECTATIVA_DA_FORMACAO_T5`, ADR-0189),
   acertada com `scripts/calibrar-formacoes-t5.ts` (6 rodadas de 8 mil Partidas com Jogadas) até a
-  Nota média dos titulares de cada Posição ficar a até 0,11 da média das 6 da T4. Entram na conta os
+  Nota média dos titulares de cada Posição ficar a até 0,16 da média das 6 da T4 (recalibrada com a Pressão do ADR-0208 já no motor). Entram na conta os
   titulares que saíram: contar só quem terminou o jogo esconde as Notas baixas de quem foi trocado.
-- O banco aceita as novas no `postura_formacao_check` (migração 054). Em que Temporada cada uma vale,
+- O banco aceita as novas no `postura_formacao_check` (migração 056). Em que Temporada cada uma vale,
   quem decide é o código: na T4, o Técnico que pede uma delas recebe "Formação desconhecida".
 
 ## Consequências
 
-- Entre Times iguais (OVR 70, 20 mil Partidas, com Jogadas), cada Formação vence de 37,0% (3-5-2) a
-  40,0% (4-1-2-1-2). Na T4 a faixa era de 35,4% a 40,1%.
+- Entre Times iguais (OVR 70, 20 mil Partidas, com Jogadas), cada Formação vence de 36,8% (4-2-4) a
+  40,2% (4-1-2-1-2). Na T4 a faixa era de 35,4% a 40,1%.
 - Jogadas por jogo de cada Time, somando todas: de 4,8 (5-3-2) a 7,9 (4-3-3 (2)). Cada Formação faz a
   sua mais de duas vezes mais que qualquer outra Formação.
 - O Limite por Posição não muda: nenhuma Formação passa da maior vaga de antes.

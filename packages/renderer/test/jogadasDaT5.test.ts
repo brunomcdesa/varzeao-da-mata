@@ -5,7 +5,7 @@ import { Timeline } from '../src/timeline.js';
 import { Roteiro } from '../src/roteiro.js';
 import { montarNarracao } from '../src/narracao.js';
 
-/** Jogadas da T5 (ADR-0203): o nome aparece embaixo do placar e o Narrador diz o nome. */
+/** Jogadas da T5 (ADR-0212): o nome aparece embaixo do placar e o Narrador diz o nome. */
 const esc = (time: TimeId, f: FormacaoT4): EscalacaoT4 => ({
   time,
   jogadores: posicoesDaFormacaoT4(f).map((p, i) => ({ jogadorId: `${time}${i}`, posicao: p, ovr: 70, habilidades: habilidadesDoPerfilT4(p, 70) })),
@@ -17,7 +17,7 @@ const jogo = (seed: number, fa: FormacaoT4, fb: FormacaoT4, t5: boolean) => {
   return { r, tl: new Timeline(r as unknown as ResultadoPartida, e as unknown as Record<'mandante' | 'visitante', Escalacao>) };
 };
 
-describe('Jogadas da T5 no vídeo e na Narração (ADR-0203)', () => {
+describe('Jogadas da T5 no vídeo e na Narração (ADR-0212)', () => {
   it('o quadro traz a Jogada só durante o lance dela', () => {
     const { r, tl } = jogo(3, '4-1-2-1-2', '4-2-4', true);
     const comJogada = (r.lances as LanceT4[]).map((l, i) => [i, l.jogada] as const).filter(([, j]) => j);

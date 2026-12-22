@@ -812,7 +812,7 @@ export async function moverJogador(
 async function emJanela(b: Banco, temporadaId: number, quando: Date): Promise<boolean> {
   const t = (
     await b.query<{ numero: number; status: string; primeiro: Date | string | null }>(
-      `SELECT t.numero, t.status, (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND p.copa_etapa IS DISTINCT FROM 'SUPERCOPA') AS primeiro
+      `SELECT t.numero, t.status, (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND (p.copa_etapa IS NULL OR p.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL'))) AS primeiro
          FROM temporada t WHERE t.id = $1`,
       [temporadaId],
     )
@@ -872,7 +872,7 @@ async function temporadaDaTransferencia(b: Banco, agora: Date): Promise<number |
 export async function copaEmAndamento(b: Banco, temporadaId: number, agora: Date): Promise<boolean> {
   const r = (
     await b.query<{ primeiro: Date | string | null; campeao: string | null }>(
-      `SELECT (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND p.copa_etapa IS NOT NULL AND p.copa_etapa <> 'SUPERCOPA') AS primeiro,
+      `SELECT (SELECT min(p.apito_inicial) FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND p.copa_etapa IS NOT NULL AND p.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL')) AS primeiro,
               t.campeao_copa_id AS campeao
          FROM temporada t WHERE t.id = $1`,
       [temporadaId],

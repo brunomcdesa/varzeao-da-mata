@@ -17,7 +17,7 @@ const jogo = (seed: number, fa: FormacaoT4, fb: FormacaoT4, t5: boolean) =>
     ...(t5 ? { regrasT5: true as const } : {}),
   });
 
-describe('Jogadas das Formações na T5 (ADR-0203)', () => {
+describe('Jogadas das Formações na T5 (ADR-0212)', () => {
   it('na T4 nenhum lance tem Jogada e a versão é a da T4', () => {
     for (let s = 1; s <= 100; s++) {
       const r = jogo(s, '4-3-3', '5-3-2', false);

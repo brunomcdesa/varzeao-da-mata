@@ -1,4 +1,4 @@
--- As Formações da T5 (ADR-0203): as 4 do Mural de ideias e o 4-4-2 dela, com dois volantes. Quem decide em que Temporada
+-- As Formações da T5 (ADR-0212): as 4 do Mural de ideias e o 4-4-2 dela, com dois volantes. Quem decide em que Temporada
 -- cada uma vale é o código (formacoesDoOnze); o banco só conhece todas.
 ALTER TABLE postura DROP CONSTRAINT IF EXISTS postura_formacao_check;
 ALTER TABLE postura ADD CONSTRAINT postura_formacao_check

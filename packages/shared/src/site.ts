@@ -8,7 +8,7 @@ import type { ItensEquipados } from './itens.js';
 import type { UniformeDoTime } from './uniforme.js';
 import type { Estrelas } from './estrelas.js';
 import type { MotivoDaSuspensao, SituacaoDosCartoes } from './cartoes.js';
-import type { Especializacao, Grupo, Posicao, Serie, TimeId } from './index.js';
+import type { Especializacao, Grupo, Posicao, Postura, Serie, TimeId } from './index.js';
 import { TIMES_FUNDADORES } from './index.js';
 import type { HabilidadeId, Habilidades } from './habilidades.js';
 
@@ -48,13 +48,6 @@ export interface LinhaTabelaPublica {
 /** AGENDADA: antes do Apito. AO_VIVO: até ~5 min depois. ENCERRADA: daí em diante. */
 export type SituacaoPartida = 'AGENDADA' | 'AO_VIVO' | 'ENCERRADA';
 
-/** Chance de vitória (ADR-0142): porcentagens inteiras que somam 100, a partir da Escalação. */
-export interface ChanceDaPartida {
-  mandante: number;
-  empate: number;
-  visitante: number;
-}
-
 export interface PartidaNoCalendario {
   id: number;
   rodada: number;
@@ -68,8 +61,6 @@ export interface PartidaNoCalendario {
   placar?: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } };
   /** Já existe Escalação (a partir do Corte). */
   escalada: boolean;
-  /** Chance de vitória (ADR-0142), a partir da Escalação. */
-  chance?: ChanceDaPartida;
   /** Legado (regra antiga da Vantagem do Empate); hoje o Mata-mata vai para os pênaltis. */
   vantagemDoEmpate?: boolean;
   /** Mata-mata encerrado: quem avançou (ou foi campeão). */
@@ -82,6 +73,8 @@ export interface PartidaNoCalendario {
   amistoso?: true;
   /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). Sem o campo, 5 (7). */
   longa?: true;
+  /** Intervalo e Prorrogação (T6+, ADR-0210): Ao Vivo de 8 min 30 s (13 no Mata-mata). */
+  intervalo?: true;
 }
 
 export interface RodadaPublica {
@@ -186,6 +179,13 @@ export interface TemporadaNaHistoria {
   tabela: LinhaTabelaPublica[];
   /** Supercopa (ADR-0118): o jogo que abriu a Temporada. */
   supercopa?: { campeao: TimeId | null; partidaId: number; mandante: TimeId; visitante: TimeId; placar: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } } | null };
+  /** Mundial da Mata (ADR-0211) que abriu a Temporada: o campeão, a Final e os premiados. */
+  mundial?: {
+    edicao: number;
+    campeao: TimeId | null;
+    final: { partidaId: number; mandante: TimeId; visitante: TimeId; placar: { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } } | null } | null;
+    premios: { premio: 'CHUTEIRA' | 'GARCOM' | 'MURALHA' | 'LUVA'; jogadorId: string; username: string; time: TimeId; numero: number }[];
+  };
   /** Copa (ADR-0088): campeão, vice e Final. */
   copa?: {
     campeao: TimeId | null;
@@ -218,9 +218,9 @@ export interface Estatisticas {
   derrotas: number;
 }
 
-export type TipoTrofeu = 'CAMPEAO' | 'CAMPEAO_COPA' | 'CAMPEAO_SUPERCOPA' | 'CRAQUE_TEMPORADA' | 'SELECAO_TEMPORADA' | 'CRAQUE_RODADA' | 'SELECAO_RODADA' | 'REI_DO_CLASSICO';
+export type TipoTrofeu = 'CAMPEAO_MUNDIAL' | 'CAMPEAO' | 'CAMPEAO_COPA' | 'CAMPEAO_SUPERCOPA' | 'CHUTEIRA_DE_OURO' | 'GARCOM_DE_OURO' | 'MURALHA_DE_OURO' | 'LUVA_DE_OURO' | 'CRAQUE_TEMPORADA' | 'SELECAO_TEMPORADA' | 'CRAQUE_RODADA' | 'SELECAO_RODADA' | 'REI_DO_CLASSICO';
 /** Ordem em que os troféus aparecem no site. */
-export const ORDEM_DOS_TROFEUS: readonly TipoTrofeu[] = ['CAMPEAO', 'CAMPEAO_COPA', 'CAMPEAO_SUPERCOPA', 'CRAQUE_TEMPORADA', 'SELECAO_TEMPORADA', 'CRAQUE_RODADA', 'SELECAO_RODADA', 'REI_DO_CLASSICO'];
+export const ORDEM_DOS_TROFEUS: readonly TipoTrofeu[] = ['CAMPEAO_MUNDIAL', 'CAMPEAO', 'CAMPEAO_COPA', 'CAMPEAO_SUPERCOPA', 'CHUTEIRA_DE_OURO', 'GARCOM_DE_OURO', 'MURALHA_DE_OURO', 'LUVA_DE_OURO', 'CRAQUE_TEMPORADA', 'SELECAO_TEMPORADA', 'CRAQUE_RODADA', 'SELECAO_RODADA', 'REI_DO_CLASSICO'];
 
 export interface Trofeu {
   tipo: TipoTrofeu;
@@ -366,8 +366,6 @@ export interface PartidaPublica {
   classico: boolean;
   situacao: SituacaoPartida;
   escalacoes: { mandante: EscalacaoPublica; visitante: EscalacaoPublica } | null;
-  /** Chance de vitória (ADR-0142), a partir da Escalação. */
-  chance?: ChanceDaPartida;
   /** Estatísticas da Partida (ADR-0158): a partir da T4, "Números do jogo" no Replay. */
   estatisticas?: true;
   /** ResultadoPartida completo (lances, desempenhos), só depois do Apito Inicial. */
@@ -386,7 +384,12 @@ export interface PartidaPublica {
   tecnicos?: Partial<Record<'mandante' | 'visitante', { nome: string; apelido: string | null; itens?: ItensEquipados | null }>>;
   /** Uniforme de cada lado congelado na Escalação (ADR-0153), a partir da T4. */
   uniformes?: Partial<Record<'mandante' | 'visitante', UniformeDoTime>>;
-  /** Marcação individual de cada lado (ADR-0112): sai depois do Apito, como a Postura (ids dos Jogadores). */
+  /**
+   * Formação e Postura de cada lado (ADR-0203): saem para todos junto com a Escalação, no Corte,
+   * quando ninguém pode mais mudar. A partir da T2.
+   */
+  planos?: Partial<Record<'mandante' | 'visitante', { formacao: string; postura: Postura }>>;
+  /** Marcação individual de cada lado (ADR-0112): sai depois do Apito (ids dos Jogadores). */
   marcacoes?: Partial<Record<'mandante' | 'visitante', { marcador: string; alvo: string }>>;
   /** Mata-mata (ADR-0048): Semifinal ou Final, Temporada e Série. No fim mostra quem foi pra Final ou o campeão. */
   mataMata?: import('./rodada.js').MataMataDaPartida;
@@ -398,6 +401,8 @@ export interface PartidaPublica {
   amistoso?: true;
   /** Partida longa (T4+, ADR-0161): Ao Vivo de 8 min (10 no Mata-mata). */
   longa?: true;
+  /** Intervalo e Prorrogação (T6+, ADR-0210): Ao Vivo de 8 min 30 s (13 no Mata-mata). */
+  intervalo?: true;
   /** Copa (ADR-0088): a etapa da Partida. */
   copa?: import('./copa.js').EtapaDaCopa;
   /** T3 (ADR-0089): a Partida aceita Palpite (até o Corte, pelo Vínculo). */
