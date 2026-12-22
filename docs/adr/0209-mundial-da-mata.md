@@ -1,6 +1,6 @@
 # 0209 — Mundial da Mata
 
-- Status: proposto (prévia das telas aguardando o Bruno)
+- Status: aceito (prévia das telas aprovada pelo Bruno em 22/12/2026)
 - Data: 2026-12-22
 - Substitui: ADR-0204 (Supercopa de 4), desfeito antes de valer
 
