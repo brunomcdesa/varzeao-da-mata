@@ -20,7 +20,7 @@ import { escalarPartida, type PartidaEscalada } from './escalacao.js';
 import { pagarPartida } from './moedas.js';
 import { capitaoEmCampo, gritosDaPartida, tecnicoDecidiuPostura } from './planoDoTime.js';
 import { beiraDaPartida, type BeiraDoCampo } from './beiraDoCampo.js';
-import { batedoresDaPartida, formacoesDaPartida, partidaTemRegrasT2, penduradosAntesDa, posturasDaPartida, tamanhoDosElencos } from './temporada2.js';
+import { batedoresDaPartida, formacoesDaPartida, partidaTemRegrasT2, penduradosAntesDa, posturasDaPartida, pressoesDaPartida, tamanhoDosElencos } from './temporada2.js';
 
 /** O que o renderer precisa para gravar o Reels (mesmo formato de PartidaParaVideo). */
 export interface DadosDoVideo {
@@ -180,6 +180,8 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           ...(p.amistoso ? { amistoso: true } : {}),
           // Pontos corridos (ADR-0187): o dobro de jogos com metade do ganho em cada um.
           ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { escalaDoGanho: GANHO_NA_LIGA_DE_PONTOS_CORRIDOS } : {}),
+          // Pressão sem a bola (T5, ADR-0207): só a Liga em pontos corridos; antes, todo mundo no Normal.
+          ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
         }
       : null;
     const resultado = entradaT4 ? (simularPartidaT4({ ...entradaT4, seed }) as unknown as ResultadoPartida) : simularPartida({ ...entrada, seed });

@@ -112,12 +112,12 @@ export const VERSAO_SIM_T3 = 24;
  * Formação e desarme do zagueiro valendo mais (ADR-0189). 30 com o Bônus tático (faltava no motor
  * do onze), a Postura mexendo na posse e nos contra-ataques e o Ritmo mínimo maior (ADR-0191).
  * 32 com o Ritmo pela Postura, pela Formação e pelo Clássico (ADR-0193). 34 com mais peso da
- * Habilidade no onze (ADR-0200). 36 com o goleiro ganhando menos Habilidade por jogo (ADR-0205).
+ * Habilidade no onze (ADR-0200). 36 com o goleiro ganhando menos Habilidade por jogo (ADR-0205). 38 com a Pressão sem a bola, da T5 (ADR-0207).
  */
-export const VERSAO_SIM_T4 = 36;
+export const VERSAO_SIM_T4 = 38;
 
 /** Temporada 5 (ADR-0187): o mesmo jogo da T4 com o ganho de Habilidade menor na Liga de pontos corridos. Só com `escalaDoGanho`. Tem tudo da 36 (par = T4, ímpar = T5); a 26, a 29 e a 31 nunca foram usadas. */
-export const VERSAO_SIM_T5 = 37;
+export const VERSAO_SIM_T5 = 39;
 
 /**
  * Partida longa (T4, ADR-0161): o Ao Vivo vai de 5 para 8 min e a Partida ganha lances de ataque

@@ -463,6 +463,10 @@ _Avoid_: sobra, segundo homem
 A partir da T5, com 11 em campo, quem não está na jogada também joga na tabela, no drible e na bola longa: o adversário mais perto pressiona o portador, o segundo faz a cobertura e dois companheiros se oferecem para o passe ou atacam a área. Só muda o desenho, nunca o resultado (ADR-0202).
 _Avoid_: animação extra, marcação
 
+**Pressão**:
+A partir da T5, com 11 em campo, como o Time defende sem a bola: Baixa (espera atrás), Normal (padrão) ou Alta (sobe a linha). Só o Técnico escolhe, no Plano do Time do site, em segredo até o Corte. Alta rouba mais na saída de bola e atrapalha a saída curta, mas deixa espaço nas costas (bola longa e contra-ataque do rival rendem mais); Baixa é o contrário.
+_Avoid_: marcação alta, pressing
+
 **Ligação direta**:
 Jogada da Formação do 3-1-2: um zagueiro lança direto para os atacantes, sem passar pela criação do meia. Ele leva a assistência; se o rival corta, é desarme.
 _Avoid_: chutão, bola longa, lançamento (o lançamento é só um estilo do desenho)

@@ -4,13 +4,19 @@
  * casadas e Fila. O Mercado é de cada Jogador: os Convites e Trocas casadas que recebeu, o seu
  * Pedido e a sua vez na Fila. O Plano é segredo do Time: só vai para quem é dele.
  */
-import { POSICOES_T4, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { POSICOES_T4, temPontosCorridos, temTecnicoObrigatorio, type Pressao, type EstreiaDoNovato, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO, limitesAgora, onzeAgora } from './coletar.js';
 import { fixadosNoJogoAnterior, novatosDaPartida, planosDaPartida, tecnicoObrigatorioNaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
 import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
+
+/** A Pressão (ADR-0207) existe nas Partidas da T5 em diante. */
+async function temPressao(b: Banco, partidaId: number): Promise<boolean> {
+  const n = (await b.query<{ numero: number }>(`SELECT t.numero FROM partida p JOIN rodada ro ON ro.id = p.rodada_id JOIN temporada t ON t.id = ro.temporada_id WHERE p.id = $1`, [partidaId])).rows[0]?.numero;
+  return temPontosCorridos(n ?? 0);
+}
 
 export interface PessoaNoPainel {
   id: string;
@@ -31,6 +37,8 @@ export interface PainelDoTime {
   jogo: { apito: string; adversario: TimeId } | null;
   plano: {
     postura: Postura;
+    /** T5 (ADR-0207): a Pressão que o Técnico escolheu; ausente antes da T5 (a escolha nem existe). */
+    pressao?: Pressao;
     formacao: Formacao;
     fixados: string[];
     /** Fixados no jogo anterior: neste jogo, só pela Presença. */
@@ -125,6 +133,7 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
     const novatos = await novatosDaPartida(b, time, p.id);
     plano = {
       postura: pl?.postura ?? 'EQUILIBRADA',
+      ...(await temPressao(b, p.id) ? { pressao: pl?.pressao ?? 'NORMAL' } : {}),
       formacao: pl?.formacao ?? '2-2-2',
       fixados: pl?.fixados ?? [],
       // Uma vez a cada 2 jogos (ADR-0111): quem foi fixado no jogo anterior não pode ser fixado agora.
