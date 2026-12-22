@@ -221,10 +221,12 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     return {};
   };
 
-  // Jogadas da T5 (ADR-0203). Fora da T5, `entra` não sorteia nada: a T4 joga igual.
+  // Jogadas da T5 (ADR-0203): qualquer Formação faz qualquer uma, mas a da própria Formação sai
+  // bem mais (as outras, numa fração dela). Fora da T5, `entra` não sorteia nada: a T4 joga igual.
   const t5 = entrada.regrasT5 === true;
   const jogadaDe = (lado: Lado): JogadaT5 | null => (t5 ? JOGADA_DA_FORMACAO_T5[entrada.formacao[lado]] : null);
-  const entra = (lado: Lado, j: JogadaT5): boolean => jogadaDe(lado) === j && rng.chance(P.jogadas[j].chance);
+  const chanceDa = (lado: Lado, j: JogadaT5, propria: number) => (jogadaDe(lado) === j ? propria : propria * P.jogadaForaDaFormacao);
+  const entra = (lado: Lado, j: JogadaT5): boolean => t5 && rng.chance(chanceDa(lado, j, P.jogadas[j].chance));
   const bonusDa = (j: JogadaT5, vale: boolean) => (vale ? P.jogadas[j].bonus : 0);
   let jogadaDoLance: LanceT4['jogada'] | null = null;
   const marcar = (lado: Lado, tipo: JogadaT5) => {
@@ -437,8 +439,10 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     let semMarcador = false;
     let contraAtaque: LanceT4['contraAtaque'];
     // Contragolpe (5-4-1): sai mais rápido de quem recupera; Blitz (4-2-4): deixa espaço atrás.
-    const contragolpe = recuperou === ataque && jogadaDe(ataque) === 'CONTRAGOLPE';
-    const exposta = jogadaDe(defesa) === 'BLITZ' ? P.blitzExposta : 0;
+    // A Formação do Contragolpe sai sempre assim; as outras, de vez em quando. A do Blitz fica
+    // exposta sempre; as outras, quando tentaram o Blitz e não roubaram.
+    const contragolpe = t5 && recuperou === ataque && rng.chance(chanceDa(ataque, 'CONTRAGOLPE', 1));
+    const exposta = jogadaDe(defesa) === 'BLITZ' || (blitz && defesa === outro(comBola)) ? P.blitzExposta : 0;
     if (recuperou === ataque && ultimo?.tipo !== 'GOL' && rng.chance(P.chanceContraAtaque + P.posturaExposta[postura[defesa]] + exposta + (contragolpe ? P.jogadas.CONTRAGOLPE.chance : 0) + (pressionando.has(defesa) ? PARAMETROS_T3.pressaoContra : 0))) {
       if (contragolpe) marcar(ataque, 'CONTRAGOLPE');
       const corredor = um(rng, daPos(ataque, 'PON', 'ATA', 'MEI'), () => linha(ataque));

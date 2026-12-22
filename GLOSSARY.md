@@ -448,7 +448,7 @@ O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gen
 _Avoid_: improvisado, adaptado
 
 **Jogada da Formação**:
-O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044. Na T5 cada uma das 10 Formações de 11 tem a sua, que de fato muda o lance: Bola na área (4-4-2), Um contra um (4-3-3), Ligação direta (3-5-2), Enfiada (4-2-3-1), Cobertura (5-3-2), Tabela (4-1-2-1-2), Chegada (4-3-3 (2)), Jogo de ala (3-4-3), Contragolpe (5-4-1) e Blitz (4-2-4). O nome aparece embaixo do placar durante o lance (ADR-0203).
+O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044. Na T5 qualquer Formação faz qualquer Jogada, e cada uma das 10 Formações de 11 tem a sua, que sai bem mais nela e de fato muda o lance: Bola na área (4-4-2), Um contra um (4-3-3), Ligação direta (3-5-2), Enfiada (4-2-3-1), Cobertura (5-3-2), Tabela (4-1-2-1-2), Chegada (4-3-3 (2)), Jogo de ala (3-4-3), Contragolpe (5-4-1) e Blitz (4-2-4). O nome aparece embaixo do placar durante o lance (ADR-0203).
 _Avoid_: jogada ensaiada (é a cobrança de falta curta)
 
 **Tabela**:

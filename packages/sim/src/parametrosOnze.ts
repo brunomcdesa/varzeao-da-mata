@@ -60,6 +60,8 @@ export const PARAMETROS_ONZE = {
     BLITZ: { chance: 0.25, bonus: 0.08 },
   } as Readonly<Record<JogadaT5, { chance: number; bonus: number }>>,
   blitzExposta: 0.08,
+  /** Jogada de outra Formação (ADR-0203): sai nesta fração da chance que tem na Formação dela. */
+  jogadaForaDaFormacao: 0.25,
   /** Cobertura: o zagueiro que cobre (Marcação) contra quem passou (Velocidade). */
   baseCobertura: 0.4,
   /** Posse: volante com a bola (Passe) contra o volante rival (Marcação). */
@@ -258,14 +260,14 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
  */
 export const EXPECTATIVA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
   ...EXPECTATIVA_DA_FORMACAO,
-  '4-4-2 (T5)': { GOL: 0.12, ZAG: 0.35, LAT: -0.29, VOL: -0.49, PON: 0.1, ATA: -0.4 },
-  '4-3-3': { GOL: 0.04, ZAG: 0.31, LAT: -0.34, VOL: 0.59, MEI: -0.23, PON: 0.17, ATA: 0.69 },
-  '3-5-2': { GOL: 0.05, ZAG: -0.13, LAT: 0.36, VOL: 0.5, MEI: -0.33, ATA: -0.34 },
-  '4-2-3-1': { GOL: 0.08, ZAG: 0.26, LAT: -0.29, VOL: -0.86, MEI: 0.13, PON: 0, ATA: 1.1 },
-  '5-3-2': { GOL: -0.03, ZAG: -0.06, LAT: 0.26, VOL: -0.99, MEI: 0.13, ATA: -0.34 },
-  '4-1-2-1-2': { GOL: 0.09, ZAG: 0.22, LAT: 0.15, VOL: 0.47, MEI: -0.34, ATA: -0.27 },
-  '4-3-3 (2)': { GOL: 0.02, ZAG: 0.83, LAT: -0.29, MEI: 0.45, PON: -0.14, ATA: -0.09 },
-  '3-4-3': { GOL: 0.01, ZAG: -0.1, LAT: 0.1, VOL: 0.59, MEI: 0.12, PON: -0.37, ATA: 1.1 },
-  '5-4-1': { GOL: 0.02, ZAG: -0.1, LAT: -0.3, VOL: -0.53, PON: 0.01, ATA: 0.83 },
-  '4-2-4': { GOL: 0.04, ZAG: 0.31, LAT: -0.28, VOL: 0.62, MEI: 0.17, PON: 0.07, ATA: -0.31 },
+  '4-4-2 (T5)': { GOL: 0.07, ZAG: 0.26, LAT: -0.26, VOL: -0.49, PON: -0.02, ATA: -0.4 },
+  '4-3-3': { GOL: 0.04, ZAG: 0.24, LAT: -0.29, VOL: 0.54, MEI: -0.1, PON: 0.04, ATA: 0.56 },
+  '3-5-2': { GOL: 0.07, ZAG: -0.15, LAT: 0.37, VOL: 0.5, MEI: -0.24, ATA: -0.36 },
+  '4-2-3-1': { GOL: 0.1, ZAG: 0.24, LAT: -0.19, VOL: -0.87, MEI: 0.22, PON: -0.07, ATA: 1.24 },
+  '5-3-2': { GOL: -0.02, ZAG: -0.08, LAT: 0.27, VOL: -0.99, MEI: 0.15, ATA: -0.27 },
+  '4-1-2-1-2': { GOL: 0.07, ZAG: 0.19, LAT: 0.15, VOL: 0.46, MEI: -0.2, ATA: -0.28 },
+  '4-3-3 (2)': { GOL: 0.05, ZAG: 0.81, LAT: -0.18, MEI: 0.49, PON: -0.19, ATA: 0.1 },
+  '3-4-3': { GOL: 0.05, ZAG: -0.14, LAT: 0.06, VOL: 0.54, MEI: 0.19, PON: -0.36, ATA: 1.17 },
+  '5-4-1': { GOL: 0.08, ZAG: -0.11, LAT: -0.22, VOL: -0.54, PON: -0.08, ATA: 0.86 },
+  '4-2-4': { GOL: 0.04, ZAG: 0.28, LAT: -0.2, VOL: 0.56, MEI: 0.22, PON: 0.01, ATA: -0.28 },
 };

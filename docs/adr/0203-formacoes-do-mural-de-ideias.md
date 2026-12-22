@@ -38,7 +38,12 @@ de 11 não fazia nada com elas.
 - O 4-3-3 ofensivo se chama **4-3-3 (2)**, por escolha do dono. O 4-5-1 fica de fora: tem as vagas
   do 4-3-3, então só mudaria o desenho.
 - **Uma Jogada por Formação**, sorteada no lance com chance própria (`P.jogadas`), só com
-  `regrasT5` (o worker liga em toda Partida da T5). Quem ataca: Bola na área (cruzamento e cabeceio),
+  `regrasT5` (o worker liga em toda Partida da T5). Qualquer Formação faz qualquer Jogada (pedido do
+  dono em 22/12/2026), mas a da própria Formação sai bem mais: as outras saem com um quarto da chance
+  (`P.jogadaForaDaFormacao`). A Formação do Contragolpe sai assim sempre que recupera; as outras, um
+  quarto das vezes. A do Blitz fica sempre exposta atrás; as outras, só quando tentaram o Blitz e não
+  roubaram. Algumas Jogadas dependem de quem está em campo: Enfiada (meia e atacante), Chegada (dois
+  meias), Ligação direta (o zagueiro lança), Um contra um (ponta) e Jogo de ala (lateral). Quem ataca: Bola na área (cruzamento e cabeceio),
   Um contra um (o ponta corta mais e melhor), Ligação direta (o zagueiro lança; lançamento e corrida
   melhores), Enfiada (o meia acha o atacante, que finaliza), Tabela (criação pelo meio), Chegada (um
   meia infiltra e finaliza), Jogo de ala (o lateral corre o corredor e cruza), Contragolpe (mais
@@ -54,15 +59,16 @@ de 11 não fazia nada com elas.
   (ADR-0202).
 - **Nota.** A T5 tem tabela própria de ajuste por Formação (`EXPECTATIVA_DA_FORMACAO_T5`, ADR-0189),
   acertada com `scripts/calibrar-formacoes-t5.ts` (6 rodadas de 8 mil Partidas com Jogadas) até a
-  Nota média dos titulares de cada Posição ficar a até 0,15 da média das 6 da T4. Entram na conta os
+  Nota média dos titulares de cada Posição ficar a até 0,11 da média das 6 da T4. Entram na conta os
   titulares que saíram: contar só quem terminou o jogo esconde as Notas baixas de quem foi trocado.
 - O banco aceita as novas no `postura_formacao_check` (migração 054). Em que Temporada cada uma vale,
   quem decide é o código: na T4, o Técnico que pede uma delas recebe "Formação desconhecida".
 
 ## Consequências
 
-- Entre Times iguais (OVR 70, 20 mil Partidas, com Jogadas), cada Formação vence de 36,0% (3-5-2) a
-  38,8% (4-2-4). Na T4 a faixa era de 35,4% a 40,1%.
-- Jogadas por jogo, em média: de 0,7 (Cobertura, só quando o atacante passa) a 4,3 (Chegada).
+- Entre Times iguais (OVR 70, 20 mil Partidas, com Jogadas), cada Formação vence de 37,0% (3-5-2) a
+  40,0% (4-1-2-1-2). Na T4 a faixa era de 35,4% a 40,1%.
+- Jogadas por jogo de cada Time, somando todas: de 4,8 (5-3-2) a 7,9 (4-3-3 (2)). Cada Formação faz a
+  sua mais de duas vezes mais que qualquer outra Formação.
 - O Limite por Posição não muda: nenhuma Formação passa da maior vaga de antes.
 - Falta anunciar no Reels de novidades da T5.
