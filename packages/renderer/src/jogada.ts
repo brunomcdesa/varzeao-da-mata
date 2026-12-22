@@ -90,7 +90,7 @@ export interface Continuidade {
   duracao?: number;
   entrada?: Ponto;
   saida?: Ponto;
-  /** T5 (ADR-0205): o volante que a sim já sorteou na criação do Meio entra na jogada. */
+  /** T5 (ADR-0206): o volante que a sim já sorteou na criação do Meio entra na jogada. */
   movimentoDaT5?: boolean;
   /** O próximo lance é escanteio: a defesa ou o bloqueio manda a bola para a linha de fundo, aqui. */
   escanteio?: Ponto;
@@ -420,7 +420,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
         const ax = bases[A.lado][A.indice]!.x;
         ator(A, [[0, null], [0.14, P(lerp(ax, cx, 0.3), 0.4)], [0.3, P(lerp(ax, cx, 0.35), 0.35)], [0.42, P(ax, 0.34)], [0.6, null]]);
       }
-      // T5 (ADR-0205): o volante da criação (o duelo de Passe × Marcação que a sim já fez) vai no criador
+      // T5 (ADR-0206): o volante da criação (o duelo de Passe × Marcação que a sim já fez) vai no criador
       // para cortar a tabela, chega atrasado e fica para trás. Se tivesse vencido, o lance seria DESARME.
       if (cont.movimentoDaT5 && t4.rota === 'MEIO' && t4.volante && lance.tipo !== 'DESARME') {
         const lado = cx < 0.5 ? 1 : -1;
@@ -521,7 +521,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
       inicioChute = 0.71;
       alturaChute = porCima ? 0.6 : 0.07;
       // O marcador (ou o zagueiro mais próximo) tenta o bote e fica para trás.
-      // T5 (ADR-0205): na criação do Meio, quem tenta o bote é o volante que a sim já sorteou.
+      // T5 (ADR-0206): na criação do Meio, quem tenta o bote é o volante que a sim já sorteou.
       const zag = (cont.movimentoDaT5 && t4.rota === 'MEIO' ? t4.volante : undefined) ?? lance.marcador ?? zagueiroMaisProximo(escalacoes[def], bases[def], def, fx);
       if (zag) {
         const bote = P(lerp(fx, 0.5, 0.25) + lateral * 0.05, 0.2);
@@ -953,7 +953,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
   }
 
   /**
-   * T5 (ADR-0205): o volante corta a tabela. O criador toca para o apoio, o volante chega na frente,
+   * T5 (ADR-0206): o volante corta a tabela. O criador toca para o apoio, o volante chega na frente,
    * pega a bola no meio do passe e sai jogando.
    */
   function planoDesarmeNaTabela(l: Lance, Pt: typeof P, x: number, b: Record<Lado, Ponto[]>, sorte: number): Plano {
