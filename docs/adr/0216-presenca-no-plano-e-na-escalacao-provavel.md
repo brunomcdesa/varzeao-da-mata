@@ -1,6 +1,6 @@
 # 0216 — Presença no Plano do Time e na escalação provável
 
-- Status: proposto (pedido do dono; visual esperando aprovação da prévia)
+- Status: aceito (pedido do dono, prévia aprovada)
 - Data: 2026-12-23
 
 ## Contexto
