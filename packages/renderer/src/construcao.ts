@@ -209,6 +209,12 @@ export function passoNoInstante(lance: Lance, janela: { inicio: number; fim: num
   return passos[i] ?? null;
 }
 
+/** Os passos da construção na tela, com o começo e o fim de cada um (s de jogo). */
+export function passosNoTempo(lance: Lance, janela: { inicio: number; fim: number }, duracaoDaJogada: number): { passo: PassoT5; inicio: number; fim: number }[] {
+  const porPasso = ((janela.fim - janela.inicio) * DURACAO_PASSO) / duracaoDesejada(lance, duracaoDaJogada);
+  return passosDaConstrucao(lance).map((passo, i) => ({ passo, inicio: janela.inicio + i * porPasso, fim: janela.inicio + (i + 1) * porPasso }));
+}
+
 /** Velocidade com que quem busca a bola solta corre até ela (campo/s): um pouco abaixo da disparada. */
 const BUSCA = 0.016 * 0.8;
 

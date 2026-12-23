@@ -12,13 +12,13 @@ export type Junta = (typeof JUNTAS)[number];
 export type Pose = Partial<Record<Junta, number>>;
 type Chaves = [number, Pose][];
 
-export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO';
+export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO' | 'GINGA' | 'DOMINIO';
 export interface Gesto {
   tipo: TipoDeGesto;
   slot: SlotRef;
   /** Instante do toque na bola (s de jogo). */
   contato: number;
-  /** Para que lado do campo (x) o goleiro pula: -1 ou 1. */
+  /** Para que lado do campo (x) o goleiro pula, ou para que lado do corpo é a ginga: -1 ou 1. */
   lado: number;
   /** Altura do salto. */
   alto: number;
@@ -90,6 +90,24 @@ export function chaves(g: Pick<Gesto, 'tipo' | 'lado' | 'alto'>): Chaves {
         [1.05, {}],
       ];
     }
+    case 'GINGA':
+      // Drible (T5): passa o pé por cima da bola com o corpo caindo para um lado e arranca para o outro.
+      return [
+        [-0.75, {}],
+        [-0.5, { qE: -0.5, qD: -0.5, jE: 0.95, jD: 0.95, y: -0.12, tx: 0.3, aE: 0.8, aD: 0.8, rz: -d * 0.1 }],
+        [-0.28, { rz: d * 0.26, dx: -d * 0.3, ty: d * 0.45, y: -0.14, tx: 0.3, hx: 0.15, aE: 1.15, aD: 1.15, ...(d > 0 ? { qE: -0.95, pE: 0.6, jE: 0.6, qD: -0.4, jD: 1 } : { qD: -0.95, pD: 0.6, jD: 0.6, qE: -0.4, jE: 1 }) }],
+        [-0.06, { rz: -d * 0.28, dx: d * 0.25, ty: -d * 0.5, y: -0.16, tx: 0.42, aE: 1, aD: 1, ...(d > 0 ? { qE: 0.45, pE: 0.45, jE: 0.35, qD: -0.7, jD: 1.1 } : { qD: 0.45, pD: 0.45, jD: 0.35, qE: -0.7, jE: 1.1 }) }],
+        [0.22, { rz: -d * 0.14, tx: 0.5, hx: -0.2 }],
+        [0.5, {}],
+      ];
+    case 'DOMINIO':
+      // Amortece com o pé de dentro, olhando a bola.
+      return [
+        [-0.32, {}],
+        [-0.06, { qD: -0.75, jD: 0.45, pD: 0.32, qE: -0.2, jE: 0.4, tx: 0.12, hx: 0.3, aE: 0.95, aD: 0.7 }],
+        [0.1, { qD: -0.3, jD: 0.6, pD: 0.2, qE: -0.3, jE: 0.5, tx: 0.2, hx: 0.35, aE: 0.8, aD: 0.6 }],
+        [0.32, {}],
+      ];
     case 'ARREMESSO':
       return [
         [-0.6, {}],
@@ -138,6 +156,19 @@ export class Gestos {
       const outro = mapa.get(k);
       if (!outro || Math.abs(g.contato - t) < Math.abs(outro.contato - t)) mapa.set(k, g);
     }
+    // Os passos da construção da T5: a ginga do drible e o domínio de quem recebe.
+    for (const { passo: p, inicio, fim } of this.tl.passosPerto(t, FOLGA)) {
+      const [quem, tipo] = p.tipo === 'DRIBLE' ? [p.de, 'GINGA' as const] : p.tipo === 'TOQUE' && p.ok && p.para ? [p.para, 'DOMINIO' as const] : [null, null];
+      if (!quem || mapa.has(`${quem.lado}${quem.indice}`)) continue;
+      const k = `${quem.lado}${quem.indice}|${tipo}|${inicio.toFixed(2)}`;
+      let g = this.guardados.get(k);
+      if (!g) {
+        const base = { slot: quem, alto: 0, lado: Math.sin(inicio) >= 0 ? 1 : -1 };
+        const contato = tipo === 'GINGA' ? inicio + (fim - inicio) * 0.44 : this.maisPerto(quem, inicio + (fim - inicio) * 0.35, fim);
+        this.guardados.set(k, (g = { ...base, tipo, contato }));
+      }
+      if (poseDoGesto(g, t)) mapa.set(`${quem.lado}${quem.indice}`, g);
+    }
     return mapa;
   }
 
@@ -156,7 +187,7 @@ export class Gestos {
     if (a.acao === 'MERGULHO' && !goleiro) return { ...base, tipo: 'QUEDA', contato: a.inicio + 1.5 };
     if (a.acao === 'MERGULHO') {
       // Nunca antes de a bola sair do pé de quem chuta: o goleiro espera o chute para voar.
-      const contato = this.maisPerto(a, Math.min(a.inicio + emJogo(0.2), a.fim), a.fim + 4);
+      const contato = this.maisPerto(a.slot, Math.min(a.inicio + emJogo(0.2), a.fim), a.fim + 4);
       const bola = tl.bolaNoInstante(contato);
       const [de, ate] = [tl.posicaoNoInstante(a.slot, a.inicio - 2), tl.posicaoNoInstante(a.slot, a.fim)];
       // Vai para onde a Timeline o leva (no pênalti pode ser o canto errado); parado, para o lado da bola.
@@ -165,16 +196,16 @@ export class Gestos {
       return { ...base, tipo: 'DEFESA', contato, lado, alto: limitar(alturaDaBola(bola.altura) - 0.3, 0.45, 1.3) };
     }
     if (a.acao !== 'CHUTE' && a.acao !== 'PASSE' && a.acao !== 'CABECEIO' && a.acao !== 'ARREMESSO') return null;
-    const contato = a.sai ?? this.maisPerto(a, a.inicio, a.fim);
+    const contato = a.sai ?? this.maisPerto(a.slot, a.inicio, a.fim);
     return { ...base, tipo: a.acao, contato, alto: a.acao === 'CABECEIO' ? 0.55 : 0 };
   }
 
-  /** Quando a bola passa mais perto de quem faz a ação. */
-  private maisPerto(a: AcaoNoTempo, de: number, ate: number): number {
+  /** Quando a bola passa mais perto de um Jogador. */
+  private maisPerto(slot: SlotRef, de: number, ate: number): number {
     let [melhor, menor] = [de, Infinity];
     for (let k = 0; k <= 24; k++) {
       const t = de + ((ate - de) * k) / 24;
-      const [b, p] = [this.tl.bolaNoInstante(t).pos, this.tl.posicaoNoInstante(a.slot, t)];
+      const [b, p] = [this.tl.bolaNoInstante(t).pos, this.tl.posicaoNoInstante(slot, t)];
       const d = Math.hypot((b.x - p.x) * LARGURA, (b.y - p.y) * COMPRIMENTO);
       if (d < menor) [melhor, menor] = [t, d];
     }
@@ -185,35 +216,52 @@ export class Gestos {
 /** Quanto o boneco anda (unidades) num ciclo inteiro das pernas: a passada cresce com a velocidade, e o pé não patina. */
 export const passada = (v: number): number => 1.8 + 0.25 * v;
 
+/** Disparada (T5, ADR-0213): 50 px por s do 2D, em unidades do mundo. */
+const DISPARADA = 7.5;
+
+/** Para onde o corpo olha: devagar, ou recuando sem pressa, para a bola; correndo, para onde vai (o `rumoDaT5` do 2D). */
+export const olhaABola = (v: number, vai: number, olha: number): boolean => v < 4.5 || (v < 11.25 && Math.cos(vai - olha) < 0);
+
 /**
  * Corrida ou caminhada. `fase` em radianos; `v`, velocidade; `frente` e `lateral`, para onde anda em
- * relação ao rumo do corpo (1 = para a frente, -1 = de costas).
+ * relação ao rumo do corpo (frente: 1 = para a frente, -1 = de costas; lateral: 1 = para a direita dele).
  */
-export function correr(fase: number, v: number, frente: number): Pose {
+export function correr(fase: number, v: number, frente: number, lateral = 0): Pose {
   const [s, c] = [Math.sin(fase), Math.cos(fase)];
   const forca = limitar(v / 5);
-  const abre = 0.35 + 0.65 * forca;
+  const dispara = suave((v - DISPARADA * 0.75) / (DISPARADA * 0.5)) * Math.max(0, frente);
+  // De lado, a perna abre e fecha em vez de ir à frente e atrás.
+  const deLado = suave((Math.abs(lateral) - 0.5) / 0.4);
+  const abre = (0.35 + 0.65 * forca + 0.2 * dispara) * (1 - deLado * 0.75);
   const sentido = frente >= 0 ? 1 : -0.7;
-  const dobra = 0.6 + 1.1 * forca;
+  const dobra = 0.6 + 1.1 * forca + 0.35 * dispara;
+  const passo = deLado * 0.3 * forca;
+  const costas = Math.max(0, -frente) * forca;
   return {
-    qE: s * abre * sentido - 0.1 * forca,
-    qD: -s * abre * sentido - 0.1 * forca,
-    jE: 0.15 + Math.max(0, -c * sentido) * dobra,
-    jD: 0.15 + Math.max(0, c * sentido) * dobra,
+    qE: s * abre * sentido - 0.1 * forca - Math.max(0, -s) * 0.3 * dispara - 0.2 * (deLado + costas),
+    qD: -s * abre * sentido - 0.1 * forca - Math.max(0, s) * 0.3 * dispara - 0.2 * (deLado + costas),
+    jE: 0.15 + Math.max(0, -c * sentido) * dobra * (1 - deLado * 0.5) + 0.35 * (deLado + costas),
+    jD: 0.15 + Math.max(0, c * sentido) * dobra * (1 - deLado * 0.5) + 0.35 * (deLado + costas),
+    pE: 0.04 + passo * (1 + s),
+    pD: 0.04 + passo * (1 + s),
     oE: -s * abre * 1.1,
     oD: s * abre * 1.1,
-    aE: 0.2,
-    aD: 0.2,
+    aE: 0.2 + 0.4 * (deLado + costas),
+    aD: 0.2 + 0.4 * (deLado + costas),
     gE: 0.3,
     gD: 0.3,
-    cE: -0.45 - 1.0 * forca,
-    cD: -0.45 - 1.0 * forca,
-    tx: 0.05 + 0.2 * forca * Math.max(0, frente),
-    ty: s * 0.17 * forca,
-    hx: -0.08 * forca,
-    y: Math.abs(c) * (0.04 + 0.13 * forca),
+    cE: -0.45 - 1.0 * forca - 0.15 * dispara,
+    cD: -0.45 - 1.0 * forca - 0.15 * dispara,
+    tx: 0.05 + 0.2 * forca * Math.max(0, frente) + 0.2 * dispara + 0.12 * (deLado + costas),
+    ty: s * (0.17 * forca + 0.1 * dispara),
+    hx: -0.08 * forca - 0.16 * dispara,
+    y: Math.abs(c) * (0.04 + 0.13 * forca + 0.05 * dispara) - 0.05 * (deLado + costas),
   };
 }
+
+/** Marcando de perto quem tem a bola: baixo, braços abertos, pronto para o bote. */
+export const naMarcacao = (p: Pose, f: number): Pose =>
+  f <= 0 ? p : { ...p, y: (p.y ?? 0) - 0.09 * f, qE: (p.qE ?? 0) - 0.4 * f, qD: (p.qD ?? 0) - 0.4 * f, jE: (p.jE ?? 0) + 0.65 * f, jD: (p.jD ?? 0) + 0.65 * f, pE: (p.pE ?? 0) + 0.12 * f, pD: (p.pD ?? 0) + 0.12 * f, tx: (p.tx ?? 0) + 0.2 * f, hx: (p.hx ?? 0) - 0.15 * f, aE: (p.aE ?? 0) + 0.6 * f, aD: (p.aD ?? 0) + 0.6 * f };
 
 /** Parado: respira; o goleiro em perigo fica na base, de luvas abertas. */
 export function parado(s: number, goleiroEmPerigo: boolean, semente: number): Pose {

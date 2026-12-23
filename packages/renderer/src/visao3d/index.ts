@@ -11,11 +11,11 @@ import type { Visual } from '../sprites.js';
 import type { EstadoQuadro, JogadorNoQuadro, Ponto, Timeline } from '../timeline.js';
 import { Boneco, DEGRAUS } from './boneco.js';
 import { cameraEm, noPalco, palcoDoGol, type PalcoDoGol } from './camera.js';
-import { comemorarOGol, efeitoDaComemoracao } from './comemoracoes.js';
-import { COR_DO_EFEITO } from '../comemoracoesT4.js';
+import { Aderecos, pecasDaComemoracao } from './aderecos.js';
+import { comemorarOGol } from './comemoracoes.js';
 import { montarEstadio, type Estadio } from './estadio.js';
-import { BRACO_LEVANTADO, Gestos, comemorar, correr, parado, passada, poseDoGesto, type Pose } from './gestos.js';
-import { COMPRIMENTO, FUNDO, LARGURA, MEIO_GOL, U, alturaDaBola, emJogo, emVivo, limitar, mundoX, mundoZ, suave, velocidade } from './medidas.js';
+import { BRACO_LEVANTADO, Gestos, comemorar, correr, naMarcacao, olhaABola, parado, passada, poseDoGesto, type Pose } from './gestos.js';
+import { COMPRIMENTO, FUNDO, LARGURA, MEIO_GOL, alturaDaBola, emJogo, emVivo, limitar, mundoX, mundoZ, suave, velocidade } from './medidas.js';
 import type { Qualidade } from './ritmo.js';
 
 export type { Qualidade } from './ritmo.js';
@@ -39,11 +39,11 @@ export interface NaTela {
 
 const POEIRAS = 40;
 const CONFETES = 220;
+/** Distância da câmera até onde o boneco tem contorno. */
+const CONTORNO_ATE = 38;
 /** Distância (do pé à câmera) em que um boneco taparia a cena. */
 const PERTO_DEMAIS = 6;
 const PERTO_NA_COMEMORACAO = 10;
-/** Pixels do maior efeito de comemoração. */
-const CUBINHOS = 260;
 /** Distância mínima entre dois bonecos. */
 const CORPO = 1.15;
 const MAX_BONECOS = 26;
@@ -65,7 +65,7 @@ export class Visao3D {
   private readonly sombras: THREE.InstancedMesh;
   private readonly poeira: THREE.InstancedMesh;
   private readonly confete: THREE.InstancedMesh;
-  private readonly cubinhos: THREE.InstancedMesh;
+  private readonly aderecos: Aderecos;
   private readonly cor = new THREE.Color();
   private readonly estalo: THREE.Mesh;
   private readonly marca: THREE.Mesh;
@@ -78,6 +78,8 @@ export class Visao3D {
   private quadroN = 0;
   private qualidade: Qualidade = 'ALTA';
   private largura = 0;
+  /** Quanto a bola está indo à frente do pé (0 a 1). */
+  private solta = 0;
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly op: OpcoesDaVisao3D) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -115,9 +117,7 @@ export class Visao3D {
     this.poeira = instancias(new THREE.IcosahedronGeometry(0.15, 1), new THREE.MeshBasicMaterial({ color: '#cfa27a', transparent: true, opacity: 0.55, depthWrite: false }), POEIRAS);
     this.confete = instancias(new THREE.PlaneGeometry(0.16, 0.26), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), CONFETES);
     this.confete.visible = false;
-    this.cubinhos = instancias(new THREE.BoxGeometry(U, U, U), new THREE.MeshToonMaterial({ gradientMap: DEGRAUS }), CUBINHOS);
-    this.cubinhos.setColorAt(0, this.cor);
-    this.cubinhos.visible = false;
+    this.aderecos = new Aderecos(cena);
     this.estalo = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.5, 10, 1), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     this.marca = new THREE.Mesh(plano(new THREE.RingGeometry(0.62, 0.8, 28)), new THREE.MeshBasicMaterial({ color: COR.amarelo }));
     this.marca.position.y = 0.04;
@@ -222,6 +222,10 @@ export class Visao3D {
     let po = 0;
     let toque = Infinity;
     const lugares = this.separar(e, gestos, golHa);
+    // Quem leva a bola no pé, para quem marca encostar baixo e para a bola ir de toque em toque.
+    const perto2 = (j: JogadorNoQuadro) => Math.hypot(mundoX(j.pos) - mundoX(e.bola), mundoZ(j.pos) - mundoZ(e.bola));
+    let dono: JogadorNoQuadro | null = null;
+    if (e.bolaAltura < 0.02 && !golHa) for (const j of e.jogadores) if (!j.saindo && perto2(j) < Math.min(0.9, dono ? perto2(dono) : 9)) dono = j;
     for (const [n, j] of e.jogadores.entries()) {
       const lugar = `${j.slot.lado}${j.slot.indice}`;
       const b = this.bonecoDe(j, e);
@@ -230,11 +234,13 @@ export class Visao3D {
       b.raiz.visible = true;
       b.raiz.position.set(lugares[n * 2]!, 0, lugares[n * 2 + 1]!);
       const bruto = j.saindo ? undefined : gestos.get(lugar);
-      this.animar(b, j, e, t, dt, pulou || novo, bruto, golHa);
+      this.animar(b, j, e, t, dt, pulou || novo, bruto, golHa, dono && dono.slot.lado !== j.slot.lado && j.posicao !== 'GOL' ? 1 - suave((perto2(j) - 1.6) / 2.2) : 0);
       const cx = b.raiz.position.x + b.atual.dx * Math.cos(b.rumo) + b.atual.dz * Math.sin(b.rumo);
       const cz = b.raiz.position.z - b.atual.dx * Math.sin(b.rumo) + b.atual.dz * Math.cos(b.rumo);
       if (tapa(b.raiz.position)) b.raiz.visible = false;
-      else porSombra(cx, cz, b.atual.y, Math.abs(b.atual.rx) + Math.abs(b.atual.rz) > 0.9 ? 1.5 : 1);
+      // De longe o contorno não aparece, e é metade do peso do boneco.
+      b.comContorno(this.qualidade !== 'BAIXA' && Math.hypot(b.raiz.position.x - cam.pos[0], cam.pos[1], b.raiz.position.z - cam.pos[2]) < CONTORNO_ATE);
+      if (b.raiz.visible) porSombra(cx, cz, b.atual.y, Math.abs(b.atual.rx) + Math.abs(b.atual.rz) > 0.9 ? 1.5 : 1);
       if (bruto) {
         const tau = emVivo(t - bruto.contato);
         if (bruto.tipo === 'CHUTE' || bruto.tipo === 'CABECEIO') toque = tau >= 0 ? Math.min(toque, tau) : toque;
@@ -259,6 +265,15 @@ export class Visao3D {
 
     // Bola.
     const pb = this.ondeABola(e.bola, e.bolaAltura, e.bolaNaCabeca ?? 0, golHa, this.v);
+    // Condução: a bola anda de toque em toque, no ritmo da passada, e não colada no pé.
+    const leva = dono && this.bonecoDe(dono, e);
+    const anda = leva && !gestos.has(`${dono!.slot.lado}${dono!.slot.indice}`) ? limitar((velocidade(dono!.vel) - 2) / 4) : 0;
+    this.solta += (anda - this.solta) * (pulou ? 1 : 1 - Math.exp(-dt * (anda ? 5 : 14)));
+    if (leva) {
+      const longe = this.solta * (0.16 + 0.34 * Math.abs(Math.sin(leva.fase / 2)));
+      pb.x += Math.sin(leva.rumo) * longe;
+      pb.z += Math.cos(leva.rumo) * longe;
+    }
     if (!pulou) {
       const [dx, dz] = [pb.x - this.bolaAntes.x, pb.z - this.bolaAntes.z];
       const d = Math.hypot(dx, dz);
@@ -266,7 +281,9 @@ export class Visao3D {
     }
     this.bolaAntes.copy(pb);
     this.bola.position.copy(pb);
-    porSombra(pb.x, pb.z, pb.y, 0.62);
+    // Colada na câmera, a bola taparia quem comemora.
+    this.bola.visible = !tapa(pb);
+    if (this.bola.visible) porSombra(pb.x, pb.z, pb.y, 0.62);
     this.sombras.count = sombra;
     this.sombras.instanceMatrix.needsUpdate = true;
 
@@ -386,7 +403,7 @@ export class Visao3D {
     return b;
   }
 
-  private animar(b: Boneco, j: JogadorNoQuadro, e: EstadoQuadro, t: number, dt: number, naHora: boolean, g: ReturnType<Gestos['em']> extends Map<string, infer G> ? G | undefined : never, gol: ReturnType<Visao3D['haGol']>): void {
+  private animar(b: Boneco, j: JogadorNoQuadro, e: EstadoQuadro, t: number, dt: number, naHora: boolean, g: ReturnType<Gestos['em']> extends Map<string, infer G> ? G | undefined : never, gol: ReturnType<Visao3D['haGol']>, marca: number): void {
     const s = emVivo(t);
     const v = velocidade(j.vel);
     const semente = ruido(j.slot.indice, j.slot.lado === 'mandante' ? 1 : 2, 7) * 6.28;
@@ -394,7 +411,7 @@ export class Visao3D {
     // Rumo: correndo, para onde vai; devagar, olha a bola e anda de lado ou de costas.
     const olha = Math.atan2(mundoX(j.olhar) - mundoX(j.pos), mundoZ(j.olhar) - mundoZ(j.pos));
     const vai = Math.atan2(j.vel.x * LARGURA, j.vel.y * COMPRIMENTO);
-    let alvo = v > 4 || j.saindo ? vai : olha;
+    let alvo = j.saindo || !olhaABola(v, vai, olha) ? vai : olha;
     if (g && gesto && (g.tipo === 'CHUTE' || g.tipo === 'PASSE' || g.tipo === 'CABECEIO' || g.tipo === 'ARREMESSO')) {
       // Vira o corpo para onde a bola vai.
       const [de, ate] = [this.op.timeline.bolaNoInstante(g.contato).pos, this.op.timeline.bolaNoInstante(g.contato + emJogo(0.3)).pos];
@@ -412,15 +429,23 @@ export class Visao3D {
     b.feliz.value = festeja && clima > 0.3 ? 1 : 0;
     if (!preso) {
       const falta = Math.atan2(Math.sin(alvo - b.rumo), Math.cos(alvo - b.rumo));
-      b.rumo += falta * (naHora ? 1 : 1 - Math.exp(-dt * 11));
+      const virou = falta * (naHora ? 1 : 1 - Math.exp(-dt * 11));
+      b.rumo += virou;
+      // Na curva, o corpo cai para dentro dela.
+      const cai = naHora || dt <= 0 ? 0 : limitar((virou / dt) * v * 0.006, -0.3, 0.3);
+      b.curva += (cai - b.curva) * (naHora ? 1 : 1 - Math.exp(-dt * 7));
     }
     // Pernas.
     b.fase += dt * ((2 * Math.PI * v) / passada(v));
     let pose: Pose;
     if (ehAutor) pose = comemorarOGol(b.comemoracao, gol!.s, this.op.times[j.slot.lado], v);
     else if (festeja && v <= 2) pose = comemorar(s, semente);
-    else if (v > 0.5) pose = correr(b.fase + semente, v, Math.cos(vai - b.rumo));
+    else if (v > 0.5) pose = correr(b.fase + semente, v, Math.cos(vai - b.rumo), -Math.sin(vai - b.rumo));
     else pose = parado(s, j.posicao === 'GOL' && Math.abs(e.bola.y - j.pos.y) < 0.38, semente);
+    if (!ehAutor && !j.saindo) {
+      b.marca += (marca * (1 - limitar((v - 6) / 3)) - b.marca) * (naHora ? 1 : 1 - Math.exp(-dt * 6));
+      pose = naMarcacao({ ...pose, rz: (pose.rz ?? 0) - b.curva }, b.marca);
+    }
     if (clima > 0 && !ehAutor && v > 2 && festeja) pose = { ...pose, aE: 2.4, aD: 2.4, oE: 0, oD: 0, cE: -0.5, cD: -0.5, hx: -0.15 };
     else if (clima > 0 && !festeja) pose = { ...pose, hx: 0.4 * clima, tx: (pose.tx ?? 0) + 0.12 * clima };
     if (gesto && g) {
@@ -526,30 +551,11 @@ export class Visao3D {
     this.confete.instanceMatrix.needsUpdate = true;
   }
 
-  /** O efeito da Comemoração da Loja, em cubinhos em volta de quem marcou. */
+  /** Os objetos da Comemoração da Loja em volta de quem marcou. */
   private efeito(gol: ReturnType<Visao3D['haGol']>, e: EstadoQuadro): void {
     const j = gol?.autor && gol.palco && gol.s < gol.palco.segura + 0.2 ? e.jogadores.find((x) => !x.saindo && x.slot.lado === gol.autor!.lado && x.slot.indice === gol.autor!.indice) : undefined;
     const b = j && this.bonecos.get(`${j.slot.lado}${j.ocupante ?? j.slot.indice}`);
-    const lista = b ? efeitoDaComemoracao(b.comemoracao, gol!.s, this.op.times[j.slot.lado]) : [];
-    const n = Math.min(lista.length, CUBINHOS);
-    this.cubinhos.count = n;
-    this.cubinhos.visible = n > 0;
-    if (!n) return;
-    const { o } = this;
-    const [s, c] = [Math.sin(b!.rumo), Math.cos(b!.rumo)];
-    const { x, z } = b!.raiz.position;
-    o.rotation.set(0, b!.rumo, 0);
-    o.scale.setScalar(1);
-    for (let k = 0; k < n; k++) {
-      const [px, py, pz, cor] = lista[k]!;
-      const [lx, lz] = [px * U, pz * 0.52];
-      o.position.set(x + lx * c + lz * s, Math.max(U / 2, py * U), z - lx * s + lz * c);
-      o.updateMatrix();
-      this.cubinhos.setMatrixAt(k, o.matrix);
-      this.cubinhos.setColorAt(k, this.cor.set(COR_DO_EFEITO[cor] ?? '#ffffff'));
-    }
-    this.cubinhos.instanceMatrix.needsUpdate = true;
-    this.cubinhos.instanceColor!.needsUpdate = true;
+    this.aderecos.desenhar(b ?? null, b ? pecasDaComemoracao(b.comemoracao, gol!.s, this.op.times[j!.slot.lado]) : [], this.qualidade !== 'BAIXA');
   }
 
   /** Onde um ponto do campo (0–1), ou o pé de um Jogador, aparece na tela, `alto` unidades acima do chão. */
@@ -573,6 +579,7 @@ export class Visao3D {
   destruir(): void {
     for (const b of this.bonecos.values()) b.destruir();
     this.juiz?.destruir();
+    this.aderecos.destruir();
     this.cena.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh && !(x as THREE.LineSegments).isLineSegments) return;

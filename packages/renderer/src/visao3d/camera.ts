@@ -24,9 +24,18 @@ export const DURACAO_DA_VIRADA = 2.25;
 /** Depois do gol, a câmera fica na comemoração antes de virar (s de Ao Vivo). */
 const FICA_NO_GOL = 3.6;
 
+const FINALIZOU = new Set<Lance['tipo']>(['GOL', 'DEFESA', 'FORA', 'BLOQUEIO']);
+
 const viradasDe = new WeakMap<Timeline, Virada[]>();
 
-/** As viradas da Partida: uma a cada lance em que o ataque muda de lado, assim que o lance anterior acaba. */
+/** O lance dá em alguma coisa: finalização, falta ou bola parada. */
+const chega = (l: Lance): boolean => FINALIZOU.has(l.tipo) || l.tipo === 'FALTA' || !!l.bolaParada;
+
+/**
+ * As viradas da Partida: a câmera muda de lado quando o ataque muda, assim que o lance anterior acaba.
+ * O ataque que morre no meio (na T5 a bola troca de dono a toda hora) não vira a câmera sozinho: só se
+ * o lance seguinte também for daquele lado.
+ */
 export function viradas(tl: Timeline): Virada[] {
   const guardadas = viradasDe.get(tl);
   if (guardadas) return guardadas;
@@ -36,6 +45,7 @@ export function viradas(tl: Timeline): Virada[] {
     const sentido = paraCima ? -1 : 1;
     if (lista.at(-1)?.sentido === sentido) return;
     const antes = tl.janelas[i - 1];
+    if (antes && !chega(j.lance) && tl.janelas[i + 1]?.lance.ataque !== j.lance.ataque) return;
     if (!antes) return void lista.push({ de: -Infinity, sentido });
     const livre = antes.lance.tipo === 'GOL' ? antes.resolucao + emJogo(FICA_NO_GOL) : Math.max(antes.fim, antes.resolucao + emJogo(0.8));
     lista.push({ de: livre, sentido });
@@ -56,8 +66,6 @@ export function anguloEm(tl: Timeline, t: number, semMovimento = false): number 
   }
   return angulo;
 }
-
-const FINALIZOU = new Set<Lance['tipo']>(['GOL', 'DEFESA', 'FORA', 'BLOQUEIO']);
 
 /** Média de uma posição em ±`raio` s de Ao Vivo, com mais peso no meio. */
 function media(t: number, raio: number, fim: number, onde: (t: number) => { x: number; y: number }): { x: number; z: number } {

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { IDENTIDADE, habilidadesDoPerfil, type ComemoracaoDaLoja, type EscalacaoPublica, type Posicao, type TimeId } from '@liga/shared';
-import { simularPartida } from '@liga/sim';
+import { IDENTIDADE, habilidadesDoPerfil, habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type EscalacaoPublica, type Posicao, type TimeId } from '@liga/shared';
+import { simularPartida, simularPartidaT4, type LanceT4, type ResultadoPartida } from '@liga/sim';
+import { Timeline } from '../src/timeline.js';
 import { timelineDaPartida } from '../src/partidaPublica.js';
 import { nomesNaTela } from '../src/porCimaDo3D.js';
 import { lugarDoLetreiroDoGol } from '../src/desenho.js';
 import { LINHAS } from '../src/pixel.js';
 import { cameraEm, noPalco, palcoDoGol, viradas } from '../src/visao3d/camera.js';
-import { COMEMORA, comemorarOGol, efeitoDaComemoracao } from '../src/visao3d/comemoracoes.js';
+import { MAX_POR_FORMA, pecasDaComemoracao } from '../src/visao3d/aderecos.js';
+import { COMEMORA, comemorarOGol, type ComemoracaoEm3D } from '../src/visao3d/comemoracoes.js';
 import { mundoX, mundoZ } from '../src/visao3d/medidas.js';
 import { Gestos, poseDoGesto } from '../src/visao3d/gestos.js';
 import { Ritmo } from '../src/visao3d/ritmo.js';
@@ -102,7 +104,7 @@ describe('Visão 3D: nomes', () => {
   });
 });
 
-const TODAS: ComemoracaoDaLoja[] = ['AVIAOZINHO', 'MORTAL', 'JOELHADA', 'DANCINHA', 'CORACAO', 'SILENCIO', 'CONTINENCIA', 'ARQUEIRO', 'PRESENTE', 'BICHO', 'SURFE', 'SELFIE', 'FRIO', 'MEDITACAO'];
+const TODAS: ComemoracaoEm3D[] = ['AVIAOZINHO', 'MORTAL', 'JOELHADA', 'DANCINHA', 'CORACAO', 'SILENCIO', 'CONTINENCIA', 'ARQUEIRO', 'PRESENTE', 'BICHO', 'SURFE', 'SELFIE', 'FRIO', 'MEDITACAO', 'TROVAO', 'ROBO', 'BOXE', 'PEIXINHO'];
 
 describe('Visão 3D: comemorações', () => {
   it('toda Comemoração da Loja, e o bicho de todo Time, tem pose própria, sempre com números válidos', () => {
@@ -114,11 +116,25 @@ describe('Visão 3D: comemorações', () => {
     }
   });
 
-  it('o efeito em volta só aparece durante a comemoração', () => {
-    expect(efeitoDaComemoracao('SURFE', 1.5, 'JAC').length).toBeGreaterThan(20);
-    expect(efeitoDaComemoracao('SURFE', 0.1, 'JAC')).toEqual([]);
-    expect(efeitoDaComemoracao('SURFE', COMEMORA.ate + 0.1, 'JAC')).toEqual([]);
-    expect(efeitoDaComemoracao(undefined, 1.5, 'JAC')).toEqual([]);
+  it('os objetos só aparecem durante a comemoração, com números válidos e cabendo na conta', () => {
+    const casos = [...TODAS.map((c) => [c, 'JAC'] as const), ...(Object.keys(IDENTIDADE) as TimeId[]).map((x) => ['BICHO', x] as const)];
+    for (const [c, time] of casos) {
+      let algum = false;
+      for (let s = COMEMORA.de; s < COMEMORA.ate; s += 1 / 30) {
+        const porForma = new Map<string, number>();
+        for (const p of pecasDaComemoracao(c, s, time)) {
+          algum = true;
+          porForma.set(p.forma, (porForma.get(p.forma) ?? 0) + 1);
+          expect([...p.p, ...p.e, ...(p.g ?? [])].every(Number.isFinite), `${c} ${time} ${s}`).toBe(true);
+        }
+        for (const [forma, n] of porForma) expect(n, `${c} ${time} ${forma}`).toBeLessThanOrEqual(MAX_POR_FORMA);
+      }
+      // Pedir silêncio é só o gesto.
+      expect(algum, `${c} ${time}`).toBe(c !== 'SILENCIO');
+      expect(pecasDaComemoracao(c, 0.1, time)).toEqual([]);
+      expect(pecasDaComemoracao(c, COMEMORA.ate + 0.1, time)).toEqual([]);
+    }
+    expect(pecasDaComemoracao(undefined, 1.5, 'JAC')).toEqual([]);
   });
 
   it('quem marcou fica no palco durante a comemoração e fica acima da faixa do gol', () => {
@@ -144,5 +160,42 @@ describe('Visão 3D: comemorações', () => {
         expect(y(1.8), `cabeça em ${j.resolucao}`).toBeGreaterThan(44);
       }
     expect(gols).toBeGreaterThan(0);
+  });
+});
+
+describe('Visão 3D: jogo da T5 (jogada em passos)', () => {
+  const esc = (time: TimeId) => ({ time, jogadores: posicoesDaFormacaoT4('4-4-2').map((posicao, i) => ({ jogadorId: `${time}${i}`, posicao, ovr: 70, habilidades: habilidadesDoPerfilT4(posicao, 70) })) });
+  const jogo = (seed: number) => {
+    const e = { mandante: esc('ONC'), visitante: esc('CAP') };
+    const r = simularPartidaT4({ ...e, seed, fase: 'LIGA', formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: 'OFENSIVA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', regrasT5: true, t5: true });
+    return new Timeline(r as unknown as ResultadoPartida, e as unknown as Record<'mandante' | 'visitante', Escalacao>);
+  };
+  const jogos = [1, 2].map(jogo);
+
+  it('quem dribla na construção ginga, e quem recebe domina a bola', () => {
+    const conta = { GINGA: 0, DOMINIO: 0 };
+    let dribles = 0;
+    for (const tl of jogos) {
+      const gestos = new Gestos(tl);
+      const vistos = new Set<string>();
+      dribles += tl.janelas.flatMap((j) => (j.lance as LanceT4).passos ?? []).filter((p) => p.tipo === 'DRIBLE' && p.ok).length;
+      for (let t = 0; t < tl.duracaoDoJogo; t += 3) for (const [k, g] of gestos.em(t)) {
+        if ((g.tipo !== 'GINGA' && g.tipo !== 'DOMINIO') || vistos.has(`${k}${g.contato}`)) continue;
+        vistos.add(`${k}${g.contato}`);
+        conta[g.tipo]++;
+      }
+    }
+    expect(dribles).toBeGreaterThan(0);
+    expect(conta.GINGA).toBeGreaterThanOrEqual(dribles * 0.8);
+    expect(conta.DOMINIO).toBeGreaterThan(10);
+  });
+
+  it('a câmera não fica virando a cada bola roubada', () => {
+    for (const tl of jogos) {
+      const v = viradas(tl);
+      for (let i = 2; i < v.length; i++) expect((v[i]!.de - v[i - 1]!.de) / 20).toBeGreaterThan(3);
+      const trocas = tl.janelas.filter((j, i) => i > 0 && j.lance.ataque !== tl.janelas[i - 1]!.lance.ataque).length;
+      expect(v.length).toBeLessThan(trocas);
+    }
   });
 });

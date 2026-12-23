@@ -36,7 +36,7 @@ export function materialDoContorno(): THREE.MeshBasicMaterial {
 // ---------------------------------------------------------------- ossos
 const [CORPO, TRONCO, CABECA, QE, QD, JE, JD, OE, OD, CE, CD, PE, PD] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 /** Altura do quadril, da coxa, da canela, do pescoço e do ombro (a partir do quadril) e do braço. */
-const [PERNA, COXA, CANELA, PESCOCO, OMBRO, BRACO, OMBRO_X, QUADRIL_X] = [0.98, 0.46, 0.43, 0.655, 0.53, 0.29, 0.31, 0.125];
+const [PERNA, COXA, CANELA, PESCOCO, OMBRO, BRACO, OMBRO_X, QUADRIL_X] = [1.0, 0.47, 0.44, 0.67, 0.475, 0.28, 0.272, 0.116];
 /** [mãe, x, y] de cada osso, em relação à mãe. */
 const OSSOS: [number, number, number][] = [
   [-1, 0, 0],
@@ -54,7 +54,7 @@ const OSSOS: [number, number, number][] = [
   [JD, 0, -CANELA],
 ];
 /** A cabeça e o que vai nela são desenhados grandes e entram neste tamanho. */
-const TAMANHO_DA_CABECA = 0.85;
+const TAMANHO_DA_CABECA = 0.78;
 /** As poses foram feitas para pernas mais curtas: agachar desce na proporção. */
 const DESCE = 1.2;
 const NO_MUNDO = OSSOS.map(([mae, x, y], i) => {
@@ -299,7 +299,7 @@ const torno = (pontos: [number, number][], n = 10) => uma(`t${pontos.join()}|${n
 /** Altura (a partir do osso), raios para os lados e para a frente, desvio x e z e sombra pintada (1 = nenhuma). */
 type Anel = readonly [y: number, rx: number, rz: number, cx?: number, cz?: number, sombra?: number];
 /** Barra e gola da camisa, a partir do quadril: onde o desenho dela começa e acaba. */
-const [BARRA, GOLA] = [-0.1, 0.665];
+const [BARRA, GOLA] = [-0.13, 0.6];
 
 /** Iguala a luz dos dois lados da emenda de uma malha de `linhas` × (`n` + 1) pontos. */
 function emendar(normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, linhas: number, n: number): void {
@@ -347,7 +347,7 @@ class Montagem {
    * Tubo de anéis, de cima para baixo, com a origem no osso `em`. Cada altura segue um ou dois ossos
    * (`segue`), e a dobra sai lisa. `camisa`: usa o desenho da camisa em vez da cor.
    */
-  tubo(em: number, aneis: readonly Anel[], cor: string, segue: (y: number) => readonly [number, number, number], o: { n?: number; quadrado?: number; camisa?: true; semContorno?: true } = {}): void {
+  tubo(em: number, aneis: readonly Anel[], cor: string, segue: (y: number) => readonly [number, number, number], o: { n?: number; quadrado?: number; camisa?: true; semContorno?: true; contorno?: (y: number, seno: number) => number } = {}): void {
     const n = o.n ?? 10;
     const [, ox, oy] = NO_MUNDO[em]!;
     // Com textura, a coluna das costas é dobrada (a emenda do desenho).
@@ -369,7 +369,7 @@ class Montagem {
         cores.set([c.r * sombra, c.g * sombra, c.b * sombra], q * 3);
         peso.set([1 - f, f], q * 4);
         qual.set([a, b], q * 4);
-        contorno[q] = o.semContorno ? 0 : 1;
+        contorno[q] = o.semContorno ? 0 : (o.contorno?.(y, s) ?? 1);
         if (i === aneis.length - 1 || (o.camisa && k === n)) continue;
         const [d, baixo] = [i * colunas + ((k + 1) % colunas), q + colunas];
         indices.push(baixo, d, q, baixo, d + colunas, d);
@@ -407,7 +407,7 @@ function afinar(g: THREE.BufferGeometry, r: number): THREE.BufferGeometry {
 }
 
 const CABECA_R = 0.38;
-const CENTRO_DA_CABECA = 0.37;
+export const CENTRO_DA_CABECA = 0.37;
 type Direcao = { a: number; x: number; y: number; z: number };
 /** Onde o cabelo começa, por ângulo a partir da testa (0) até a nuca (π): altura de -1 a 1. */
 const LINHA: readonly (readonly [number, number])[] = [[0, 0.44], [0.75, 0.4], [1.05, 0.12], [1.3, -0.12], [1.6, 0.02], [2, -0.3], [Math.PI, -0.52]];
@@ -558,23 +558,24 @@ function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
   const dobra = (cima: number, baixo: number, de: number, ate: number) => (alto: number) => [cima, baixo, suave((de - alto) / (de - ate))] as const;
   // Camisa: peito largo, cintura mais fina, ombro caindo do pescoço e a barra solta por cima do calção.
   m.tubo(TRONCO, [
-    [0.665, 0.085, 0.082, 0, -0.012],
-    [0.645, 0.118, 0.1, 0, -0.012],
-    [0.612, 0.2 * ombro, 0.128, 0, -0.01],
-    [0.565, 0.272 * ombro, 0.158, 0, -0.004],
-    [0.5, 0.302 * ombro, 0.182, 0, 0.006],
-    [0.4, 0.298 * ombro, 0.196, 0, 0.014],
-    [0.28, 0.27 * ombro, 0.184, 0, 0.01],
-    [0.15, 0.246 * cintura, 0.172, 0, 0.004],
-    [0.03, 0.258 * quadril, 0.182, 0, 0],
-    [-0.07, 0.288 * quadril, 0.214, 0, 0.004],
-    [-0.1, 0.288 * quadril, 0.216, 0, 0.004, 0.9],
-    [-0.085, 0.2, 0.14, 0, 0, 0.4],
-  ], v.camisa, dobra(TRONCO, CORPO, 0.16, -0.12), { n: 18, quadrado: 2.35, camisa: true });
+    [0.6, 0.086, 0.084, 0, -0.012],
+    [0.584, 0.118, 0.102, 0, -0.012],
+    [0.558, 0.172 * ombro, 0.124, 0, -0.01],
+    [0.52, 0.228 * ombro, 0.144, 0, -0.004],
+    [0.465, 0.262 * ombro, 0.162, 0, 0.004],
+    [0.39, 0.268 * ombro, 0.176, 0, 0.012],
+    [0.29, 0.25 * ombro, 0.17, 0, 0.012],
+    [0.18, 0.222 * cintura, 0.152, 0, 0.006],
+    [0.08, 0.215 * cintura, 0.147, 0, 0.002],
+    [-0.02, 0.234 * quadril, 0.165, 0, 0],
+    [-0.1, 0.262 * quadril, 0.194, 0, 0.002],
+    [-0.13, 0.266 * quadril, 0.198, 0, 0.002, 0.92],
+    [-0.112, 0.18, 0.12, 0, 0, 0.4],
+  ], v.camisa, dobra(TRONCO, CORPO, 0.16, -0.12), { n: 18, quadrado: 2.15, camisa: true });
   // Gola e pescoço.
-  m.tubo(TRONCO, [[0.69, 0.098, 0.094, 0, -0.012], [0.685, 0.116, 0.11, 0, -0.012], [0.64, 0.128, 0.114, 0, -0.01], [0.625, 0.12, 0.1, 0, -0.01]], v.detalhe, so(TRONCO), { n: 12, semContorno: true });
-  m.tubo(TRONCO, [[0.85, 0.07, 0.07, 0, 0, 0.7], [0.76, 0.074, 0.076, 0, 0, 0.72], [0.69, 0.082, 0.082, 0, -0.008, 0.85], [0.62, 0.11, 0.09, 0, -0.01]], v.pele, dobra(CABECA, TRONCO, 0.8, 0.66), { n: 10 });
-  if (v.cordao) m.por(TRONCO, uma('cordao', () => new THREE.TorusGeometry(0.15, 0.016, 4, 18).rotateX(Math.PI / 2)), '#f2c705', 0, 0.6, 0.055, { giro: [0.6, 0, 0], escala: [1, 1, 0.95], semContorno: true });
+  m.tubo(TRONCO, [[0.622, 0.094, 0.092, 0, -0.012], [0.617, 0.112, 0.108, 0, -0.012], [0.576, 0.127, 0.114, 0, -0.01], [0.562, 0.12, 0.1, 0, -0.01]], v.detalhe, so(TRONCO), { n: 12, semContorno: true });
+  m.tubo(TRONCO, [[0.82, 0.07, 0.07, 0, 0, 0.7], [0.73, 0.074, 0.076, 0, 0, 0.74], [0.655, 0.08, 0.08, 0, -0.008, 0.9], [0.56, 0.1, 0.09, 0, -0.01]], v.pele, dobra(CABECA, TRONCO, 0.78, 0.63), { n: 10 });
+  if (v.cordao) m.por(TRONCO, uma('cordao', () => new THREE.TorusGeometry(0.15, 0.016, 4, 18).rotateX(Math.PI / 2)), '#f2c705', 0, 0.545, 0.05, { giro: [0.62, 0, 0], escala: [1.02, 1, 1.12], semContorno: true });
   // Cabeça.
   m.por(CABECA, uma('cabeca', () => afinar(new THREE.SphereGeometry(CABECA_R, 18, 12), CABECA_R)), v.pele, 0, y, 0);
   m.por(CABECA, uma('rosto', () => afinar(new THREE.SphereGeometry(CABECA_R + 0.005, 16, 11, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.25, Math.PI * 0.5), CABECA_R)), v.pele, 0, y, 0, { textura: 'ROSTO', semContorno: true });
@@ -588,8 +589,8 @@ function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
   porCabelo(m, v);
   porChapeu(m, v);
   if (it.FAIXA && (!v.chapeu || v.chapeu === 'COROA')) {
-    m.por(CABECA, uma('faixa', () => new THREE.CylinderGeometry(0.402, 0.425, 0.09, 22, 1, true)), it.FAIXA, 0, y + 0.17, 0, { giro: [-0.1, 0, 0], semContorno: true });
-    if (det.FAIXA) m.por(CABECA, uma('meioDaFaixa', () => new THREE.CylinderGeometry(0.411, 0.42, 0.03, 22, 1, true)), det.FAIXA, 0, y + 0.17, 0, { giro: [-0.1, 0, 0], escala: [1.01, 1, 1.01], semContorno: true });
+    m.por(CABECA, uma('faixa', () => new THREE.CylinderGeometry(0.402, 0.425, 0.09, 22, 1, true)), it.FAIXA, 0, y + 0.17, -0.008, { giro: [-0.1, 0, 0], escala: [1.045, 1, 1.09], semContorno: true });
+    if (det.FAIXA) m.por(CABECA, uma('meioDaFaixa', () => new THREE.CylinderGeometry(0.411, 0.42, 0.03, 22, 1, true)), det.FAIXA, 0, y + 0.17, -0.008, { giro: [-0.1, 0, 0], escala: [1.055, 1, 1.1], semContorno: true });
   }
   if (v.rosto === 'OCULOS') {
     for (const x of [-1, 1]) {
@@ -602,25 +603,24 @@ function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
   // Calção: a cintura no corpo e uma perna de cada lado, que acompanha a coxa.
   const calca = goleiro && v.calca ? (it.CALCA ?? '#2b2b2b') : null;
   const calcao = calca ?? v.calcao;
-  m.tubo(TRONCO, [[0.03, 0.2, 0.14], [0.02, 0.236 * quadril, 0.166], [-0.06, 0.256 * quadril, 0.184], [-0.14, 0.24 * quadril, 0.178], [-0.2, 0.13, 0.13, 0, 0, 0.7], [-0.21, 0, 0]], calcao, so(CORPO), { n: 14, quadrado: 2.3 });
+  m.tubo(TRONCO, [[0, 0.17, 0.13], [-0.01, 0.208 * quadril, 0.15], [-0.07, 0.234 * quadril, 0.172], [-0.14, 0.226 * quadril, 0.164], [-0.2, 0.15, 0.12], [-0.235, 0, 0, 0, 0, 0.8]], calcao, so(CORPO), { n: 14, quadrado: 2.2 });
   const chuteira = it.CHUTEIRA ?? '#26211e';
   const sola = det.CHUTEIRA ?? (it.CHUTEIRA ? '#f4f1e6' : '#e8e2d2');
   for (const [q, j, pe, lado] of [[QE, JE, PE, -1], [QD, JD, PD, 1]] as const) {
     const noQuadril = dobra(CORPO, q, 0.02, -0.13);
     const noJoelho = dobra(q, j, -COXA + 0.08, -COXA - 0.08);
-    m.tubo(q, [[0.03, 0.05, 0.1, lado * 0.02], [-0.02, 0.112, 0.138, lado * 0.008, -0.006], [-0.1, 0.132, 0.16, lado * 0.006, -0.004], [-0.2, 0.146, 0.176, lado * 0.01], [-0.275, 0.152, 0.18, lado * 0.012], [-0.29, 0.147, 0.174, lado * 0.012, 0, 0.85], [-0.26, 0.1, 0.12, 0, 0, 0.4]], calcao, noQuadril, { n: 12, quadrado: 2.2 });
-    if (!calca) {
-      m.tubo(q, [[-0.262, 0.1535, 0.1815, lado * 0.012], [-0.288, 0.151, 0.178, lado * 0.012]], v.detalhe, noQuadril, { n: 12, quadrado: 2.2, semContorno: true });
-      m.por(q, uma('vivo', () => new THREE.BoxGeometry(0.014, 0.2, 0.06)), v.detalhe, lado * 0.153, -0.165, 0, { giro: [0, 0, lado * 0.07], semContorno: true });
-    }
+    // O contorno some na virilha e no sovaco: a perna e a manga saem do corpo, não ficam encostadas nele.
+    const foraDaVirilha = (alto: number, seno: number) => Math.max(limitar((-0.16 - alto) / 0.08), limitar(seno * lado * 2));
+    m.tubo(q, [[0.0, 0.05, 0.08, lado * 0.006], [-0.05, 0.07, 0.1, -lado * 0.004, -0.002], [-0.13, 0.104, 0.138, -lado * 0.002, -0.002], [-0.22, 0.133, 0.167, lado * 0.007], [-0.325, 0.144, 0.176, lado * 0.01], [-0.34, 0.139, 0.17, lado * 0.01, 0, 0.85], [-0.3, 0.095, 0.11, 0, 0, 0.4]], calcao, noQuadril, { n: 12, quadrado: 2.15, contorno: foraDaVirilha });
+    if (!calca) m.tubo(q, [[-0.305, 0.1445, 0.1775, lado * 0.009], [-0.337, 0.1455, 0.1775, lado * 0.01]], v.detalhe, noQuadril, { n: 12, quadrado: 2.15, semContorno: true });
     // Perna inteira: coxa, joelho e panturrilha.
     m.tubo(q, [
-      [-0.2, 0.11, 0.128, 0, 0, 0.6],
-      [-0.3, 0.106, 0.122, 0, 0.004, 0.72],
-      [-0.36, 0.095, 0.108, 0, 0.004],
-      [-0.42, 0.083, 0.092, 0, 0.008],
-      [-0.47, 0.08, 0.09, 0, 0.012],
-      [-0.52, 0.076, 0.084, 0, 0],
+      [-0.25, 0.1, 0.12, 0, 0, 0.6],
+      [-0.345, 0.095, 0.11, 0, 0.004, 0.75],
+      [-0.39, 0.087, 0.098, 0, 0.006],
+      [-0.435, 0.079, 0.089, 0, 0.01],
+      [-0.48, 0.077, 0.088, 0, 0.013],
+      [-0.53, 0.073, 0.081, 0, 0],
       [-0.6, 0.086, 0.096, 0, -0.018],
       [-0.68, 0.08, 0.086, 0, -0.016],
       [-0.78, 0.06, 0.064, 0, -0.006],
@@ -650,29 +650,30 @@ function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
     const noOmbro = dobra(TRONCO, o, 0.09, -0.05);
     const noCotovelo = dobra(o, c, -BRACO + 0.06, -BRACO - 0.06);
     const dentro = -lado * (1 - ombro) * 0.3;
+    const foraDoSovaco = (alto: number, seno: number) => Math.max(limitar((-0.12 - alto) / 0.07), limitar(seno * lado * 2));
     m.tubo(o, [
-      [0.075, 0.03, 0.05, dentro - lado * 0.085],
-      [0.062, 0.072, 0.086, dentro - lado * 0.06],
-      [0.03, 0.1, 0.108, dentro - lado * 0.034],
-      [-0.02, 0.106, 0.116, dentro - lado * 0.012],
-      [-0.09, 0.104, 0.115, dentro],
-      [-0.17, 0.111, 0.12, dentro + lado * 0.004],
-      [-0.2, 0.113, 0.122, dentro + lado * 0.005],
-      [-0.21, 0.107, 0.115, dentro + lado * 0.005, 0, 0.85],
-      [-0.18, 0.07, 0.075, dentro, 0, 0.4],
-    ], manga, noOmbro, { n: 11 });
-    m.tubo(o, [[-0.176, 0.1125, 0.1215, dentro + lado * 0.004], [-0.207, 0.115, 0.124, dentro + lado * 0.005]], v.detalhe, noOmbro, { n: 11, semContorno: true });
+      [0.062, 0.02, 0.05, dentro - lado * 0.105],
+      [0.052, 0.062, 0.07, dentro - lado * 0.072],
+      [0.026, 0.088, 0.085, dentro - lado * 0.04],
+      [-0.018, 0.096, 0.096, dentro - lado * 0.016],
+      [-0.08, 0.098, 0.103, dentro - lado * 0.002],
+      [-0.16, 0.103, 0.11, dentro + lado * 0.004],
+      [-0.218, 0.109, 0.116, dentro + lado * 0.008],
+      [-0.228, 0.104, 0.113, dentro + lado * 0.008, 0, 0.85],
+      [-0.19, 0.07, 0.075, dentro, 0, 0.4],
+    ], manga, noOmbro, { n: 11, contorno: foraDoSovaco });
+    m.tubo(o, [[-0.194, 0.1085, 0.1155, dentro + lado * 0.0065], [-0.225, 0.111, 0.118, dentro + lado * 0.008]], v.detalhe, noOmbro, { n: 11, semContorno: true });
     // Braçadeira de Capitão (ADR-0112), por cima da manga.
-    if (v.bracadeira && lado < 0) m.tubo(o, [[-0.06, 0.111, 0.122, dentro], [-0.14, 0.115, 0.125, dentro]], '#f2b705', noOmbro, { n: 11, semContorno: true });
+    if (v.bracadeira && lado < 0) m.tubo(o, [[-0.07, 0.104, 0.115, dentro], [-0.15, 0.108, 0.118, dentro + lado * 0.004]], '#f2b705', noOmbro, { n: 11, semContorno: true });
     m.tubo(o, [
-      [-0.13, 0.072, 0.076, dentro, 0, 0.6],
-      [-0.215, 0.069, 0.075, dentro, 0, 0.75],
-      [-0.255, 0.063, 0.067, dentro * 0.6],
-      [-0.3, 0.058, 0.061, 0, -0.004],
-      [-0.35, 0.064, 0.067],
-      [-0.41, 0.058, 0.059],
-      [-0.49, 0.04, 0.038],
-      [-0.53, 0.037, 0.036],
+      [-0.15, 0.07, 0.074, dentro, 0, 0.6],
+      [-0.23, 0.066, 0.071, dentro, 0, 0.78],
+      [-0.265, 0.059, 0.063, dentro * 0.6],
+      [-0.3, 0.056, 0.06, 0, -0.003],
+      [-0.35, 0.063, 0.066],
+      [-0.41, 0.056, 0.057],
+      [-0.48, 0.039, 0.037],
+      [-0.52, 0.036, 0.035],
     ], braco, noCotovelo, { n: 9 });
     if (it.MUNHEQUEIRA) m.tubo(o, [[-0.45, 0.054, 0.053], [-0.455, 0.06, 0.058], [-0.51, 0.056, 0.053], [-0.515, 0.046, 0.044]], it.MUNHEQUEIRA, so(c), { n: 9, semContorno: true });
     const g = luva ? 1.6 : 1.36;
@@ -689,6 +690,9 @@ function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
       [-0.505 - 0.15 * g, 0, 0, -lado * 0.028, 0.014],
     ], mao, so(c), { n: 9 });
     m.por(c, capsula(0.02, 0.045), mao, -lado * 0.012 * g, -0.262 - 0.03 * g, 0.05 * g, { giro: [-0.5, 0, 0], escala: [g, g, g], semContorno: true });
+    // Dedos: três riscos do lado de fora da mão.
+    const risco = `#${new THREE.Color(mao).multiplyScalar(0.5).getHexString()}`;
+    for (const k of [-1, 0, 1]) m.por(c, uma('dedo', () => new THREE.BoxGeometry(0.008, 0.062, 0.007)), risco, lado * 0.0295 * g, -0.225 - 0.104 * g, (0.012 + k * 0.023) * g, { giro: [0, 0, -lado * 0.22], semContorno: true });
   }
   return m.fechar();
 }
@@ -705,6 +709,12 @@ function luzNaBorda(s: THREE.WebGLProgramParametersWithUniforms, feliz: { value:
     #include <opaque_fragment>`,
   );
 }
+
+/** Onde um adereço de comemoração se prende. */
+export type Preso = 'QUADRIL' | 'TRONCO' | 'CABECA' | 'BRACO_E' | 'BRACO_D' | 'MAO_E' | 'MAO_D';
+// Quadril e tronco são o mesmo ponto: o tronco se inclina com as costas.
+const OSSO_DE: Record<Preso, number> = { QUADRIL: TRONCO, TRONCO, CABECA, BRACO_E: OE, BRACO_D: OD, MAO_E: CE, MAO_D: CD };
+const NA_MAO = new THREE.Matrix4().makeTranslation(0, -0.24, 0);
 
 const LIMITES = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3);
 const CONTORNO = materialDoContorno();
@@ -724,6 +734,9 @@ export class Boneco {
   readonly atual = Object.fromEntries(JUNTAS.map((k) => [k, 0])) as Record<Junta, number>;
   /** Para onde o corpo olha (0 = para baixo no campo) e a fase da corrida. */
   rumo = 0;
+  /** Quanto o corpo cai para dentro da curva e quanto está baixo, marcando (0 a 1). */
+  curva = 0;
+  marca = 0;
   fase = 0;
   /** 1 = rosto de alegria (gol do Time dele). */
   readonly feliz = { value: 0 };
@@ -791,6 +804,13 @@ export class Boneco {
   /** Mão direita (para o cartão do juiz) e o centro do corpo (para a poeira). */
   naMao(o: THREE.Object3D): void {
     this.ossos[CD]!.add(o);
+  }
+  /** De onde um adereço preso nesse osso parte. Na cabeça, na escala em que ela é desenhada. */
+  lugarDe(onde: Preso, para: THREE.Matrix4): THREE.Matrix4 {
+    para.copy(this.ossos[OSSO_DE[onde]]!.matrixWorld);
+    if (onde === 'CABECA') para.scale(new THREE.Vector3().setScalar(TAMANHO_DA_CABECA));
+    else if (onde === 'MAO_E' || onde === 'MAO_D') para.multiply(NA_MAO);
+    return para;
   }
   centro(para: THREE.Vector3): THREE.Vector3 {
     return this.ossos[TRONCO]!.getWorldPosition(para);

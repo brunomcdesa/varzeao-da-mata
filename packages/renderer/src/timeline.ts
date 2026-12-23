@@ -7,7 +7,7 @@
  *
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
-import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, passoNoInstante, primeiroComBola } from './construcao.js';
+import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
 import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
@@ -835,6 +835,12 @@ export class Timeline {
   }
 
   /** Fim da Partida: 90 minutos, ou o fim da disputa de pênaltis. */
+  /** T5 (ADR-0214): os passos da construção que tocam em [t - folga, t + folga], com começo e fim. */
+  passosPerto(t: number, folga: number): ReturnType<typeof passosNoTempo> {
+    if (!this.visualT5) return [];
+    return this.janelas.filter((j) => j.inicio < t + folga && j.fim > t - folga).flatMap((j) => passosNoTempo(j.lance, j, DURACAO_JOGADA)).filter((p) => p.inicio < t + folga && p.fim > t - folga);
+  }
+
   /** T5 (ADR-0214): o passo da construção do lance `i` na tela em `t` (null fora da construção). */
   passoDaConstrucao(i: number, t: number): PassoT5 | null {
     const j = this.janelas[i];
