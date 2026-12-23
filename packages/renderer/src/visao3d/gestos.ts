@@ -283,5 +283,8 @@ export function comemorar(s: number, semente: number): Pose {
   return { aE: 2.7, aD: 2.7, cE: -0.4 - p * 0.6, cD: -0.4 - p * 0.6, y: p * 0.6, jE: (1 - p) * 0.9, jD: (1 - p) * 0.9, qE: -(1 - p) * 0.4, qD: -(1 - p) * 0.4 };
 }
 
+/** Na fila da disputa de pênaltis: braços nos ombros dos companheiros. */
+export const abracado = (s: number, semente: number): Pose => ({ ...parado(s, false, semente), aE: 1.32, aD: 1.32, oE: 0.25, oD: 0.25, cE: -0.35, cD: -0.35, gE: 0, gD: 0 });
+
 /** Juiz com o braço levantado (apito, cartão ou placa). */
 export const BRACO_LEVANTADO: Pose = { oD: -3, aD: 0.15, hx: -0.15, aE: 0.15 };

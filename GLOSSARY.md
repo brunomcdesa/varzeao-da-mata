@@ -148,7 +148,11 @@ _Avoid_: narração escrita, closed caption
 
 **Visão tática**:
 O campo inteiro visto de cima, com uma ficha numerada por Jogador. A visão de sempre se chama TV (ADR-0179).
-_Avoid_: modo 2D, mapa, radar
+_Avoid_: mapa, radar
+
+**Visão 3D**:
+O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0216).
+_Avoid_: modo realista, versão 3D do jogo
 
 **Seguir um Jogador**:
 Escolher alguém da Partida para a câmera acompanhar, no Ao Vivo ou no Replay. Só muda a tela de quem escolheu (ADR-0179).

@@ -4,6 +4,7 @@
  */
 import type { Lance, SlotRef } from '@liga/sim';
 import type { Ponto, Timeline } from '../timeline.js';
+import { cenaDaDisputa, naDisputa } from './disputa.js';
 import { FUNDO, emJogo, emVivo, janela, limitar, mundoX, mundoZ, suave } from './medidas.js';
 
 export interface Camera3D {
@@ -108,7 +109,30 @@ export function palcoDoGol(tl: Timeline, j: Timeline['janelas'][number]): PalcoD
 /** 1 enquanto quem marcou fica no palco; cai para 0 quando volta ao lugar da Timeline. */
 export const noPalco = (p: PalcoDoGol, s: number): number => suave((s - 0.25) / 0.4) * (1 - suave((s - p.segura) / Math.max(0.01, p.volta - p.segura)));
 
+/** Na disputa de pênaltis: mostra os Times se arrumando, fica atrás de quem cobra e fecha na festa do vencedor. */
+function cameraDaDisputa(tl: Timeline, t: number, semMovimento: boolean): Camera3D {
+  const { chegou, cobranca, fim } = cenaDaDisputa(tl).momento(t);
+  const mais = (a: Camera3D, b: Camera3D, f: number): Camera3D => {
+    const v = (x: [number, number, number], y: [number, number, number]) => x.map((n, i) => n + (y[i]! - n) * f) as [number, number, number];
+    return { pos: v(a.pos, b.pos), alvo: v(a.alvo, b.alvo), sobe: a.sobe + (b.sobe - a.sobe) * f };
+  };
+  const geral: Camera3D = { pos: [2.4, 15, 12], alvo: [0, 0.9, -14], sobe: 0 };
+  const cobra: Camera3D = { pos: [3.2, 10.4, -9.6], alvo: [0.35, 1, -27], sobe: 0.05 };
+  const festa: Camera3D = { pos: [1.6, 7.6, -2.4], alvo: [0, 1.2, -20.6], sobe: -0.21 };
+  if (semMovimento) return fim > 0 ? festa : cobra;
+  // A volta do jogo para a disputa é uma meia volta, a partir do ângulo que a câmera tinha no apito.
+  const antes = cameraEm(tl, tl.duracaoDoJogo);
+  const volta = (c: Camera3D) => [Math.atan2(c.pos[0] - c.alvo[0], c.pos[2] - c.alvo[2]), Math.hypot(c.pos[0] - c.alvo[0], c.pos[2] - c.alvo[2])] as const;
+  const [[a0, r0], [a1, r1]] = [volta(antes), volta(geral)];
+  let c = mais(antes, geral, chegou);
+  const [a, r] = [a0 + (a1 - a0) * chegou, r0 + (r1 - r0) * chegou];
+  c.pos = [c.alvo[0] + Math.sin(a) * r, c.pos[1] + 3 * Math.sin(chegou * Math.PI), c.alvo[2] + Math.cos(a) * r];
+  c = mais(c, cobra, cobranca);
+  return mais(c, festa, fim);
+}
+
 export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null; semMovimento?: boolean } = {}): Camera3D {
+  if (naDisputa(tl, t)) return cameraDaDisputa(tl, t, o.semMovimento === true);
   const fim = tl.duracaoDoJogo;
   const angulo = anguloEm(tl, t, o.semMovimento);
   const seguido = o.seguido ?? null;

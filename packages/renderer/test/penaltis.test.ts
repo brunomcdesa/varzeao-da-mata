@@ -31,6 +31,18 @@ describe('disputa de pênaltis', () => {
     expect(fim.placar).toEqual(p.resultado.gols);
   });
 
+  it('quem entrou por Substituição aparece na disputa no lugar de quem saiu', () => {
+    const c = p.resultado.penaltis!.cobrancas[0]!;
+    const entrou = 14;
+    const comTroca = new Timeline(p.resultado, p.escalacoes);
+    comTroca.ocupanteEm = (s) => (s.lado === c.cobrador.lado && s.indice === c.cobrador.indice ? entrou : s.indice);
+    const e = comTroca.estado(comTroca.instanteDaCobranca(0) + 1);
+    const j = e.jogadores.find((x) => x.slot.lado === c.cobrador.lado && x.slot.indice === c.cobrador.indice)!;
+    expect(j.ocupante).toBe(entrou);
+    expect(e.jogadores.filter((x) => x.ocupante !== undefined)).toHaveLength(1);
+    if (c.convertida) expect(e.destaque?.ocupante).toBe(entrou);
+  });
+
   it('cada cobrança acontece no seu instante, com o cobrador na marca', () => {
     for (let k = 0; k < p.resultado.penaltis!.cobrancas.length; k++) {
       const antes = tl.estado(tl.instanteDaCobranca(k) - 1).penaltis!;

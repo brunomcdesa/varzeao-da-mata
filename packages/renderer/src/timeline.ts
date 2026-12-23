@@ -988,17 +988,22 @@ export class Timeline {
       const vel = { x: (j.pos.x - a.x) / DT_VEL, y: (j.pos.y - a.y) / DT_VEL };
       const posicao = this.escalacoes[j.slot.lado].jogadores[j.slot.indice]!.posicao;
       const correndo = Math.hypot(vel.x, vel.y) > 0.0016;
-      return { slot: j.slot, posicao, pos: j.pos, vel, olhar: j.olhar, acao: j.acao === 'PARADO' && correndo ? 'CORRENDO' : j.acao };
+      // Quem entrou no lugar (Substituição) é quem está na disputa, com o nome e o boneco dele.
+      const ocupante = this.ocupanteEm(j.slot, this.duracaoDoJogo);
+      return { slot: j.slot, posicao, pos: j.pos, vel, olhar: j.olhar, acao: j.acao === 'PARADO' && correndo ? 'CORRENDO' : j.acao, ...(ocupante !== j.slot.indice ? { ocupante } : {}) };
     });
     // Letreiro de cada cobrança, logo depois da batida.
     let destaque: Destaque | null = null;
     if (pen.fase === 'COBRANCA' && pen.progresso >= F_RESOLUCAO_PENALTI) {
       const c = d.cobrancas[pen.atual]!;
       const res = resultadoDaCobranca(d, pen.atual, seed);
+      const protagonista = res === 'DEFESA' ? c.goleiro : c.cobrador;
+      const ocupante = this.ocupanteEm(protagonista, this.duracaoDoJogo);
       destaque = {
         tipo: res,
-        lado: res === 'DEFESA' ? c.goleiro.lado : c.lado,
-        protagonista: res === 'DEFESA' ? c.goleiro : c.cobrador,
+        lado: protagonista.lado,
+        protagonista,
+        ...(ocupante !== protagonista.indice ? { ocupante } : {}),
         progresso: (pen.progresso - F_RESOLUCAO_PENALTI) / (1 - F_RESOLUCAO_PENALTI),
         penalti: true,
       };

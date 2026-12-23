@@ -103,11 +103,10 @@ export class Tela3D {
     }
   }
 
-  /** Desenha o quadro em 3D. `false` = o 2D cuida deste (carregando, disputa de pênaltis…). */
+  /** Desenha o quadro em 3D. `false` = o 2D cuida deste (ainda carregando). */
   desenhar(ctx: CanvasRenderingContext2D, t: number, agora: number): boolean {
     const { visao, timeline } = this;
-    // A disputa de pênaltis ainda é só do 2D.
-    if (!visao || t > timeline.duracaoDoJogo) {
+    if (!visao) {
       this.antes = 0;
       return false;
     }

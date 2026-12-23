@@ -601,7 +601,8 @@ function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
   }
   if (v.rosto === 'PROTETOR') m.por(CABECA, capsula(0.03, 0.13), it.ROSTO ?? '#f2f2ee', 0, y - 0.02, 0.4, { giro: [0, 0, Math.PI / 2], escala: [1, 1, 0.6], semContorno: true });
   // Calção: a cintura no corpo e uma perna de cada lado, que acompanha a coxa.
-  const calca = goleiro && v.calca ? (it.CALCA ?? '#2b2b2b') : null;
+  // A Calça da Loja é só do goleiro; quem não tem Time na camisa (o Técnico) usa a do agasalho.
+  const calca = (goleiro || v.itens?.ROUPA) && v.calca ? (it.CALCA ?? '#2b2b2b') : null;
   const calcao = calca ?? v.calcao;
   m.tubo(TRONCO, [[0, 0.17, 0.13], [-0.01, 0.208 * quadril, 0.15], [-0.07, 0.234 * quadril, 0.172], [-0.14, 0.226 * quadril, 0.164], [-0.2, 0.15, 0.12], [-0.235, 0, 0, 0, 0, 0.8]], calcao, so(CORPO), { n: 14, quadrado: 2.2 });
   const chuteira = it.CHUTEIRA ?? '#26211e';

@@ -2,12 +2,15 @@
  * O que vai por cima da Visão 3D, em pixel art como no 2D: nomes, placar, letreiros, cartelas e cartão
  * gigante. Não usa three.js: recebe de fora onde cada ponto do campo caiu na tela.
  */
+import { IDENTIDADE, type ItensEquipados } from '@liga/shared';
+import type { Lado } from '@liga/sim';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
 import { FONTE_TEXTO, desenharNome, desenharPlacarELetreiros, desenharSetaDaBola, desenharSetaDoSeguido, rotulo, visualDe, type OpcoesDesenho } from './desenho.js';
 import { efeitosDoSite, lugarDoSeguido } from './efeitosDoSite.js';
 import { visualDoJuiz } from './juiz.js';
 import { cartelaDaPausaEm, desenharCartelaDaPausa } from './pausa.js';
 import type { Visual } from './sprites.js';
+import { visualDoTecnico } from './tecnico.js';
 import type { EstadoQuadro, JogadorNoQuadro, Ponto, Timeline } from './timeline.js';
 import { desenharCartaoGigante } from './video.js';
 
@@ -51,7 +54,9 @@ export function desenharPorCimaDo3D(ctx: CanvasRenderingContext2D, tl: Timeline,
     // Larguras medidas em corpo 10, para valer em qualquer tamanho.
     ctx.font = `600 10px ${texto}`;
     const largura = (j: JogadorNoQuadro) => ctx.measureText(rotulo(o, j.slot.lado, j.ocupante ?? j.slot.indice) ?? 'Base').width / 10;
-    const nomes = nomesNaTela(e, projetar, largura, seguido);
+    // Na disputa de pênaltis, só o nome de quem cobra e o do goleiro, como no 2D.
+    const comNome = e.penaltis ? { ...e, jogadores: e.jogadores.filter((j) => j.pos.y < 0.2) } : e;
+    const nomes = nomesNaTela(comNome, projetar, largura, seguido);
     for (const n of nomes.reverse()) desenharNome(pin, n.j, o, texto, n.p, 0, e.cartoes, n.tamanho);
   }
   if (seguido) {
@@ -63,7 +68,7 @@ export function desenharPorCimaDo3D(ctx: CanvasRenderingContext2D, tl: Timeline,
   if (camera?.flash) pin.r(0, 0, COLUNAS, LINHAS, `rgba(255,250,235,${(0.45 * camera.flash).toFixed(3)})`);
   // Plaquinha atrás do relógio: no 3D o que passa ali é torcida e mata, não a beira lisa do campo.
   const meia = e.encerrada || e.pausa || e.minuto > 90 ? 48 : e.acrescimo ? 20 : 14;
-  pin.placa(COLUNAS / 2 - meia, 45, meia * 2, 14, { fundo: COR.mata, contorno: COR.contorno });
+  if (!e.penaltis) pin.placa(COLUNAS / 2 - meia, 45, meia * 2, 14, { fundo: COR.mata, contorno: COR.contorno });
   // Letreiro do gol sempre embaixo: a câmera 3D põe o gol e a comemoração na metade de cima.
   const estado = e.destaque ? { ...e, destaque: { ...e.destaque, golEmCima: true } } : e;
   desenharPlacarELetreiros(pin, estado, { ...o, ...(semLetreiro ? { semLetreiro: true } : {}) });
@@ -72,8 +77,23 @@ export function desenharPorCimaDo3D(ctx: CanvasRenderingContext2D, tl: Timeline,
   else if (cartao) desenharCartaoGigante(pin, cartao.momento, cartao.f, o);
 }
 
+/** O Técnico para a Visão 3D: o boneco vestido e os Itens que viram objetos. */
+export interface TecnicoEm3D {
+  visual: Visual;
+  itens: ItensEquipados | null;
+  doTime: string;
+  detalhe: string;
+}
+
 /** O que a Visão 3D precisa saber da Partida, com as mesmas cores e itens do 2D. */
-export const coresPara3D = (tl: Timeline, o: OpcoesDesenho): { visualDoJogador: (j: JogadorNoQuadro, e: EstadoQuadro) => Visual; visualDoJuiz: (e: EstadoQuadro) => Visual } => ({
+export const coresPara3D = (tl: Timeline, o: OpcoesDesenho): { visualDoJogador: (j: JogadorNoQuadro, e: EstadoQuadro) => Visual; visualDoJuiz: (e: EstadoQuadro) => Visual; tecnicos: Partial<Record<Lado, TecnicoEm3D>>; natal: boolean } => ({
   visualDoJogador: (j, e) => visualDe(j, o, e),
   visualDoJuiz: (e) => visualDoJuiz(tl.resultado.times, e.t2?.segundoUniforme ?? null, e.juiz?.seed ?? 0),
+  tecnicos: Object.fromEntries(
+    Object.entries(o.tecnicos ?? {}).map(([l, t]) => {
+      const time = tl.resultado.times[l as Lado];
+      return [l, { visual: visualDoTecnico(time, t), itens: t.itens ?? null, doTime: IDENTIDADE[time].primaria, detalhe: IDENTIDADE[time].secundaria }];
+    }),
+  ),
+  natal: o.natal === true,
 });

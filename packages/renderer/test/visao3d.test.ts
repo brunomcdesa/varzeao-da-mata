@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { IDENTIDADE, habilidadesDoPerfil, habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type EscalacaoPublica, type Posicao, type TimeId } from '@liga/shared';
+import { IDENTIDADE, ITENS, habilidadesDoPerfil, habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type EscalacaoPublica, type Posicao, type TimeId } from '@liga/shared';
 import { simularPartida, simularPartidaT4, type LanceT4, type ResultadoPartida } from '@liga/sim';
 import { Timeline } from '../src/timeline.js';
 import { timelineDaPartida } from '../src/partidaPublica.js';
@@ -10,6 +10,11 @@ import { LINHAS } from '../src/pixel.js';
 import { cameraEm, noPalco, palcoDoGol, viradas } from '../src/visao3d/camera.js';
 import { MAX_POR_FORMA, pecasDaComemoracao } from '../src/visao3d/aderecos.js';
 import { COMEMORA, comemorarOGol, type ComemoracaoEm3D } from '../src/visao3d/comemoracoes.js';
+import { cenaDaDisputa } from '../src/visao3d/disputa.js';
+import { CORPO, semEncostar } from '../src/visao3d/separar.js';
+import { pecasDoTecnico, poseDoTecnico } from '../src/visao3d/tecnico.js';
+import { F_CHUTE_PENALTI, instanteDaCobranca } from '../src/penaltis.js';
+import { visualDoTecnico } from '../src/tecnico.js';
 import { mundoX, mundoZ } from '../src/visao3d/medidas.js';
 import { Gestos, poseDoGesto } from '../src/visao3d/gestos.js';
 import { Ritmo } from '../src/visao3d/ritmo.js';
@@ -197,5 +202,94 @@ describe('Visão 3D: jogo da T5 (jogada em passos)', () => {
       const trocas = tl.janelas.filter((j, i) => i > 0 && j.lance.ataque !== tl.janelas[i - 1]!.lance.ataque).length;
       expect(v.length).toBeLessThan(trocas);
     }
+  });
+});
+
+describe('Visão 3D: disputa de pênaltis', () => {
+  const resultado = (() => {
+    for (let seed = 1; seed < 300; seed++) {
+      const lado = (time: TimeId) => ({ time, jogadores: pub(time, 72).jogadores as never });
+      const r = simularPartida({ mandante: lado('PRE'), visitante: lado('JAC'), seed, fase: 'MATA_MATA' });
+      if (r.penaltis) return r;
+    }
+    throw new Error('nenhuma Partida foi para os pênaltis');
+  })();
+  const tl = timelineDaPartida({ resultado, escalacoes: { mandante: pub('PRE', 72), visitante: pub('JAC', 72) } })!;
+  const d = tl.disputa!;
+  const cena = cenaDaDisputa(tl);
+
+  it('ninguém pula de lugar, do apito final até a festa, e a câmera não corta', () => {
+    let antes: ReturnType<typeof cena.estado> | null = null;
+    let cam = cameraEm(tl, tl.duracaoDoJogo);
+    for (let t = tl.duracaoDoJogo + 2 / 3; t <= d.fim; t += 2 / 3) {
+      const e = cena.estado(tl.estado(t), t);
+      const c = cameraEm(tl, t);
+      for (const n of [...c.pos, ...c.alvo, c.sobe, e.bola.x, e.bola.y]) expect(Number.isFinite(n)).toBe(true);
+      expect(Math.hypot(...c.pos.map((x, i) => x - cam.pos[i]!))).toBeLessThan(2);
+      cam = c;
+      if (antes) for (const [i, j] of e.jogadores.entries()) {
+        const a = antes.jogadores[i]!;
+        expect(Math.hypot(mundoX(j.pos) - mundoX(a.pos), mundoZ(j.pos) - mundoZ(a.pos)), `${j.slot.lado}${j.slot.indice} em ${t}`).toBeLessThan(0.9);
+      }
+      antes = e;
+    }
+  });
+
+  it('em cada cobrança, quem cobra está na bola e o goleiro da vez está no gol', () => {
+    d.cobrancas.forEach((c, k) => {
+      const t = instanteDaCobranca(d, k, F_CHUTE_PENALTI);
+      const e = cena.estado(tl.estado(t), t);
+      const de = (s: { lado: string; indice: number }) => e.jogadores.find((j) => j.slot.lado === s.lado && j.slot.indice === s.indice)!;
+      expect(Math.hypot(mundoX(de(c.cobrador).pos) - mundoX(e.bola), mundoZ(de(c.cobrador).pos) - mundoZ(e.bola))).toBeLessThan(1.2);
+      expect(Math.abs(mundoX(de(c.goleiro).pos))).toBeLessThan(1.5);
+      expect(de(c.goleiro).pos.y).toBeLessThan(0.03);
+      const g = cena.gestos(t);
+      expect(g.get(`${c.cobrador.lado}${c.cobrador.indice}`)?.tipo).toBe('CHUTE');
+      expect(g.get(`${c.goleiro.lado}${c.goleiro.indice}`)?.tipo).toBe('DEFESA');
+      // Festeja quem converteu, ou o Time do goleiro quando a bola não entra.
+      const f = cena.festa(instanteDaCobranca(d, k) + 1)!;
+      expect(f.lado).toBe(c.convertida ? c.lado : c.goleiro.lado);
+      expect(f.rede).toBe(c.convertida);
+    });
+    expect(cena.festa(d.fim)?.lado).toBe(resultado.vencedor);
+  });
+});
+
+describe('Visão 3D: Técnico', () => {
+  it('todo Item da Loja do Técnico aparece no boneco, com números válidos', () => {
+    const cores = { camisa: '#111111', detalhe: '#222222', doTime: '#333333' };
+    const desenho = (itens: Record<string, string>) => JSON.stringify([pecasDoTecnico(itens, cores, 'PARADO'), visualDoTecnico('PRE', { nome: 'x', itens })]);
+    const sem = desenho({});
+    const itens = ITENS.filter((i) => i.tecnico);
+    expect(itens.length).toBeGreaterThan(8);
+    for (const i of itens) {
+      expect(desenho({ [i.encaixe]: i.codigo }), i.codigo).not.toBe(sem);
+      for (const g of ['PARADO', 'VIBRA', 'MAOS_NA_CABECA', 'RECLAMA'] as const) {
+        for (const p of pecasDoTecnico({ [i.encaixe]: i.codigo }, cores, g)) expect([...p.p, ...p.e, ...(p.g ?? [])].every(Number.isFinite)).toBe(true);
+        expect(Object.values(poseDoTecnico(g, 1.3, true)).every(Number.isFinite)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('Visão 3D: ninguém dentro de ninguém', () => {
+  it('abre espaço entre os bonecos, mais em volta da bola, e aos poucos', () => {
+    const tl = tls[0]!;
+    const t = tl.janelas[0]!.inicio;
+    const e = tl.estado(t);
+    const [a, b, c, d] = e.jogadores;
+    const quadro = { ...e, bola: { x: 0.5, y: 0.5 }, jogadores: [{ ...a!, pos: { x: 0.5, y: 0.5 } }, { ...b!, pos: { x: 0.535, y: 0.5 } }, { ...c!, pos: { x: 0.2, y: 0.2 } }, { ...d!, pos: { x: 0.2, y: 0.205 } }] };
+    const longe = (p: Float32Array, i: number, j: number) => Math.hypot(p[i * 2]! - p[j * 2]!, p[i * 2 + 1]! - p[j * 2 + 1]!);
+    const p = semEncostar(quadro, new Map(), new Map(), 1);
+    expect(longe(p, 0, 1)).toBeGreaterThan(CORPO + 0.6);
+    expect(longe(p, 2, 3)).toBeGreaterThan(CORPO - 0.05);
+    // Quem está com a bola quase não sai do lugar.
+    expect(Math.hypot(p[0]! - mundoX({ x: 0.5, y: 0.5 }), p[1]!)).toBeLessThan(0.2);
+
+    const separados = { ...quadro, jogadores: quadro.jogadores.map((j, i) => ({ ...j, pos: { x: 0.1 + i * 0.25, y: 0.5 } })) };
+    const desvios = new Map<string, Float32Array>();
+    semEncostar(separados, new Map(), desvios, 1);
+    const q = semEncostar(quadro, new Map(), desvios, 0.1);
+    expect(longe(q, 0, 1)).toBeLessThan(longe(p, 0, 1) * 0.75);
   });
 });

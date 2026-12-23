@@ -10,6 +10,7 @@ import type { Lado } from '@liga/sim';
 import { CAMPO } from './cenario.js';
 import { COLUNAS, COR, type Pincel } from './pixel.js';
 import { aparencia, ALTURA_SPRITE, COR_DO_GORRO, comGorro, LARGURA_SPRITE } from './sprites.js';
+import type { Visual } from './sprites.js';
 import type { EstadoQuadro } from './timeline.js';
 
 export type GestoDoTecnico = 'PARADO' | 'VIBRA' | 'MAOS_NA_CABECA' | 'RECLAMA';
@@ -193,6 +194,21 @@ export function coresDoTecnico(time: TimeId, nome: string, itens: ItensEquipados
     X: '#E2C46A',
     x: '#8B2A1F',
     w: '#C8CCD2',
+  };
+}
+
+/** O boneco do Técnico como `Visual` (a Visão 3D veste o mesmo corpo dos Jogadores): agasalho de manga e calça compridas. */
+export function visualDoTecnico(time: TimeId, t: TecnicoNoJogo): Visual {
+  const [cor, retro, gorro] = [coresDoTecnico(time, t.nome, t.itens), ITEM_POR_CODIGO.get(t.itens?.ROUPA ?? '')?.estilo === 'RETRO', ITEM_POR_CODIGO.get(t.itens?.BONE ?? '')?.estilo === 'GORRO_NATAL'];
+  const { pele, cabelo, penteado, boneco } = aparencia(t.nome);
+  const oculos = ITEM_POR_CODIGO.get(t.itens?.OCULOS ?? '')?.encaixe === 'OCULOS';
+  return {
+    camisa: cor.C!, detalhe: cor.C!, calcao: cor.B!, meiao: cor.B!, pele, cabelo, modelo: 'LISA', calca: true,
+    ...(penteado ? { penteado } : {}),
+    ...(boneco ? { boneco } : {}),
+    ...(gorro ? { chapeu: 'GORRO_NATAL' as const } : {}),
+    ...(oculos ? { rosto: 'OCULOS' as const } : {}),
+    itens: { ROUPA: cor.C!, CALCA: cor.B!, MANGA: retro ? '#F2F2EE' : cor.C!, CHUTEIRA: '#15110E' },
   };
 }
 

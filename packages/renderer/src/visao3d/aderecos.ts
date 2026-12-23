@@ -679,6 +679,13 @@ function materialDoContorno(): THREE.MeshBasicMaterial {
   return m;
 }
 
+/** Um boneco e as peças dele. `chaoParado`: o que está no chão não gira com o corpo. */
+export interface Enfeitado {
+  b: Boneco;
+  pecas: readonly Peca[];
+  chaoParado?: true;
+}
+
 export class Aderecos {
   private readonly malhas = new Map<Forma, { cheia: THREE.InstancedMesh; contorno: THREE.InstancedMesh }>();
   private readonly cheio = new THREE.MeshToonMaterial({ gradientMap: DEGRAUS });
@@ -711,11 +718,22 @@ export class Aderecos {
     return m;
   }
 
-  /** Desenha as peças em volta de `b`; sem ninguém, some tudo. */
-  desenhar(b: Boneco | null, pecas: readonly Peca[], comContorno: boolean): void {
+  /** Desenha as peças em volta de cada boneco; sem ninguém, some tudo. */
+  desenhar(grupos: readonly Enfeitado[], comContorno: boolean): void {
     for (const { cheia, contorno } of this.malhas.values()) cheia.count = contorno.count = 0;
-    if (b && pecas.length) b.raiz.updateMatrixWorld(true);
-    for (const p of b ? pecas : []) {
+    for (const g of grupos) this.enfeitar(g, comContorno);
+    for (const { cheia, contorno } of this.malhas.values()) {
+      cheia.visible = cheia.count > 0;
+      contorno.visible = contorno.count > 0;
+      if (!cheia.count) continue;
+      cheia.instanceMatrix.needsUpdate = contorno.instanceMatrix.needsUpdate = true;
+      cheia.instanceColor!.needsUpdate = true;
+    }
+  }
+
+  private enfeitar({ b, pecas, chaoParado }: Enfeitado, comContorno: boolean): void {
+    if (pecas.length) b.raiz.updateMatrixWorld(true);
+    for (const p of pecas) {
       const { cheia, contorno } = this.malha(p.forma);
       if (cheia.count >= MAX_POR_FORMA) continue;
       const { o } = this;
@@ -723,19 +741,12 @@ export class Aderecos {
       o.rotation.set(...(p.g ?? [0, 0, 0]));
       o.scale.set(...p.e);
       o.updateMatrix();
-      if (p.em === 'CHAO') this.base.makeRotationY(b!.rumo).setPosition(b!.raiz.position);
-      else b!.lugarDe(p.em, this.base);
+      if (p.em === 'CHAO') this.base.makeRotationY(chaoParado ? 0 : b.rumo).setPosition(b.raiz.position);
+      else b.lugarDe(p.em, this.base);
       o.matrix.premultiply(this.base);
       cheia.setMatrixAt(cheia.count, o.matrix);
       cheia.setColorAt(cheia.count++, this.cor.set(p.cor));
       if (comContorno && !p.semContorno) contorno.setMatrixAt(contorno.count++, o.matrix);
-    }
-    for (const { cheia, contorno } of this.malhas.values()) {
-      cheia.visible = cheia.count > 0;
-      contorno.visible = contorno.count > 0;
-      if (!cheia.count) continue;
-      cheia.instanceMatrix.needsUpdate = contorno.instanceMatrix.needsUpdate = true;
-      cheia.instanceColor!.needsUpdate = true;
     }
   }
 
