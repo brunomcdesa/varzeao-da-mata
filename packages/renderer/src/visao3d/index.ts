@@ -377,7 +377,7 @@ export class Visao3D {
     let b = this.bonecos.get(k);
     if (!b) {
       const visual = this.op.visualDoJogador(j, e);
-      b = new Boneco(visual, this.op.times[j.slot.lado], j.posicao === 'GOL');
+      b = new Boneco(visual, this.op.times[j.slot.lado], j.posicao === 'GOL', ruido(quem, j.slot.lado === 'mandante' ? 5 : 6, 11));
       b.comemoracao = visual.comemoracao;
       b.comContorno(this.qualidade !== 'BAIXA');
       this.bonecos.set(k, b);

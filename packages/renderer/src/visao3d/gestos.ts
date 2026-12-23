@@ -183,7 +183,7 @@ export class Gestos {
 }
 
 /** Quanto o boneco anda (unidades) num ciclo inteiro das pernas: a passada cresce com a velocidade, e o pé não patina. */
-export const passada = (v: number): number => 1.6 + 0.22 * v;
+export const passada = (v: number): number => 1.8 + 0.25 * v;
 
 /**
  * Corrida ou caminhada. `fase` em radianos; `v`, velocidade; `frente` e `lateral`, para onde anda em
@@ -202,10 +202,12 @@ export function correr(fase: number, v: number, frente: number): Pose {
     jD: 0.15 + Math.max(0, c * sentido) * dobra,
     oE: -s * abre * 1.1,
     oD: s * abre * 1.1,
-    aE: 0.16,
-    aD: 0.16,
-    cE: -0.4 - 0.95 * forca,
-    cD: -0.4 - 0.95 * forca,
+    aE: 0.2,
+    aD: 0.2,
+    gE: 0.3,
+    gD: 0.3,
+    cE: -0.45 - 1.0 * forca,
+    cD: -0.45 - 1.0 * forca,
     tx: 0.05 + 0.2 * forca * Math.max(0, frente),
     ty: s * 0.17 * forca,
     hx: -0.08 * forca,
@@ -218,8 +220,13 @@ export function parado(s: number, goleiroEmPerigo: boolean, semente: number): Po
   if (goleiroEmPerigo) {
     return { qE: -0.55, qD: -0.55, jE: 1, jD: 1, aE: 0.9, aD: 0.9, oE: -0.5, oD: -0.5, cE: -0.7, cD: -0.7, tx: 0.3, hx: -0.2, y: -0.14 + Math.abs(Math.sin(s * 9)) * 0.05 };
   }
+  // Peso numa perna só, trocando devagar, joelhos soltos e braços relaxados.
   const r = Math.sin(s * 3 + semente);
-  return { aE: 0.13 + r * 0.03, aD: 0.13 + r * 0.03, cE: -0.25, cD: -0.25, tx: 0.03, y: r * 0.012 };
+  const lado = Math.sin(s * 0.45 + semente * 2);
+  return {
+    pE: 0.13 + lado * 0.04, pD: 0.13 - lado * 0.04, qE: -0.1 - Math.max(0, lado) * 0.16, qD: -0.1 - Math.max(0, -lado) * 0.16, jE: 0.16 + Math.max(0, lado) * 0.26, jD: 0.16 + Math.max(0, -lado) * 0.26,
+    aE: 0.17 + r * 0.03, aD: 0.17 + r * 0.03, oE: 0.06, oD: 0.06, gE: 0.35, gD: 0.35, cE: -0.42, cD: -0.42, dx: -lado * 0.03, tx: 0.05, ty: lado * 0.08, hz: -lado * 0.04, y: -0.012 + r * 0.008,
+  };
 }
 
 /** Os companheiros de quem marcou pulam de braços para cima. */

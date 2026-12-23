@@ -22,7 +22,7 @@ const juntar = (a: Pose, b: Pose, f: number): Pose => {
 const BRACOS_PARA_CIMA: Pose = { aE: 2.6, aD: 2.6, cE: -0.35, cD: -0.35, hx: -0.2 };
 /** Gira o corpo em volta do quadril, e não do pé. */
 const girar = (rx: number, h = 0.95): Pose => ({ rx, y: h - h * Math.cos(rx), dz: -h * Math.sin(rx) });
-const AGACHADO: Pose = { qE: -1.25, qD: -1.25, jE: 1.9, jD: 1.9, y: -0.3, tx: 0.45, oE: 0.5, oD: 0.5, aE: 0.3, aD: 0.3 };
+const AGACHADO: Pose = { qE: -1.25, qD: -1.25, jE: 1.9, jD: 1.9, y: -0.36, tx: 0.45, oE: 0.5, oD: 0.5, aE: 0.3, aD: 0.3 };
 const DE_JOELHOS: Pose = { jE: 1.5, jD: 1.5, y: -0.36 };
 
 /** O gesto de cada bicho no "Imitar o bicho"; o efeito em volta diz o resto. */
@@ -109,12 +109,12 @@ export function poseDaComemoracao(c: ComemoracaoDaLoja, f: number, s: number, ti
     }
     case 'CORACAO':
       // As mãos se juntam na frente do peito, balançando.
-      return { oE: -1.69 * e, oD: -1.69 * e, aE: -0.16 * e, aD: -0.16 * e, gE: 1.25 * e, gD: 1.25 * e, cE: -0.91 * e, cD: -0.91 * e, rz: 0.1 * onda(s, 0.6), hz: 0.16 * onda(s, 0.6), pE: 0.12, pD: 0.12 };
+      return { oE: -1.52 * e, oD: -1.52 * e, aE: 0.11 * e, aD: 0.11 * e, gE: 1.21 * e, gD: 1.21 * e, cE: -1.39 * e, cD: -1.39 * e, rz: 0.1 * onda(s, 0.6), hz: 0.16 * onda(s, 0.6), pE: 0.12, pD: 0.12 };
     case 'SILENCIO':
       // Mão na boca e a outra na cintura.
-      return { oD: -1.93 * e, aD: -0.4 * e, gD: 0.81 * e, cD: -0.39 * e, oE: 0.14 * e, aE: 0.63 * e, gE: 1.04 * e, cE: -1.52 * e, hx: 0.12, hz: 0.1 * onda(s, 0.4), ry: 0.12 * onda(s, 0.4), pE: 0.14, pD: 0.14 };
+      return { oD: -1.73 * e, aD: -0.25 * e, gD: 0.72 * e, cD: -0.88 * e, oE: 0.14 * e, aE: 0.63 * e, gE: 1.04 * e, cE: -1.52 * e, hx: 0.12, hz: 0.1 * onda(s, 0.4), ry: 0.12 * onda(s, 0.4), pE: 0.14, pD: 0.14 };
     case 'CONTINENCIA':
-      return { oD: -2.61 * e, aD: 0.57 * e, gD: 1.32 * e, cD: -0.92 * e, aE: 0.05, cE: -0.05, tx: -0.08, hx: -0.06, y: 0 };
+      return { oD: -2.7 * e, aD: 0.47 * e, gD: 1.38 * e, cD: -0.83 * e, aE: 0.05, cE: -0.05, tx: -0.08, hx: -0.06, y: 0 };
     case 'ARQUEIRO': {
       // Um braço esticado para o lado, o outro puxa a corda até o peito e solta.
       const puxa = f > 0.72 ? 0 : rampa(f, 0.15, 0.5);
@@ -128,7 +128,7 @@ export function poseDaComemoracao(c: ComemoracaoDaLoja, f: number, s: number, ti
       return { ry: 0.85, y: -0.06 + 0.1 * onda(s, 0.7, 1), pE: 0.5, pD: 0.5, qE: -0.45, qD: -0.45, jE: 0.75, jD: 0.75, rz: b * 0.14, aE: 1.5 + b * 0.35, aD: 1.5 - b * 0.35, cE: -0.3, cD: -0.3, tx: 0.18, ty: -0.45, hx: -0.1 };
     }
     case 'SELFIE':
-      return { oD: -2.48 * e, aD: 0.64 * e, cD: -0.05, oE: 0.14 * e, aE: 0.63 * e, gE: 1.04 * e, cE: -1.52 * e, hz: 0.2, rz: -0.07, ty: -0.2, hx: -0.12, pE: 0.1, pD: 0.1 };
+      return { oD: -2.55 * e, aD: 0.58 * e, cD: -0.05, oE: 0.14 * e, aE: 0.63 * e, gE: 1.04 * e, cE: -1.52 * e, hz: 0.2, rz: -0.07, ty: -0.2, hx: -0.12, pE: 0.1, pD: 0.1 };
     case 'FRIO': {
       const t = onda(s, 11) * 0.05;
       return { oE: -0.85, oD: -0.85, gE: 1.15, gD: 1.15, cE: -1.75, cD: -1.65, aE: 0.1, aD: 0.1, tx: 0.28, hx: 0.15, qE: -0.3, qD: -0.3, jE: 0.55, jD: 0.55, y: -0.06, dx: t, hz: t * 2 };
