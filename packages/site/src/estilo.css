@@ -3660,6 +3660,11 @@ a.jogo:hover {
 .faixa-time .forca {
   margin-top: 10px;
 }
+/* OVR da escalação provável (ADR-0217): colado no campinho, da largura dele. */
+[data-provavel] .forca {
+  max-width: 460px;
+  margin: 0 auto 8px;
+}
 .forca .forca-barra {
   background: var(--placa-sombra);
 }

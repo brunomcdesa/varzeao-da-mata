@@ -1,6 +1,6 @@
 /**
- * Força do Time (ADR-0028): o OVR médio da escalação provável, e por setor, como no EA FC
- * (Ataque = atacantes, Meio = meias, Defesa = zagueiros e goleiro).
+ * Força do Time (ADR-0028, ADR-0217): o OVR médio do Elenco ou de uma escalação, e por setor,
+ * como no EA FC (Ataque = atacantes, Meio = meias, Defesa = zagueiros e goleiro).
  */
 import { OVR_JOGADOR_DA_BASE, posicoesDaFormacao } from './index.js';
 import type { Formacao, Posicao } from './index.js';
@@ -28,6 +28,14 @@ export function forcaDaEscalacao(lugares: { posicao: Posicao; ovr: number | null
     return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : OVR_JOGADOR_DA_BASE;
   };
   return { ovr: media(['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA']), ataque: media(['ATA', 'PON']), meio: media(['MEI', 'VOL']), defesa: media(['GOL', 'ZAG', 'LAT']) };
+}
+
+/**
+ * OVR geral do Time (ADR-0217): a média de todo o Elenco, sem olhar rodízio, suspensão nem
+ * Formação. Setor sem ninguém vale o Jogador da Base.
+ */
+export function forcaDoElenco(elenco: readonly { posicao: Posicao; ovr: number }[]): ForcaDoTime {
+  return forcaDaEscalacao(elenco.map((j) => ({ posicao: j.posicao, ovr: j.ovr })));
 }
 
 /**
@@ -83,11 +91,6 @@ export function escalacaoProvavel<J extends { id?: string; posicao: Posicao; ovr
     }
   }
   return lugares;
-}
-
-/** Força da escalação provável da T4 (11 em campo). */
-export function forcaProvavelT4(elenco: Parameters<typeof escalacaoProvavelT4>[0], inscritosAte: string | null = null, formacao: FormacaoT4 | null = null, fixados: readonly string[] = []): ForcaDoTime {
-  return forcaDaEscalacao(escalacaoProvavelT4(elenco, inscritosAte, formacao, fixados).map((l) => ({ posicao: l.posicao, ovr: l.ovr })));
 }
 
 /**
