@@ -13,6 +13,7 @@ import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@l
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
 import {
   FISICA,
+  FISICA_DE_GENTE,
   F_RESOLUCAO_CHUTE,
   F_RESOLUCAO_DESARME,
   MEIO,
@@ -164,6 +165,9 @@ const RESERVA_SAIDA = 70;
 const TOQUE_CURTO = 20;
 /** Velocidade da bola no toque de bola (campo por s de jogo) e limites de cada passe (s). */
 const VEL_PASSE = 0.025;
+/** Tempo (s de jogo) que a bola parada leva para encostar no pé de quem a pega. */
+const PEGANDO = 5;
+
 /** T5: a que distância quem busca a bola solta já a domina (campo). */
 const PEGA_A_BOLA = 0.04;
 const PASSE_MIN = 3;
@@ -325,6 +329,15 @@ interface Janela {
  * Trecho contínuo da Timeline com um Plano: a jogada de um lance ou um intervalo de toque de bola
  * (só no ritmo novo). Nas partidas antigas, as faixas são as próprias janelas dos lances.
  */
+const entre = (a: Ponto, b: Ponto): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Um toque na bola (ou decisão) marcado: `firme` = o lugar não pode mudar. */
+interface Compromisso {
+  t: number;
+  p: Ponto;
+  firme: boolean;
+}
+
 interface Faixa {
   inicio: number;
   fim: number;
@@ -403,6 +416,9 @@ export class Timeline {
   readonly novo: boolean;
   /** Movimento de quem está fora do lance (pressão, apoio, cobertura): só no motor de onze da T5. */
   private readonly movimentoDaT5: boolean;
+  private readonly fisica: typeof FISICA;
+  /** Ritmo novo: quando e onde cada Jogador toca na bola ou decide o lance, em ordem. */
+  private readonly compromissos: Map<string, Compromisso[]>;
   /** Posições depois da física, a cada FISICA.dt (x, y intercalados), por slot. */
   private readonly corridas: Map<string, Float32Array>;
 
@@ -459,6 +475,7 @@ export class Timeline {
       encaixe.intervalos.push(...e.intervalos.map((x) => ({ ...x, antes: x.antes + base })));
       if (dele.length) ultimosDoTempo.add(base + dele.length - 1);
     }
+    this.fisica = this.novo ? FISICA_DE_GENTE : FISICA;
     const seguinte = (i: number): Lance | undefined => (ultimosDoTempo.has(i) ? undefined : lances[i + 1]);
     this.janelas = encaixe.janelas;
     // O expulso sai do campo depois que o cartão aparece.
@@ -484,7 +501,13 @@ export class Timeline {
       if (proximo.rebote) return pontoDoRebote(proximo);
       // T5: a bola termina com quem começa a construção do próximo lance.
       const quem = this.visualT5 ? primeiroComBola(proximo) : proximo.criador;
-      return this.bases[quem.lado][quem.indice]!;
+      const base = this.bases[quem.lado][quem.indice]!;
+      if (!this.novo) return base;
+      // Quem está longe demais do gol para chegar lá correndo recebe mais à frente.
+      const j = this.janelas[i + 1]!;
+      const gol = golAlvo(quem.lado);
+      const longe = Math.min(Math.abs(base.y - gol), Math.max(0.42, 0.22 + this.fisica.sprint * 0.5 * (j.resolucao - j.inicio)));
+      return { x: base.x, y: gol + Math.sign(base.y - gol) * longe };
     };
     const t3 = ehT3(resultado);
     this.planos = lances.map((l, i) => {
@@ -493,6 +516,7 @@ export class Timeline {
         duracao: this.janelas[i]!.fim - this.janelas[i]!.inicio,
         entrada: i === 0 || ultimosDoTempo.has(i - 1) ? MEIO : saida(i - 1),
         saida: saida(i),
+        sprint: this.fisica.sprint,
         ...(this.movimentoDaT5 ? { movimentoDaT5: true } : {}),
         ...(proximo?.bolaParada === 'ESCANTEIO' ? { escanteio: pontoDoEscanteio(proximo) } : {}),
         ...(proximo?.bolaParada && l.tipo !== 'GOL'
@@ -549,6 +573,7 @@ export class Timeline {
     }));
     this.faixas = [...faixasDosLances, ...faixasDoToque, ...faixasDasPausas].sort((x, y) => x.inicio - y.inicio);
     this.disputa = montarDisputa(resultado, this.duracaoDoJogo);
+    this.compromissos = this.novo ? this.acharCompromissos() : new Map();
     this.corridas = this.simularCorridas();
     const torcidaPadrao = (lado: Lado) => 4 + 2 * escalacoes[lado].jogadores.filter((j) => j.jogadorId !== null).length;
     this.t2 = ehT2(resultado)
@@ -695,12 +720,12 @@ export class Timeline {
 
   /** Integra a corrida do juiz com a mesma física dos Jogadores, um pouco mais lento. */
   private simularJuiz(): Float32Array {
-    const n = Math.ceil(this.duracaoDoJogo / FISICA.dt) + 1;
+    const n = Math.ceil(this.duracaoDoJogo / this.fisica.dt) + 1;
     const saida = new Float32Array(n * 2);
     const p = { ...JUIZ_NO_APITO_INICIAL };
     const v = { x: 0, y: 0 };
     for (let k = 0; k < n; k++) {
-      const t = Math.min(k * FISICA.dt, this.duracaoDoJogo);
+      const t = Math.min(k * this.fisica.dt, this.duracaoDoJogo);
       if (k > 0) {
         this.virarSePreciso(k, t, p, v);
         const alvo = alvoDoJuiz(this.momentoDoJuiz(t, this.bolaEm(t, this.faixaEm(t)).pos));
@@ -708,21 +733,21 @@ export class Timeline {
         const dy = alvo.pos.y - p.y;
         const dist = Math.hypot(dx, dy);
         // Longe do lance, o juiz dispara para alcançar; perto, acompanha trotando.
-        const teto = (alvo.naJogada || dist > 0.2 ? FISICA.sprint : FISICA.trote) * RITMO_DO_JUIZ;
-        const rapidez = Math.min(teto, dist / FISICA.chegada);
+        const teto = (alvo.naJogada || dist > 0.2 ? this.fisica.sprint : this.fisica.trote) * RITMO_DO_JUIZ;
+        const rapidez = Math.min(teto, dist / this.fisica.chegada, this.fisica.freada * Math.sqrt(dist));
         const desejada = dist > 1e-6 ? { x: (dx / dist) * rapidez, y: (dy / dist) * rapidez } : { x: 0, y: 0 };
         let ax = desejada.x - v.x;
         let ay = desejada.y - v.y;
         const a = Math.hypot(ax, ay);
-        const amax = FISICA.aceleracao * FISICA.dt;
+        const amax = this.fisica.aceleracao * this.fisica.dt;
         if (a > amax) {
           ax *= amax / a;
           ay *= amax / a;
         }
         v.x += ax;
         v.y += ay;
-        p.x += v.x * FISICA.dt;
-        p.y += v.y * FISICA.dt;
+        p.x += v.x * this.fisica.dt;
+        p.y += v.y * this.fisica.dt;
       }
       saida[k * 2] = p.x;
       saida[k * 2 + 1] = p.y;
@@ -735,7 +760,7 @@ export class Timeline {
    * está na beira do campo continua no mesmo lugar e corre dali para o outro lado.
    */
   private virarSePreciso(k: number, t: number, p: Ponto, v: Ponto): void {
-    if (!this.pausas.length || this.trocadoEm(t) === this.trocadoEm((k - 1) * FISICA.dt)) return;
+    if (!this.pausas.length || this.trocadoEm(t) === this.trocadoEm((k - 1) * this.fisica.dt)) return;
     p.x = 1 - p.x;
     p.y = 1 - p.y;
     v.x = -v.x;
@@ -744,9 +769,9 @@ export class Timeline {
 
   /** Passo da física em t e a fração até o seguinte; não mistura os dois lados da troca de campo. */
   private passoEm(t: number, passos: number): { k: number; r: number } {
-    const u = limitar(t, 0, this.duracaoDoJogo) / FISICA.dt;
+    const u = limitar(t, 0, this.duracaoDoJogo) / this.fisica.dt;
     const k = Math.min(Math.floor(u), passos - 2);
-    if (this.pausas.length && this.trocadoEm(k * FISICA.dt) !== this.trocadoEm((k + 1) * FISICA.dt)) return { k, r: this.trocadoEm(t) === this.trocadoEm(k * FISICA.dt) ? 0 : 1 };
+    if (this.pausas.length && this.trocadoEm(k * this.fisica.dt) !== this.trocadoEm((k + 1) * this.fisica.dt)) return { k, r: this.trocadoEm(t) === this.trocadoEm(k * this.fisica.dt) ? 0 : 1 };
     return { k, r: u - k };
   }
 
@@ -782,15 +807,72 @@ export class Timeline {
     return { pos, vel, seed: this.resultado.seed, olhar: bola, acao: correndo ? 'CORRENDO' : 'PARADO' };
   }
 
+  /** Onde e quando cada um toca na bola ou decide o lance, com o caminho entre um e outro na velocidade de gente. */
+  private acharCompromissos(): Map<string, Compromisso[]> {
+    const saida = new Map<string, Compromisso[]>();
+    this.faixas.forEach((faixa, indice) => {
+      const dur = faixa.fim - faixa.inicio;
+      const marcar = (slot: SlotRef, f: number, firme: boolean) => {
+        const t = faixa.inicio + f * dur;
+        // Quem só está na formação joga de onde estiver.
+        const trilha = faixa.trilhas.get(chave(slot));
+        const alvo = this.alvoDe(slot, t, indice, f, null);
+        if (!trilha || !alvo.naJogada) return;
+        const lista = saida.get(chave(slot)) ?? [];
+        lista.push({ t, p: { ...alvo.pos }, firme });
+        saida.set(chave(slot), lista);
+      };
+      const parada = (f: number) => faixa.plano.bola.some((b) => b.tipo === 'PARADA' && f > b.de && f <= b.ate + 1 / dur);
+      for (const a of faixa.plano.acoes) marcar(a.slot, a.acao === 'CHUTE' || a.acao === 'CABECEIO' ? (a.de + a.ate) / 2 : a.de, a.acao !== 'PASSE' || parada(a.de));
+      // Quem marca (ou se oferece) também chega ao lugar dele antes de o lance se decidir.
+      for (const a of faixa.plano.atores) {
+        const q = a.quadros.filter(([f, p]) => p && f > 0.3 && f <= F_RESOLUCAO_CHUTE)[0];
+        if (q && faixa.lance) marcar(a.slot, q[0] - 1e-4, false);
+      }
+      faixa.plano.bola.forEach((b, k) => {
+        if (b.tipo === 'POSSE') marcar(b.ator, b.de + 1e-4, faixa.plano.bola[k - 1]?.tipo === 'PARADA');
+        if (b.tipo !== 'VOO') return;
+        if ('ator' in b.origem) marcar(b.origem.ator, b.de, false);
+        if ('ator' in b.destino) marcar(b.destino.ator, b.ate, false);
+      });
+    });
+    const passo = this.fisica.sprint * 0.9;
+    for (const lista of saida.values()) {
+      lista.sort((a, b) => a.t - b.t);
+      // De trás para a frente: um toque longe demais do seguinte acontece mais perto dele.
+      for (let k = lista.length - 2; k >= 0; k--) {
+        const [a, b] = [lista[k]!, lista[k + 1]!];
+        const d = entre(a.p, b.p);
+        const cabe = passo * Math.max(0, b.t - a.t - 1);
+        if (!a.firme && d > cabe) a.p = lerpP(b.p, a.p, cabe / d);
+      }
+    }
+    return saida;
+  }
+
+  /** Sai antes para chegar na hora: se ficar onde está vai atrasar o próximo toque dele, corre para lá já. */
+  private comPressa(slot: SlotRef, t: number, p: Ponto, alvo: { pos: Ponto; naJogada: boolean }): { pos: Ponto; naJogada: boolean; teto?: number } {
+    const lista = this.compromissos.get(chave(slot));
+    if (!lista) return alvo;
+    const c = lista.find((x) => x.t > t);
+    if (!c || this.trocadoEm(t) !== this.trocadoEm(c.t) || this.pausaEm(t)) return alvo;
+    const d = entre(p, c.p);
+    // Arrancar e frear também levam tempo.
+    const falta = Math.max(this.fisica.dt, c.t - t - 5);
+    if (d < 0.02 || d < this.fisica.sprint * 0.86 * falta) return alvo;
+    // Só passa da disparada quando nem saindo antes dava.
+    return { pos: c.p, naJogada: true, teto: limitar((d / falta) * 1.05, this.fisica.sprint, this.fisica.sprint * 1.15) };
+  }
+
   /** Integra as corridas do jogo todo (uma vez, na criação): alvo = coreografia, passo = física. */
   private simularCorridas(): Map<string, Float32Array> {
-    const n = Math.ceil(this.duracaoDoJogo / FISICA.dt) + 1;
+    const n = Math.ceil(this.duracaoDoJogo / this.fisica.dt) + 1;
     const slots: SlotRef[] = (['mandante', 'visitante'] as const).flatMap((lado) => this.escalacoes[lado].jogadores.map((_, indice) => ({ lado, indice })));
     const saida = new Map(slots.map((s) => [chave(s), new Float32Array(n * 2)]));
     const pos = slots.map((s) => ({ ...this.alvoDe(s, 0, this.faixaEm(0), 0, MEIO).pos }));
     const vel = slots.map(() => ({ x: 0, y: 0 }));
     for (let k = 0; k < n; k++) {
-      const t = Math.min(k * FISICA.dt, this.duracaoDoJogo);
+      const t = Math.min(k * this.fisica.dt, this.duracaoDoJogo);
       const indice = this.faixaEm(t);
       const f = indice >= 0 ? this.fracao(indice, t) : 0;
       const bola = this.bolaEm(t, indice, true).pos;
@@ -799,25 +881,25 @@ export class Timeline {
         const v = vel[i]!;
         if (k > 0) {
           this.virarSePreciso(k, t, p, v);
-          const alvo = this.alvoDe(s, t, indice, f, bola);
+          const alvo = this.comPressa(s, t, p, this.alvoDe(s, t, indice, f, bola));
           const dx = alvo.pos.x - p.x;
           const dy = alvo.pos.y - p.y;
           const dist = Math.hypot(dx, dy);
-          const teto = alvo.naJogada ? FISICA.sprint : FISICA.trote;
-          const rapidez = Math.min(teto, dist / FISICA.chegada);
+          const teto = alvo.teto ?? (alvo.naJogada ? this.fisica.sprint : this.fisica.trote);
+          const rapidez = Math.min(teto, dist / this.fisica.chegada, this.fisica.freada * Math.sqrt(dist));
           const desejada = dist > 1e-6 ? { x: (dx / dist) * rapidez, y: (dy / dist) * rapidez } : { x: 0, y: 0 };
           let ax = desejada.x - v.x;
           let ay = desejada.y - v.y;
           const a = Math.hypot(ax, ay);
-          const amax = FISICA.aceleracao * FISICA.dt;
+          const amax = this.fisica.aceleracao * this.fisica.dt;
           if (a > amax) {
             ax *= amax / a;
             ay *= amax / a;
           }
           v.x += ax;
           v.y += ay;
-          p.x += v.x * FISICA.dt;
-          p.y += v.y * FISICA.dt;
+          p.x += v.x * this.fisica.dt;
+          p.y += v.y * this.fisica.dt;
         }
         const arr = saida.get(chave(s))!;
         arr[k * 2] = p.x;
@@ -1099,7 +1181,7 @@ export class Timeline {
     if (!prev || !ultimo) return normal;
     const tq = prev.inicio + ultimo[0] * (prev.fim - prev.inicio);
     const d = Math.hypot(normal.x - ultimo[1]!.x, normal.y - ultimo[1]!.y);
-    return d < 1e-6 ? normal : lerpP(ultimo[1]!, normal, Math.min(1, (FISICA.trote * Math.max(0, t - tq)) / d));
+    return d < 1e-6 ? normal : lerpP(ultimo[1]!, normal, Math.min(1, (this.fisica.trote * Math.max(0, t - tq)) / d));
   }
 
   private planoDoToque(iv: Intervalo, lances: readonly Lance[], seed: number): Plano {
@@ -1166,7 +1248,7 @@ export class Timeline {
       const R = meias.length ? meias[Math.floor(rng.next() * meias.length)]! : (doTime(time, 'ZAG')[0] ?? K);
       const pR = tempoDoPasse(MEIO, base(R));
       // Só toca depois de chegar à bola (na velocidade da física), com folga.
-      const chegada = distancia(base(K), MEIO) / (FISICA.sprint * 0.85) + 4;
+      const chegada = distancia(base(K), MEIO) / (this.fisica.sprint * 0.85) + 4;
       const tk = Math.max(tau + 1, Math.min(Math.max(livre, chegada), dur - pR - 2));
       const lugar: Ponto = { x: 0.5, y: 0.5 - sentido(time) * 0.016 };
       atores.push({ slot: K, quadros: [[0, null], [F(Math.max(0, tk - chegada - 1)), null], [F(tk - 0.5), lugar], [F(tk + 0.5), lugar], [F(tk + 8), null]] });
@@ -1180,7 +1262,7 @@ export class Timeline {
         const S = alvoFinal ?? doTime(posse, 'MEI')[0] ?? doTime(posse, 'ZAG', 'ATA')[0]!;
         const perto = lerpP(base(R), base(S), 0.3);
         // O ladrão sai correndo quando a saída é cobrada e só rouba quando chega.
-        const corrida = distancia(base(S), perto) / (FISICA.sprint * 0.85) + 3;
+        const corrida = distancia(base(S), perto) / (this.fisica.sprint * 0.85) + 3;
         const rouba = Math.min(Math.max(tau + 3, tk + corrida), dur - 6);
         posseDe(tau, rouba, R);
         atores.push({ slot: S, quadros: [[0, null], [F(tk), null], [F(rouba), perto], [F(rouba + 2.5), perto], [F(rouba + 12), null]] });
@@ -1201,7 +1283,7 @@ export class Timeline {
       X = this.visualT5 && todos.length ? maisPerto(todos) : (alvoFinal ?? (perto.length ? maisPerto(perto) : doTime(posse, 'GOL', 'ATA')[0]!));
       // Tempo de sobra: quem recebe pode estar longe da posição dele (acabou de atacar).
       const v = this.visualT5
-        ? Math.min(dur * 0.6, Math.max(Math.min(3, dur * 0.5), (distancia(agora(X), entrada) + 0.08) / (FISICA.sprint * 0.8) + 2))
+        ? Math.min(dur * 0.6, Math.max(Math.min(3, dur * 0.5), (distancia(agora(X), entrada) + 0.08) / (this.fisica.sprint * 0.8) + 2))
         : Math.max(Math.min(3, dur * 0.5), Math.min(12, dur * 0.3));
       bola.push({ de: 0, ate: F(v), tipo: 'VOO', origem: { ponto: entrada }, destino: { ator: X }, altura: 0 });
       tau = v;
@@ -1406,6 +1488,7 @@ export class Timeline {
     if (trecho.tipo === 'PARADA') return noChao(trecho.ponto);
     if (trecho.tipo === 'POSSE') {
       const p = ator(trecho.ator, f);
+      let pegou = trecho.de;
       // T5: logo depois da bola parada, ela espera no lugar até quem vai jogar encostar nela.
       if (this.visualT5 && !bruta) {
         const k = plano.bola.indexOf(trecho);
@@ -1416,6 +1499,7 @@ export class Timeline {
           for (let fx = trecho.de; fx < f; fx += 0.004) {
             const q = ator(trecho.ator, fx);
             if (Math.hypot(q.x - antes.ponto.x, q.y - antes.ponto.y) <= PEGA_A_BOLA) {
+              pegou = fx;
               chegou = true;
               break;
             }
@@ -1426,7 +1510,11 @@ export class Timeline {
         }
       }
       // A bola vai um pouco à frente, no sentido do gol atacado por quem conduz.
-      return noChao({ x: p.x, y: p.y + sentido(trecho.ator.lado) * 0.014 });
+      const noPe = { x: p.x, y: p.y + sentido(trecho.ator.lado) * 0.014 };
+      // Ritmo novo: sai de onde estava parada e encosta no pé dele aos poucos, sem pular.
+      const parou = this.novo && !bruta ? plano.bola[plano.bola.indexOf(trecho) - 1] : undefined;
+      const s = (f - pegou) * (janela.fim - janela.inicio);
+      return noChao(parou?.tipo === 'PARADA' && s < PEGANDO ? lerpP(parou.ponto, noPe, suave(s / PEGANDO)) : noPe);
     }
     const s = limitar((f - trecho.de) / (trecho.ate - trecho.de));
     const { andamento, altura } = this.visualT5 ? vooDaT5(trecho, s) : { andamento: trecho.chute ? 1 - (1 - s) * (1 - s) : s, altura: trecho.altura * 4 * s * (1 - s) };

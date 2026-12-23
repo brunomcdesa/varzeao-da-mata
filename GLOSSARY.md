@@ -151,7 +151,7 @@ O campo inteiro visto de cima, com uma ficha numerada por Jogador. A visão de s
 _Avoid_: mapa, radar
 
 **Visão 3D**:
-O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0216).
+O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0217).
 _Avoid_: modo realista, versão 3D do jogo
 
 **Seguir um Jogador**:

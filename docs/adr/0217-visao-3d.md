@@ -1,4 +1,4 @@
-# 0216 — Visão 3D no Ao Vivo e no Replay
+# 0217 — Visão 3D no Ao Vivo e no Replay
 
 - Status: proposto (visual aprovado "por enquanto" pelo Bruno em 23/12/2026; só vai ao ar com o OK final)
 - Data: 2026-12-23

@@ -82,7 +82,15 @@ export const FISICA = {
   aceleracao: 0.004,
   /** Tempo para "chegar" ao alvo: abaixo dessa distância/tempo, desacelera sem passar do ponto. */
   chegada: 1.5,
+  /** Freada: a velocidade a `d` do alvo é no máximo `freada` × √d, para parar nele em vez de passar e voltar. */
+  freada: Infinity,
 };
+
+/**
+ * Ritmo novo: velocidade de gente (ADR-0218). O campo inteiro leva uns 5 s de Ao Vivo em disparada (antes, 3), e arrancar ou
+ * frear leva tempo. Para chegar na hora, quem vai jogar sai antes (`Timeline.compromissos`).
+ */
+export const FISICA_DE_GENTE: typeof FISICA = { ...FISICA, sprint: 0.0105, trote: 0.0055, aceleracao: 0.002, freada: 0.054 };
 
 export interface Continuidade {
   /** O próximo lance é bola parada: quem vai cobrar já corre para a bola no fim deste. */
@@ -90,6 +98,8 @@ export interface Continuidade {
   /** Duração do lance em segundos de jogo (para dar tempo de o cobrador chegar à bola parada). */
   duracao?: number;
   entrada?: Ponto;
+  /** Disparada desta Partida (campo por s de jogo). */
+  sprint?: number;
   saida?: Ponto;
   /** T5 (ADR-0206): o volante que a sim já sorteou na criação do Meio entra na jogada. */
   movimentoDaT5?: boolean;
@@ -234,7 +244,7 @@ function comLateral(lance: Lance, plano: Plano, bases: Record<Lado, Ponto[]>, es
   // Só cobra depois de chegar à linha (na velocidade da física), com 2 s segurando a bola.
   const dur = cont.duracao ?? 240;
   const baseL = bases[L.lado][L.indice]!;
-  const T = Math.min(0.3, Math.max(0.12, (Math.hypot(baseL.x - linha.x, baseL.y - linha.y) / (FISICA.sprint * 0.85) + 5) / dur));
+  const T = Math.min(0.3, Math.max(0.12, (Math.hypot(baseL.x - linha.x, baseL.y - linha.y) / ((cont.sprint ?? FISICA.sprint) * 0.85) + 5) / dur));
   const chegaL = T - 2 / dur;
   const R = lance.tipo === 'DESARME' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
   const g = (f: number) => (f <= R ? T + (f * (R - T)) / R : f);
@@ -816,7 +826,7 @@ function montarJogada(lance: Lance, bases: Record<Lado, Ponto[]>, escalacoes: Re
     // A bola só é cobrada depois de o cobrador chegar à bandeirinha (na velocidade da física).
     const dur = cont.duracao ?? 240;
     const baseC = bases[C.lado][C.indice]!;
-    const cobra = Math.min(0.52, Math.max(0.3, (Math.hypot(baseC.x - cobranca.x, baseC.y - cobranca.y) / (FISICA.sprint * 0.85) + 6) / dur));
+    const cobra = Math.min(0.52, Math.max(0.3, (Math.hypot(baseC.x - cobranca.x, baseC.y - cobranca.y) / ((cont.sprint ?? FISICA.sprint) * 0.85) + 6) / dur));
     const chega = cobra - 3 / dur;
     // Ele já vinha correndo para a bandeirinha no fim do lance anterior.
     ator(C, [[0, cobranca], [chega, cobranca], [cobra + 0.02, cobranca], [cobra + 0.2, null]]);

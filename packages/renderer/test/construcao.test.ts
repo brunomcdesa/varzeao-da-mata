@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FISICA_DE_GENTE } from '../src/jogada.js';
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
 import { simularPartidaT4, VERSAO_SIM_T4, type EscalacaoT4, type LanceT4, type ResultadoPartida } from '@liga/sim';
 import { DURACAO_DO_CORTE, DURACAO_PASSO, duracaoDesejada, fracaoDaConstrucao, primeiroComBola, terminaNoCorte } from '../src/construcao.js';
@@ -122,5 +123,35 @@ describe('Bola solta buscada (T5, ADR-0214)', () => {
         });
       });
     }
+  });
+});
+
+describe('Corridas em velocidade de gente (ADR-0218)', () => {
+  it('ninguém atravessa o campo num instante, e quem finaliza chega na hora', () => {
+    let chutes = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const tl = new Timeline(jogo(seed), escalacoes);
+      let antes = tl.estado(0);
+      for (let t = 0.5; t < tl.duracaoDoJogo; t += 0.5) {
+        const e = tl.estado(t);
+        e.jogadores.forEach((j, k) => {
+          const a = antes.jogadores[k];
+          if (!a || a.slot.lado !== j.slot.lado || a.slot.indice !== j.slot.indice || j.saindo || a.saindo || j.ocupante !== undefined) return;
+          const v = Math.hypot(j.pos.x - a.pos.x, j.pos.y - a.pos.y) / 0.5;
+          if (v >= FISICA_DE_GENTE.sprint * 1.25) expect.fail(`t ${t}: ${v}`);
+        });
+        antes = e;
+      }
+      for (const j of tl.janelas) {
+        const F = j.lance.finalizador;
+        const chute = F && tl.acoesPerto(j.resolucao - 10, 40).find((a) => a.acao === 'CHUTE' && a.slot.lado === F.lado && a.slot.indice === F.indice && a.sai !== undefined);
+        if (!F || !chute) continue;
+        const [p, b] = [tl.posicaoNoInstante(F, chute.sai!), tl.bolaNoInstante(chute.sai!).pos];
+        expect(Math.hypot(p.x - b.x, p.y - b.y)).toBeLessThan(0.05);
+        expect(Math.abs(p.y - (F.lado === 'mandante' ? 0 : 1)), 'no campo de ataque').toBeLessThan(0.5);
+        chutes++;
+      }
+    }
+    expect(chutes).toBeGreaterThan(20);
   });
 });

@@ -7,7 +7,7 @@
  * Não muda nada do resultado: só desenha os `passos` que a sim já decidiu.
  */
 import type { Lado, Lance, LanceT4, PassoT5, SlotRef } from '@liga/sim';
-import { golAlvo, sentido, type Plano, type Ponto, type QuadroAtor, type TrechoBola } from './jogada.js';
+import { FISICA_DE_GENTE, golAlvo, sentido, type Plano, type Ponto, type QuadroAtor, type TrechoBola } from './jogada.js';
 
 /** Segundos de jogo de cada passo da construção. */
 export const DURACAO_PASSO = 45;
@@ -215,8 +215,11 @@ export function passosNoTempo(lance: Lance, janela: { inicio: number; fim: numbe
   return passosDaConstrucao(lance).map((passo, i) => ({ passo, inicio: janela.inicio + i * porPasso, fim: janela.inicio + (i + 1) * porPasso }));
 }
 
-/** Velocidade com que quem busca a bola solta corre até ela (campo/s): um pouco abaixo da disparada. */
-const BUSCA = 0.016 * 0.8;
+/**
+ * Velocidade média até a bola solta, contando do fim do lance anterior (campo/s). É mais que a disparada porque quem
+ * busca sai antes, assim que se livra do que fazia (`Timeline.compromissos`).
+ */
+const BUSCA = FISICA_DE_GENTE.sprint * 1.35;
 
 /**
  * Bola solta (T5): no plano antigo, a bola parada num ponto "voava" sozinha até o pé de quem ia
