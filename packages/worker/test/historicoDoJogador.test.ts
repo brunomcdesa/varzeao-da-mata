@@ -4,6 +4,8 @@ import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
 import { historicoDoJogador } from '../src/historicoDoJogador.js';
+import { atividadeDaLiga } from '../src/atividadeDaLiga.js';
+import { AgendaNaMemoria } from '../src/nuvem.js';
 import { rodarPartida } from '../src/partida.js';
 import { aprovarTecnico, proporTroca, resolverPrazos } from '../src/tecnico.js';
 import { bancoDeTeste } from './banco-de-teste.js';
@@ -65,6 +67,43 @@ describe('historico-do-jogador', () => {
     await banco.query(`UPDATE escalacao e SET reserva = true, entrou = false, ovr_depois = NULL FROM jogador_todos j WHERE j.id = e.jogador_id AND j.username = 'onc.atacante'`);
     texto = (await historicoDoJogador(banco, 'onc.atacante')).join('\n');
     expect(texto).toMatch(/Partidas \(0 jogadas\):\n {2}T3 R\d+ .*: no Banco, não entrou/);
+  });
+
+  it('mostra a Atividade: só o que a pessoa fez, a última ação e o Vínculo', async () => {
+    await comentar('onc.meia', 'ENTRO Onça meia');
+    await comentar('onc.outra', 'ENTRO Onça zagueiro');
+    const id = await idDe('onc.meia');
+    let texto = (await historicoDoJogador(banco, 'onc.meia')).join('\n');
+    expect(texto).toMatch(/Comentários lidos: 1 \(última em 2026-11-28 12:00 UTC\)/);
+    expect(texto).toContain('Presenças confirmadas: 0\n');
+    expect(texto).toContain('Vínculo: não consultado');
+    expect(texto).toMatch(/ÚLTIMA AÇÃO: 2026-11-28 12:00 UTC \(Comentários lidos\)/);
+
+    const partida = (await banco.query<{ id: number }>(`SELECT id FROM partida LIMIT 1`)).rows[0]!.id;
+    await banco.query(`INSERT INTO presenca (partida_id, jogador_id, confirmado_em) VALUES ($1, $2, '2026-11-29T10:00:00Z'), ($1, $3, '2026-11-29T20:00:00Z')`, [partida, id, await idDe('onc.outra')]);
+    // Moedas recebidas não são ação da pessoa.
+    await banco.query(`INSERT INTO lancamento_moedas (jogador_id, tipo, referencia, valor, descricao, criado_em) VALUES ($1, 'SALARIO', 'r1', 10, 'Salário do dia', '2026-12-01T10:00:00Z')`, [id]);
+    const agenda = new AgendaNaMemoria();
+    await agenda.gravar('vinculo/sessao/a', { jogadorId: id, username: 'onc.meia', vinculadoEm: '2026-11-28T13:00:00Z' });
+    await agenda.gravar('vinculo/sessao/b', { jogadorId: '999', username: 'x', vinculadoEm: '2026-11-30T13:00:00Z' });
+    const antes = await agenda.listar('');
+    texto = (await historicoDoJogador(banco, 'onc.meia', agenda)).join('\n');
+    expect(texto).toContain('Compras: 0\n');
+    expect(texto).toContain('Vínculo: 1 navegador(es), o mais novo em 2026-11-28 13:00 UTC');
+    expect(texto).toMatch(/ÚLTIMA AÇÃO: 2026-11-29 10:00 UTC \(Presenças confirmadas\)/);
+    expect(await agenda.listar('')).toEqual(antes); // só leitura
+  });
+
+  it('Atividade da Liga: os mais parados primeiro e as Posições em falta', async () => {
+    for (const u of ['zz.ativo', 'aa.parado']) await comentar(u, 'ENTRO Onça zagueiro');
+    const partida = (await banco.query<{ id: number }>(`SELECT id FROM partida LIMIT 1`)).rows[0]!.id;
+    await banco.query(`INSERT INTO presenca (partida_id, jogador_id, confirmado_em) VALUES ($1, $2, '2026-11-30T12:00:00Z')`, [partida, await idDe('zz.ativo')]);
+    const agenda = new AgendaNaMemoria();
+    await agenda.gravar('vinculo/sessao/a', { jogadorId: await idDe('zz.ativo') });
+    const l = await atividadeDaLiga(banco, agenda, new Date('2026-12-08T12:00:00Z'));
+    expect(l[2]).toMatch(/^10 \| 1 \| @aa\.parado \| ONC ZAG \d+ \| .* \| não$/);
+    expect(l[3]).toMatch(/^8 \| 2 \| @zz\.ativo \| ONC ZAG \d+ \| .* \| sim$/);
+    expect(l.find((x) => x.startsWith('  ONC'))).toMatch(/ZAG 2\/2 .*FALTA 1 GOL/);
   });
 
   it('avisa quando o @ não existe', async () => {

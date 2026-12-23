@@ -1,11 +1,13 @@
 /**
  * Histórico de um Jogador, só leitura: Transferências, Convites e Trocas casadas, com quem
  * propôs, os prazos, as respostas e os Avisos pessoais que saíram; e o OVR e as Habilidades
- * Partida a Partida. Serve para o dono responder "quem levou meu Jogador e por que eu não vi"
+ * Partida a Partida; e a Atividade (o que a própria pessoa fez e quando foi a última vez). Serve para o dono responder "quem levou meu Jogador e por que eu não vi"
  * e "joguei e não evoluí" sem abrir o banco.
  */
 import { HABILIDADES, type Habilidades } from '@liga/shared';
+import { atividadeDoJogador } from './atividadeDoJogador.js';
 import type { Banco } from './banco.js';
+import type { Agenda } from './nuvem.js';
 
 const fmt = (d: Date | string | null) => (d ? new Date(d).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '—');
 const lerHab = (h: Habilidades | string | null): Habilidades | null => (h === null ? null : typeof h === 'string' ? (JSON.parse(h) as Habilidades) : h);
@@ -21,7 +23,7 @@ function mudancas(antes: Habilidades | null, depois: Habilidades | null): string
 }
 const resposta = (x: boolean | null) => (x === true ? 'aceitou' : x === false ? 'recusou' : 'em silêncio');
 
-export async function historicoDoJogador(b: Banco, usuario: string): Promise<string[]> {
+export async function historicoDoJogador(b: Banco, usuario: string, agenda?: Agenda | null): Promise<string[]> {
   const arroba = usuario.replace(/^@/, '').toLowerCase().trim();
   if (!arroba) throw new Error('Use: USUARIO=fulano pnpm liga historico-do-jogador');
   const achados = (
@@ -57,6 +59,7 @@ export async function historicoDoJogador(b: Banco, usuario: string): Promise<str
   for (const j of achados) {
     nomes.set(j.id, `@${j.username}`);
     linhas.push(`@${j.username} (id ${j.id}): hoje ${j.time_id}, ${j.posicao}, OVR ${j.ovr}`);
+    linhas.push(...(await atividadeDoJogador(b, j.id, agenda)));
     linhas.push(...(await partidasDoJogador(b, j.id, j.ovr)));
 
     const transf = (

@@ -1,12 +1,13 @@
 name: historico-do-jogador
-# Só leitura: Transferências, Convites e Trocas casadas de um Jogador, com quem propôs, prazos,
+# Só leitura: Atividade (última ação da pessoa e Vínculo), Partidas, Transferências, Convites e Trocas casadas de um Jogador, com quem propôs, prazos,
 # respostas dos Times e Avisos pessoais. Não grava nada.
 on:
   workflow_dispatch:
     inputs:
       usuario:
-        description: '@ do Jogador'
-        required: true
+        description: '@ do Jogador (vazio: a Liga inteira, dos mais parados aos mais ativos, e as Posições em falta por Time)'
+        required: false
+        default: ''
 jobs:
   historico:
     runs-on: ubuntu-latest
@@ -14,6 +15,9 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
       USUARIO: ${{ inputs.usuario }}
     steps:
       - uses: actions/checkout@v4
