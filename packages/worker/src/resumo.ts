@@ -5,6 +5,7 @@
 import { type EtapaDaCopa, type PremioDoMundial, edicaoDoMundial, nomeDaFaseDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, CANDIDATOS_POR_SERIE, CLASSIFICAM_POR_GRUPO, GRUPOS, PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, SERIES, VAGAS_NO_MATA_MATA, chancesDaTabela, chancesNosPontosCorridos, resumoMostraChances, etapaDa, numeroDoCandidato, rotuloDoCandidato, timesQueCaem, timesQueTrocamDeSerie, tituloGarantido, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { premiadosDoMundial } from './mundial.js';
 import { destinosDoResumo } from './copa.js';
+import { craqueDaRodada } from './craque.js';
 import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import type { DadosDoResumo } from '@liga/renderer';
@@ -449,18 +450,7 @@ export async function rodadaEmVotacao(b: Banco): Promise<number | null> {
   return r?.id ?? null;
 }
 
-/** Craque da Rodada de uma Série: o Candidato dela mais votado (empate: maior Nota). */
-export async function craqueDaRodada(b: Banco, rodadaId: number, serie: Serie = 'A'): Promise<{ id: string; username: string } | null> {
-  const r = (
-    await b.query<{ id: string; username: string }>(
-      `SELECT j.id::text AS id, j.username FROM candidato c JOIN jogador_todos j ON j.id = c.jogador_id
-       LEFT JOIN voto_total v ON v.rodada_id = c.rodada_id AND v.jogador_id = c.jogador_id
-       WHERE c.rodada_id = $1 AND c.serie = $2 GROUP BY j.id, j.username, c.nota ORDER BY count(v.eleitor) DESC, c.nota DESC, j.id LIMIT 1`,
-      [rodadaId, serie],
-    )
-  ).rows[0];
-  return r ?? null;
-}
+export { craqueDaRodada };
 
 /**
  * Mundial da Mata (ADR-0211) no Resumo do dia: a fase de hoje, os jogos de amanhã (criados logo

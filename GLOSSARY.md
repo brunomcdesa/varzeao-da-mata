@@ -454,7 +454,7 @@ A ordem dos 5 primeiros cobradores da Disputa de pênaltis, escolhida pelo Capit
 _Avoid_: cobradores, lista de pênaltis
 
 **Plano do Time**:
-A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
+A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. Para quem é do Time, ela sai como a Escalação sairia se o Corte fosse agora, já com a Presença (ADR-0216). ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
 
 **Formação**:
 O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. Sai para todos junto com a Escalação (ADR-0203). As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148). Na T5 são 10: as 6 da T4 (o 4-4-2 agora com dois volantes) e mais 4-3-3 (2), o 4-3-3 ofensivo, com três meias e sem volante; 3-4-3; 5-4-1; e 4-2-4, pedidas no Mural de ideias (ADR-0212).
@@ -529,7 +529,7 @@ Jogador com um amarelo na série (amarelos ímpares na Temporada): mais um e ele
 _Avoid_: ameaçado, na corda bamba
 
 **Presença**:
-A confirmação, feita pelo site ou comentando CONFIRMO até o Corte, de que o Jogador quer jogar o próximo jogo do Time. Quem confirmou passa na frente no rodízio da Escalação. ADR-0023.
+A confirmação, feita pelo site ou comentando CONFIRMO até o Corte, de que o Jogador quer jogar o próximo jogo do Time. Quem confirmou passa na frente no rodízio da Escalação. O Plano do Time mostra quem confirmou, quem falta e se cada um vai jogar. ADR-0023 e ADR-0216.
 _Avoid_: check-in, convocação
 
 **Partidas Fora**:

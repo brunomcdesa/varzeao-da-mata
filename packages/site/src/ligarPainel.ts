@@ -5,12 +5,15 @@
  */
 import { LIMITE_POR_POSICAO_T4, onzeEmCampo, temporadaDoApp, type JogadorPublico, type LigaPublica, type Posicao, type TimeId } from '@liga/shared';
 import { enviarEscolhaDoVinculo, painelDoVinculo, painelGuardado, pedirTransferenciaDoVinculo, type TipoDeEscolha } from './meuPersonagem.js';
-import { abaContratacoes, blocoDoMercado, blocoDoOutroTime, blocoDoPlanoT3, blocoSerTecnico, formacaoDoPainel, valorDoPainel, type MercadoDoJogador, type PainelDoTime } from './painelDoTime.js';
+import { abaContratacoes, atualizarPresencas, blocoDoMercado, blocoDoOutroTime, blocoDoPlanoT3, blocoSerTecnico, formacaoDoPainel, valorDoPainel, type MercadoDoJogador, type PainelDoTime } from './painelDoTime.js';
 import { ligarMontador } from './montador.js';
 import { html } from './ui.js';
 
 // Limite de 7 em campo; com 11 em campo (T4, ADR-0148), o de 30 por Time.
 const LIMITE: Record<Posicao, number> = { GOL: 2, ZAG: 4, LAT: 0, VOL: 0, MEI: 4, PON: 0, ATA: 4 };
+
+/** De quanto em quanto tempo o Técnico confere quem confirmou, com a página aberta. */
+const PRESENCA_A_CADA_MS = 60_000;
 
 /** Responde no lugar do formulário ou do botão e, se deu certo, redesenha com o painel novo. */
 async function enviar(alvo: HTMLElement, tipo: TipoDeEscolha | 'JOGAR_AQUI', valor: string | string[] | null, time: TimeId | undefined, depois: () => void): Promise<void> {
@@ -50,9 +53,11 @@ export function ligarAcoes(raiz: HTMLElement, depois: () => void): void {
  * Página do Time (T3). `lugarDoPlano`: o `[data-plano]` da aba Escalação; `antesDasAbas`: onde
  * entra o "Jogar no Time" para quem é de outro Time.
  */
-export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaPublica; elenco: JogadorPublico[]; todos: JogadorPublico[]; aoMudarPlano: (formacao: string | null, fixados: readonly string[]) => void }): void {
+export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaPublica; elenco: JogadorPublico[]; todos: JogadorPublico[]; aoMudarPlano: (formacao: string | null, fixados: readonly string[], plano: PainelDoTime['plano']) => void }): void {
   const pagina = main.querySelector('.pagina-time');
   let mostrado = '';
+  // Quem foi fixado no jogo anterior entra só pelo rodízio (ADR-0111): não conta como fixado.
+  const mudarProvavel = (p: PainelDoTime) => o.aoMudarPlano(formacaoDoPainel(p), (p.plano?.fixados ?? []).filter((id) => !(p.plano?.descanso ?? []).includes(id)), p.plano);
   const desenhar = (r: { jogadorId: string; painel: PainelDoTime | null; mercado: MercadoDoJogador | null } | null) => {
     if (!r || !pagina?.isConnected) return;
     const chave = JSON.stringify(r.painel);
@@ -73,8 +78,7 @@ export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaP
       lugarDoUniforme.dataset.montador = '1';
       ligarMontador(lugarDoUniforme, o.time, o.l.times.find((x) => x.id === o.time)?.uniforme, () => void painelDoVinculo(true).then(desenhar));
     }
-    // Quem foi fixado no jogo anterior entra só pelo rodízio (ADR-0111): não conta como fixado.
-    if (doTime && p) o.aoMudarPlano(formacaoDoPainel(p), (p.plano?.fixados ?? []).filter((id) => !(p.plano?.descanso ?? []).includes(id)));
+    if (doTime && p) mudarProvavel(p);
     const grupo = main.querySelector<HTMLElement>('.subabas[data-subabas="time"]');
     grupo?.querySelector('[data-aba="contratacoes"]')?.remove();
     grupo?.querySelector('[data-painel="contratacoes"]')?.remove();
@@ -114,6 +118,35 @@ export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaP
   };
   desenhar(painelGuardado());
   void painelDoVinculo().then(desenhar);
+
+  // Presença ao vivo (ADR-0216): ao voltar para a página e, para o Técnico, a cada minuto com ela
+  // aberta. Só mexe na Presença e na escalação provável, para não apagar um formulário no meio.
+  let tecnico = painelGuardado()?.painel?.papel === 'TECNICO';
+  const conferir = async () => {
+    const r = await painelDoVinculo(true);
+    const p = r?.painel;
+    if (!p || p.time !== o.time || !pagina?.isConnected) return;
+    tecnico = p.papel === 'TECNICO';
+    const lugar = main.querySelector<HTMLElement>('[data-plano]');
+    if (!lugar) return;
+    atualizarPresencas(lugar, p);
+    mudarProvavel(p);
+  };
+  const parar = () => {
+    clearInterval(relogio);
+    document.removeEventListener('visibilitychange', aoVoltar);
+  };
+  const aoVoltar = () => {
+    if (!pagina?.isConnected) return parar();
+    if (document.visibilityState === 'visible') void conferir();
+  };
+  const relogio = setInterval(() => {
+    if (!pagina?.isConnected) return parar();
+    if (document.visibilityState !== 'visible') return;
+    tecnico ||= painelGuardado()?.painel?.papel === 'TECNICO';
+    if (tecnico) void conferir();
+  }, PRESENCA_A_CADA_MS);
+  document.addEventListener('visibilitychange', aoVoltar);
 }
 
 /** Painel do Jogador: os Convites e Trocas casadas que chegaram, e os pedidos dele. */
