@@ -236,8 +236,23 @@ export class Gestos {
   }
 }
 
-/** Quanto o boneco anda (unidades) num ciclo inteiro das pernas: a passada cresce com a velocidade, e o pé não patina. */
-export const passada = (v: number): number => 1.8 + 0.25 * v;
+/** Que pernas (esquerda, direita) o gesto tira do chão: 1 = segue a pose; 0 = continua pisando. */
+export function pernasLivres(g: Pick<Gesto, 'tipo' | 'lado'>): [number, number] {
+  switch (g.tipo) {
+    case 'CHUTE':
+    case 'PASSE':
+    case 'DOMINIO':
+    case 'BOTE':
+      return [0, 1];
+    case 'GINGA':
+      return g.lado > 0 ? [1, 0] : [0, 1];
+    case 'ARREMESSO':
+    case 'REPOE':
+      return [0, 0];
+    default:
+      return [1, 1];
+  }
+}
 
 /** Disparada (T5, ADR-0213): 50 px por s do 2D, em unidades do mundo. */
 const DISPARADA = 7.5;

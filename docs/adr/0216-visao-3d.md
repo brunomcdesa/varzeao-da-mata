@@ -18,6 +18,7 @@ O Bruno pediu uma opção para ver as Partidas em 3D no Ao Vivo e no Replay, sem
 - **Defesas**: a mão (ou o pé) do goleiro encontra a bola. Ele encaixa, ajoelha, voa, vai na rasteira, defende com o pé ou espalma por cima, conforme a distância e a altura; quem segura fica com a bola até repor com a mão. A altura do chute no gol é sorteada pela semente, igual para gol e defesa, para não contar o desfecho.
 - **Vencido, o goleiro sai do lugar**: se estica atrasado ou escolhe o outro canto; nem ele nem ninguém fica na linha da bola.
 - **Duelos**: quem passa com a bola perto de um rival contorna ou ginga, e o rival dá o bote e erra. É só desenho: quem ganha a bola continua sendo a Timeline. No escanteio, quem cobra espera atrás da bola, de frente para a área.
+- **Passos**: cada pé pisa num ponto do chão e fica preso nele até o próximo passo; a perna dobra para alcançá-lo. O ritmo vem de quanto o boneco andou no 3D, não da velocidade da Timeline, então ninguém desliza ao desviar ou contornar.
 - **Comemorações, Itens e Técnico** iguais aos do 2D, com objetos 3D no lugar dos pixels.
 - **Clima e Natal**: luz, chuva, poças e lama nos mesmos lugares do 2D; gorros na torcida e pisca-pisca de 18 a 25/12.
 - **Disputa de pênaltis**: ordem, resultado e hora de cada cobrança são os da Timeline. Muda onde cada um espera (abraçados atrás da área, goleiro ao lado do gol), porque no 2D eles trocam de lugar de um quadro para o outro.

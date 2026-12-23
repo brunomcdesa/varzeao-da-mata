@@ -13,6 +13,7 @@ import { COMEMORA, comemorarOGol, type ComemoracaoEm3D } from '../src/visao3d/co
 import { cenaDaDisputa } from '../src/visao3d/disputa.js';
 import { chavesDaDefesa, chutesNoGol, daMaoParaABola, lugarDaDefesa, montarDefesa, subidaDaBola } from '../src/visao3d/defesas.js';
 import { Duelos } from '../src/visao3d/duelos.js';
+import { Passos, TORNOZELO, dobrar, marcha } from '../src/visao3d/passos.js';
 import { CORPO, foraDaArea, semEncostar } from '../src/visao3d/separar.js';
 import { pecasDoTecnico, poseDoTecnico } from '../src/visao3d/tecnico.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca } from '../src/penaltis.js';
@@ -436,5 +437,70 @@ describe('Visão 3D: duelos e cobranças', () => {
       n++;
     }
     expect(n).toBeGreaterThan(0);
+  });
+});
+
+describe('Visão 3D: passos', () => {
+  const DT = 1 / 30;
+  it('o pé que pisou não sai do lugar até o próximo passo, em qualquer ritmo e direção', () => {
+    for (const v of [0.8, 2, 5, 9, 15]) for (const rumo of [0, 1.2, Math.PI / 2, Math.PI]) {
+      const p = new Passos();
+      p.andar(0, 0, rumo, 0);
+      const pisadas = [0, 0];
+      let antes = p.pes.map((x) => ({ ...x }));
+      for (let k = 0; k < 120; k++) {
+        p.andar(0, k * DT * v, rumo, k ? DT : 0);
+        p.pes.forEach((pe, i) => {
+          const a = antes[i]!;
+          if (pe.noChao && a.noChao) expect(Math.hypot(pe.px - a.px, pe.pz - a.pz)).toBe(0);
+          if (pe.noChao && !a.noChao) pisadas[i]!++;
+          // No chão, a perna ainda alcança o corpo.
+          if (pe.noChao && k > 30) expect(Math.hypot(pe.px, pe.pz - k * DT * v)).toBeLessThan(0.95);
+          expect(pe.y).toBeGreaterThanOrEqual(TORNOZELO);
+        });
+        antes = p.pes.map((x) => ({ ...x }));
+      }
+      // Os dois pés trabalham igual, no ritmo do quanto ele andou.
+      expect(Math.abs(pisadas[0]! - pisadas[1]!)).toBeLessThanOrEqual(1);
+      expect(pisadas[0]!).toBeGreaterThanOrEqual(1);
+    }
+    // Correndo há voo; andando, sempre um pé no chão.
+    expect(marcha(1.5).apoio).toBeGreaterThan(0.5);
+    expect(marcha(9).apoio).toBeLessThan(0.4);
+  });
+
+  it('parado não sapateia, e quem gira no lugar troca os pés', () => {
+    const p = new Passos();
+    p.andar(0, 0, 0, 0);
+    for (let k = 0; k < 60; k++) p.andar(0, 0, 0, DT);
+    expect(p.pes.every((x) => x.noChao && x.y === TORNOZELO)).toBe(true);
+    let saiu = false;
+    for (let k = 0; k < 60; k++) {
+      p.andar(0, 0, 2.5, DT);
+      saiu ||= p.pes.some((x) => !x.noChao);
+    }
+    expect(saiu).toBe(true);
+    expect(p.pes.every((x) => x.noChao)).toBe(true);
+    expect(p.pes[0].px).toBeCloseTo(-0.19 * Math.cos(2.5), 1);
+  });
+
+  it('a perna dobra até o pé chegar onde pisou', () => {
+    for (const [x, y, z] of [[0, -0.85, 0], [0.1, -0.7, 0.4], [-0.15, -0.75, -0.35], [0.05, -0.45, 0.2]] as const) {
+      const { q, r, j } = dobrar(x, y, z);
+      expect(j).toBeGreaterThanOrEqual(0);
+      const pe = new Vector3(0, -0.44, 0).applyAxisAngle(new Vector3(1, 0, 0), j).add(new Vector3(0, -0.47, 0)).applyAxisAngle(new Vector3(0, 0, 1), r).applyAxisAngle(new Vector3(1, 0, 0), q);
+      expect(pe.distanceTo(new Vector3(x, y, z))).toBeLessThan(0.01);
+    }
+  });
+
+  it('no chute, o pé de apoio está no chão', () => {
+    let certos = 0;
+    for (let n = 0; n < 20; n++) {
+      const p = new Passos();
+      const v = 3 + (n % 5);
+      for (let k = 0; k <= 60 + n; k++) p.andar(0, k * DT * v, 0, k ? DT : 0, 0.19, k > 44 + n ? (60 + n - k) * DT : null);
+      if (p.pes[0].noChao) certos++;
+    }
+    expect(certos).toBeGreaterThan(15);
   });
 });

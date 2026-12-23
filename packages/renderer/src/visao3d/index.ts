@@ -20,9 +20,9 @@ import { Duelos } from './duelos.js';
 import { bolaEm, cenaDaDisputa, naDisputa } from './disputa.js';
 import { foraDaArea, semEncostar } from './separar.js';
 import { pecasDoTecnico, poseDoTecnico } from './tecnico.js';
-import { comemorarOGol } from './comemoracoes.js';
+import { COMEMORA, comemorarOGol } from './comemoracoes.js';
 import { montarEstadio, type Estadio } from './estadio.js';
-import { BRACO_LEVANTADO, Gestos, abracado, comemorar, correr, naMarcacao, olhaABola, parado, passada, poseDoGesto, type Gesto, type Pose } from './gestos.js';
+import { BRACO_LEVANTADO, Gestos, abracado, comemorar, correr, naMarcacao, olhaABola, parado, pernasLivres, poseDoGesto, type Gesto, type Pose } from './gestos.js';
 import { COMPRIMENTO, FUNDO, LARGURA, MEIO_GOL, alturaDaBola, emJogo, emVivo, limitar, mundoX, mundoZ, suave, velocidade } from './medidas.js';
 import type { Qualidade } from './ritmo.js';
 
@@ -482,14 +482,24 @@ export class Visao3D {
       b.curva += (cai - b.curva) * (naHora ? 1 : 1 - Math.exp(-dt * 7));
     }
     // Pernas.
-    b.fase += dt * ((2 * Math.PI * v) / passada(v));
+    const naBase = j.posicao === 'GOL' && Math.abs(e.bola.y - j.pos.y) < 0.38;
+    const chuta = gesto && (g!.tipo === 'CHUTE' || g!.tipo === 'PASSE') && t < g!.contato ? emVivo(g!.contato - t) : null;
+    const { passos } = b;
+    passos.andar(b.raiz.position.x, b.raiz.position.z, b.rumo, naHora ? 0 : dt, 0.18 + 0.1 * b.marca + (naBase ? 0.1 : 0), chuta);
+    b.fase = passos.bracos();
+    /** Para onde o boneco vai de verdade, em relação ao corpo. */
+    const [anda, indo] = [passos.v, Math.atan2(passos.vx, passos.vz) - b.rumo];
     let pose: Pose;
+    let firme = true;
     const disputa = e.penaltis ? cenaDaDisputa(this.op.timeline) : null;
     if (ehAutor) pose = comemorarOGol(b.comemoracao, gol!.s, this.op.times[j.slot.lado], v);
     else if (festeja && v <= 2) pose = comemorar(s, semente);
-    else if (v > 0.5) pose = correr(b.fase + semente, v, Math.cos(vai - b.rumo), -Math.sin(vai - b.rumo));
+    else if (anda > 0.5 && !naBase) pose = { ...correr(b.fase, anda, Math.cos(indo), -Math.sin(indo)), y: passos.sobe() };
     else if (disputa?.naFila(j, t)) pose = abracado(s, semente);
-    else pose = parado(s, j.posicao === 'GOL' && Math.abs(e.bola.y - j.pos.y) < 0.38, semente);
+    else pose = parado(s, naBase, semente);
+    if (ehAutor ? gol!.s >= COMEMORA.de || anda < 0.6 : festeja && v <= 2) firme = false;
+    // Arranca caindo para a frente e freia jogando o corpo para trás.
+    else pose = { ...pose, tx: (pose.tx ?? 0) + limitar((passos.ax * Math.sin(b.rumo) + passos.az * Math.cos(b.rumo)) * 0.007, -0.2, 0.2) };
     if (!ehAutor && !j.saindo) {
       b.marca += (marca * (1 - limitar((v - 6) / 3)) - b.marca) * (naHora ? 1 : 1 - Math.exp(-dt * 6));
       pose = naMarcacao({ ...pose, rz: (pose.rz ?? 0) - b.curva }, b.marca);
@@ -503,6 +513,8 @@ export class Visao3D {
       pose = mistura;
     }
     b.mover(pose, naHora ? 1 : 1 - Math.exp(-dt * (gesto && gesto.peso > 0.5 ? 50 : ehAutor ? 32 : 14)));
+    const [le, ld] = gesto && g ? pernasLivres(g) : [0, 0];
+    b.pisar(firme ? [1 - le * (gesto?.peso ?? 0), 1 - ld * (gesto?.peso ?? 0)] : [0, 0], naHora ? 1 : 1 - Math.exp(-dt * 16));
   }
 
   /** Leva o goleiro até onde a luva (ou o pé) encontra a bola, e o põe na altura certa do salto. */
@@ -551,10 +563,13 @@ export class Visao3D {
     const vai = Math.atan2(j.vel.x * LARGURA, j.vel.y * COMPRIMENTO);
     const alvo = v > 4 ? vai : Math.atan2(mundoX(j.olhar) - mundoX(j.pos), mundoZ(j.olhar) - mundoZ(j.pos));
     b.rumo += Math.atan2(Math.sin(alvo - b.rumo), Math.cos(alvo - b.rumo)) * (pulou ? 1 : 1 - Math.exp(-dt * 9));
-    b.fase += dt * ((2 * Math.PI * v) / passada(v));
+    b.passos.andar(lugar.x, lugar.z, b.rumo, pulou ? 0 : dt);
+    b.fase = b.passos.bracos();
+    const anda = b.passos.v;
     const sinal = j.acao === 'APITO' || j.acao === 'CARTAO' || j.acao === 'PLACA';
-    const base = v > 0.5 ? correr(b.fase, v, Math.cos(vai - b.rumo)) : parado(s, false, 1);
+    const base = anda > 0.5 ? { ...correr(b.fase, anda, Math.cos(vai - b.rumo)), y: b.passos.sobe() } : parado(s, false, 1);
     b.mover(sinal ? { ...base, ...BRACO_LEVANTADO, cD: 0 } : base, pulou ? 1 : 1 - Math.exp(-dt * 14));
+    b.pisar([1, 1], pulou ? 1 : 1 - Math.exp(-dt * 16));
     this.cartao.visible = j.acao === 'CARTAO' && !!j.cartao;
     (this.cartao.material as THREE.MeshBasicMaterial).color.set(j.cartao === 'VERMELHO' ? '#D7263D' : '#F6D02F');
     porSombra(b.raiz.position.x, b.raiz.position.z, 0);

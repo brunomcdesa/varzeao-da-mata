@@ -11,6 +11,7 @@ import { escudo } from '../escudos.js';
 import { corDoNumero, type Visual } from '../sprites.js';
 import { JUNTAS, type Junta, type Pose } from './gestos.js';
 import { limitar, suave } from './medidas.js';
+import { Passos, alcance, dobrar } from './passos.js';
 
 /** Luz em degraus, como num desenho. */
 export const DEGRAUS = (() => {
@@ -726,6 +727,8 @@ const tornozelo = (coxa: number, joelho: number): number => {
   return -limitar(coxa + joelho, -0.6, 0.55) * (1 - solto) + 0.45 * solto;
 };
 
+const [INVERSO, QUADRIL, ALVO] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
+
 /** Um boneco em campo. */
 export class Boneco {
   readonly raiz = new THREE.Group();
@@ -739,6 +742,10 @@ export class Boneco {
   curva = 0;
   marca = 0;
   fase = 0;
+  readonly passos = new Passos();
+  /** Quanto cada perna obedece ao chão (1) ou à pose do gesto (0), e quanto o quadril desceu para os pés alcançarem. */
+  private readonly firme: [number, number] = [1, 1];
+  private desce = 0;
   /** 1 = rosto de alegria (gol do Time dele). */
   readonly feliz = { value: 0 };
   /** Comemoração da Loja de quem é este boneco. */
@@ -802,6 +809,47 @@ export class Boneco {
     o[OD]!.scale.y = 1 + v.sD;
     o[CE]!.rotation.x = v.cE;
     o[CD]!.rotation.x = v.cD;
+  }
+
+  /** Depois da pose, põe os pés onde os passos mandam. `firme`: quanto cada perna obedece; `k`, como em `mover`. */
+  pisar(firme: readonly [number, number], k: number): void {
+    const [o, v, { pes }] = [this.ossos, this.atual, this.passos];
+    const corpo = o[CORPO]!;
+    const { position: p, scale: e } = this.raiz;
+    this.firme[0] += (firme[0] - this.firme[0]) * k;
+    this.firme[1] += (firme[1] - this.firme[1]) * k;
+    if (this.firme[0] < 0.01 && this.firme[1] < 0.01) {
+      this.desce = 0;
+      return;
+    }
+    INVERSO.copy(corpo.quaternion).invert();
+    // O quadril desce até a perna que está no chão alcançar o pé.
+    let teto = Infinity;
+    for (const [i, pe] of pes.entries()) {
+      if (!pe.noChao || this.firme[i]! < 0.5) continue;
+      QUADRIL.set((i ? 1 : -1) * QUADRIL_X, PERNA, 0).applyQuaternion(corpo.quaternion).add(corpo.position);
+      const longe = Math.hypot((pe.x - p.x) / e.x - QUADRIL.x, (pe.z - p.z) / e.z - QUADRIL.z);
+      teto = Math.min(teto, alcance(longe, pe.y) - QUADRIL.y);
+    }
+    const falta = limitar(-teto, 0, 0.34);
+    this.desce += (falta - this.desce) * (k === 1 ? 1 : Math.min(1, k * (falta > this.desce ? 1.8 : 0.9)));
+    corpo.position.y -= this.desce * Math.max(this.firme[0], this.firme[1]);
+    for (const [i, pe] of pes.entries()) {
+      const f = this.firme[i]!;
+      if (f < 0.01) continue;
+      ALVO.set((pe.x - p.x) / e.x, pe.y, (pe.z - p.z) / e.z).sub(corpo.position).applyQuaternion(INVERSO);
+      const { q, r, j } = dobrar(ALVO.x - (i ? 1 : -1) * QUADRIL_X, ALVO.y - PERNA, ALVO.z);
+      const [coxa, joelho, pontaDoPe] = [o[i ? QD : QE]!.rotation, o[i ? JD : JE]!.rotation, o[i ? PD : PE]!.rotation];
+      coxa.set(coxa.x + (q - coxa.x) * f, 0, coxa.z + (r - coxa.z) * f);
+      joelho.x += (j - joelho.x) * f;
+      pontaDoPe.x += (limitar(pe.ponta - (v.rx + q + j), -1, 1) - pontaDoPe.x) * f;
+    }
+  }
+
+  /** Onde estão os dois tornozelos no mundo. */
+  pes(): [THREE.Vector3, THREE.Vector3] {
+    this.raiz.updateMatrixWorld(true);
+    return [this.ossos[PE]!.getWorldPosition(new THREE.Vector3()), this.ossos[PD]!.getWorldPosition(new THREE.Vector3())];
   }
 
   /** Mão direita (para o cartão do juiz) e o centro do corpo (para a poeira). */
