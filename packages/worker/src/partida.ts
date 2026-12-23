@@ -118,9 +118,13 @@ export function ovrQueFica(d: Pick<Desempenho, 'jogadorId' | 'posicao' | 'posica
   return posicao === d.posicao ? d.ovrDepois : ovrDasHabilidades(posicao, d.habilidadesDepois);
 }
 
-/** T4 (ADR-0148): fora de posição, o Jogador fica com o OVR da Posição de inscrição; só sobe. */
-export function ovrQueFicaT4(d: Pick<DesempenhoT4, 'posicao' | 'posicaoDeOrigem' | 'ovrDepois' | 'habilidadesDepois'>): number {
-  return d.posicaoDeOrigem ? ovrT4(d.posicaoDeOrigem, d.habilidadesDepois) : d.ovrDepois;
+/**
+ * T4 (ADR-0148): a mesma regra com as 8 Habilidades. A Posição de inscrição vem da Escalação: o
+ * motor só marca `posicaoDeOrigem` em quem mudou de vaga durante o jogo, não no titular escalado fora.
+ */
+export function ovrQueFicaT4(d: Pick<DesempenhoT4, 'jogadorId' | 'posicao' | 'posicaoDeOrigem' | 'ovrDepois' | 'habilidadesDepois'>, escalacao: Escalacao): number {
+  const posicao = posicaoDeInscricao(d, escalacao);
+  return posicao === d.posicao ? d.ovrDepois : ovrT4(posicao, d.habilidadesDepois);
 }
 
 /**
@@ -207,7 +211,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       );
       if (d.jogadorId !== null) {
         // Fora de posição, o OVR da vaga vale só na Partida: o Jogador fica com o da Posição dele (ADR-0098).
-        const ovr = onze ? ovrQueFicaT4(d as unknown as DesempenhoT4) : ovrQueFica(d, escalada.escalacoes[d.slot.lado]);
+        const ovr = onze ? ovrQueFicaT4(d as unknown as DesempenhoT4, escalada.escalacoes[d.slot.lado]) : ovrQueFica(d, escalada.escalacoes[d.slot.lado]);
         await b.query(`UPDATE jogador SET ovr = $2, habilidades = $3 WHERE id = $1`, [d.jogadorId, ovr, JSON.stringify(d.habilidadesDepois)]);
       }
     }
