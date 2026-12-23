@@ -31,7 +31,7 @@ export interface Defesa {
   umaMao: boolean;
   /** Tempo de voo da bola (s de Ao Vivo): o goleiro só salta depois do chute. */
   voo: number;
-  /** Onde a mão (ou o pé) encontra a bola, no mundo. Sem `toca`, é onde ela quase chega. */
+  /** Onde a mão (ou o pé) encontra a bola, no mundo. Sem `toca`, o `x` é onde vão parar os pés dele. */
   alvo: { x: number; y: number; z: number };
   toca: boolean;
   /** Segurou: até quando fica com a bola (s de Ao Vivo depois do toque). */
@@ -74,6 +74,9 @@ export const subidaDaBola = (tl: Timeline, t: number): number => {
   return c ? subidaDoChute(c, t) : 0;
 };
 
+/** Do pé à luva de um goleiro esticado (unidades do mundo). */
+const ALCANCE = 2.2;
+
 interface Cena {
   /** Onde a bola está em cada instante. */
   bola: (t: number) => Ponto;
@@ -81,7 +84,7 @@ interface Cena {
 }
 
 /** A defesa (ou a tentativa) do goleiro num chute. `alto` nulo: a bola não ia no gol. Devolve também o instante do toque. */
-export function montarDefesa(c: { sai: number; chega: number; alto: number; pega: boolean }, cena: Cena, solta: number | null): { defesa: Defesa; contato: number } {
+export function montarDefesa(c: { sai: number; chega: number; alto: number; pega: boolean; fora?: boolean }, cena: Cena, solta: number | null): { defesa: Defesa; contato: number } {
   const g0 = cena.goleiro(c.sai);
   const fundo = g0.y < 0.5 ? -1 : 1;
   // Bola que passa: o instante em que ela cruza a linha do goleiro.
@@ -91,12 +94,22 @@ export function montarDefesa(c: { sai: number; chega: number; alto: number; pega
     if (mundoZ(cena.bola(t)) * fundo >= mundoZ(cena.goleiro(t)) * fundo) { contato = Math.max(t, c.sai + (c.chega - c.sai) * 0.6); break; }
   }
   const b = cena.bola(contato);
-  const anda = mundoX(cena.goleiro(c.chega)) - mundoX(g0);
   const falta = mundoX(b) - mundoX(g0);
-  // Vencido, vai para onde a Timeline o leva: pode ser o canto errado.
-  const lado = (!c.pega && Math.abs(anda) > 0.3 ? Math.sign(anda) : Math.sign(falta)) || 1;
-  const errou = !c.pega && lado !== Math.sign(falta);
-  const longe = errou ? 1.6 : c.pega ? Math.abs(falta) : Math.max(0.9, Math.abs(falta) - 0.95);
+  let lado = Math.sign(falta) || 1;
+  let longe = Math.abs(falta);
+  /** Vencido: para onde vão os pés dele, para o corpo sair do caminho da bola. */
+  let pes = 0;
+  if (c.fora) pes = limitar(longe - ALCANCE, 0.4, 2.4);
+  else if (!c.pega && longe >= ALCANCE + 0.4) {
+    // Pulou certo e chegou atrasado: a bola já passou.
+    pes = Math.max(0.7, longe - ALCANCE - 0.1);
+    contato += emJogo(0.1);
+  } else if (!c.pega) {
+    // Bola perto do corpo: ele escolheu o outro canto e sai da frente dela.
+    lado = -lado;
+    pes = Math.max(1.1, 1.5 - longe);
+    longe = 2;
+  }
   const segura = c.pega && solta !== null ? emVivo(solta - contato) : null;
   const baixa = c.alto < 0.75;
   // Espalmada: o pé na bola rasteira, a ponta dos dedos na bola alta.
@@ -115,7 +128,7 @@ export function montarDefesa(c: { sai: number; chega: number; alto: number; pega
       estica: limitar((longe - 0.8) / 1.4),
       umaMao: segura === null && c.alto > 1.3,
       voo: limitar(emVivo(contato - c.sai), 0.2, 0.6),
-      alvo: { x: mundoX(g0) + lado * (c.pega ? Math.abs(falta) : longe), y: c.pega ? c.alto : Math.max(0.3, c.alto - 0.35), z: mundoZ(b) },
+      alvo: { x: mundoX(g0) + lado * (c.pega ? longe : pes), y: c.pega ? c.alto : Math.max(0.3, c.alto - 0.35), z: mundoZ(b) },
       toca: c.pega,
       segura,
     },

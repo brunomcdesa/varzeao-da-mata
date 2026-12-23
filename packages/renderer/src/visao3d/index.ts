@@ -16,6 +16,7 @@ import { cameraEm, noPalco, palcoDoGol, type PalcoDoGol } from './camera.js';
 import { Aderecos, pecasDaComemoracao, type Enfeitado } from './aderecos.js';
 import { Chuva, LUZ_DO_CLIMA } from './clima.js';
 import { daMaoParaABola, lugarDaDefesa, poseDoToque, type Defesa } from './defesas.js';
+import { Duelos } from './duelos.js';
 import { bolaEm, cenaDaDisputa, naDisputa } from './disputa.js';
 import { foraDaArea, semEncostar } from './separar.js';
 import { pecasDoTecnico, poseDoTecnico } from './tecnico.js';
@@ -82,6 +83,7 @@ export class Visao3D {
   private readonly sol = new THREE.DirectionalLight('#ffe3ad', 2.1);
   private readonly estadio: Estadio;
   private readonly gestos: Gestos;
+  private readonly duelos: Duelos;
   private readonly bonecos = new Map<string, Boneco>();
   private juiz: Boneco | null = null;
   private readonly tecnicos: { lado: Lado; b: Boneco; de: TecnicoEm3D }[] = [];
@@ -133,6 +135,7 @@ export class Visao3D {
 
     this.estadio = montarEstadio(cena, op.times, op.visualDoTorcedor, { clima, natal: op.natal === true });
     this.chuva = clima === 'CHUVA' ? new Chuva(cena) : null;
+    this.duelos = new Duelos(op.timeline);
     this.gestos = new Gestos(op.timeline);
     this.chaoDaSombra = new THREE.Mesh(new THREE.PlaneGeometry(LARGURA + 6, COMPRIMENTO + 8), new THREE.ShadowMaterial({ opacity: luz.sombra }));
     this.chaoDaSombra.rotation.x = -Math.PI / 2;
@@ -241,7 +244,7 @@ export class Visao3D {
   desenhar(quadro: EstadoQuadro, t: number, o: { seguido?: SlotRef | null; semMovimento?: boolean } = {}): void {
     const { timeline: tl } = this.op;
     const disputa = naDisputa(tl, t) ? cenaDaDisputa(tl) : null;
-    const e = disputa ? disputa.estado(quadro, t) : quadro;
+    const e = disputa ? disputa.estado(quadro, t) : this.duelos.estado(quadro, t);
     this.quadroN++;
     // Pulo na barra (ou começo): tudo vai direto para o lugar, sem deslizar.
     const passo = this.antes === null ? Infinity : t - this.antes;
@@ -251,7 +254,7 @@ export class Visao3D {
     const s = emVivo(t);
 
     const golHa = this.haGol(t);
-    const gestos = disputa ? disputa.gestos(t) : this.gestos.em(t);
+    const gestos = disputa ? disputa.gestos(t) : this.duelos.gestos(t, this.gestos.em(t));
     // Quem passa colado na câmera some (boneco, sombra e nome), para não tapar a cena.
     const cam = cameraEm(tl, t, o);
     const perto = golHa?.palco && noPalco(golHa.palco, golHa.s) > 0.3 ? PERTO_NA_COMEMORACAO : PERTO_DEMAIS;
@@ -510,7 +513,7 @@ export class Visao3D {
       const D = d.lado > 0;
       const m = b.medir(poseDoToque(d), d.rumo, d.tipo === 'PE' ? (D ? 'PE_D' : 'PE_E') : d.tipo === 'VOO' && d.umaMao ? (D ? 'MAO_E' : 'MAO_D') : 'MAOS');
       const q = daMaoParaABola(d);
-      this.saltos.set(d, (a = new THREE.Vector3(d.alvo.x - m.x - q.x, Math.max(0, d.alvo.y - m.y - q.y), d.alvo.z - m.z - q.z)));
+      this.saltos.set(d, (a = new THREE.Vector3(d.toca ? d.alvo.x - m.x - q.x : d.alvo.x, Math.max(0, d.alvo.y - m.y - q.y), d.alvo.z - m.z - q.z)));
     }
     const { fica, sobe } = lugarDaDefesa(d, tau);
     const p = b.raiz.position;
@@ -575,11 +578,14 @@ export class Visao3D {
       cor.needsUpdate = true;
     }
     let comprido = 0;
+    const fora = new THREE.Vector3();
     p.copy(this.bola.position);
     for (let k = 0; k < RASTRO; k++) {
       const b = bolaEm(tl, t - emJogo(k * 0.03));
       q.set(mundoX(b.pos), alturaDaBola(b.altura, b.cabeca) + b.sobe, mundoZ(b.pos));
-      if (k === 0) q.copy(this.bola.position);
+      // A bola pode estar fora do lugar da Timeline (contorno de um rival, mão do goleiro): a fita vai junto.
+      if (k === 0) fora.subVectors(this.bola.position, q);
+      q.add(fora);
       const d = q.distanceTo(p);
       comprido += d;
       if (d > 1e-4) lado.subVectors(p, q).cross(this.o.position.subVectors(para, q)).normalize();

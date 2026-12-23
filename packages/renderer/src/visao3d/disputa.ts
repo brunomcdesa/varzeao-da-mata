@@ -176,9 +176,8 @@ export class CenaDaDisputa {
 const chute = this.chute(k);
       const lado = this.batida(k).cai;
       const { defesa, contato } = montarDefesa(
-        { ...chute, pega },
-        // Vencido, ele cai para onde a Timeline manda.
-        { bola: (x) => this.bola(x).pos, goleiro: (x) => ({ x: NO_GOL.x + (x < chute.chega ? 0 : lado * 0.03), y: NO_GOL.y }) },
+        { ...chute, pega, fora: !pega && !chute.gol },
+        { bola: (x) => this.bola(x).pos, goleiro: () => NO_GOL },
         null,
       );
       mapa.set(chave(c.goleiro), { tipo: 'DEFESA', slot: c.goleiro, contato, lado, alto: 0, defesa });

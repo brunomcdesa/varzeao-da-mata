@@ -12,6 +12,7 @@ import { MAX_POR_FORMA, pecasDaComemoracao } from '../src/visao3d/aderecos.js';
 import { COMEMORA, comemorarOGol, type ComemoracaoEm3D } from '../src/visao3d/comemoracoes.js';
 import { cenaDaDisputa } from '../src/visao3d/disputa.js';
 import { chavesDaDefesa, chutesNoGol, daMaoParaABola, lugarDaDefesa, montarDefesa, subidaDaBola } from '../src/visao3d/defesas.js';
+import { Duelos } from '../src/visao3d/duelos.js';
 import { CORPO, foraDaArea, semEncostar } from '../src/visao3d/separar.js';
 import { pecasDoTecnico, poseDoTecnico } from '../src/visao3d/tecnico.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca } from '../src/penaltis.js';
@@ -29,6 +30,15 @@ const partida = (seed: number) => {
   return timelineDaPartida({ resultado: simularPartida({ mandante: lado('mandante'), visitante: lado('visitante'), seed, fase: 'LIGA' }), escalacoes })!;
 };
 const tls = [1, 2, 3].map(partida);
+
+/** Partidas de onze da T5. */
+const esc = (time: TimeId) => ({ time, jogadores: posicoesDaFormacaoT4('4-4-2').map((posicao, i) => ({ jogadorId: `${time}${i}`, posicao, ovr: 70, habilidades: habilidadesDoPerfilT4(posicao, 70) })) });
+const jogo = (seed: number) => {
+  const e = { mandante: esc('ONC'), visitante: esc('CAP') };
+  const r = simularPartidaT4({ ...e, seed, fase: 'LIGA', formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: 'OFENSIVA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', regrasT5: true, t5: true });
+  return new Timeline(r as unknown as ResultadoPartida, e as unknown as Record<'mandante' | 'visitante', Escalacao>);
+};
+const jogos = [1, 2].map(jogo);
 
 describe('Visão 3D: câmera', () => {
   it('nunca corta: entre dois quadros a câmera anda pouco, mesmo quando o ataque muda de lado', () => {
@@ -170,14 +180,6 @@ describe('Visão 3D: comemorações', () => {
 });
 
 describe('Visão 3D: jogo da T5 (jogada em passos)', () => {
-  const esc = (time: TimeId) => ({ time, jogadores: posicoesDaFormacaoT4('4-4-2').map((posicao, i) => ({ jogadorId: `${time}${i}`, posicao, ovr: 70, habilidades: habilidadesDoPerfilT4(posicao, 70) })) });
-  const jogo = (seed: number) => {
-    const e = { mandante: esc('ONC'), visitante: esc('CAP') };
-    const r = simularPartidaT4({ ...e, seed, fase: 'LIGA', formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: 'OFENSIVA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', regrasT5: true, t5: true });
-    return new Timeline(r as unknown as ResultadoPartida, e as unknown as Record<'mandante' | 'visitante', Escalacao>);
-  };
-  const jogos = [1, 2].map(jogo);
-
   it('quem dribla na construção ginga, e quem recebe domina a bola', () => {
     const conta = { GINGA: 0, DOMINIO: 0 };
     let dribles = 0;
@@ -319,10 +321,13 @@ describe('Visão 3D: defesas', () => {
     expect(tipo(0.3, 1.2, null)).toBe('PE');
     expect(tipo(0.3, 2.4, 24)).toBe('RASTEIRA');
     expect(tipo(2, 2.4, null)).toBe('VOO');
-    // Vencido, não alcança: para antes da bola.
-    const v = montarDefesa(chute(2, false), cena(0, 2.4), null).defesa;
-    expect(v.toca).toBe(false);
-    expect(Math.abs(v.alvo.x)).toBeLessThan(2.4);
+    // Vencido, sai do lugar e nunca fica no caminho da bola, nem no gol no meio.
+    for (const x of [-3.5, -2.4, -1, 0, 0.6, 1.8, 3]) {
+      const v = montarDefesa(chute(2, false), cena(0, x), null).defesa;
+      expect(v.toca).toBe(false);
+      expect(Math.abs(v.alvo.x)).toBeGreaterThan(0.6);
+      if (Math.abs(x) < 2.4) expect(Math.abs(v.alvo.x - x)).toBeGreaterThan(1);
+    }
   });
 
   it('chaves em ordem e poses com números válidos, para os dois lados', () => {
@@ -358,5 +363,78 @@ describe('Visão 3D: defesas', () => {
       }
     }
     expect(n).toBeGreaterThan(5);
+  });
+});
+
+describe('Visão 3D: duelos e cobranças', () => {
+  const onde = (e: { jogadores: readonly { slot: { lado: string; indice: number }; pos: { x: number; y: number } }[] }, s: { lado: string; indice: number }) => e.jogadores.find((j) => j.slot.lado === s.lado && j.slot.indice === s.indice)!;
+  it('quem passa com a bola abre espaço, e o marcador dá o bote', () => {
+    let n = 0;
+    for (const tl of jogos) {
+      const duelos = new Duelos(tl);
+      for (let k = 0; k < tl.duracaoDoJogo / 60; k++) for (const p of duelos.passagens(k * 60 + 30)) {
+        const e = duelos.estado(tl.estado(p.t), p.t);
+        const [a, b] = [onde(e, p.dono.slot).pos, onde(e, p.marcador.slot).pos];
+        expect(Math.hypot(mundoX(a) - mundoX(b), mundoZ(a) - mundoZ(b)), `em ${p.t}`).toBeGreaterThan(1.3);
+        expect(duelos.gestos(p.t, new Map()).get(`${p.marcador.slot.lado}${p.marcador.slot.indice}`)?.tipo).toBe('BOTE');
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(5);
+  });
+
+  it('ninguém pula de lugar, e a linha do chute no gol fica livre', () => {
+    for (const tl of jogos) {
+      const duelos = new Duelos(tl);
+      type Lugar = [number, number, number, number];
+      let maior = { passo: 0, onde: '' };
+      let antes = new Map<string, Lugar>();
+      for (let t = 0; t < tl.duracaoDoJogo; t += 2 / 3) {
+        const cru = tl.estado(t);
+        const e = duelos.estado(cru, t);
+        const agora = new Map<string, Lugar>();
+        e.jogadores.forEach((j, i) => {
+          const c = cru.jogadores[i]!;
+          const d: Lugar = [mundoX(j.pos), mundoZ(j.pos), mundoX(c.pos), mundoZ(c.pos)];
+          const chave = `${j.slot.lado}${j.slot.indice}${j.saindo ? 's' : ''}`;
+          agora.set(chave, d);
+          const a = antes.get(chave);
+          // Num quadro, anda no máximo um pouco mais do que a Timeline já o faz andar.
+          const passo = a ? Math.hypot(d[0] - a[0], d[1] - a[1]) - Math.hypot(d[2] - a[2], d[3] - a[3]) : 0;
+          if (passo > maior.passo) maior = { passo, onde: `${chave} em ${t}` };
+        });
+        antes = agora;
+      }
+      expect(maior.passo, maior.onde).toBeLessThan(0.5);
+      for (const c of chutesNoGol(tl)) {
+        const meio = (c.sai + c.chega) / 2;
+        const [a, b] = [tl.bolaNoInstante(c.sai).pos, tl.bolaNoInstante(c.chega).pos];
+        const n = Math.hypot(mundoX(b) - mundoX(a), mundoZ(b) - mundoZ(a));
+        for (const j of duelos.estado(tl.estado(meio), meio).jogadores) {
+          if (j.posicao === 'GOL' || j.saindo) continue;
+          const [x, z] = [mundoX(j.pos) - mundoX(a), mundoZ(j.pos) - mundoZ(a)];
+          const ao = (x * (mundoX(b) - mundoX(a)) + z * (mundoZ(b) - mundoZ(a))) / n;
+          if (ao < 2.2 || ao > n) continue;
+          expect(Math.abs(x * (mundoZ(b) - mundoZ(a)) - z * (mundoX(b) - mundoX(a))) / n).toBeGreaterThan(0.9);
+        }
+      }
+    }
+  });
+
+  it('no escanteio, quem cobra fica atrás da bola, de frente para a área', () => {
+    let n = 0;
+    for (const tl of jogos) for (const j of tl.janelas) {
+      if (j.lance.bolaParada !== 'ESCANTEIO') continue;
+      const duelos = new Duelos(tl);
+      let sai = 0;
+      for (let t = j.inicio; t < j.resolucao; t++) if (Math.abs(mundoX(tl.bolaNoInstante(t).pos)) > 16.9 && tl.bolaNoInstante(t).pos.y === tl.bolaNoInstante(t - 1).pos.y) sai = t;
+      if (!sai) continue;
+      const e = duelos.estado(tl.estado(sai - 2), sai - 2);
+      const quem = [...e.jogadores].sort((a, b) => Math.hypot(a.pos.x - e.bola.x, a.pos.y - e.bola.y) - Math.hypot(b.pos.x - e.bola.x, b.pos.y - e.bola.y))[0]!;
+      expect(Math.abs(mundoX(quem.pos))).toBeGreaterThan(Math.abs(mundoX(e.bola)));
+      expect(Math.abs(mundoX(quem.olhar))).toBeLessThan(12);
+      n++;
+    }
+    expect(n).toBeGreaterThan(0);
   });
 });

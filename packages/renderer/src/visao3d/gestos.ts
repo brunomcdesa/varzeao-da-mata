@@ -13,7 +13,7 @@ export type Junta = (typeof JUNTAS)[number];
 export type Pose = Partial<Record<Junta, number>>;
 type Chaves = [number, Pose][];
 
-export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO' | 'GINGA' | 'DOMINIO' | 'REPOE';
+export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO' | 'GINGA' | 'DOMINIO' | 'REPOE' | 'BOTE';
 export interface Gesto {
   tipo: TipoDeGesto;
   slot: SlotRef;
@@ -61,6 +61,16 @@ export function chaves(g: Pick<Gesto, 'tipo' | 'lado' | 'alto' | 'defesa'>): Cha
       ];
     case 'DEFESA':
       return chavesDaDefesa(g.defesa!);
+    case 'BOTE':
+      // Abaixa, estica o pé na bola, não acha nada e se recompõe.
+      return [
+        [-0.45, {}],
+        [-0.22, { qE: -0.7, qD: -0.6, jE: 1.15, jD: 1.2, y: -0.2, tx: 0.42, hx: -0.25, aE: 0.9, aD: 0.9, cE: -0.5, cD: -0.5 }],
+        [0, { qD: -1.25, jD: 0.12, pD: 0.18, qE: 0.45, jE: 0.95, y: -0.3, tx: 0.3, ty: -0.25, hx: 0.1, aE: 1.35, aD: 1.1, oE: -0.5, oD: 0.5, cE: -0.3, cD: -0.3 }],
+        [0.16, { qD: -1.05, jD: 0.3, pD: 0.3, qE: 0.55, jE: 1.15, y: -0.34, tx: 0.48, ty: 0.2, aE: 1.5, aD: 1.4, rz: -0.12 }],
+        [0.45, { qD: -0.5, jD: 0.8, qE: -0.2, jE: 0.7, y: -0.14, tx: 0.35, aE: 0.7, aD: 0.7 }],
+        [0.8, {}],
+      ];
     case 'REPOE':
       // O goleiro repõe com a mão, por baixo.
       return [
@@ -192,7 +202,7 @@ export class Gestos {
       const c = chutesNoGol(tl).find((x) => Math.abs(x.chega - a.fim) < emJogo(0.8));
       const [bola, dele] = [(t: number) => tl.bolaNoInstante(t).pos, (t: number) => tl.posicaoNoInstante(a.slot, t)];
       // Bola para fora: ele vai, e ela passa.
-      const chute = c ? { ...c, pega: !c.gol } : { sai: a.inicio - emJogo(0.15), chega: Math.max(a.inicio + emJogo(0.2), a.fim - 6), alto: limitar(alturaDaBola(tl.bolaNoInstante(a.fim - 6).altura), 0.3, 2.4), pega: false };
+      const chute = c ? { ...c, pega: !c.gol } : { sai: a.inicio - emJogo(0.15), chega: Math.max(a.inicio + emJogo(0.2), a.fim - 6), alto: limitar(alturaDaBola(tl.bolaNoInstante(a.fim - 6).altura), 0.3, 2.4), pega: false, fora: true };
       const solta = c && !c.gol ? this.quandoSolta(a.slot, c.chega) : null;
       const { defesa, contato } = montarDefesa(chute, { bola, goleiro: dele }, solta);
       return { ...base, tipo: 'DEFESA', contato, defesa };
