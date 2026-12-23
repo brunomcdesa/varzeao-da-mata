@@ -4,15 +4,16 @@
  */
 import type { SlotRef } from '@liga/sim';
 import type { AcaoNoTempo, Timeline } from '../timeline.js';
+import { COM_A_BOLA, chavesDaDefesa, chutesNoGol, montarDefesa, type Defesa } from './defesas.js';
 import { LARGURA, COMPRIMENTO, alturaDaBola, emJogo, emVivo, limitar, suave } from './medidas.js';
 
-/** q quadril, j joelho, o ombro (frente/trás), a ombro (abre), c cotovelo (E/D); t tronco, h cabeça; y, dx, dz e r movem o corpo todo. */
-export const JUNTAS = ['qE', 'qD', 'jE', 'jD', 'oE', 'oD', 'aE', 'aD', 'cE', 'cD', 'gE', 'gD', 'pE', 'pD', 'tx', 'ty', 'hx', 'hz', 'y', 'rx', 'ry', 'rz', 'dx', 'dz'] as const;
+/** s estica o braço (a defesa no limite); q quadril, j joelho, o ombro (frente/trás), a ombro (abre), c cotovelo (E/D); t tronco, h cabeça; y, dx, dz e r movem o corpo todo. */
+export const JUNTAS = ['qE', 'qD', 'jE', 'jD', 'oE', 'oD', 'aE', 'aD', 'cE', 'cD', 'gE', 'gD', 'pE', 'pD', 'tx', 'ty', 'hx', 'hz', 'y', 'rx', 'ry', 'rz', 'dx', 'dz', 'sE', 'sD'] as const;
 export type Junta = (typeof JUNTAS)[number];
 export type Pose = Partial<Record<Junta, number>>;
 type Chaves = [number, Pose][];
 
-export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO' | 'GINGA' | 'DOMINIO';
+export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO' | 'GINGA' | 'DOMINIO' | 'REPOE';
 export interface Gesto {
   tipo: TipoDeGesto;
   slot: SlotRef;
@@ -22,10 +23,12 @@ export interface Gesto {
   lado: number;
   /** Altura do salto. */
   alto: number;
+  /** Na DEFESA: que defesa é. */
+  defesa?: Defesa;
 }
 
 /** Quadros-chave de cada gesto, em s de Ao Vivo antes e depois do toque na bola. */
-export function chaves(g: Pick<Gesto, 'tipo' | 'lado' | 'alto'>): Chaves {
+export function chaves(g: Pick<Gesto, 'tipo' | 'lado' | 'alto' | 'defesa'>): Chaves {
   const [d, h] = [g.lado, g.alto];
   switch (g.tipo) {
     case 'CHUTE':
@@ -56,19 +59,17 @@ export function chaves(g: Pick<Gesto, 'tipo' | 'lado' | 'alto'>): Chaves {
         [0.48, { qE: -0.6, jE: 1.2, qD: -0.6, jD: 1.2, y: -0.18, tx: 0.3, aE: 0.5, aD: 0.5 }],
         [0.75, {}],
       ];
-    case 'DEFESA': {
-      const chao: Pose = { rz: -d * 1.5, dx: d * 1.7, y: 0.35, aE: 2.7, aD: 2.7, jE: 0.8, jD: 0.3 };
+    case 'DEFESA':
+      return chavesDaDefesa(g.defesa!);
+    case 'REPOE':
+      // O goleiro repõe com a mão, por baixo.
       return [
-        [-0.55, {}],
-        [-0.3, { qE: -0.6, jE: 1.2, qD: -0.6, jD: 1.2, y: -0.22, dx: -d * 0.15, tx: 0.3, aE: 0.8, aD: 0.8 }],
-        [-0.14, { rz: -d * 0.6, dx: d * 0.5, y: h * 0.6, aE: 1.9, aD: 1.9, jE: 0.6, jD: 0.6 }],
-        [0, { rz: -d * 1.35, dx: d * 1.2, y: h, aE: 2.9, aD: 2.9, qE: d * 0.2, jE: 0.5 }],
-        [0.28, chao],
-        [1, chao],
-        [1.35, { rx: 0.2, y: -0.25, qE: -1.2, qD: -0.4, jE: 1.7, jD: 1.6, tx: 0.5, dx: d * 0.8 }],
-        [1.7, {}],
+        [-0.4, COM_A_BOLA],
+        [-0.17, { oD: 0.95, aD: 0.3, cD: -0.15, oE: -0.7, aE: 0.35, cE: -0.5, tx: 0.3, ty: -0.45, qE: -0.55, jE: 0.6, qD: 0.35, jD: 0.5 }],
+        [0, { oD: -0.75, aD: 0.12, cD: -0.1, oE: 0.3, aE: 0.5, tx: 0.55, ty: 0.25, qE: -0.95, jE: 1.05, qD: 0.5, jD: 0.9, y: -0.2 }],
+        [0.2, { oD: -1.7, aD: 0.15, oE: 0.5, aE: 0.5, tx: 0.3, ty: 0.35, qE: -0.6, jE: 0.7, qD: 0.3, jD: 0.7, y: -0.08 }],
+        [0.5, {}],
       ];
-    }
     case 'QUEDA':
       return [
         [-0.12, {}],
@@ -135,7 +136,9 @@ export function poseDoGesto(g: Gesto, t: number): { pose: Pose; peso: number } |
   const tau = emVivo(t - g.contato);
   const [ini, fim] = [k[0]![0], k[k.length - 1]![0]];
   if (tau <= ini || tau >= fim) return null;
-  return { pose: entre(k, tau), peso: Math.min(1, (tau - ini) / 0.12, (fim - tau) / 0.15) };
+  // Quem agarrou só larga a bola na reposição: uma pose emenda na outra.
+  const [entra, sai] = [g.tipo !== 'REPOE', g.defesa?.segura == null];
+  return { pose: entre(k, tau), peso: Math.min(1, entra ? (tau - ini) / 0.12 : 1, sai ? (fim - tau) / 0.15 : 1) };
 }
 
 /** Até quanto antes e depois do toque um gesto aparece (s de jogo). */
@@ -186,18 +189,28 @@ export class Gestos {
     if (a.acao === 'CARRINHO') return { ...base, tipo: 'CARRINHO', contato: a.inicio + 3 };
     if (a.acao === 'MERGULHO' && !goleiro) return { ...base, tipo: 'QUEDA', contato: a.inicio + 1.5 };
     if (a.acao === 'MERGULHO') {
-      // Nunca antes de a bola sair do pé de quem chuta: o goleiro espera o chute para voar.
-      const contato = this.maisPerto(a.slot, Math.min(a.inicio + emJogo(0.2), a.fim), a.fim + 4);
-      const bola = tl.bolaNoInstante(contato);
-      const [de, ate] = [tl.posicaoNoInstante(a.slot, a.inicio - 2), tl.posicaoNoInstante(a.slot, a.fim)];
-      // Vai para onde a Timeline o leva (no pênalti pode ser o canto errado); parado, para o lado da bola.
-      const anda = (ate.x - de.x) * LARGURA;
-      const lado = Math.abs(anda) > 0.3 ? Math.sign(anda) : bola.pos.x >= de.x ? 1 : -1;
-      return { ...base, tipo: 'DEFESA', contato, lado, alto: limitar(alturaDaBola(bola.altura) - 0.3, 0.45, 1.3) };
+      const c = chutesNoGol(tl).find((x) => Math.abs(x.chega - a.fim) < emJogo(0.8));
+      const [bola, dele] = [(t: number) => tl.bolaNoInstante(t).pos, (t: number) => tl.posicaoNoInstante(a.slot, t)];
+      // Bola para fora: ele vai, e ela passa.
+      const chute = c ? { ...c, pega: !c.gol } : { sai: a.inicio - emJogo(0.15), chega: Math.max(a.inicio + emJogo(0.2), a.fim - 6), alto: limitar(alturaDaBola(tl.bolaNoInstante(a.fim - 6).altura), 0.3, 2.4), pega: false };
+      const solta = c && !c.gol ? this.quandoSolta(a.slot, c.chega) : null;
+      const { defesa, contato } = montarDefesa(chute, { bola, goleiro: dele }, solta);
+      return { ...base, tipo: 'DEFESA', contato, defesa };
     }
     if (a.acao !== 'CHUTE' && a.acao !== 'PASSE' && a.acao !== 'CABECEIO' && a.acao !== 'ARREMESSO') return null;
     const contato = a.sai ?? this.maisPerto(a.slot, a.inicio, a.fim);
+    // Goleiro que estava com a bola na mão repõe com a mão.
+    if (a.acao === 'PASSE' && goleiro && chutesNoGol(tl).some((c) => !c.gol && c.chega < contato && Math.abs((this.quandoSolta(a.slot, c.chega) ?? -99) - contato) < emJogo(0.25))) return { ...base, tipo: 'REPOE', contato };
     return { ...base, tipo: a.acao, contato, alto: a.acao === 'CABECEIO' ? 0.55 : 0 };
+  }
+
+  /** Até quando o goleiro fica com a bola depois da defesa, ou null se ela nem parou na mão dele. */
+  private quandoSolta(slot: SlotRef, chega: number): number | null {
+    for (let t = chega; t < chega + emJogo(4); t += 0.5) {
+      const [b, p] = [this.tl.bolaNoInstante(t).pos, this.tl.posicaoNoInstante(slot, t)];
+      if (Math.hypot((b.x - p.x) * LARGURA, (b.y - p.y) * COMPRIMENTO) > 1.2) return t - chega > emJogo(0.3) ? t - 0.5 : null;
+    }
+    return chega + emJogo(4);
   }
 
   /** Quando a bola passa mais perto de um Jogador. */

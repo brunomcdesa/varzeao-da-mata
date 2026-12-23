@@ -15,6 +15,7 @@ O Bruno pediu uma opção para ver as Partidas em 3D no Ao Vivo e no Replay, sem
 - **Campo 1,5 vez maior** que a proporção do boneco 2D, para onze de cada lado não parecer lotado. Quem está perto demais dá um passo para o lado, aos poucos.
 - **Câmera automática**, alta e atrás do ataque. Só vira quando o ataque dá em alguma coisa ou o Time mantém a bola no lance seguinte. Aproxima no gol, no pênalti e na falta; quem pede menos movimento não tem aproximação nem tremor.
 - **Movimento da T5** (ADRs 0213 e 0214): domínio, condução, ginga, bote, passo de lado e de costas olhando a bola.
+- **Defesas**: a mão (ou o pé) do goleiro encontra a bola. Ele encaixa, ajoelha, voa, vai na rasteira, defende com o pé ou espalma por cima, conforme a distância e a altura; quem segura fica com a bola até repor com a mão. A altura do chute no gol é sorteada pela semente, igual para gol e defesa, para não contar o desfecho.
 - **Comemorações, Itens e Técnico** iguais aos do 2D, com objetos 3D no lugar dos pixels.
 - **Clima e Natal**: luz, chuva, poças e lama nos mesmos lugares do 2D; gorros na torcida e pisca-pisca de 18 a 25/12.
 - **Disputa de pênaltis**: ordem, resultado e hora de cada cobrança são os da Timeline. Muda onde cada um espera (abraçados atrás da área, goleiro ao lado do gol), porque no 2D eles trocam de lugar de um quadro para o outro.

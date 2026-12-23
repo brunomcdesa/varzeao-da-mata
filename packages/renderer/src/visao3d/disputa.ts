@@ -7,6 +7,7 @@ import type { Lado, SlotRef } from '@liga/sim';
 import { F_CHUTE_PENALTI, F_RESOLUCAO_PENALTI, FIM_PENALTIS, INTRO_PENALTIS, instanteDaCobranca, resultadoDaCobranca } from '../penaltis.js';
 import type { EstadoQuadro, JogadorNoQuadro, Ponto, Timeline } from '../timeline.js';
 import type { Gesto } from './gestos.js';
+import { alturaDoChute, montarDefesa, subidaDaBola, subidaDoChute, type ChuteNoGol } from './defesas.js';
 import { emJogo, emVivo, limitar, suave } from './medidas.js';
 
 /** A marca do pênalti pintada no gramado do 3D (a mesma distância do pênalti durante o jogo). */
@@ -148,6 +149,20 @@ export class CenaDaDisputa {
     return this.vaga.get(chave(j.slot))! >= 0 && Math.abs(j.pos.y - FILA) < 0.006 && t < this.fimDasCobrancas;
   }
 
+  private chute(k: number): ChuteNoGol {
+    const d = this.tl.disputa!;
+    return { sai: instanteDaCobranca(d, k, F_CHUTE_PENALTI), chega: instanteDaCobranca(d, k, F_RESOLUCAO_PENALTI), alto: alturaDoChute(this.tl.resultado.seed, 500 + k), gol: d.cobrancas[k]!.convertida };
+  }
+
+  /** Quanto a bola sobe além da altura da Timeline (só no gol e na defesa). */
+  subida(t: number): number {
+    const d = this.tl.disputa!;
+    const k = Math.floor((t - this.comeco) / this.passo);
+    if (!d.cobrancas[k]) return 0;
+    const como = resultadoDaCobranca(d, k, this.tl.resultado.seed);
+    return como === 'GOL' || como === 'DEFESA' ? subidaDoChute(this.chute(k), t) : 0;
+  }
+
   /** O chute de quem cobra e o voo do goleiro. */
   gestos(t: number): Map<string, Gesto> {
     const mapa = new Map<string, Gesto>();
@@ -158,7 +173,15 @@ export class CenaDaDisputa {
       if (!c) continue;
       const pega = resultadoDaCobranca(d, k, this.tl.resultado.seed) === 'DEFESA';
       mapa.set(chave(c.cobrador), { tipo: 'CHUTE', slot: c.cobrador, contato: instanteDaCobranca(d, k, F_CHUTE_PENALTI), lado: 1, alto: 0 });
-      mapa.set(chave(c.goleiro), { tipo: 'DEFESA', slot: c.goleiro, contato: instanteDaCobranca(d, k, F_RESOLUCAO_PENALTI), lado: pega ? Math.sign(this.batida(k).x - 0.5) || 1 : this.batida(k).cai, alto: 0.6 });
+const chute = this.chute(k);
+      const lado = this.batida(k).cai;
+      const { defesa, contato } = montarDefesa(
+        { ...chute, pega },
+        // Vencido, ele cai para onde a Timeline manda.
+        { bola: (x) => this.bola(x).pos, goleiro: (x) => ({ x: NO_GOL.x + (x < chute.chega ? 0 : lado * 0.03), y: NO_GOL.y }) },
+        null,
+      );
+      mapa.set(chave(c.goleiro), { tipo: 'DEFESA', slot: c.goleiro, contato, lado, alto: 0, defesa });
     }
     return mapa;
   }
@@ -192,7 +215,8 @@ export function cenaDaDisputa(tl: Timeline): CenaDaDisputa {
   return c;
 }
 
-/** A bola em qualquer instante, com a disputa. */
-export function bolaEm(tl: Timeline, t: number): { pos: Ponto; altura: number; cabeca: number } {
-  return naDisputa(tl, t) ? { ...cenaDaDisputa(tl).bola(t), cabeca: 0 } : tl.bolaNoInstante(limitar(t, 0, tl.duracaoDoJogo));
+/** A bola em qualquer instante, com a disputa. `sobe`: quanto o chute no gol vai acima da altura da Timeline (unidades do mundo). */
+export function bolaEm(tl: Timeline, t: number): { pos: Ponto; altura: number; cabeca: number; sobe: number } {
+  if (naDisputa(tl, t)) return { ...cenaDaDisputa(tl).bola(t), cabeca: 0, sobe: cenaDaDisputa(tl).subida(t) };
+  return { ...tl.bolaNoInstante(limitar(t, 0, tl.duracaoDoJogo)), sobe: subidaDaBola(tl, t) };
 }

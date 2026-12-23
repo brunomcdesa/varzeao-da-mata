@@ -11,11 +11,12 @@ import { cameraEm, noPalco, palcoDoGol, viradas } from '../src/visao3d/camera.js
 import { MAX_POR_FORMA, pecasDaComemoracao } from '../src/visao3d/aderecos.js';
 import { COMEMORA, comemorarOGol, type ComemoracaoEm3D } from '../src/visao3d/comemoracoes.js';
 import { cenaDaDisputa } from '../src/visao3d/disputa.js';
-import { CORPO, semEncostar } from '../src/visao3d/separar.js';
+import { chavesDaDefesa, chutesNoGol, daMaoParaABola, lugarDaDefesa, montarDefesa, subidaDaBola } from '../src/visao3d/defesas.js';
+import { CORPO, foraDaArea, semEncostar } from '../src/visao3d/separar.js';
 import { pecasDoTecnico, poseDoTecnico } from '../src/visao3d/tecnico.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca } from '../src/penaltis.js';
 import { visualDoTecnico } from '../src/tecnico.js';
-import { mundoX, mundoZ } from '../src/visao3d/medidas.js';
+import { LARGURA, mundoX, mundoZ } from '../src/visao3d/medidas.js';
 import { Gestos, poseDoGesto } from '../src/visao3d/gestos.js';
 import { Ritmo } from '../src/visao3d/ritmo.js';
 
@@ -273,6 +274,17 @@ describe('Visão 3D: Técnico', () => {
 });
 
 describe('Visão 3D: ninguém dentro de ninguém', () => {
+  it('o Juiz não tapa o goleiro, e anda sem pulo até a área', () => {
+    let antes = foraDaArea(3, 10);
+    for (let z = 10; z < 29; z += 0.1) {
+      const p = foraDaArea(3, z);
+      expect(Math.hypot(p.x, p.z - 26.5)).toBeGreaterThan(3.5);
+      expect(Math.hypot(p.x - antes.x, p.z - antes.z)).toBeLessThan(0.4);
+      antes = p;
+    }
+    expect(foraDaArea(3, 2)).toEqual({ x: 3, z: 2 });
+  });
+
   it('abre espaço entre os bonecos, mais em volta da bola, e aos poucos', () => {
     const tl = tls[0]!;
     const t = tl.janelas[0]!.inicio;
@@ -291,5 +303,60 @@ describe('Visão 3D: ninguém dentro de ninguém', () => {
     semEncostar(separados, new Map(), desvios, 1);
     const q = semEncostar(quadro, new Map(), desvios, 0.1);
     expect(longe(q, 0, 1)).toBeLessThan(longe(p, 0, 1) * 0.75);
+  });
+});
+
+describe('Visão 3D: defesas', () => {
+  const finita = (p: object) => Object.values(p).every(Number.isFinite);
+  const cena = (de: number, ate: number) => ({ bola: (t: number) => ({ x: 0.5 + ((ate / LARGURA) * (t - 0)) / 10, y: 0.2 - 0.0155 * t }), goleiro: () => ({ x: 0.5 + de / LARGURA, y: 0.045 }) });
+  const chute = (alto: number, pega = true) => ({ sai: 0, chega: 10, alto, pega });
+
+  it('a defesa segue a altura e a distância da bola, e se ele segurou', () => {
+    const tipo = (alto: number, x: number, solta: number | null) => montarDefesa(chute(alto), cena(0, x), solta).defesa.tipo;
+    expect(tipo(0.3, 0.2, 24)).toBe('JOELHO');
+    expect(tipo(1.3, 0.2, 24)).toBe('PEITO');
+    expect(tipo(2.4, 0.2, null)).toBe('POR_CIMA');
+    expect(tipo(0.3, 1.2, null)).toBe('PE');
+    expect(tipo(0.3, 2.4, 24)).toBe('RASTEIRA');
+    expect(tipo(2, 2.4, null)).toBe('VOO');
+    // Vencido, não alcança: para antes da bola.
+    const v = montarDefesa(chute(2, false), cena(0, 2.4), null).defesa;
+    expect(v.toca).toBe(false);
+    expect(Math.abs(v.alvo.x)).toBeLessThan(2.4);
+  });
+
+  it('chaves em ordem e poses com números válidos, para os dois lados', () => {
+    for (const alto of [0.3, 1.3, 2.4]) for (const x of [-2.4, -1.2, 0.1, 1.2, 2.4]) for (const solta of [null, 18, 28]) for (const pega of [true, false]) {
+      const { defesa: d } = montarDefesa(chute(alto, pega), cena(0, x), pega ? solta : null);
+      const k = chavesDaDefesa(d);
+      k.forEach(([t, p], i) => {
+        expect(finita(p)).toBe(true);
+        if (i) expect(t).toBeGreaterThan(k[i - 1]![0]);
+      });
+      let antes = lugarDaDefesa(d, -1);
+      for (let tau = -1; tau < 2.5; tau += 1 / 30) {
+        const l = lugarDaDefesa(d, tau);
+        expect(Math.abs(l.fica - antes.fica)).toBeLessThan(0.4);
+        antes = l;
+      }
+      expect(lugarDaDefesa(d, 0)).toEqual({ fica: 1, sobe: 1 });
+      expect(finita(daMaoParaABola(d))).toBe(true);
+    }
+  });
+
+  it('na Partida, o toque é na hora em que a Timeline resolve, e a bola não pula de altura até lá', () => {
+    let n = 0;
+    for (const tl of tls) {
+      const gestos = new Gestos(tl);
+      for (const c of chutesNoGol(tl)) {
+        for (let t = c.sai; t < c.chega; t += 0.25) expect(Math.abs(subidaDaBola(tl, t + 0.25) - subidaDaBola(tl, t))).toBeLessThan(0.6);
+        if (c.gol) continue;
+        const g = [...gestos.em(c.chega).values()].find((x) => x.defesa);
+        expect(g?.contato).toBe(c.chega);
+        expect(g!.defesa!.toca).toBe(true);
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(5);
   });
 });

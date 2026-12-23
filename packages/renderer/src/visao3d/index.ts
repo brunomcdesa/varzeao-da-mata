@@ -15,8 +15,9 @@ import { Boneco, DEGRAUS } from './boneco.js';
 import { cameraEm, noPalco, palcoDoGol, type PalcoDoGol } from './camera.js';
 import { Aderecos, pecasDaComemoracao, type Enfeitado } from './aderecos.js';
 import { Chuva, LUZ_DO_CLIMA } from './clima.js';
+import { daMaoParaABola, lugarDaDefesa, poseDoToque, type Defesa } from './defesas.js';
 import { bolaEm, cenaDaDisputa, naDisputa } from './disputa.js';
-import { semEncostar } from './separar.js';
+import { foraDaArea, semEncostar } from './separar.js';
 import { pecasDoTecnico, poseDoTecnico } from './tecnico.js';
 import { comemorarOGol } from './comemoracoes.js';
 import { montarEstadio, type Estadio } from './estadio.js';
@@ -100,6 +101,8 @@ export class Visao3D {
   private readonly v = new THREE.Vector3();
   private readonly giroDaBola = new THREE.Quaternion();
   private readonly bolaAntes = new THREE.Vector3();
+  /** Onde o goleiro fica em cada defesa, medido uma vez no boneco dele. */
+  private readonly saltos = new WeakMap<Defesa, THREE.Vector3>();
   /** Quanto cada um está fora do lugar da Timeline, para não encostar nos outros. */
   private readonly desvios = new Map<string, Float32Array>();
   private antes: number | null = null;
@@ -266,6 +269,7 @@ export class Visao3D {
     // Jogadores.
     let po = 0;
     let toque = Infinity;
+    let comABola: { b: Boneco; g: Gesto } | null = null;
     const lugares = this.separar(e, gestos, golHa, pulou ? 1 : 1 - Math.exp(-dt * 9));
     // Quem leva a bola no pé, para quem marca encostar baixo e para a bola ir de toque em toque.
     const perto2 = (j: JogadorNoQuadro) => Math.hypot(mundoX(j.pos) - mundoX(e.bola), mundoZ(j.pos) - mundoZ(e.bola));
@@ -279,6 +283,8 @@ export class Visao3D {
       b.raiz.visible = true;
       b.raiz.position.set(lugares[n * 2]!, 0, lugares[n * 2 + 1]!);
       const bruto = j.saindo ? undefined : gestos.get(lugar);
+      if (bruto?.defesa) this.vaiNaBola(b, bruto, emVivo(t - bruto.contato));
+      if (bruto && (bruto.tipo === 'REPOE' || bruto.defesa?.segura != null)) comABola = { b, g: bruto };
       this.animar(b, j, e, t, dt, pulou || novo, bruto, golHa, dono && dono.slot.lado !== j.slot.lado && j.posicao !== 'GOL' ? 1 - suave((perto2(j) - 1.6) / 2.2) : 0);
       const cx = b.raiz.position.x + b.atual.dx * Math.cos(b.rumo) + b.atual.dz * Math.sin(b.rumo);
       const cz = b.raiz.position.z - b.atual.dx * Math.sin(b.rumo) + b.atual.dz * Math.cos(b.rumo);
@@ -311,6 +317,7 @@ export class Visao3D {
 
     // Bola.
     const pb = this.ondeABola(e.bola, e.bolaAltura, e.bolaNaCabeca ?? 0, golHa, this.v);
+    pb.y += bolaEm(tl, t).sobe;
     // Condução: a bola anda de toque em toque, no ritmo da passada, e não colada no pé.
     const leva = dono && this.bonecoDe(dono, e);
     const anda = leva && !gestos.has(`${dono!.slot.lado}${dono!.slot.indice}`) ? limitar((velocidade(dono!.vel) - 2) / 4) : 0;
@@ -320,6 +327,7 @@ export class Visao3D {
       pb.x += Math.sin(leva.rumo) * longe;
       pb.z += Math.cos(leva.rumo) * longe;
     }
+    if (comABola) this.naMaoDoGoleiro(comABola, t, pb);
     if (!pulou) {
       const [dx, dz] = [pb.x - this.bolaAntes.x, pb.z - this.bolaAntes.z];
       const d = Math.hypot(dx, dz);
@@ -443,12 +451,13 @@ export class Visao3D {
     const olha = Math.atan2(mundoX(j.olhar) - mundoX(j.pos), mundoZ(j.olhar) - mundoZ(j.pos));
     const vai = Math.atan2(j.vel.x * LARGURA, j.vel.y * COMPRIMENTO);
     let alvo = j.saindo || !olhaABola(v, vai, olha) ? vai : olha;
-    if (g && gesto && (g.tipo === 'CHUTE' || g.tipo === 'PASSE' || g.tipo === 'CABECEIO' || g.tipo === 'ARREMESSO')) {
+    if (gesto && g!.defesa) alvo = g!.defesa.rumo;
+    if (g && gesto && (g.tipo === 'CHUTE' || g.tipo === 'PASSE' || g.tipo === 'REPOE' || g.tipo === 'CABECEIO' || g.tipo === 'ARREMESSO')) {
       // Vira o corpo para onde a bola vai.
       const [de, ate] = [bolaEm(this.op.timeline, g.contato).pos, bolaEm(this.op.timeline, g.contato + emJogo(0.3)).pos];
       if (Math.hypot(ate.x - de.x, ate.y - de.y) > 0.01) alvo = Math.atan2(mundoX(ate) - mundoX(de), mundoZ(ate) - mundoZ(de));
     }
-    const preso = !!gesto && (g!.tipo === 'DEFESA' || g!.tipo === 'QUEDA' || g!.tipo === 'CARRINHO') && t > g!.contato - emJogo(0.15);
+    const preso = !!gesto && ((g!.tipo === 'DEFESA' && t < g!.contato + emJogo(0.6)) || g!.tipo === 'QUEDA' || g!.tipo === 'CARRINHO') && t > g!.contato - emJogo(0.15);
     const autor = gol?.autor;
     const f = gol?.palco && autor && autor.lado === j.slot.lado && autor.indice === j.slot.indice && !gesto ? noPalco(gol.palco, gol.s) : 0;
     const ehAutor = f > 0.05;
@@ -485,14 +494,38 @@ export class Visao3D {
     if (clima > 0 && !ehAutor && v > 2 && festeja) pose = { ...pose, aE: 2.4, aD: 2.4, oE: 0, oD: 0, cE: -0.5, cD: -0.5, hx: -0.15 };
     else if (clima > 0 && !festeja) pose = { ...pose, hx: 0.4 * clima, tx: (pose.tx ?? 0) + 0.12 * clima };
     if (gesto && g) {
-      let p = gesto.pose;
-      // Os quadros do goleiro são para a direita dele: vira conforme o lado para onde ele olha.
-      if (g.tipo === 'DEFESA' && Math.cos(b.rumo) < 0) p = { ...p, rz: -(p.rz ?? 0), dx: -(p.dx ?? 0) };
+      const p = gesto.pose;
       const mistura: Pose = {};
       for (const k of new Set([...Object.keys(pose), ...Object.keys(p)]) as Set<keyof Pose>) mistura[k] = (pose[k] ?? 0) * (1 - gesto.peso) + (p[k] ?? 0) * gesto.peso;
       pose = mistura;
     }
     b.mover(pose, naHora ? 1 : 1 - Math.exp(-dt * (gesto && gesto.peso > 0.5 ? 50 : ehAutor ? 32 : 14)));
+  }
+
+  /** Leva o goleiro até onde a luva (ou o pé) encontra a bola, e o põe na altura certa do salto. */
+  private vaiNaBola(b: Boneco, g: Gesto, tau: number): void {
+    const d = g.defesa!;
+    let a = this.saltos.get(d);
+    if (!a) {
+      const D = d.lado > 0;
+      const m = b.medir(poseDoToque(d), d.rumo, d.tipo === 'PE' ? (D ? 'PE_D' : 'PE_E') : d.tipo === 'VOO' && d.umaMao ? (D ? 'MAO_E' : 'MAO_D') : 'MAOS');
+      const q = daMaoParaABola(d);
+      this.saltos.set(d, (a = new THREE.Vector3(d.alvo.x - m.x - q.x, Math.max(0, d.alvo.y - m.y - q.y), d.alvo.z - m.z - q.z)));
+    }
+    const { fica, sobe } = lugarDaDefesa(d, tau);
+    const p = b.raiz.position;
+    p.set(p.x + (a.x - p.x) * fica, a.y * sobe * (tau < 0 || d.segura !== null || fica > 0 ? 1 : 0), p.z + (a.z - p.z) * fica);
+  }
+
+  /** Defesa segura: a bola fica nas luvas até a reposição. */
+  private naMaoDoGoleiro({ b, g }: { b: Boneco; g: Gesto }, t: number, pb: THREE.Vector3): void {
+    const tau = emVivo(t - g.contato);
+    const repoe = g.tipo === 'REPOE';
+    const peso = repoe ? 1 - suave(tau / 0.14) : suave(tau / 0.07) * (1 - suave((tau - g.defesa!.segura!) / 0.14));
+    if (peso <= 0) return;
+    const m = b.maos(new THREE.Vector3());
+    if (repoe) m.lerp(b.maos(new THREE.Vector3(), true), suave((tau + 0.36) / 0.14));
+    pb.lerp(m, peso);
   }
 
   private desenharJuiz(e: EstadoQuadro, s: number, dt: number, pulou: boolean, porSombra: (x: number, z: number, alto: number) => void): void {
@@ -509,7 +542,8 @@ export class Visao3D {
     }
     const b = this.juiz;
     b.raiz.visible = true;
-    b.raiz.position.set(mundoX(j.pos), 0, mundoZ(j.pos));
+    const lugar = e.penaltis ? { x: mundoX(j.pos), z: mundoZ(j.pos) } : foraDaArea(mundoX(j.pos), mundoZ(j.pos));
+    b.raiz.position.set(lugar.x, 0, lugar.z);
     const v = velocidade(j.vel);
     const vai = Math.atan2(j.vel.x * LARGURA, j.vel.y * COMPRIMENTO);
     const alvo = v > 4 ? vai : Math.atan2(mundoX(j.olhar) - mundoX(j.pos), mundoZ(j.olhar) - mundoZ(j.pos));
@@ -544,7 +578,7 @@ export class Visao3D {
     p.copy(this.bola.position);
     for (let k = 0; k < RASTRO; k++) {
       const b = bolaEm(tl, t - emJogo(k * 0.03));
-      q.set(mundoX(b.pos), alturaDaBola(b.altura, b.cabeca), mundoZ(b.pos));
+      q.set(mundoX(b.pos), alturaDaBola(b.altura, b.cabeca) + b.sobe, mundoZ(b.pos));
       if (k === 0) q.copy(this.bola.position);
       const d = q.distanceTo(p);
       comprido += d;

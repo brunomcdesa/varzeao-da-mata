@@ -1,5 +1,5 @@
 import type { EstadoQuadro } from '../timeline.js';
-import { mundoX, mundoZ, suave } from './medidas.js';
+import { FUNDO, mundoX, mundoZ, suave } from './medidas.js';
 import type { Gesto } from './gestos.js';
 
 /** Distância mínima entre dois bonecos. */
@@ -54,4 +54,15 @@ export function semEncostar(e: EstadoQuadro, gestos: Map<string, Gesto>, desvios
     }
   });
   return p;
+}
+
+const LONGE_DO_GOL = 7;
+/** O Juiz não entra na frente do goleiro: perto do gol ele fica mais para fora, sem pular de lugar. */
+export function foraDaArea(x: number, z: number): { x: number; z: number } {
+  const gol = Math.sign(z) * (FUNDO + 1);
+  const [dx, dz] = [x, z - gol];
+  const d = Math.hypot(dx, dz);
+  if (d >= LONGE_DO_GOL * 2 || d < 0.01) return { x, z };
+  const f = (LONGE_DO_GOL + d / 2) / d;
+  return { x: dx * f, z: gol + dz * f };
 }

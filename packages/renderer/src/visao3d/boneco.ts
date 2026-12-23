@@ -798,6 +798,8 @@ export class Boneco {
     o[PD]!.rotation.x = tornozelo(v.rx + v.qD, v.jD);
     o[OE]!.rotation.set(v.oE, v.gE, -v.aE, 'XZY');
     o[OD]!.rotation.set(v.oD, -v.gD, v.aD, 'XZY');
+    o[OE]!.scale.y = 1 + v.sE;
+    o[OD]!.scale.y = 1 + v.sD;
     o[CE]!.rotation.x = v.cE;
     o[CD]!.rotation.x = v.cD;
   }
@@ -812,6 +814,32 @@ export class Boneco {
     if (onde === 'CABECA') para.scale(new THREE.Vector3().setScalar(TAMANHO_DA_CABECA));
     else if (onde === 'MAO_E' || onde === 'MAO_D') para.multiply(NA_MAO);
     return para;
+  }
+  /** O meio das duas mãos, ou só a direita. */
+  maos(para: THREE.Vector3, soDireita = false): THREE.Vector3 {
+    this.raiz.updateMatrixWorld(true);
+    const d = new THREE.Vector3().setFromMatrixPosition(this.lugarDe('MAO_D', new THREE.Matrix4()));
+    para.copy(d);
+    if (!soDireita) para.setFromMatrixPosition(this.lugarDe('MAO_E', new THREE.Matrix4())).add(d).multiplyScalar(0.5);
+    return para;
+  }
+  /** Onde ficariam as mãos (ou uma delas, ou um pé), a partir do lugar do boneco, numa pose e num rumo; o boneco fica como estava. */
+  medir(pose: Pose, rumo: number, onde: 'MAOS' | 'MAO_E' | 'MAO_D' | 'PE_E' | 'PE_D'): THREE.Vector3 {
+    const [antes, r] = [{ ...this.atual }, this.rumo];
+    this.rumo = rumo;
+    this.mover(pose, 1);
+    const p = new THREE.Vector3();
+    if (onde === 'MAOS') this.maos(p);
+    else {
+      this.raiz.updateMatrixWorld(true);
+      if (onde === 'MAO_E' || onde === 'MAO_D') p.setFromMatrixPosition(this.lugarDe(onde, new THREE.Matrix4()));
+      else this.ossos[onde === 'PE_E' ? PE : PD]!.getWorldPosition(p);
+    }
+    p.sub(this.raiz.position);
+    Object.assign(this.atual, antes);
+    this.rumo = r;
+    this.mover(this.atual, 1);
+    return p;
   }
   centro(para: THREE.Vector3): THREE.Vector3 {
     return this.ossos[TRONCO]!.getWorldPosition(para);
