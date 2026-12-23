@@ -460,7 +460,9 @@ export class Visao3D {
       const [de, ate] = [bolaEm(this.op.timeline, g.contato).pos, bolaEm(this.op.timeline, g.contato + emJogo(0.3)).pos];
       if (Math.hypot(ate.x - de.x, ate.y - de.y) > 0.01) alvo = Math.atan2(mundoX(ate) - mundoX(de), mundoZ(ate) - mundoZ(de));
     }
-    const preso = !!gesto && ((g!.tipo === 'DEFESA' && t < g!.contato + emJogo(0.6)) || g!.tipo === 'QUEDA' || g!.tipo === 'CARRINHO') && t > g!.contato - emJogo(0.15);
+    const preso = !!gesto && ((g!.tipo === 'DEFESA' && t < g!.contato + emJogo(0.6)) || g!.tipo === 'QUEDA' || g!.tipo === 'CARRINHO') && t > g!.contato - emJogo(0.15)
+      // Driblado, só se vira depois que a bola passou.
+      || !!gesto && (g!.tipo === 'CANETADO' || g!.tipo === 'ENCOBERTO') && Math.abs(t - g!.contato - 1) < emJogo(0.2);
     const autor = gol?.autor;
     const f = gol?.palco && autor && autor.lado === j.slot.lado && autor.indice === j.slot.indice && !gesto ? noPalco(gol.palco, gol.s) : 0;
     const ehAutor = f > 0.05;

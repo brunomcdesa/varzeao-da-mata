@@ -43,6 +43,19 @@ export function duracaoDesejada(lance: Lance, duracaoDaJogada: number): number {
   return n * DURACAO_PASSO + (terminaNoCorte(lance) ? DURACAO_DO_CORTE : duracaoDaJogada);
 }
 
+/** Abaixo desta parte do tempo que o lance quer, os primeiros passos da construção não são desenhados. */
+const APERTO = 0.6;
+
+/**
+ * Lance apertado entre outros dois: em vez de espremer a construção inteira (a bola cruzaria o campo num piscar), ela
+ * começa mais tarde, já nos últimos passos. O desfecho é o mesmo.
+ */
+export function noTempoQueTem(lance: Lance, duracao: number, duracaoDaJogada: number): Lance {
+  // Um passo por vez: com menos passos, os lances vizinhos também ganham tempo (`encaixarJogadas`).
+  const sobra = passosDaConstrucao(lance).length > (terminaNoCorte(lance) ? 1 : 0);
+  return sobra && duracao < duracaoDesejada(lance, duracaoDaJogada) * APERTO ? ({ ...lance, passos: passosDe(lance).slice(1) } as Lance) : lance;
+}
+
 /** Fração da janela em que a jogada de sempre começa (0 sem passos). */
 export function fracaoDaConstrucao(lance: Lance, duracaoDaJogada: number): number {
   const n = passosDaConstrucao(lance).length;
@@ -60,11 +73,14 @@ export function fracaoDaResolucao(lance: Lance, duracaoDaJogada: number, fDaJoga
   return k + fDaJogada * (1 - k);
 }
 
+/** Quanto, no mínimo, a construção leva a bola para a frente (1 = tudo). */
+const AVANCO_MINIMO = 0.25;
+
 /**
  * Põe a construção na frente do plano. `entrada` é onde a bola está no começo do lance.
  * Sem passos, devolve o plano como está.
  */
-export function comConstrucao(lance: Lance, plano: Plano, bases: Record<Lado, Ponto[]>, entrada: Ponto, saida: Ponto, duracaoDaJogada: number): Plano {
+export function comConstrucao(lance: Lance, plano: Plano, bases: Record<Lado, Ponto[]>, entrada: Ponto, saida: Ponto, duracaoDaJogada: number, avanco = 1): Plano {
   const passos = passosDaConstrucao(lance);
   if (!passos.length) return plano;
   const corte = terminaNoCorte(lance);
@@ -74,7 +90,7 @@ export function comConstrucao(lance: Lance, plano: Plano, bases: Record<Lado, Po
   const dir = sentido(atq);
   const alvo = golAlvo(atq);
   /** Para a frente (rumo ao gol atacado) `d` em altura de campo. */
-  const frente = (p: Ponto, d: number): Ponto => noCampo({ x: p.x, y: p.y + dir * d });
+  const frente = (p: Ponto, d: number): Ponto => noCampo({ x: p.x, y: p.y + dir * d * (d > 0 ? avanco : 1) });
   const quadros = new Map<string, QuadroAtor[]>();
   const onde = new Map<string, Ponto>();
   const pos = (s: SlotRef): Ponto => onde.get(chave(s)) ?? frente(bases[s.lado][s.indice]!, s.lado === atq ? 0.04 : -0.02);
@@ -134,7 +150,7 @@ export function comConstrucao(lance: Lance, plano: Plano, bases: Record<Lado, Po
     } else {
       // Condução: leva a bola para a frente, o marcador acompanha ao lado e fica para trás.
       // Drible: ginga para um lado, o marcador vai no corpo e é deixado para trás.
-      const avanca = p.tipo === 'CONDUCAO' ? 0.1 : 0.07;
+      const avanca = (p.tipo === 'CONDUCAO' ? 0.1 : 0.07) * avanco;
       const ginga = p.tipo === 'DRIBLE' ? (quem.x < 0.5 ? 0.05 : -0.05) : 0;
       const meio = noCampo({ x: quem.x + ginga * 0.6, y: quem.y + dir * avanca * 0.5 });
       const fim = noCampo({ x: quem.x + ginga, y: quem.y + dir * avanca });
@@ -157,6 +173,10 @@ export function comConstrucao(lance: Lance, plano: Plano, bases: Record<Lado, Po
     for (const a of atoresDaConstrucao) a.quadros.push([1, null]);
     return { estilo: 'DESARME', atores: atoresDaConstrucao, bola, acoes };
   }
+
+  // A construção não passa do lugar onde a jogada começa: senão quem tem a bola voltaria para recomeçar.
+  const comeca = plano.atores.find((a) => mesmo(a.slot, comBola))?.quadros.find(([, p]) => p)?.[1];
+  if (comeca && avanco > AVANCO_MINIMO && (pos(comBola).y - comeca.y) * dir > 0.02) return comConstrucao(lance, plano, bases, entrada, saida, duracaoDaJogada, avanco - 0.15);
 
   // A jogada de sempre, comprimida em [k, 1].
   const k = fracaoDaConstrucao(lance, duracaoDaJogada);

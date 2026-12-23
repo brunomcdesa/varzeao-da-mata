@@ -2,6 +2,8 @@ import type { EstadoQuadro } from '../timeline.js';
 import { FUNDO, mundoX, mundoZ, suave } from './medidas.js';
 import type { Gesto } from './gestos.js';
 
+/** Quem está no carrinho ou num drible fica rente a quem tem a bola. */
+const RENTE: ReadonlySet<Gesto['tipo']> = new Set(['CARRINHO', 'TOQUINHO', 'ELASTICO', 'CANETADO', 'ENCOBERTO']);
 /** Distância mínima entre dois bonecos. */
 export const CORPO = 1.35;
 /** E o que se soma a ela em volta de quem está com a bola. */
@@ -24,7 +26,7 @@ export function semEncostar(e: EstadoQuadro, gestos: Map<string, Gesto>, desvios
     const gesto = gestos.get(`${j.slot.lado}${j.slot.indice}`);
     naBola[i] = 1 - suave((daBola - 0.6) / 0.8);
     firme[i] = 0.15 + (gesto ? 1.5 : 0) + 6 * naBola[i]!;
-    dividida[i] = gesto?.tipo === 'CARRINHO' ? 1 : 0;
+    dividida[i] = gesto && RENTE.has(gesto.tipo) ? 1 : 0;
   });
   const base = p.slice();
   for (let vez = 0; vez < 4; vez++)

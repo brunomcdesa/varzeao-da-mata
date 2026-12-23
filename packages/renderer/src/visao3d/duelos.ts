@@ -6,7 +6,8 @@
 import { ruido } from '../pixel.js';
 import type { EstadoQuadro, JogadorNoQuadro, Timeline } from '../timeline.js';
 import { chutesNoGol } from './defesas.js';
-import type { Gesto } from './gestos.js';
+import { SOLTA } from '../dribles.js';
+import { poseDoGesto, type Gesto } from './gestos.js';
 import { COMPRIMENTO, FUNDO, LARGURA, emJogo, emVivo, limitar, mundoX, mundoZ, suave, velocidade } from './medidas.js';
 
 const chave = (j: Pick<JogadorNoQuadro, 'slot'>): string => `${j.slot.lado}${j.slot.indice}`;
@@ -96,6 +97,9 @@ export class Duelos {
         const d = longe(k, chave(m));
         if (d > PERTO || longe(k - 1, chave(m)) < d || longe(k + 1, chave(m)) <= d) continue;
         // Correndo lado a lado não é passagem.
+        // Aqui a Timeline já desenhou um drible.
+        const nele = (y: JogadorNoQuadro) => tl.dribles.some((x) => Math.abs(x.t - t) < emJogo(1.4) && [x.dono, x.marcador].some((q) => q.lado === y.slot.lado && q.indice === y.slot.indice));
+        if (nele(dono) || nele(m)) continue;
         if (velocidade({ x: dono.vel.x - m.vel.x, y: dono.vel.y - m.vel.y }) < 2.5) continue;
         if (saida.some((p) => (chave(p.marcador) === chave(m) && t - p.t < emJogo(1.6)) || t - p.t < emJogo(0.55))) continue;
         const sorte = ruido(Math.round(t) % 997, m.slot.indice, 61);
@@ -234,6 +238,15 @@ export class Duelos {
       // Finge para o lado do marcador e sai para o outro.
       const r = Math.atan2(p.dono.vel.x * LARGURA, p.dono.vel.y * COMPRIMENTO);
       mapa.set(d, { tipo: 'GINGA', slot: p.dono.slot, contato: p.t - emJogo(0.12), lado: -p.x * Math.cos(r) + p.z * Math.sin(r) >= 0 ? 1 : -1, alto: 0 });
+    }
+    for (const d of this.tl.dribles) {
+      if (Math.abs(emVivo(t - d.t)) > 1.1) continue;
+      const [m, q] = [`${d.marcador.lado}${d.marcador.indice}`, `${d.dono.lado}${d.dono.indice}`];
+      const base = { lado: d.finge, alto: 0 };
+      const dono: Gesto = d.tipo === 'ELASTICO' ? { ...base, tipo: 'ELASTICO', slot: d.dono, contato: d.t } : d.tipo === 'PEDALADA' ? { ...base, tipo: 'GINGA', slot: d.dono, contato: d.t - 1 } : { ...base, tipo: 'TOQUINHO', slot: d.dono, contato: d.t - SOLTA };
+      const marcador: Gesto = { ...base, tipo: d.tipo === 'CANETA' ? 'CANETADO' : d.tipo === 'CHAPEU' ? 'ENCOBERTO' : 'BOTE', slot: d.marcador, contato: d.t };
+      if (!mapa.has(q) && poseDoGesto(dono, t)) mapa.set(q, dono);
+      if (!mapa.has(m) && poseDoGesto(marcador, t)) mapa.set(m, marcador);
     }
     return mapa;
   }

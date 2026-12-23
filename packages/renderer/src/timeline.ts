@@ -7,7 +7,8 @@
  *
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
-import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
+import { CABE, FICA, PLANTA, REGUA, bolaDoDrible, desvioDoDono, desvioDoMarcador, escolherDrible, type Drible } from './dribles.js';
+import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, noTempoQueTem, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
 import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
@@ -331,6 +332,19 @@ interface Janela {
  */
 const entre = (a: Ponto, b: Ponto): number => Math.hypot(a.x - b.x, a.y - b.y);
 
+interface VooLongo {
+  inicio: number;
+  /** Quando devia chegar, e quando chega. */
+  marcado: number;
+  fim: number;
+  trecho: Extract<TrechoBola, { tipo: 'VOO' }>;
+  de: Ponto;
+  para: Alvo;
+}
+
+/** O mais rápido que um passe anda no chão ou no alto (unidades da régua por s de jogo): uns 40 por s de Ao Vivo. */
+const BOLA_MAXIMA = 2;
+
 /** Um toque na bola (ou decisão) marcado: `firme` = o lugar não pode mudar. */
 interface Compromisso {
   t: number;
@@ -420,7 +434,12 @@ export class Timeline {
   /** Ritmo novo: quando e onde cada Jogador toca na bola ou decide o lance, em ordem. */
   private readonly compromissos: Map<string, Compromisso[]>;
   /** Posições depois da física, a cada FISICA.dt (x, y intercalados), por slot. */
-  private readonly corridas: Map<string, Float32Array>;
+  private readonly ordens = new Map<Faixa, Map<string, number>>();
+  private corridas: Map<string, Float32Array>;
+  /** Dribles desenhados (ADR-0219), em ordem. */
+  readonly dribles: readonly Drible[] = [];
+  /** Passes e chutões sem tempo de chegar no trecho deles: a bola segue viajando no trecho seguinte. */
+  private readonly voos: readonly VooLongo[];
 
   /** Temporada 2: Clima, uniformes e Arquibancada; null nas Partidas da T1. */
   readonly t2: InfoT2 | null;
@@ -462,7 +481,7 @@ export class Timeline {
     this.pausas = pausas;
     this.duracaoDoJogo = tempos.at(-1)!.fim;
     this.segundosPorMinuto = (tempos[0]!.fim - tempos[0]!.inicio) / tempos[0]!.minutoAte;
-    const lances = resultado.lances;
+    let lances: readonly Lance[] = resultado.lances;
     const encaixe = { janelas: [] as Janela[], intervalos: [] as Intervalo[] };
     /** Índices do último lance de cada tempo: depois dele não há lance seguinte na mesma jogada. */
     const ultimosDoTempo = new Set<number>();
@@ -476,6 +495,8 @@ export class Timeline {
       if (dele.length) ultimosDoTempo.add(base + dele.length - 1);
     }
     this.fisica = this.novo ? FISICA_DE_GENTE : FISICA;
+    // T5: num lance apertado, a construção perde os primeiros passos (`noTempoQueTem`).
+    lances = encaixe.janelas.map((j) => j.lance);
     const seguinte = (i: number): Lance | undefined => (ultimosDoTempo.has(i) ? undefined : lances[i + 1]);
     this.janelas = encaixe.janelas;
     // O expulso sai do campo depois que o cartão aparece.
@@ -575,6 +596,11 @@ export class Timeline {
     this.disputa = montarDisputa(resultado, this.duracaoDoJogo);
     this.compromissos = this.novo ? this.acharCompromissos() : new Map();
     this.corridas = this.simularCorridas();
+    this.dribles = this.novo ? this.acharDribles(resultado.seed) : [];
+    // De novo, só para os marcadores, que agora vão para o lugar em que são driblados.
+    if (this.dribles.length) for (const [k, c] of this.simularCorridas(this.dribles.map((d) => d.marcador))) this.corridas.set(k, c);
+    this.comFintas();
+    this.voos = this.novo ? this.acharVoosLongos() : [];
     const torcidaPadrao = (lado: Lado) => 4 + 2 * escalacoes[lado].jogadores.filter((j) => j.jogadorId !== null).length;
     this.t2 = ehT2(resultado)
       ? {
@@ -865,25 +891,35 @@ export class Timeline {
   }
 
   /** Integra as corridas do jogo todo (uma vez, na criação): alvo = coreografia, passo = física. */
-  private simularCorridas(): Map<string, Float32Array> {
+  private simularCorridas(so?: readonly SlotRef[]): Map<string, Float32Array> {
     const n = Math.ceil(this.duracaoDoJogo / this.fisica.dt) + 1;
-    const slots: SlotRef[] = (['mandante', 'visitante'] as const).flatMap((lado) => this.escalacoes[lado].jogadores.map((_, indice) => ({ lado, indice })));
+    const slots: SlotRef[] = (['mandante', 'visitante'] as const).flatMap((lado) => this.escalacoes[lado].jogadores.map((_, indice) => ({ lado, indice }))).filter((s) => !so || so.some((x) => mesmoSlot(x, s)));
     const saida = new Map(slots.map((s) => [chave(s), new Float32Array(n * 2)]));
     const pos = slots.map((s) => ({ ...this.alvoDe(s, 0, this.faixaEm(0), 0, MEIO).pos }));
     const vel = slots.map(() => ({ x: 0, y: 0 }));
+    let comEla = '';
     for (let k = 0; k < n; k++) {
       const t = Math.min(k * this.fisica.dt, this.duracaoDoJogo);
       const indice = this.faixaEm(t);
       const f = indice >= 0 ? this.fracao(indice, t) : 0;
       const bola = this.bolaEm(t, indice, true).pos;
+      const dono = this.novo ? this.donoEm(indice, f) : null;
+      const agora = this.dribles.filter((d) => t > d.t - PLANTA.antes && t < d.t + PLANTA.depois);
+      if (!dono || chave(dono.slot) !== comEla) comEla = '';
       slots.forEach((s, i) => {
         const p = pos[i]!;
         const v = vel[i]!;
         if (k > 0) {
           this.virarSePreciso(k, t, p, v);
-          const alvo = this.comPressa(s, t, p, this.alvoDe(s, t, indice, f, bola));
+          const plantado = agora.find((d) => mesmoSlot(d.marcador, s));
+          const alvo = plantado ? { pos: plantado.plantado, naJogada: true, teto: undefined } : this.comPressa(s, t, p, this.alvoDe(s, t, indice, f, bola));
+          let dy = alvo.pos.y - p.y;
+          if (dono && mesmoSlot(dono.slot, s)) {
+            if (!dono.busca || entre(p, dono.busca) <= PEGA_A_BOLA) comEla = chave(s);
+            // Quem tem a bola não volta de costas para recomeçar: se já passou do lugar marcado, segue dali.
+            if (comEla && dy * sentido(s.lado) < 0) dy = 0;
+          }
           const dx = alvo.pos.x - p.x;
-          const dy = alvo.pos.y - p.y;
           const dist = Math.hypot(dx, dy);
           const teto = alvo.teto ?? (alvo.naJogada ? this.fisica.sprint : this.fisica.trote);
           const rapidez = Math.min(teto, dist / this.fisica.chegada, this.fisica.freada * Math.sqrt(dist));
@@ -906,6 +942,107 @@ export class Timeline {
         arr[k * 2 + 1] = p.y;
       });
     }
+    return saida;
+  }
+
+  /** Quem está com a bola no pé (menos o goleiro); `busca` = a bola parada que ele ainda vai pegar. */
+  private donoEm(indice: number, f: number): { slot: SlotRef; busca?: Ponto } | null {
+    const bola = this.faixas[indice]?.plano.bola;
+    const k = bola?.findIndex((b) => f >= b.de && f < b.ate) ?? -1;
+    const b = bola?.[k];
+    if (b?.tipo !== 'POSSE' || this.escalacoes[b.ator.lado].jogadores[b.ator.indice]!.posicao === 'GOL') return null;
+    const antes = bola![k - 1];
+    return { slot: b.ator, ...(b.buscada && antes?.tipo === 'PARADA' ? { busca: antes.ponto } : {}) };
+  }
+
+  /** O balanço do corpo nos dribles, em cima das corridas já feitas. */
+  private comFintas(): void {
+    const { dt } = this.fisica;
+    for (const d of this.dribles)
+      for (const [slot, desvio] of [[d.dono, desvioDoDono], [d.marcador, desvioDoMarcador]] as const) {
+        const c = this.corridas.get(chave(slot))!;
+        for (let i = Math.max(0, Math.floor((d.t - 20) / dt)); i <= Math.min(c.length / 2 - 1, Math.ceil((d.t + 20) / dt)); i++) {
+          const o = desvio(d, i * dt);
+          c[i * 2]! += o.x;
+          c[i * 2 + 1]! += o.y;
+        }
+      }
+  }
+
+  /** Onde a simulação mandou passar pelo marcador, escolhe um drible, com a hora e o lugar dele. */
+  private acharDribles(seed: number): Drible[] {
+    const saida: Drible[] = [];
+    const { dt } = this.fisica;
+    this.faixas.forEach((faixa) => {
+      const { lance, plano } = faixa;
+      if (!lance) return;
+      const dur = faixa.fim - faixa.inicio;
+      const em = (f: number) => faixa.inicio + f * dur;
+      // Cada bote que não ganhou a bola, contra quem estava com ela.
+      for (const bote of plano.acoes.filter((a) => a.acao === 'CARRINHO')) {
+        const meio = (bote.de + bote.ate) / 2;
+        const k = plano.bola.findIndex((b) => b.tipo === 'POSSE' && b.ator.lado !== bote.slot.lado && meio >= b.de && meio < b.ate);
+        const posse = plano.bola[k];
+        if (posse?.tipo !== 'POSSE') continue;
+        const dono = posse.ator;
+        const dele = (b?: TrechoBola) => b?.tipo === 'POSSE' && mesmoSlot(b.ator, dono);
+        let [a, z] = [k, k];
+        while (dele(plano.bola[a - 1])) a--;
+        while (dele(plano.bola[z + 1])) z++;
+        const seguinte = plano.bola[z + 1];
+        // Perdeu a bola ou sofreu a falta: não houve drible.
+        if (!seguinte || seguinte.tipo !== 'VOO' || !('ator' in seguinte.origem) || !mesmoSlot(seguinte.origem.ator, dono)) continue;
+        if ('ator' in seguinte.destino && seguinte.destino.ator.lado !== dono.lado) continue;
+        if (plano.acoes.some((x) => x.acao === 'MERGULHO' && mesmoSlot(x.slot, dono))) continue;
+        const [de, ate] = [Math.max(em(plano.bola[a]!.de) + CABE.antes, em(meio) - 16), Math.min(em(plano.bola[z]!.ate) - CABE.depois, em(meio) + 16)];
+        if (de > ate || saida.some((d) => Math.abs(d.t - em(meio)) < 26 && (mesmoSlot(d.dono, dono) || mesmoSlot(d.marcador, bote.slot)))) continue;
+        let [t, perto] = [0, Infinity];
+        for (let x = de; x <= ate; x += dt) {
+          const [p, m] = [this.corridaEm(dono, x), this.corridaEm(bote.slot, x)];
+          const d = Math.hypot((p.x - m.x) * REGUA.x, (p.y - m.y) * REGUA.y);
+          if (d < perto) [t, perto] = [x, d];
+        }
+        if (perto > 7 || this.pausaEm(t)) continue;
+        const [p, p0, p1, m] = [this.corridaEm(dono, t), this.corridaEm(dono, t - 8), this.corridaEm(dono, t + 8), this.corridaEm(bote.slot, t)];
+        let [hx, hy] = [(p1.x - p0.x) * REGUA.x, (p1.y - p0.y) * REGUA.y];
+        const anda = Math.hypot(hx, hy);
+        // Parado não se dribla ninguém.
+        if (anda < 1.6) continue;
+        [hx, hy] = [hx / anda, hy / anda];
+        const cruza = (m.x - p.x) * REGUA.x * -hy + (m.y - p.y) * REGUA.y * hx;
+        // Sai para o lado oposto ao do marcador; na beira do campo, para dentro.
+        let sinal = cruza > 0 ? -1 : 1;
+        if (Math.abs(p.x - 0.5) > 0.4) sinal = -hy * (0.5 - p.x) >= 0 ? 1 : -1;
+        const lado = { x: -hy * sinal, y: hx * sinal };
+        const plantado = { x: limitar(p.x - (lado.x * FICA) / REGUA.x, 0.02, 0.98), y: p.y - (lado.y * FICA) / REGUA.y };
+        saida.push({ tipo: escolherDrible(saida.length, seed), t, dono, marcador: bote.slot, lado, finge: -sinal, plantado });
+        // O bote no chão dá lugar ao drible.
+        plano.acoes.splice(plano.acoes.indexOf(bote), 1);
+      }
+    });
+    return saida.sort((a, b) => a.t - b.t);
+  }
+
+  /** Passe ou chutão rápido demais para os olhos: usa o começo do trecho seguinte (quem recebe já espera por ele). */
+  private acharVoosLongos(): VooLongo[] {
+    const saida: VooLongo[] = [];
+    this.faixas.forEach((faixa, i) => {
+      const em = (fx: Faixa, f: number) => fx.inicio + f * (fx.fim - fx.inicio);
+      faixa.plano.bola.forEach((b, k) => {
+        if (b.tipo !== 'VOO' || b.chute) return;
+        const [inicio, marcado] = [em(faixa, b.de), em(faixa, b.ate)];
+        const outra = this.faixas[i + 1];
+        const [fx, s] = faixa.plano.bola[k + 1] ? [faixa, faixa.plano.bola[k + 1]!] : outra && outra.inicio - faixa.fim < 0.01 && !outra.pausa ? [outra, outra.plano.bola[0]!] : [faixa, undefined];
+        if (!s) return;
+        const espera = s.tipo === 'PARADA' ? 'ponto' in b.destino && entre(s.ponto, b.destino.ponto) < 0.01 : s.tipo === 'POSSE' && 'ator' in b.destino && mesmoSlot(s.ator, b.destino.ator);
+        if (!espera) return;
+        const limite = em(fx, s.de) + (em(fx, s.ate) - em(fx, s.de)) * (s.tipo === 'PARADA' ? 0.95 : 0.6);
+        const de = 'ponto' in b.origem ? b.origem.ponto : this.corridaEm(b.origem.ator, inicio);
+        const chega = 'ponto' in b.destino ? b.destino.ponto : this.corridaEm(b.destino.ator, marcado);
+        const fim = Math.min(limite, inicio + Math.hypot((chega.x - de.x) * REGUA.x, (chega.y - de.y) * REGUA.y) / BOLA_MAXIMA);
+        if (fim > marcado + 0.25) saida.push({ inicio, marcado, fim, trecho: b, de, para: b.destino });
+      });
+    });
     return saida;
   }
 
@@ -1345,11 +1482,17 @@ export class Timeline {
     // Quem está mais perto de quem conduz, entre os que ficaram de fora (a base não muda: ninguém troca de lugar no meio do lance).
     const referencia = this.bases[lance.ataque][(lance.finalizador ?? lance.criador).indice] ?? bola;
     const bases = this.bases[slot.lado];
-    const livres = jogadores
-      .map((j, indice) => ({ indice, posicao: j.posicao }))
-      .filter((x) => x.posicao !== 'GOL' && !faixa.trilhas.has(chave({ lado: slot.lado, indice: x.indice })))
-      .sort((x, y) => Math.hypot(bases[x.indice]!.x - referencia.x, bases[x.indice]!.y - referencia.y) - Math.hypot(bases[y.indice]!.x - referencia.x, bases[y.indice]!.y - referencia.y));
-    const ordem = livres.findIndex((x) => x.indice === slot.indice);
+    // A ordem não muda dentro da faixa: guardada, porque é pedida a cada passo da corrida.
+    const guardada = this.ordens.get(faixa) ?? new Map<string, number>();
+    if (!guardada.size) this.ordens.set(faixa, guardada);
+    let ordem = guardada.get(chave(slot));
+    if (ordem === undefined) {
+      const livres = jogadores
+        .map((j, indice) => ({ indice, posicao: j.posicao }))
+        .filter((x) => x.posicao !== 'GOL' && !faixa.trilhas.has(chave({ lado: slot.lado, indice: x.indice })))
+        .sort((x, y) => Math.hypot(bases[x.indice]!.x - referencia.x, bases[x.indice]!.y - referencia.y) - Math.hypot(bases[y.indice]!.x - referencia.x, bases[y.indice]!.y - referencia.y));
+      guardada.set(chave(slot), (ordem = livres.findIndex((x) => x.indice === slot.indice)));
+    }
     if (ordem < 0 || ordem > 2) return pos;
     const base = bases[slot.indice]!;
     if (lance.ataque !== slot.lado) {
@@ -1472,6 +1615,15 @@ export class Timeline {
   /** `bruta`: sem a física (só na integração das corridas, que precisa da bola antes). */
   private bolaEm(t: number, indice: number, bruta = false): { pos: Ponto; altura: number; cabeca: number } {
     if (indice < 0) return { pos: MEIO, altura: 0, cabeca: 0 };
+    const longo = bruta ? undefined : this.voos?.find((v) => t >= v.inicio && t < v.fim);
+    if (longo) {
+      const s = (t - longo.inicio) / (longo.fim - longo.inicio);
+      const { andamento, altura } = this.visualT5 ? vooDaT5(longo.trecho, s) : { andamento: s, altura: longo.trecho.altura * 4 * s * (1 - s) };
+      let ate = 'ponto' in longo.para ? longo.para.ponto : this.corridaEm(longo.para.ator, longo.fim);
+      if ('ator' in longo.para) ate = { x: ate.x, y: ate.y + sentido(longo.para.ator.lado) * 0.014 };
+      const p = lerpP(longo.de, ate, andamento);
+      return { pos: { x: limitar(p.x), y: limitar(p.y) }, altura, cabeca: longo.trecho.saiDaCabeca ? 1 - s : 0 };
+    }
     const f = this.fracao(indice, t);
     const plano = this.faixas[indice]!.plano;
     // O trecho em andamento; num intervalo sem trecho, vale o último que começou.
@@ -1511,6 +1663,9 @@ export class Timeline {
       }
       // A bola vai um pouco à frente, no sentido do gol atacado por quem conduz.
       const noPe = { x: p.x, y: p.y + sentido(trecho.ator.lado) * 0.014 };
+      const drible = bruta ? undefined : this.dribles?.find((d) => Math.abs(d.t - t) < 12 && mesmoSlot(d.dono, trecho.ator));
+      const solta = drible && bolaDoDrible(drible, t, (x) => { const q = this.corridaEm(drible.dono, x); return { x: q.x, y: q.y + sentido(drible.dono.lado) * 0.014 }; });
+      if (solta) return { ...noChao(solta.pos), altura: solta.altura };
       // Ritmo novo: sai de onde estava parada e encosta no pé dele aos poucos, sem pular.
       const parou = this.novo && !bruta ? plano.bola[plano.bola.indexOf(trecho) - 1] : undefined;
       const s = (f - pegou) * (janela.fim - janela.inicio);
@@ -1581,6 +1736,13 @@ function comecaNoCriador(plano: Plano, criador: SlotRef): Plano {
  * último lance até o apito é toque de bola.
  */
 function encaixarJogadas(cheias: readonly Janela[], lances: readonly Lance[], tempo: TempoDeJogo, t5 = false): { janelas: Janela[]; intervalos: Intervalo[] } {
+  const r = encaixar(cheias, lances, tempo, t5);
+  if (!t5) return r;
+  const cabem = r.janelas.map((j) => noTempoQueTem(j.lance, j.fim - j.inicio, DURACAO_JOGADA));
+  return cabem.some((l, i) => l !== lances[i]) ? encaixarJogadas(cheias, cabem, tempo, t5) : r;
+}
+
+function encaixar(cheias: readonly Janela[], lances: readonly Lance[], tempo: TempoDeJogo, t5: boolean): { janelas: Janela[]; intervalos: Intervalo[] } {
   // T5 (ADR-0214): o lance com Jogada em passos pede mais tempo (a construção vem antes da jogada).
   const peso = (l: Lance) => (t5 ? duracaoDesejada(l, DURACAO_JOGADA) / DURACAO_JOGADA : 1);
   // O Rebote (T3) vem colado na defesa, sem toque de bola no meio.

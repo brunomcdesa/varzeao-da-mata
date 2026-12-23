@@ -181,10 +181,11 @@ describe('Visão 3D: comemorações', () => {
 });
 
 describe('Visão 3D: jogo da T5 (jogada em passos)', () => {
-  it('quem dribla na construção ginga, e quem recebe domina a bola', () => {
+  it('quem dribla na construção ginga ou faz um drible desenhado, e quem recebe domina a bola', () => {
     const conta = { GINGA: 0, DOMINIO: 0 };
-    let dribles = 0;
+    let [dribles, desenhados] = [0, 0];
     for (const tl of jogos) {
+      desenhados += tl.dribles.length;
       const gestos = new Gestos(tl);
       const vistos = new Set<string>();
       dribles += tl.janelas.flatMap((j) => (j.lance as LanceT4).passos ?? []).filter((p) => p.tipo === 'DRIBLE' && p.ok).length;
@@ -195,7 +196,7 @@ describe('Visão 3D: jogo da T5 (jogada em passos)', () => {
       }
     }
     expect(dribles).toBeGreaterThan(0);
-    expect(conta.GINGA).toBeGreaterThanOrEqual(dribles * 0.8);
+    expect(conta.GINGA + desenhados).toBeGreaterThanOrEqual(dribles * 0.8);
     expect(conta.DOMINIO).toBeGreaterThan(10);
   });
 

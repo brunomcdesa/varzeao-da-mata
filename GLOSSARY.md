@@ -154,6 +154,9 @@ _Avoid_: mapa, radar
 O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0217).
 _Avoid_: modo realista, versão 3D do jogo
 
+**Drible desenhado**:
+A caneta, o elástico, o drible da vaca, a pedalada ou o chapéu que aparece quando a simulação diz que alguém passou pelo marcador. É só desenho: não muda o lance nem o OVR (ADR-0219).
+
 **Seguir um Jogador**:
 Escolher alguém da Partida para a câmera acompanhar, no Ao Vivo ou no Replay. Só muda a tela de quem escolheu (ADR-0179).
 _Avoid_: câmera do craque, modo espectador

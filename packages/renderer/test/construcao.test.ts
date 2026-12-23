@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FISICA_DE_GENTE } from '../src/jogada.js';
+import { REGUA } from '../src/dribles.js';
+import { FISICA_DE_GENTE, sentido, type TrechoBola } from '../src/jogada.js';
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
 import { simularPartidaT4, VERSAO_SIM_T4, type EscalacaoT4, type LanceT4, type ResultadoPartida } from '@liga/sim';
 import { DURACAO_DO_CORTE, DURACAO_PASSO, duracaoDesejada, fracaoDaConstrucao, primeiroComBola, terminaNoCorte } from '../src/construcao.js';
@@ -55,8 +56,10 @@ describe('Construção da jogada no desenho (T5, ADR-0214)', () => {
     const t = new Timeline(r, escalacoes);
     let vistos = 0;
     r.lances.forEach((l, i) => {
-      const p = (l as LanceT4).passos;
-      if (!p) return;
+      // Num lance apertado, os primeiros passos não são desenhados (ADR-0219).
+      const p = (t.janelas[i]!.lance as LanceT4).passos;
+      if (!p?.length) return;
+      expect((l as LanceT4).passos!.slice(-p.length)).toEqual(p);
       const plano = t.planos[i]!;
       const posse = plano.bola.find((b) => b.tipo === 'POSSE');
       expect(posse && 'ator' in posse ? posse.ator : null).toEqual(p[0]!.de);
@@ -138,7 +141,8 @@ describe('Corridas em velocidade de gente (ADR-0218)', () => {
           const a = antes.jogadores[k];
           if (!a || a.slot.lado !== j.slot.lado || a.slot.indice !== j.slot.indice || j.saindo || a.saindo || j.ocupante !== undefined) return;
           const v = Math.hypot(j.pos.x - a.pos.x, j.pos.y - a.pos.y) / 0.5;
-          if (v >= FISICA_DE_GENTE.sprint * 1.25) expect.fail(`t ${t}: ${v}`);
+          // A folga é do balanço do corpo nos dribles.
+          if (v >= FISICA_DE_GENTE.sprint * 1.4) expect.fail(`t ${t}: ${v}`);
         });
         antes = e;
       }
@@ -153,5 +157,55 @@ describe('Corridas em velocidade de gente (ADR-0218)', () => {
       }
     }
     expect(chutes).toBeGreaterThan(20);
+  });
+});
+
+describe('Bola e dribles (ADR-0219)', () => {
+  const jogos = [1, 2, 3].map((s) => new Timeline(jogo(s), escalacoes));
+  const longe = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * REGUA.x, (a.y - b.y) * REGUA.y);
+
+  it('quem leva a bola não volta de costas para recomeçar o lance', () => {
+    for (const tl of jogos) for (const fx of (tl as unknown as { faixas: { inicio: number; fim: number; plano: { bola: TrechoBola[] } }[] }).faixas)
+      for (const b of fx.plano.bola) {
+        if (b.tipo !== 'POSSE' || b.buscada || tl.escalacoes[b.ator.lado].jogadores[b.ator.indice]!.posicao === 'GOL') continue;
+        const [de, ate] = [b.de, b.ate].map((f) => fx.inicio + f * (fx.fim - fx.inicio)) as [number, number];
+        let frente = -Infinity;
+        // Quem recebe voltando ainda freia; daí em diante, só para a frente.
+        for (let t = de + 8; t < ate; t += 1) {
+          const y: number = tl.posicaoNoInstante(b.ator, t).y * sentido(b.ator.lado);
+          if (frente - y > 0.03) expect.fail(`t ${t}: voltou ${(frente - y) * 60}`);
+          frente = Math.max(frente, y);
+        }
+      }
+  });
+
+  it('a bola nunca pula: no ar ou no chão, dá para ver o caminho dela', () => {
+    for (const tl of jogos) {
+      const rapidas: number[] = [];
+      for (let t = 0.5; t < tl.duracaoDoJogo; t += 0.5) if (longe(tl.bolaNoInstante(t).pos, tl.bolaNoInstante(t - 0.5).pos) > 2.2) rapidas.push(t);
+      expect(rapidas.length, rapidas.join(' ')).toBeLessThan(4);
+    }
+  });
+
+  it('os dribles variam, com o marcador no lugar e a bola saindo do pé e voltando a ele', () => {
+    const tipos = new Set<string>();
+    for (const tl of jogos) for (const d of tl.dribles) {
+      tipos.add(d.tipo);
+      expect(d.dono.lado).not.toBe(d.marcador.lado);
+      expect(longe(tl.posicaoNoInstante(d.marcador, d.t), d.plantado), `${d.tipo} ${d.t}`).toBeLessThan(1.6);
+      const [bola, dono] = [tl.bolaNoInstante(d.t), tl.posicaoNoInstante(d.dono, d.t)];
+      // Na caneta, a bola passa entre as pernas; no chapéu, por cima da cabeça.
+      if (d.tipo === 'CANETA' || d.tipo === 'CHAPEU') expect(longe(bola.pos, d.plantado)).toBeLessThan(0.3);
+      expect(bola.altura > 0.5).toBe(d.tipo === 'CHAPEU');
+      expect(longe(bola.pos, dono)).toBeLessThan(3.2);
+      for (const t of [d.t - 9.9, d.t + 7.9]) expect(longe(tl.bolaNoInstante(t).pos, tl.posicaoNoInstante(d.dono, t))).toBeLessThan(1.2);
+    }
+    expect(tipos.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('num lance apertado, a construção perde passos em vez de ser espremida', () => {
+    for (const tl of jogos) for (const j of tl.janelas) {
+      if (primeiroComBola(j.lance) && ((j.lance as LanceT4).passos?.filter((p) => p.ok).length ?? 0) > 0 && !terminaNoCorte(j.lance)) expect(j.fim - j.inicio).toBeGreaterThanOrEqual(duracaoDesejada(j.lance, DURACAO_JOGADA) * 0.59);
+    }
   });
 });
