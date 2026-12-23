@@ -1,6 +1,6 @@
 # 0217 — OVR geral do Time e OVR da escalação provável
 
-- Status: proposto (pedido do dono, aguarda aprovação da prévia)
+- Status: aceito (pedido do dono, prévia aprovada)
 - Data: 2026-12-23
 
 ## Contexto
