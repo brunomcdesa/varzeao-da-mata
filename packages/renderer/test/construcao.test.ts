@@ -203,6 +203,22 @@ describe('Bola e dribles (ADR-0219)', () => {
     expect(tipos.size).toBeGreaterThanOrEqual(4);
   });
 
+  it('o lance respira: quem não está nele não se amontoa em volta da bola (ADR-0220)', () => {
+    for (const tl of jogos) {
+      const perto: number[] = [];
+      for (const j of tl.janelas) {
+        if (j.lance.bolaParada || !['TABELA', 'INDIVIDUAL'].includes(tl.planos[tl.janelas.indexOf(j)]!.estilo)) continue;
+        for (let t = j.inicio + (j.fim - j.inicio) * 0.3; t < j.resolucao; t += 4) {
+          const e = tl.estado(t);
+          perto.push(e.jogadores.filter((x) => longe(x.pos, e.bola) < 8).length);
+        }
+      }
+      expect(perto.length).toBeGreaterThan(20);
+      expect(perto.reduce((a, b) => a + b, 0) / perto.length).toBeLessThan(3.8);
+      expect(perto.filter((n) => n > 6).length / perto.length).toBeLessThan(0.05);
+    }
+  });
+
   it('num lance apertado, a construção perde passos em vez de ser espremida', () => {
     for (const tl of jogos) for (const j of tl.janelas) {
       if (primeiroComBola(j.lance) && ((j.lance as LanceT4).passos?.filter((p) => p.ok).length ?? 0) > 0 && !terminaNoCorte(j.lance)) expect(j.fim - j.inicio).toBeGreaterThanOrEqual(duracaoDesejada(j.lance, DURACAO_JOGADA) * 0.59);
