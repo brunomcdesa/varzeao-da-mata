@@ -13,7 +13,7 @@ export type Junta = (typeof JUNTAS)[number];
 export type Pose = Partial<Record<Junta, number>>;
 type Chaves = [number, Pose][];
 
-export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO' | 'GINGA' | 'DOMINIO' | 'REPOE' | 'BOTE' | 'TOQUINHO' | 'ELASTICO' | 'CANETADO' | 'ENCOBERTO';
+export type TipoDeGesto = 'CHUTE' | 'PASSE' | 'CABECEIO' | 'DEFESA' | 'QUEDA' | 'CARRINHO' | 'ARREMESSO' | 'GINGA' | 'DOMINIO' | 'REPOE' | 'BOTE' | 'TOQUINHO' | 'CAVADINHA' | 'ELASTICO' | 'CANETADO' | 'ENCOBERTO';
 export interface Gesto {
   tipo: TipoDeGesto;
   slot: SlotRef;
@@ -112,7 +112,7 @@ export function chaves(g: Pick<Gesto, 'tipo' | 'lado' | 'alto' | 'defesa'>): Cha
         [0.5, {}],
       ];
     case 'TOQUINHO':
-      // Caneta, chapéu e drible da vaca: um toque curto com o bico, e sai correndo para o lado.
+      // Caneta e drible da vaca: um toque curto com o bico, e sai correndo para o lado.
       return [
         [-0.32, {}],
         [-0.13, { qD: 0.45, jD: 1, qE: -0.3, jE: 0.5, y: -0.08, tx: 0.2, aE: 0.8, aD: 0.6 }],
@@ -130,25 +130,33 @@ export function chaves(g: Pick<Gesto, 'tipo' | 'lado' | 'alto' | 'defesa'>): Cha
         [0.12, { rz: -d * 0.12, tx: 0.45 }],
         [0.4, {}],
       ];
-    case 'CANETADO': {
-      // De pernas abertas, vê a bola passar no meio e se vira para procurar.
-      const aberto: Pose = { pE: 0.55, pD: 0.55, qE: -0.35, qD: -0.35, jE: 0.55, jD: 0.55, y: -0.09, tx: 0.35, aE: 1.1, aD: 1.1 };
+    case 'CAVADINHA':
+      // Chapéu: o pé entra por baixo da bola e a levanta, com o corpo para trás.
+      return [
+        [-0.36, {}],
+        [-0.16, { qD: 0.35, jD: 1.05, qE: -0.35, jE: 0.6, y: -0.12, tx: 0.3, hx: 0.3, aE: 0.8, aD: 0.7 }],
+        [0, { qD: -0.6, jD: 0.15, qE: -0.2, jE: 0.5, y: -0.1, tx: 0.05, hx: 0.2, aE: 1.1, aD: 0.9 }],
+        [0.16, { qD: -1.25, jD: 0.5, qE: 0.05, jE: 0.25, tx: -0.18, hx: -0.3, aE: 1.25, aD: 1.1 }],
+        [0.36, { qD: -0.4, jD: 0.6, tx: 0.2, hx: -0.45, aE: 0.8, aD: 0.8 }],
+        [0.6, {}],
+      ];
+    case 'CANETADO':
+      // Vai no bote com as pernas abertas, fecha tarde, olha para trás e se vira.
       return [
         [-0.6, {}],
-        [-0.32, aberto],
-        [0, { ...aberto, hx: 0.7, tx: 0.5 }],
-        [0.2, { ...aberto, hx: 0.95, tx: 0.85, y: -0.06 }],
-        [0.5, { ty: 0.9, hx: 0.1, tx: 0.1, aE: 0.8, aD: 0.8, jE: 0.3, jD: 0.3 }],
-        [0.85, {}],
+        [-0.3, { pE: 0.4, pD: 0.4, qE: -0.35, qD: -0.3, jE: 0.55, jD: 0.5, y: -0.08, tx: 0.3, aE: 0.8, aD: 0.8, cE: -0.4, cD: -0.4 }],
+        [0, { pE: 0.52, pD: 0.52, qE: -0.3, qD: -0.3, jE: 0.5, jD: 0.5, y: -0.08, tx: 0.32, hx: 0.45, aE: 1, aD: 1, cE: -0.3, cD: -0.3 }],
+        [0.17, { pE: 0.05, pD: 0.05, qE: -0.35, qD: -0.35, jE: 0.7, jD: 0.7, y: -0.09, tx: 0.42, hx: 0.6, aE: 0.55, aD: 0.55, cE: -0.5, cD: -0.5 }],
+        [0.4, { ty: 0.7 * d, tx: 0.1, hx: 0, jE: 0.35, jD: 0.35, qE: -0.15, qD: -0.15, aE: 0.5, aD: 0.5 }],
+        [0.75, {}],
       ];
-    }
     case 'ENCOBERTO':
-      // Pula com a cabeça para trás e não alcança.
+      // Recua um passo com a cabeça para trás, seguindo a bola que passa longe por cima.
       return [
-        [-0.45, {}],
-        [-0.22, { qE: -0.7, qD: -0.7, jE: 1.3, jD: 1.3, y: -0.22, tx: 0.25, hx: -0.4, oE: 0.6, oD: 0.6 }],
-        [0, { y: 0.45, jE: 0.4, jD: 0.3, tx: -0.25, hx: -0.75, oE: -2.1, oD: -1.2, aE: 0.5, aD: 0.9 }],
-        [0.24, { y: 0, qE: -0.35, qD: -0.35, jE: 0.75, jD: 0.75, tx: -0.1, hx: -0.6, oE: -0.9, aE: 0.8, aD: 0.8 }],
+        [-0.5, {}],
+        [-0.25, { qE: -0.3, qD: 0.15, jE: 0.55, jD: 0.45, y: -0.06, tx: 0.05, hx: -0.35, aE: 0.5, aD: 0.5, cE: -0.4, cD: -0.4 }],
+        [0, { qE: -0.15, qD: 0.3, jE: 0.4, jD: 0.5, y: -0.05, tx: -0.22, hx: -0.75, aE: 0.75, aD: 0.75, cE: -0.3, cD: -0.3 }],
+        [0.25, { ty: 0.5 * d, tx: -0.1, hx: -0.6, jE: 0.4, jD: 0.4, qE: -0.15, qD: -0.1, aE: 0.6, aD: 0.6 }],
         [0.6, {}],
       ];
     case 'DOMINIO':

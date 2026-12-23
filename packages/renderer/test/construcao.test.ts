@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REGUA } from '../src/dribles.js';
+import { REGUA, viagem } from '../src/dribles.js';
 import { FISICA_DE_GENTE, sentido, type TrechoBola } from '../src/jogada.js';
 import { habilidadesDoPerfilT4, posicoesDaFormacaoT4, type Escalacao, type FormacaoT4, type PosicaoT4, type TimeId } from '@liga/shared';
 import { simularPartidaT4, VERSAO_SIM_T4, type EscalacaoT4, type LanceT4, type ResultadoPartida } from '@liga/sim';
@@ -187,6 +187,29 @@ describe('Bola e dribles (ADR-0219)', () => {
     }
   });
 
+  it('na caneta a bola passa reta entre as pernas, e no chapéu bem acima do marcador', () => {
+    let [canetas, chapeus] = [0, 0];
+    for (const seed of [12, 13, 19]) {
+      const tl = new Timeline(jogo(seed), escalacoes);
+      for (const d of tl.dribles) {
+        if (d.tipo !== 'CANETA' && d.tipo !== 'CHAPEU') continue;
+        const marcador = (t: number) => tl.estado(t).jogadores.find((j) => j.slot.lado === d.marcador.lado && j.slot.indice === d.marcador.indice)!.pos;
+        if (longe(marcador(d.t), d.plantado) > 0.6) continue;
+        const [a, b, c] = [-5, 0, 5].map((x) => tl.bolaNoInstante(d.t + x)) as [ReturnType<Timeline['bolaNoInstante']>, ReturnType<Timeline['bolaNoInstante']>, ReturnType<Timeline['bolaNoInstante']>];
+        // Passa pelo meio dele, sem mudar de direção.
+        expect(longe(b.pos, marcador(d.t))).toBeLessThan(0.7);
+        const [u, v] = [{ x: (b.pos.x - a.pos.x) * REGUA.x, y: (b.pos.y - a.pos.y) * REGUA.y }, { x: (c.pos.x - b.pos.x) * REGUA.x, y: (c.pos.y - b.pos.y) * REGUA.y }];
+        expect((u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y))).toBeGreaterThan(0.98);
+        if (d.tipo === 'CANETA') { expect(b.altura).toBe(0); canetas++; }
+        else { expect(b.altura).toBeGreaterThan(1); chapeus++; }
+        // Quem dribla vai por fora, sem atravessar o marcador.
+        for (let t = d.t - 8; t <= d.t + 5; t += 1) expect(longe(tl.estado(t).jogadores.find((j) => j.slot.lado === d.dono.lado && j.slot.indice === d.dono.indice)!.pos, marcador(t)), `${seed} ${d.tipo} ${t - d.t}`).toBeGreaterThan(0.9);
+      }
+    }
+    expect(canetas).toBeGreaterThan(0);
+    expect(chapeus).toBeGreaterThan(0);
+  });
+
   it('os dribles variam, com o marcador no lugar e a bola saindo do pé e voltando a ele', () => {
     const tipos = new Set<string>();
     for (const tl of jogos) for (const d of tl.dribles) {
@@ -197,8 +220,8 @@ describe('Bola e dribles (ADR-0219)', () => {
       // Na caneta, a bola passa entre as pernas; no chapéu, por cima da cabeça.
       if (d.tipo === 'CANETA' || d.tipo === 'CHAPEU') expect(longe(bola.pos, d.plantado)).toBeLessThan(0.3);
       expect(bola.altura > 0.5).toBe(d.tipo === 'CHAPEU');
-      expect(longe(bola.pos, dono)).toBeLessThan(3.2);
-      for (const t of [d.t - 9.9, d.t + 7.9]) expect(longe(tl.bolaNoInstante(t).pos, tl.posicaoNoInstante(d.dono, t))).toBeLessThan(1.2);
+      expect(longe(bola.pos, dono)).toBeLessThan(3.6);
+      for (const t of [viagem(d)[0], viagem(d)[1]]) expect(longe(tl.bolaNoInstante(t).pos, tl.posicaoNoInstante(d.dono, t))).toBeLessThan(1.2);
     }
     expect(tipos.size).toBeGreaterThanOrEqual(4);
   });

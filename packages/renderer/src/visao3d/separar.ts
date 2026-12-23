@@ -3,7 +3,7 @@ import { FUNDO, mundoX, mundoZ, suave } from './medidas.js';
 import type { Gesto } from './gestos.js';
 
 /** Quem está no carrinho ou num drible fica rente a quem tem a bola. */
-const RENTE: ReadonlySet<Gesto['tipo']> = new Set(['CARRINHO', 'TOQUINHO', 'ELASTICO', 'CANETADO', 'ENCOBERTO']);
+const RENTE: ReadonlySet<Gesto['tipo']> = new Set(['CARRINHO', 'TOQUINHO', 'CAVADINHA', 'ELASTICO', 'CANETADO', 'ENCOBERTO']);
 /** Distância mínima entre dois bonecos. */
 export const CORPO = 1.35;
 /** E o que se soma a ela em volta de quem está com a bola. */

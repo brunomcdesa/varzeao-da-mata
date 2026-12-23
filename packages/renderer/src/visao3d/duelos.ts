@@ -6,7 +6,7 @@
 import { ruido } from '../pixel.js';
 import type { EstadoQuadro, JogadorNoQuadro, Timeline } from '../timeline.js';
 import { chutesNoGol } from './defesas.js';
-import { SOLTA } from '../dribles.js';
+import { soltaABola, viagem } from '../dribles.js';
 import { poseDoGesto, type Gesto } from './gestos.js';
 import { COMPRIMENTO, FUNDO, LARGURA, emJogo, emVivo, limitar, mundoX, mundoZ, suave, velocidade } from './medidas.js';
 
@@ -243,9 +243,11 @@ export class Duelos {
       if (Math.abs(emVivo(t - d.t)) > 1.1) continue;
       const [m, q] = [`${d.marcador.lado}${d.marcador.indice}`, `${d.dono.lado}${d.dono.indice}`];
       const base = { lado: d.finge, alto: 0 };
-      const dono: Gesto = d.tipo === 'ELASTICO' ? { ...base, tipo: 'ELASTICO', slot: d.dono, contato: d.t } : d.tipo === 'PEDALADA' ? { ...base, tipo: 'GINGA', slot: d.dono, contato: d.t - 1 } : { ...base, tipo: 'TOQUINHO', slot: d.dono, contato: d.t - SOLTA };
+      const dono: Gesto = d.tipo === 'ELASTICO' ? { ...base, tipo: 'ELASTICO', slot: d.dono, contato: d.t } : d.tipo === 'PEDALADA' ? { ...base, tipo: 'GINGA', slot: d.dono, contato: d.t - 1 } : { ...base, tipo: d.tipo === 'CHAPEU' ? 'CAVADINHA' : 'TOQUINHO', slot: d.dono, contato: viagem(d)[0] };
       const marcador: Gesto = { ...base, tipo: d.tipo === 'CANETA' ? 'CANETADO' : d.tipo === 'CHAPEU' ? 'ENCOBERTO' : 'BOTE', slot: d.marcador, contato: d.t };
-      if (!mapa.has(q) && poseDoGesto(dono, t)) mapa.set(q, dono);
+      const domina: Gesto | null = soltaABola(d.tipo) ? { ...base, tipo: 'DOMINIO', slot: d.dono, contato: viagem(d)[1] } : null;
+      const dele = poseDoGesto(dono, t) ? dono : domina && poseDoGesto(domina, t) ? domina : null;
+      if (!mapa.has(q) && dele) mapa.set(q, dele);
       if (!mapa.has(m) && poseDoGesto(marcador, t)) mapa.set(m, marcador);
     }
     return mapa;

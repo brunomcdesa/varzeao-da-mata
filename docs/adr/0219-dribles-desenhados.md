@@ -10,6 +10,7 @@ Na prévia da Visão 3D, o Bruno viu três coisas estranhas: quem levava a bola 
 ## Decisão
 
 - **Dribles** (`dribles.ts`). Onde a simulação diz que alguém passou pelo marcador, a Timeline desenha um drible: caneta, elástico, drible da vaca, pedalada ou chapéu (o mais raro). Eles se revezam, começando num ponto diferente em cada Partida. O marcador vai para o lugar do bote e fica plantado nele. Quem perdeu a bola ou sofreu a falta não ganha drible.
+- **A bola não encosta em ninguém.** Na caneta ela vai reta e rasteira entre as pernas abertas do marcador, que as fecha tarde; no chapéu passa bem acima da cabeça dele. Quem dribla contorna pelo outro lado e a pega na frente. Esses dribles, e o da vaca, só entram quando há tempo e embalo para a bola viajar, sem quem dribla encostar no marcador nem correr demais; senão, vai uma finta. O mesmo drible não sai duas vezes seguidas.
 - **Ninguém volta para recomeçar.** A construção não passa do lugar onde a jogada começa, e quem tem a bola nunca recua para um lugar marcado que já ficou para trás.
 - **A bola não pula.** O passe tem velocidade máxima; sem tempo de chegar, segue viajando enquanto quem recebe espera.
 - **Lance apertado perde passos.** Se o lance tem menos de 60% do tempo que a construção pede, os primeiros passos não são desenhados, em vez de todos serem espremidos.

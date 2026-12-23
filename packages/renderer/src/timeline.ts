@@ -7,7 +7,7 @@
  *
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
-import { CABE, FICA, PLANTA, REGUA, bolaDoDrible, desvioDoDono, desvioDoMarcador, escolherDrible, type Drible } from './dribles.js';
+import { CABE, FICA, PLANTA, REGUA, bolaDoDrible, desvioDoDono, desvioDoMarcador, escolherDrible, soltaABola, temTempo, viagem, type Drible, type Encontro, type TipoDeDrible } from './dribles.js';
 import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, noTempoQueTem, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
 import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
@@ -1026,8 +1026,34 @@ export class Timeline {
         let sinal = cruza > 0 ? -1 : 1;
         if (Math.abs(p.x - 0.5) > 0.4) sinal = -hy * (0.5 - p.x) >= 0 ? 1 : -1;
         const lado = { x: -hy * sinal, y: hx * sinal };
-        const plantado = { x: limitar(p.x - (lado.x * FICA) / REGUA.x, 0.02, 0.98), y: p.y - (lado.y * FICA) / REGUA.y };
-        saida.push({ tipo: escolherDrible(saida.length, seed), t, dono, marcador: bote.slot, lado, finge: -sinal, plantado });
+        const sobra = [t - em(plano.bola[a]!.de), em(plano.bola[z]!.ate) - t] as const;
+        // Caneta, chapéu e vaca: o marcador fica bem no caminho da bola; na finta, ao lado de quem dribla.
+        const comDesvio = (e: Encontro, x: number): Ponto => {
+          const [c, v] = [this.corridaEm(dono, x), desvioDoDono(e, x)];
+          return { x: c.x + v.x, y: c.y + v.y };
+        };
+        const noCaminho = (e: Encontro): Ponto => {
+          const [d0, d1] = viagem(e);
+          const meio = lerpP(comDesvio(e, d0), comDesvio(e, d1), (t - d0) / (d1 - d0));
+          return { x: meio.x, y: meio.y + sentido(dono.lado) * 0.014 };
+        };
+        // Só vale se quem dribla não encosta no marcador nem corre mais do que gente corre.
+        const cabe = (tipo: TipoDeDrible): boolean => {
+          if (!temTempo(tipo, sobra, anda / 16)) return false;
+          const e: Encontro = { tipo, t, dono, marcador: bote.slot, lado };
+          const m = noCaminho(e);
+          for (let x = t - 16; x <= t + 17; x++) {
+            const [a, b] = [comDesvio(e, x), comDesvio(e, x + 1)];
+            if (Math.hypot(b.x - a.x, b.y - a.y) > this.fisica.sprint * 1.36) return false;
+            if (x >= t - 8 && x <= t + 5 && Math.hypot((a.x - m.x) * REGUA.x, (a.y - m.y) * REGUA.y) < 0.95) return false;
+          }
+          return true;
+        };
+        const encontro: Encontro = { tipo: escolherDrible(saida.length, seed, cabe, saida.at(-1)?.tipo), t, dono, marcador: bote.slot, lado };
+        const plantado = soltaABola(encontro.tipo)
+          ? noCaminho(encontro)
+          : { x: limitar(p.x - (lado.x * FICA) / REGUA.x, 0.02, 0.98), y: p.y - (lado.y * FICA) / REGUA.y };
+        saida.push({ ...encontro, finge: -sinal, plantado });
         // O bote no chão dá lugar ao drible.
         plano.acoes.splice(plano.acoes.indexOf(bote), 1);
       }
@@ -1707,7 +1733,7 @@ export class Timeline {
       }
       // A bola vai um pouco à frente, no sentido do gol atacado por quem conduz.
       const noPe = { x: p.x, y: p.y + sentido(trecho.ator.lado) * 0.014 };
-      const drible = bruta ? undefined : this.dribles?.find((d) => Math.abs(d.t - t) < 12 && mesmoSlot(d.dono, trecho.ator));
+      const drible = bruta ? undefined : this.dribles?.find((d) => Math.abs(d.t - t) < 13 && mesmoSlot(d.dono, trecho.ator));
       const solta = drible && bolaDoDrible(drible, t, (x) => { const q = this.corridaEm(drible.dono, x); return { x: q.x, y: q.y + sentido(drible.dono.lado) * 0.014 }; });
       if (solta) return { ...noChao(solta.pos), altura: solta.altura };
       // Ritmo novo: sai de onde estava parada e encosta no pé dele aos poucos, sem pular.
