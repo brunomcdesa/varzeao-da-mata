@@ -4,7 +4,7 @@
  * não muda nada (idempotência pelo ig_comment_id).
  */
 import type { Habilidades, HabilidadesT4, Posicao, PosicaoT4, TimeId } from '@liga/shared';
-import { LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
+import { ESPECIALIZACOES, LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
 import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
@@ -185,7 +185,7 @@ async function lerComando(b: Banco, c: Comentario, ctx: Contexto, primeira: bool
     resultado = comando.motivo;
     // "Tem transferência?": explica como pedir (só na primeira leitura, para não repetir).
     if (comando.prefixo === 'TRANSFERIR' && primeira) {
-      await ctx.responder?.(c.igCommentId, `@${c.username} tem sim! Comente TRANSFERIR e o time (e a posição, se quiser), por exemplo: TRANSFERIR Preguiça zagueiro. Vale uma vez ${(await naLigaDePontosCorridos(b)) ? 'em cada turno da Liga' : 'por temporada, na Fase de Liga'}, para um time com vaga na posição. ⚽`);
+      await ctx.responder?.(c.igCommentId, `@${c.username} tem sim! Comente TRANSFERIR e o time (e a posição, se quiser), por exemplo: TRANSFERIR Preguiça zagueiro. Vale uma vez ${(await naLigaDePontosCorridos(b)) ? 'em cada turno da Liga' : 'por temporada, na Fase de Liga'}, para um time com vaga na posição. Mudar só de posição no seu time não gasta: comente, por exemplo, QUERO VIRAR ZAGUEIRO. ⚽`);
     }
   }
   else if (comando.tipo === 'INSCRICAO') resultado = jogador ? await jaInscrito(b, c, comando, ctx) : await inscrever(b, c, comando.time, comando.posicao, ctx);
@@ -483,7 +483,7 @@ async function jaInscrito(b: Banco, c: Comentario, pedido: { time: TimeId; posic
   if (pedido.time !== j.time_id || (pedido.posicao && pedido.posicao !== j.posicao)) {
     await ctx.responder?.(
       c.igCommentId,
-      `@${c.username} você já joga no Varzeão: é ${NOME_DA_POSICAO_FALADO[j.posicao]} ${doTime(j.time_id)}. Para mudar, comente TRANSFERIR e o time (e a posição, se quiser). Dá para transferir uma vez ${(await naLigaDePontosCorridos(b)) ? 'em cada turno da Liga' : 'por temporada'}. ⚽`,
+      `@${c.username} você já joga no Varzeão: é ${NOME_DA_POSICAO_FALADO[j.posicao]} ${doTime(j.time_id)}. Para mudar, comente TRANSFERIR e o time (e a posição, se quiser). Dá para transferir uma vez ${(await naLigaDePontosCorridos(b)) ? 'em cada turno da Liga' : 'por temporada'}; mudar só de posição no seu time não gasta. ⚽`,
     );
   }
   return 'JA_INSCRITO';
@@ -555,26 +555,30 @@ export async function transferirJogador(
     return { resultado: 'MESMO_LUGAR', mensagem: `você já é ${NOME_DA_POSICAO_FALADO[j.posicao]} ${doTime(j.time_id)}. 😄` };
   }
 
-  const temporada = await temporadaDaTransferencia(b, o.quando);
+  // Mudar só de Posição, no próprio Time (ADR-0218), não é Transferência: não gasta a troca, não
+  // pede aceite e vale a Temporada toda, até na Copa. Só precisa de vaga na Posição.
+  const soPosicao = destino === j.time_id;
+  const temporada = soPosicao ? await temporadaAberta(b) : await temporadaDaTransferencia(b, o.quando);
   if (!temporada) {
+    if (soPosicao) return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: 'não há temporada em andamento. Dá para mudar de posição quando a próxima começar. ⚽' };
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: 'as transferências estão fechadas: só valem na Fase de Liga. Elas reabrem na próxima temporada. ⚽' };
   }
   // Pedido, Convite ou Troca casada que só sairia depois do Corte do último jogo da Liga cai (ADR-0166).
-  if (o.efetivaEm && (await temporadaDaTransferencia(b, o.efetivaEm)) === null) {
+  if (!soPosicao && o.efetivaEm && (await temporadaDaTransferencia(b, o.efetivaEm)) === null) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: (await ehDePontosCorridos(b, temporada)) ? FECHADO_NO_FIM_DA_LIGA : FECHADO_NO_MATA_MATA };
   }
-  if (await copaEmAndamento(b, temporada, o.efetivaEm ?? o.quando)) {
+  if (!soPosicao && (await copaEmAndamento(b, temporada, o.efetivaEm ?? o.quando))) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_NA_COPA };
   }
-  if (await antesDoFimDaSupercopa(b, temporada, o.efetivaEm ?? o.quando)) {
+  if (!soPosicao && (await antesDoFimDaSupercopa(b, temporada, o.efetivaEm ?? o.quando))) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_ATE_A_SUPERCOPA };
   }
   const onze = await onzeDaTemporada(b, temporada);
   // Janela de Transferências (T2, ADR-0022): na Pré-temporada, a troca não gasta a da Temporada.
   const janela = await emJanela(b, temporada, o.quando);
   // Para um Time da Expansão antes do primeiro jogo dele (ADR-0093): de graça e vira Fundador.
-  const fundacao = destino !== j.time_id ? await temporadaDeFundacao(b, destino, o.quando, CORTE_MS) : null;
-  const gratis = fundacao !== null;
+  const fundacao = !soPosicao ? await temporadaDeFundacao(b, destino, o.quando, CORTE_MS) : null;
+  const gratis = soPosicao || fundacao !== null;
   // Pontos corridos (ADR-0187): uma por turno, pela hora do pedido.
   const virada = janela ? null : await viradaDoTurno(b, temporada);
   const noSegundoTurno = virada !== null && o.quando.getTime() >= virada.getTime();
@@ -645,6 +649,10 @@ export async function transferirJogador(
   const camisa = destino === j.time_id ? null : (await b.query<{ numero: number | null }>(`SELECT numero FROM jogador WHERE id = $1`, [jogadorId])).rows[0]?.numero ?? null;
   const perdeCamisa = camisa !== null && (await b.query(`SELECT 1 FROM jogador WHERE time_id = $1 AND numero = $2 AND id <> $3 AND NOT banido`, [destino, camisa, jogadorId])).rows.length > 0;
   await b.query(`UPDATE jogador SET time_id = $2, posicao = $3, ovr = $4, habilidades = $5${perdeCamisa ? ', numero = NULL' : ''} WHERE id = $1`, [jogadorId, destino, posicao, ovr, JSON.stringify(habilidades)]);
+  // A Especialização é da Posição: a que não existe na nova sai, e dá para escolher outra na hora (ADR-0218).
+  if (posicao !== j.posicao) {
+    await b.query(`UPDATE jogador SET especializacao = NULL, especializacao_em = NULL WHERE id = $1 AND especializacao IS NOT NULL AND NOT (especializacao = ANY($2::text[]))`, [jogadorId, [...ESPECIALIZACOES[posicao]]]);
+  }
   if (destino !== j.time_id) await soltarFaixa(b, jogadorId);
   await b.query(
     `INSERT INTO transferencia (jogador_id, temporada_id, de_time, para_time, de_posicao, para_posicao, ig_comment_id, feita_em, janela, gratis, turno) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ${janela ? 'true' : 'false'}, $9, ${turno})`,
@@ -654,7 +662,7 @@ export async function transferirJogador(
   const vaga = `${NOME_DA_POSICAO_FALADO[posicao]} ${doTime(destino)}, OVR ${ovr}`;
   return {
     resultado: 'TRANSFERIDO',
-    mensagem: `${destino === j.time_id ? 'mudança de posição feita' : 'transferência feita'}! Agora você é ${vaga}. Vale a partir do próximo jogo escalado. ${gratis ? `Foi de graça: a troca para um Time novo não gasta a da Janela nem a da temporada. Você é Fundador ${doTime(destino)}!` : janela ? 'Foi a troca da Janela: durante a temporada ainda vale uma transferência.' : 'Esta foi a sua transferência da temporada.'}${perdeCamisa ? ` A camisa ${camisa} já tem dono ${doTime(destino)}: escolha outro número no site.` : ''} ⚽`,
+    mensagem: `${destino === j.time_id ? 'mudança de posição feita' : 'transferência feita'}! Agora você é ${vaga}. Vale a partir do próximo jogo escalado. ${soPosicao ? 'Mudar de posição no seu time não gasta a transferência.' : gratis ? `Foi de graça: a troca para um Time novo não gasta a da Janela nem a da temporada. Você é Fundador ${doTime(destino)}!` : janela ? 'Foi a troca da Janela: durante a temporada ainda vale uma transferência.' : 'Esta foi a sua transferência da temporada.'}${perdeCamisa ? ` A camisa ${camisa} já tem dono ${doTime(destino)}: escolha outro número no site.` : ''} ⚽`,
   };
 }
 
@@ -850,6 +858,11 @@ export async function inscreverDaFila(b: Banco, n: { igUserId: string; username:
 async function temporadaComRegrasT3(b: Banco, temporadaId: number): Promise<boolean> {
   const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporadaId])).rows[0];
   return !!t && temRegrasT3(t.numero);
+}
+
+/** A Temporada de agora (Pré-temporada ou em andamento), mesmo com as Transferências fechadas. */
+async function temporadaAberta(b: Banco): Promise<number | null> {
+  return (await b.query<{ id: number }>(`SELECT id FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY status = 'EM_ANDAMENTO' DESC, id LIMIT 1`)).rows[0]?.id ?? null;
 }
 
 async function temporadaDaTransferencia(b: Banco, agora: Date): Promise<number | null> {

@@ -40,11 +40,22 @@ describe('Pedidos do site (ADR-0013)', () => {
   it('a segunda Transferência na Temporada não vale, nem pelo site', async () => {
     const id = await inscrever();
     const agenda = new AgendaNaMemoria();
-    await agenda.gravar(`pedido-site/${id}`, { tipo: 'TRANSFERENCIA', jogadorId: id, posicao: 'ZAG', pedidoEm: agora.toISOString() } satisfies PedidoDoSite);
+    await agenda.gravar(`pedido-site/${id}`, { tipo: 'TRANSFERENCIA', jogadorId: id, time: 'PRE', pedidoEm: agora.toISOString() } satisfies PedidoDoSite);
     await processarPedidosDoSite(banco, agenda, agora);
     await agenda.gravar(`pedido-site/${id}`, { tipo: 'TRANSFERENCIA', jogadorId: id, time: 'ARA', pedidoEm: new Date(agora.getTime() + 1000).toISOString() } satisfies PedidoDoSite);
     await processarPedidosDoSite(banco, agenda, agora);
     expect((await agenda.ler<PedidoDoSite>(`pedido-site/${id}`))!.resultado).toBe('TRANSFERENCIA_USADA');
+  });
+
+  it('mudar só de Posição pelo site não gasta a Transferência (ADR-0218)', async () => {
+    const id = await inscrever();
+    const agenda = new AgendaNaMemoria();
+    await agenda.gravar(`pedido-site/${id}`, { tipo: 'TRANSFERENCIA', jogadorId: id, posicao: 'ZAG', pedidoEm: agora.toISOString() } satisfies PedidoDoSite);
+    await processarPedidosDoSite(banco, agenda, agora);
+    expect((await agenda.ler<PedidoDoSite>(`pedido-site/${id}`))!.mensagem).toMatch(/^Mudança de posição feita!.*não gasta a transferência/);
+    await agenda.gravar(`pedido-site/${id}`, { tipo: 'TRANSFERENCIA', jogadorId: id, time: 'ARA', pedidoEm: agora.toISOString() } satisfies PedidoDoSite);
+    await processarPedidosDoSite(banco, agenda, agora);
+    expect((await agenda.ler<PedidoDoSite>(`pedido-site/${id}`))!.resultado).toBe('TRANSFERIDO');
   });
 
   it('salva o visual e o número; número repetido no Time e cor fora da paleta são recusados', async () => {
