@@ -55,6 +55,7 @@ O seguidor rato_e.c sugeriu um torneio entre campeões. A primeira versão virou
   - O Reels e o Ao Vivo têm Narrador próprio.
   - O site mostra o Mundial na História da Temporada.
   - A legenda do Resumo da Temporada anuncia o Mundial.
+  - Um Reels Programado (`mundial-da-mata`, 26/12/2026 às 19h30) explica o Mundial: quem já está garantido, as vagas em aberto, os dias, o Elenco que vale e os prêmios. Times e dias saem do banco na hora de gravar.
 
 ## Consequências
 

@@ -9,11 +9,13 @@ import {
   chaveDoMundial,
   cicloDoMundial,
   diasDoMundial,
+  edicaoDoMundial,
   duracaoAoVivoMs,
   horariosDaFaseDoMundial,
   MOEDAS,
   NOME_DO_PREMIO_DO_MUNDIAL,
   premiosDoMundial,
+  rankingDoMundial,
   RODADA_DA_FINAL_DO_MUNDIAL,
   rodadaDoMundial,
   temMoedas,
@@ -27,11 +29,12 @@ import {
   type TituloConquistado,
   type TituloDoMundial,
 } from '@liga/shared';
+import type { DadosDaExplicacaoDoMundial } from '@liga/renderer';
 import type { ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { apitoInicial, somarDias } from './calendario.js';
 import { lancar } from './carteira.js';
-import { SQL_RODADA_DA_FINAL } from './series.js';
+import { ehDePontosCorridos, SQL_RODADA_DA_FINAL } from './series.js';
 import { tabela } from './tabela.js';
 
 /** Semente do sorteio do desempate do ranking: fixa por edição. */
@@ -100,6 +103,39 @@ export async function timesDoMundialNoBanco(b: Banco, numero: number): Promise<T
 export async function diasDoMundialNoBanco(b: Banco, numero: number): Promise<number> {
   const times = await timesDoMundialNoBanco(b, numero);
   return times.length ? diasDoMundial(times.length) : 0;
+}
+
+/**
+ * Dados do Reels que explica o Mundial que abre a Temporada `numero`, com a última do ciclo ainda em
+ * jogo: quem já tem Título, as Séries sem campeão e os dias. O Mundial começa 2 dias depois do jogo
+ * que decide a Liga (no dia do meio sai o Craque e nasce a Temporada nova); até a T4, esse jogo é a
+ * Final, 2 dias depois da última Rodada.
+ */
+export async function dadosDaExplicacaoDoMundial(b: Banco, numero: number): Promise<DadosDaExplicacaoDoMundial> {
+  const { campeoes } = await titulosDoCiclo(b, numero);
+  const t = (
+    await b.query<{ id: number; a: TimeId | null; b: TimeId | null; fim: string | null }>(
+      `SELECT t.id, t.campeao_id AS a, t.campeao_b_id AS b, (SELECT to_char(max(r.data), 'YYYY-MM-DD') FROM rodada r WHERE r.temporada_id = t.id AND r.fase = 'LIGA') AS fim FROM temporada t WHERE t.numero = $1`,
+      [numero - 1],
+    )
+  ).rows[0];
+  if (!t?.fim) throw new Error(`Mundial: a Temporada ${numero - 1} não tem Fase de Liga marcada`);
+  const garantidos = rankingDoMundial(campeoes, semente(numero)).map((l) => ({
+    time: l.time,
+    pontos: l.pontos,
+    titulos: campeoes.filter((c) => c.time === l.time).map((c) => c.tipo),
+  }));
+  const emAberto = (['A', 'B'] as const).filter((s) => !(s === 'A' ? t.a : t.b));
+  const decisao = (await ehDePontosCorridos(b, t.id)) ? t.fim : somarDias(t.fim, 2);
+  return {
+    edicao: edicaoDoMundial(numero),
+    temporada: numero - 1,
+    garantidos,
+    emAberto,
+    vagas: vagasDaChave(garantidos.length + emAberto.length),
+    comeca: somarDias(decisao, 2),
+    fimDaLiga: t.fim,
+  };
 }
 
 async function inserirFase(b: Banco, temporadaId: number, vagas: number, dia: string, pares: readonly (readonly [TimeId, TimeId])[], ranking: readonly TimeId[]): Promise<void> {

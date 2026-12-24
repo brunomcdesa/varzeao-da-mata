@@ -35,6 +35,8 @@ on:
     - cron: '0 14 14 12 *'
     # Mural de ideias (ADR-0196): quarta 16/12, 19h30.
     - cron: '0,30 21 16 12 *'
+    # Mundial da Mata (ADR-0211): sábado 26/12, 19h30.
+    - cron: '0,30 21 26 12 *'
   # A borda (Cloudflare) dispara este workflow na hora certa com origem=borda; o cron acima
   # é a reserva, porque o do GitHub atrasa e às vezes pula.
   workflow_dispatch:

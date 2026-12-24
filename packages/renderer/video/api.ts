@@ -2,6 +2,7 @@
  * Contrato da página de gravação (window.varzea): o que o gravador (Node) pode pedir à
  * página (navegador). Só tipos, para os dois lados compartilharem sem puxar código de tela.
  */
+import type { DadosDaExplicacaoDoMundial } from '../src/explicacaoDoMundial.js';
 import type { TimeId } from '@liga/shared';
 import type { DadosDoResumo } from '../src/resumo.js';
 import type { DadosDaApresentacao } from '../src/apresentacao.js';
@@ -34,6 +35,8 @@ export interface VarzeaApi {
   prepararPerfilDoTime(dados: DadosDoPerfilDoTime, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   prepararMudancaDeEndereco(minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   prepararAmistosos(minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
+  /** Reels que explica o Mundial da Mata (ADR-0211). */
+  prepararExplicacaoDoMundial(dados: DadosDaExplicacaoDoMundial, minimos?: Record<number, { antes?: number }>, fps?: number): Promise<{ duracao: number; totalQuadros: number }>;
   desenhar(n: number): void;
   /** Desenha `quantos` quadros a partir de `inicio` e devolve cada um como JPEG em base64. */
   capturar(inicio: number, quantos: number, qualidade?: number): string[];
