@@ -1,6 +1,6 @@
 # 0218 — Mudança de Posição no próprio Time não é Transferência
 
-- Status: proposto (pedido do dono, espera a prévia)
+- Status: aceito (pedido do dono, prévia aprovada)
 - Data: 2026-12-24
 
 ## Contexto
