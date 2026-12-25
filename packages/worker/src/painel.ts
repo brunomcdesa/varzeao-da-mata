@@ -7,10 +7,11 @@
 import { POSICOES_T4, temPontosCorridos, temTecnicoObrigatorio, type Pressao, type EstreiaDoNovato, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO, limitesAgora, onzeAgora } from './coletar.js';
+import { provavelDaPartida, type EscalacaoProvavelDoTime } from './escalacao.js';
 import { fixadosNoJogoAnterior, novatosDaPartida, planosDaPartida, tecnicoObrigatorioNaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
-import { capitaoDaPartida, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
+import { capitaoDaPartida, confirmados, proximaPartidaDoTime, trocasUsadas } from './temporada2.js';
 
 /** A Pressão (ADR-0208) existe nas Partidas da T5 em diante. */
 async function temPressao(b: Banco, partidaId: number): Promise<boolean> {
@@ -46,6 +47,10 @@ export interface PainelDoTime {
     /** Quem chegou depois do limite da Copa ou do Mata-mata: não joga esta Partida, e onde estreia. */
     novatos?: string[];
     estreia?: EstreiaDoNovato;
+    /** Quem do Elenco confirmou Presença neste jogo, na ordem em que confirmou (ADR-0216). */
+    confirmados: string[];
+    /** Como a Escalação sairia se o Corte fosse agora (ADR-0216). */
+    provavel: EscalacaoProvavelDoTime | null;
     escanteio: string[];
     /** Só para o próprio Time (segredo para o rival). */
     marcacao: { marcador: string; alvo: string } | null;
@@ -139,6 +144,9 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
       // Uma vez a cada 2 jogos (ADR-0111): quem foi fixado no jogo anterior não pode ser fixado agora.
       descanso: [...(await fixadosNoJogoAnterior(b, time, p.id))],
       ...(novatos.ids.size ? { novatos: [...novatos.ids], estreia: novatos.estreia } : {}),
+      confirmados: [...(await confirmados(b, p.id))].filter((id) => elenco.some((x) => x.id === id)),
+      // Sem a provável o painel ainda serve: a página cai na conta do próprio site.
+      provavel: await provavelDaPartida(b, p.id, time).catch(() => null),
       escanteio: pl?.escanteio ?? [],
       marcacao: pl?.marcacao ?? null,
       sugestao: tec ? sug : null,

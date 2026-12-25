@@ -71,6 +71,9 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t4-apoie', ref: 2027, publicarEm: '2026-12-14T15:00:00Z' },
   // Mural de ideias (ADR-0196): quarta 16/12, 19h30 de Brasília, depois do Resumo do dia (19h).
   { id: 'novidades-t4-ideias', ref: 2028, publicarEm: '2026-12-16T22:30:00Z' },
+  // Mundial da Mata (ADR-0211): segunda 28/12, 19h30 de Brasília, depois do Resumo da Rodada 9 (19h), a
+  // última da Fase de Liga da T4: as Transferências já fecharam; a Inscrição vale até a Final.
+  { id: 'mundial-da-mata', ref: 2029, publicarEm: '2026-12-28T22:30:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */

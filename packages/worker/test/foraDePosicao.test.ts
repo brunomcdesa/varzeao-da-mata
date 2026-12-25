@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { TIMES_FUNDADORES, TIMES_NOVOS, habilidadesDoPerfil, ovrDasHabilidades, type Escalacao, type Habilidades, type TimeId } from '@liga/shared';
+import { TIMES_FUNDADORES, TIMES_NOVOS, habilidadesDoPerfil, habilidadesDoPerfilT4, ovrDasHabilidades, ovrT4, type Escalacao, type Habilidades, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { corrigirOvrForaDePosicao, ovrCorrigido, trocasDepoisDeJogoFora } from '../src/foraDePosicao.js';
-import { ovrQueFica, posicaoDeInscricao, rodarPartida } from '../src/partida.js';
+import { ovrQueFica, ovrQueFicaT4, posicaoDeInscricao, rodarPartida } from '../src/partida.js';
 import { ovrNoHistorico } from '../src/site.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -24,6 +24,15 @@ describe('OVR de quem jogou fora de posição (ADR-0098)', () => {
     const e = escalacao([], [{ jogadorId: 'm2', posicao: 'MEI', ovr: 65, habilidades: meia }]);
     const d = { jogadorId: 'm2', posicao: 'ATA' as const, posicaoDeOrigem: 'MEI' as const, ovrDepois: ovrDasHabilidades('ATA', meia), habilidadesDepois: meia };
     expect(ovrQueFica(d, e)).toBe(65);
+  });
+
+  it('na T4, o titular escalado fora fica com o OVR da Posição dele, mesmo sem a marca do motor', () => {
+    const h = habilidadesDoPerfilT4('ATA', 62);
+    const e = escalacao([{ jogadorId: 'a1', posicao: 'VOL', ovr: ovrT4('VOL', h), habilidades: h, posicaoDeOrigem: 'ATA' }]);
+    const d = { jogadorId: 'a1', posicao: 'VOL' as const, ovrDepois: ovrT4('VOL', h), habilidadesDepois: h };
+    expect(ovrT4('VOL', h)).toBeLessThan(62);
+    expect(ovrQueFicaT4(d, e)).toBe(62);
+    expect(ovrQueFicaT4({ ...d, posicao: 'ATA', ovrDepois: 63 }, escalacao([{ jogadorId: 'a1', posicao: 'ATA', ovr: 62, habilidades: h }]))).toBe(63);
   });
 
   it('na Posição dele, nada muda', () => {
@@ -95,6 +104,30 @@ describe('OVR fora de posição no banco (ADR-0098)', () => {
     expect(depois.habilidades).toEqual(f.habilidades);
     // Rodar de novo não muda nada.
     expect(await corrigirOvrForaDePosicao(banco)).toEqual([]);
+  });
+
+  it('na T4 (onze em campo), o atacante que jogou fora fica com o OVR de atacante; a correção conserta o antigo', async () => {
+    const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2026-12-20', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    const p = (
+      await banco.query<{ id: number; mandante_id: TimeId }>(
+        `SELECT p.id, p.mandante_id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 ORDER BY p.apito_inicial LIMIT 1`,
+        [t4],
+      )
+    ).rows[0]!;
+    for (const q of ['fa1', 'fa2', 'fa3', 'fa4', 'fa5']) await direto(p.mandante_id, 'ATA', q);
+    await rodarPartida(banco, p.id, { seed: 21 });
+    const fora = (
+      await banco.query<{ id: string; ovr: number; habilidades: Habilidades; ovr_depois: number }>(
+        `SELECT j.id::text AS id, j.ovr, j.habilidades, e.ovr_depois FROM escalacao e JOIN jogador j ON j.id = e.jogador_id
+          WHERE e.partida_id = $1 AND NOT e.reserva AND e.posicao_de_origem = 'ATA' ORDER BY j.id`,
+        [p.id],
+      )
+    ).rows;
+    expect(fora.length).toBeGreaterThan(0);
+    for (const f of fora) expect(f.ovr).toBe(ovrT4('ATA', f.habilidades as never));
+    const f = fora.find((x) => x.ovr !== x.ovr_depois)!;
+    await banco.query(`UPDATE jogador SET ovr = $2 WHERE id = $1`, [f.id, f.ovr_depois]);
+    expect((await corrigirOvrForaDePosicao(banco)).map((x) => [x.id, x.antes, x.depois])).toEqual([[f.id, f.ovr_depois, f.ovr]]);
   });
 
   it('aponta quem trocou de posição logo depois de jogar fora de posição', async () => {

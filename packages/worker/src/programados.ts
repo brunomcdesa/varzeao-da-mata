@@ -7,11 +7,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MARCA_DO_MURAL_DE_IDEIAS, DIAS_DA_COPA, HORA_DA_SUPERCOPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
+import { CORTE_MINUTOS, MARCA_DO_MURAL_DE_IDEIAS, DIAS_DA_COPA, HORA_DA_SUPERCOPA, MOEDAS, MOEDAS_DO_NIVEL, PRECO_DO_ITEM, FALA_DO_TIME, PISO_DA_TEMPORADA_1, PRIMEIRA_TEMPORADA_COM_REGRAS_T2, REELS_PROGRAMADOS, RODADAS_DO_BONUS_T1, GRUPOS_DA_A_DE_16, NOME_DO_GRUPO, programadosDaVez, type ReelsProgramado, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
+import { somarDias } from './calendario.js';
 import { gravarNaAgenda, type Agenda, type Armazenamento, type ItemDaAgenda } from './nuvem.js';
 import type { Instagram } from './instagram.js';
-import type { DadosDaAberturaDaTemporada, DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoAgradecimentoT3, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
+import type { DadosDaAberturaDaTemporada, DadosDaExplicacaoDoMundial, DadosDoAgradecimentoT1, DadosDoAgradecimentoT2, DadosDoAgradecimentoT3, DadosDoPerfilDoTime, DadosDoRebalanceamentoT2 } from '@liga/renderer';
+import { dadosDaExplicacaoDoMundial } from './mundial.js';
 import { TIME_PRIMO } from './rebalanceamento.js';
 import { seriesDaTemporada } from './series.js';
 import { PARAMETROS_T2 } from '@liga/sim';
@@ -64,6 +66,7 @@ const ESTREIA_PREVISTA: Record<string, { temporada: number; estreia: string }> =
   'novidades-t4-expansao': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-apoie': { temporada: 4, estreia: '2026-12-13' },
   'novidades-t4-ideias': { temporada: 4, estreia: '2026-12-13' },
+  'mundial-da-mata': { temporada: 4, estreia: '2026-12-13' },
 };
 
 /** Legenda de cada Programado. */
@@ -80,6 +83,7 @@ async function legendaDe(banco: Banco, p: ReelsProgramado, temporada: number, es
   if (p.id === 'rebalanceamento-t2') return legendaDoRebalanceamentoT2(await dadosDoRebalanceamentoT2(banco, estreia));
   if (p.id === 'perfil-do-time') return legendaDoPerfilDoTime(await dadosDoPerfilDoTime(banco));
   if (p.id === 'mudanca-de-endereco') return legendaDaMudancaDeEndereco();
+  if (p.id === 'mundial-da-mata') return legendaDaExplicacaoDoMundial(await dadosDaExplicacaoDoMundial(banco, 5));
   if (p.id === 'amistosos') return legendaDosAmistosos();
   return legendaDaAbertura(temporada, estreia);
 }
@@ -750,6 +754,29 @@ export function legendaDosAmistosos(): string {
     'Os primeiros já são amanhã. Link na bio.',
     '',
     '#varzeaodamata #amistoso #futebol #varzea',
+  ].join('\n');
+}
+
+/** Legenda do Reels que explica o Mundial da Mata (ADR-0211). */
+export function legendaDaExplicacaoDoMundial(d: DadosDaExplicacaoDoMundial): string {
+  const dias = Math.round(Math.log2(d.vagas));
+  return [
+    `🌍 Vem aí o ${d.edicao}º Mundial da Mata, o torneio mais raro do Varzeão!`,
+    '',
+    'A cada 4 Temporadas, todo Time campeão no período entra num mata-mata.',
+    `✅ Já garantidos: ${d.garantidos.map((g) => FALA_DO_TIME[g.time].curto).join(', ')}.`,
+    ...(d.emAberto.length ? [`❓ Em aberto: ${d.emAberto.map((s) => `campeão da Série ${s}`).join(' e ')} da Temporada ${d.temporada} (${diaEscrito(d.decisao).texto}).`] : []),
+    '',
+    `🗓️ Começa ${diaEscrito(d.comeca).texto}, uma fase por dia. Final ${diaEscrito(somarDias(d.comeca, dias - 1)).texto}, às 18h. Jogo único, empate vai para os pênaltis.`,
+    '📊 Ranking da chave: Supercopa 4 pontos, Série A e Copa 3, Série B 2.',
+    `👕 Só joga o Elenco do fim da Temporada ${d.temporada}. As Transferências já fecharam, mas a Inscrição continua aberta: ainda não joga? Comente ENTRO + Time + Posição até ${diaEscrito(d.decisao).texto}, ${CORTE_MINUTOS} min antes da Final da Série A.`,
+    '',
+    `⭐ O campeão leva a estrela branca no escudo e ${MOEDAS.TITULO_MUNDIAL} Moedas para quem jogou e para o Técnico.`,
+    `🏅 Chuteira, Garçom, Muralha e Luva de Ouro valem ${MOEDAS.PREMIO_MUNDIAL} Moedas cada.`,
+    '',
+    'Quem leva? Comente o seu palpite! 👇',
+    '',
+    '#varzeaodamata #mundialdamata #futebol #varzea',
   ].join('\n');
 }
 

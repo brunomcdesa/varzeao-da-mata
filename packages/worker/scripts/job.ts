@@ -12,6 +12,7 @@
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AgendaNaMemoria, dadosDoAgradecimentoT1, dadosDoAgradecimentoT2, dadosDoRebalanceamentoT2, dadosDoPerfilDoTime, estrelasNoBanco, Instagram, PastaLocal, conectar, jobBoasVindas, jobColetar, jobEscalar, postsDeInscricao, jobPartida, refazerNarracoes, regravarPartida, regravarResumo, jobProgramados, jobResumo, nuvemDoAmbiente, prepararBanco, tokenGuardado, type ContextoDoJob } from '../src/index.js';
+import { dadosDaExplicacaoDoMundial } from '../src/mundial.js';
 import { bancoLocal } from './banco-local.js';
 import { REELS_PROGRAMADOS } from '@liga/shared';
 
@@ -100,6 +101,7 @@ try {
         else if (id === 'rebalanceamento-t2') await gravacao!.gravarRebalanceamentoT2(await dadosDoRebalanceamentoT2(banco, o.estreia), { saida, crf: 18 });
         else if (id === 'perfil-do-time') await gravacao!.gravarPerfilDoTime(await dadosDoPerfilDoTime(banco), { saida, crf: 18 });
         else if (id === 'mudanca-de-endereco') await gravacao!.gravarMudancaDeEndereco({ saida, crf: 18 });
+        else if (id === 'mundial-da-mata') await gravacao!.gravarExplicacaoDoMundial(await dadosDaExplicacaoDoMundial(banco, 5), { saida, crf: 18 });
         else if (id === 'amistosos') await gravacao!.gravarAmistosos({ saida, crf: 18 });
         else if (id.startsWith('novidades-')) {
           // Novidades da T2 (ADR-0063) e da T3 (ADR-0092): Partidas de exemplo, sempre as mesmas.

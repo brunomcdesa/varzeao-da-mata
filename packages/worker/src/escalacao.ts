@@ -23,6 +23,7 @@ import {
   type HabilidadeId,
   type Habilidades,
   type Posicao,
+  type Serie,
   type TimeId,
 } from '@liga/shared';
 import type { Banco } from './banco.js';
@@ -36,6 +37,7 @@ import { congelarTecnicos } from './beiraDoCampo.js';
 /** O Corte mora no shared: o site usa o mesmo número na escalação provável. */
 export { CORTE_MINUTOS } from '@liga/shared';
 import { CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehRodadaDoMundial, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados, formacaoPadraoDoOnze, formacaoValeNaTemporada } from '@liga/shared';
+import { craqueDaVez } from './craque.js';
 import { montarEscalacaoT4 } from './escalacaoT4.js';
 
 /**
@@ -419,10 +421,95 @@ export async function fimDaInscricaoNaPartida(b: Banco, p: { temporada_id: numbe
   return ehRodadaDaCopa(p.rodada) ? fimDaInscricaoNaCopa(b, p.temporada_id) : fimDaInscricaoNoMataMata(b, p.temporada_id, time);
 }
 
+/** O que a Escalação precisa saber da Partida. */
+interface PartidaParaEscalar { mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; status: string; temporada_id: number; numero: number; rodada: number; fase: 'LIGA' | 'MATA_MATA'; amistoso: boolean }
+
+/**
+ * As regras de uma Partida (Plano, Suspensão, Presença, Resenha, limites de Inscrição) e a função
+ * que monta cada Time. Só lê: serve à Escalação de verdade e à escalação provável (ADR-0216).
+ */
+async function prepararEscalacao(b: Banco, partidaId: number, p: PartidaParaEscalar, times: readonly TimeId[], craque: string | null): Promise<{ planos: Awaited<ReturnType<typeof planosDaPartida>> | null; montar: (time: TimeId) => Promise<EscalacaoMontada> }> {
+  const apito = new Date(p.apito_inicial);
+  const corte = new Date(apito.getTime() - CORTE_MINUTOS * 60_000);
+  // Formação (ADR-0044): escolhida até o Corte; quem ela cortou no jogo anterior tem prioridade.
+  const formacoes = temRegrasT2(p.numero) ? await formacoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) : null;
+  // T3 (ADR-0111): titulares fixados pelo Técnico (ou pelo Capitão).
+  const planos = temRegrasT3(p.numero) ? await planosDaPartida(b, partidaId) : null;
+  // Uma vez a cada 2 jogos (ADR-0111): quem foi fixado no jogo anterior entra pelo rodízio.
+  for (const time of times) {
+    const pl = planos?.get(time);
+    if (!pl?.fixados.length) continue;
+    const descanso = await fixadosNoJogoAnterior(b, time, partidaId);
+    pl.fixados = pl.fixados.filter((id) => !descanso.has(id));
+  }
+  // T2: Suspensão e Presença entram na Escalação (ADRs 0021 e 0023).
+  const regras = async (time: TimeId): Promise<RegrasDaEscalacao | undefined> => {
+    if (!temRegrasT2(p.numero)) return undefined;
+    const formacao = time === p.mandante_id ? formacoes?.mandante : formacoes?.visitante;
+    return {
+      suspensos: await suspensos(b, time, partidaId),
+      confirmados: await confirmados(b, partidaId),
+      ...(formacao ? { formacao } : {}),
+      cortados: await cortadosNoJogoAnterior(b, time, partidaId, apito),
+      ...(planos?.get(time)?.fixados.length ? { fixados: new Set(planos.get(time)!.fixados) } : {}),
+    };
+  };
+  // Resenha (ADRs 0034 e 0039): a evolução vale nas duas Temporadas; a prioridade no rodízio, só no Clássico da T2.
+  // Amistoso (ADR-0129): o Clássico fica só na tela, sem a prioridade da Resenha.
+  const classico = temRegrasT2(p.numero) && !p.amistoso && ehClassico(p.mandante_id, p.visitante_id);
+  // Bônus da Temporada 1 (ADR-0047): só nas primeiras Rodadas da Fase de Liga da T2.
+  const bonusT1 = temBonusT1(p.numero, p.rodada, p.fase) ? await comSeloT1(b) : new Set<string>();
+  // Onze em campo (T4, ADR-0148): 11 nas vagas da Formação de 11; sem Formação da T4, a 4-4-2.
+  const onze = onzeEmCampo(p.numero);
+  const montar = async (time: TimeId): Promise<EscalacaoMontada> => {
+    const regrasDoTime = await regras(time);
+    const resenha = await comResenha(b, time, apito, corte);
+    // Mata-mata (ADR-0057): quem chegou depois do último jogo do Time na Fase de Liga estreia na próxima Temporada.
+    // A Copa (ADR-0088): só joga quem se inscreveu até a Janela fechar; quem chega durante a Copa estreia na Liga.
+    // A Supercopa (ADR-0118): só o Elenco da Final da Série A da Temporada anterior.
+    const inscritosAte = await fimDaInscricaoNaPartida(b, p, time);
+    const comum = { time, temporadaId: p.temporada_id, corte, craque, resenha, classico, ...(inscritosAte ? { inscritosAte } : {}) };
+    if (onze && regrasDoTime) {
+      const f = planos?.get(time)?.formacao;
+      const { formacao: _f, ...resto } = regrasDoTime;
+      return montarEscalacaoT4(b, { ...comum, regras: { ...resto, formacao: formacaoValeNaTemporada(f, p.numero) ? f : formacaoPadraoDoOnze(p.numero) }, formacaoPadrao: formacaoPadraoDoOnze(p.numero) });
+    }
+    return montarEscalacao(b, { ...comum, bonusT1, ...(regrasDoTime ? { t2: regrasDoTime } : {}) });
+  };
+  return { planos, montar };
+}
+
+/** A escalação provável do Time (ADR-0216): titulares nas vagas da Formação e o Banco, na ordem da fila. */
+export interface EscalacaoProvavelDoTime {
+  titulares: { posicao: Posicao; jogadorId: string | null; ovr: number }[];
+  banco: string[];
+}
+
+/**
+ * Como a Escalação sairia se o Corte fosse agora (ADR-0216): a mesma conta de `escalarPartida`
+ * (Craque, Partidas Fora, Presença, fixados...), sem gravar nada. null se a Partida já foi escalada.
+ */
+export async function provavelDaPartida(b: Banco, partidaId: number, time: TimeId): Promise<EscalacaoProvavelDoTime | null> {
+  const p = (
+    await b.query<PartidaParaEscalar & { rodada_id: number; serie: Serie }>(
+      `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.status, p.rodada_id, p.serie, r.temporada_id, t.numero, r.numero AS rodada, r.fase, p.amistoso
+       FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1`,
+      [partidaId],
+    )
+  ).rows[0];
+  if (!p || p.status !== 'PENDENTE') return null;
+  const craque = (await craqueDaVez(b, p))?.id ?? null;
+  const { escalacao } = await (await prepararEscalacao(b, partidaId, p, [time], craque)).montar(time);
+  return {
+    titulares: escalacao.jogadores.map((j) => ({ posicao: j.posicao, jogadorId: j.jogadorId, ovr: j.ovr })),
+    banco: (escalacao.banco ?? []).flatMap((j) => (j.jogadorId ? [j.jogadorId] : [])),
+  };
+}
+
 export async function escalarPartida(banco: Banco, partidaId: number, o: { craque?: string | null; vinculos?: ReadonlySet<string> } = {}): Promise<PartidaEscalada> {
   return banco.transacao(async (b) => {
     const p = (
-      await b.query<{ mandante_id: TimeId; visitante_id: TimeId; apito_inicial: string | Date; status: string; temporada_id: number; numero: number; rodada: number; fase: 'LIGA' | 'MATA_MATA'; amistoso: boolean }>(
+      await b.query<PartidaParaEscalar>(
         `SELECT p.mandante_id, p.visitante_id, p.apito_inicial, p.status, r.temporada_id, t.numero, r.numero AS rodada, r.fase, p.amistoso
          FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE p.id = $1 FOR UPDATE OF p`,
         [partidaId],
@@ -432,59 +519,9 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
 
     if (p.status !== 'PENDENTE') return lerEscalacao(b, partidaId, p.mandante_id, p.visitante_id);
 
-    const corte = new Date(new Date(p.apito_inicial).getTime() - CORTE_MINUTOS * 60_000);
-    // T2: Suspensão e Presença entram na Escalação (ADRs 0021 e 0023).
-    // Formação (ADR-0044): escolhida até o Corte; quem ela cortou no jogo anterior tem prioridade.
-    const formacoes = temRegrasT2(p.numero) ? await formacoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) : null;
-    // T3 (ADR-0111): titulares fixados pelo Técnico (ou pelo Capitão).
-    const planos = temRegrasT3(p.numero) ? await planosDaPartida(b, partidaId) : null;
-    // Uma vez a cada 2 jogos (ADR-0111): quem foi fixado no jogo anterior entra pelo rodízio.
-    if (planos) {
-      for (const time of [p.mandante_id, p.visitante_id]) {
-        const pl = planos.get(time);
-        if (!pl?.fixados.length) continue;
-        const descanso = await fixadosNoJogoAnterior(b, time, partidaId);
-        pl.fixados = pl.fixados.filter((id) => !descanso.has(id));
-      }
-    }
-    const regras = async (time: TimeId, formacao: Formacao | undefined): Promise<RegrasDaEscalacao | undefined> =>
-      temRegrasT2(p.numero)
-        ? {
-            suspensos: await suspensos(b, time, partidaId),
-            confirmados: await confirmados(b, partidaId),
-            ...(formacao ? { formacao } : {}),
-            cortados: await cortadosNoJogoAnterior(b, time, partidaId, new Date(p.apito_inicial)),
-            ...(planos?.get(time)?.fixados.length ? { fixados: new Set(planos.get(time)!.fixados) } : {}),
-          }
-        : undefined;
-    const regrasM = await regras(p.mandante_id, formacoes?.mandante);
-    const regrasV = await regras(p.visitante_id, formacoes?.visitante);
-    // Resenha (ADRs 0034 e 0039): a evolução vale nas duas Temporadas; a prioridade no rodízio, só no Clássico da T2.
-    // Amistoso (ADR-0129): o Clássico fica só na tela, sem a prioridade da Resenha.
-    const classico = temRegrasT2(p.numero) && !p.amistoso && ehClassico(p.mandante_id, p.visitante_id);
-    const apito = new Date(p.apito_inicial);
-    const resenhaM = await comResenha(b, p.mandante_id, apito, corte);
-    const resenhaV = await comResenha(b, p.visitante_id, apito, corte);
-    // Bônus da Temporada 1 (ADR-0047): só nas primeiras Rodadas da Fase de Liga da T2.
-    const bonusT1 = temBonusT1(p.numero, p.rodada, p.fase) ? await comSeloT1(b) : new Set<string>();
-    // Mata-mata (ADR-0057): quem chegou depois do último jogo do Time na Fase de Liga estreia na próxima Temporada.
-    // A Copa (ADR-0088): só joga quem se inscreveu até a Janela fechar; quem chega durante a Copa estreia na Liga.
-    // A Supercopa (ADR-0118): só o Elenco da Final da Série A da Temporada anterior.
-    const limite = (time: TimeId) => fimDaInscricaoNaPartida(b, p, time);
-    const limiteM = await limite(p.mandante_id);
-    const limiteV = await limite(p.visitante_id);
-    // Onze em campo (T4, ADR-0148): 11 nas vagas da Formação de 11; sem Formação da T4, a 4-4-2.
-    const onze = onzeEmCampo(p.numero);
-    const montar = async (time: TimeId, regrasDoTime: RegrasDaEscalacao | undefined, resenha: ReadonlySet<string>, inscritosAte: Date | null) => {
-      if (onze && regrasDoTime) {
-        const f = planos?.get(time)?.formacao;
-        const { formacao: _f, ...resto } = regrasDoTime;
-        return montarEscalacaoT4(b, { time, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha, classico, regras: { ...resto, formacao: formacaoValeNaTemporada(f, p.numero) ? f : formacaoPadraoDoOnze(p.numero) }, formacaoPadrao: formacaoPadraoDoOnze(p.numero), ...(inscritosAte ? { inscritosAte } : {}) });
-      }
-      return montarEscalacao(b, { time, temporadaId: p.temporada_id, corte, craque: o.craque ?? null, resenha, bonusT1, classico, ...(regrasDoTime ? { t2: regrasDoTime } : {}), ...(inscritosAte ? { inscritosAte } : {}) });
-    };
-    const mandante = await montar(p.mandante_id, regrasM, resenhaM, limiteM);
-    const visitante = await montar(p.visitante_id, regrasV, resenhaV, limiteV);
+    const { planos, montar } = await prepararEscalacao(b, partidaId, p, [p.mandante_id, p.visitante_id], o.craque ?? null);
+    const mandante = await montar(p.mandante_id);
+    const visitante = await montar(p.visitante_id);
     for (const m of [mandante, visitante]) {
       for (const [lugar, j] of m.escalacao.jogadores.entries()) {
         await b.query(

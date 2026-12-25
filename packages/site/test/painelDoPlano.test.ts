@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { blocoDoPlanoT3, formacaoDoPainel, valorDoPainel, type PainelDoTime } from '../src/painelDoTime.js';
+import { blocoDasPresencas, blocoDoPlanoT3, formacaoDoPainel, valorDoPainel, type PainelDoTime } from '../src/painelDoTime.js';
 import { definirOnzeNoSite } from '../src/planoDoTime.js';
 
 const painel = (papel: PainelDoTime['papel'], tecnico: PainelDoTime['tecnico'], obrigatorio = true): PainelDoTime =>
@@ -125,5 +125,39 @@ describe('Quem não pode ser fixado agora', () => {
     expect(s).toContain('estreia na Fase de Liga');
     expect(s).toMatch(/value="2" checked/);
     expect(s).toContain('Vagas na 4-3-3: 1 goleiro, 2 zagueiros, 2 laterais, 1 volante, 2 meias, 2 pontas, 1 atacante.');
+  });
+});
+
+describe('Presença no Plano do Time (ADR-0216)', () => {
+  const base = painel('TECNICO', { username: 'seu.tonho', apelido: null });
+  const p = {
+    ...base,
+    vagas: { ZAG: { ocupadas: 1, limite: 2, fila: 0 }, ATA: { ocupadas: 3, limite: 3, fila: 0 } },
+    elenco: [['1', 'Ana', 'ATA'], ['2', 'Beto', 'ATA'], ['3', 'Caio', 'ZAG'], ['4', 'Duda', 'ATA']].map(([id, nome, posicao]) => ({ id, nome, posicao, ovr: 65 })),
+    plano: { ...base.plano!, confirmados: ['1', '2', '3'], provavel: { titulares: [{ posicao: 'ATA', jogadorId: '1', ovr: 65 }], banco: ['2'] } },
+  } as unknown as PainelDoTime;
+
+  it('mostra quem confirmou, se vai jogar, e quem falta', () => {
+    const s = blocoDasPresencas(p).s;
+    expect(s).toContain('3 de 4 confirmaram');
+    expect(s).toMatch(/Ana.*?Vai jogar/s);
+    expect(s).toMatch(/Beto.*?Banco/s);
+    expect(s).toMatch(/Caio.*?Fora deste jogo/s);
+    expect(s).toMatch(/Falta confirmar:<\/strong> Duda/);
+  });
+
+  it('na lista de fixar, só quem confirmou aparece marcado', () => {
+    const s = desenho(p);
+    expect(s).toMatch(/data-confirmou="1" >/);
+    expect(s).toMatch(/data-confirmou="4" hidden>/);
+  });
+
+  it('todo mundo do Time com Vínculo vê, não só o Técnico', () => {
+    for (const papel of ['JOGADOR', 'CAPITAO'] as const) expect(desenho({ ...p, papel })).toContain('3 de 4 confirmaram');
+  });
+
+  it('ninguém confirmou; e resposta antiga, sem a lista, não mostra nada', () => {
+    expect(blocoDasPresencas({ ...p, plano: { ...p.plano!, confirmados: [] } }).s).toContain('Ninguém confirmou ainda');
+    expect(blocoDasPresencas(base).s).toBe('');
   });
 });

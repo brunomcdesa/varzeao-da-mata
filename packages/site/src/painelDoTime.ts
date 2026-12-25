@@ -41,6 +41,10 @@ export interface PainelDoTime {
     /** Quem chegou depois do limite da Copa ou do Mata-mata: não joga este jogo, e onde estreia. */
     novatos?: string[];
     estreia?: EstreiaDoNovato;
+    /** Quem confirmou Presença neste jogo, na ordem (ADR-0216). Ausente em resposta antiga guardada. */
+    confirmados?: string[];
+    /** Como a Escalação sairia se o Corte fosse agora (ADR-0216). */
+    provavel?: { titulares: { posicao: Posicao; jogadorId: string | null; ovr: number }[]; banco: string[] } | null;
     escanteio: string[];
     marcacao: { marcador: string; alvo: string } | null;
     sugestao: { postura?: Postura; formacao?: Formacao | FormacaoT4; fixados?: string[] } | null;
@@ -99,6 +103,44 @@ const nomeDoTecnico = (p: PainelDoTime) => (p.tecnico ? (p.tecnico.apelido ?? `@
 const nomeDe = (p: PainelDoTime, id: string) => p.elenco.find((x) => x.id === id)?.nome ?? p.adversarios?.find((x) => x.id === id)?.nome ?? '?';
 const estado = () => html`<p class="estado-escolha" role="status" aria-live="polite"></p>`;
 
+/** "✓ Confirmou" ao lado do nome, para ninguém gastar um fixado com quem já confirmou (ADR-0216). */
+const jaConfirmou = (pl: NonNullable<PainelDoTime['plano']>, id: string): Html =>
+  html`<em class="ja-confirmou" data-confirmou="${id}" ${pl.confirmados?.includes(id) ? '' : 'hidden'}>✓ Confirmou</em>`;
+
+/** Onde quem confirmou está na escalação provável: em campo, no Banco ou fora deste jogo. */
+export function situacaoNoJogo(p: PainelDoTime, id: string): 'JOGA' | 'BANCO' | 'FORA' | null {
+  const prov = p.plano?.provavel;
+  if (!prov) return null;
+  return prov.titulares.some((x) => x.jogadorId === id) ? 'JOGA' : prov.banco.includes(id) ? 'BANCO' : 'FORA';
+}
+const NOME_DA_SITUACAO = { JOGA: 'Vai jogar', BANCO: 'Banco', FORA: 'Fora deste jogo' } as const;
+
+/** Quem confirmou Presença no próximo jogo e quem falta (ADR-0216), por Posição. */
+export function blocoDasPresencas(p: PainelDoTime): Html {
+  const ids = p.plano?.confirmados;
+  if (!ids) return html``;
+  const ordem = ordemDe(p.vagas);
+  const porPosicao = (xs: PessoaNoPainel[]) => [...xs].sort((a, b) => ordem.indexOf(a.posicao) - ordem.indexOf(b.posicao));
+  const sim = porPosicao(p.elenco.filter((x) => ids.includes(x.id)));
+  const nao = porPosicao(p.elenco.filter((x) => !ids.includes(x.id)));
+  return html`<h3>Presença <small>${sim.length} de ${p.elenco.length} ${sim.length === 1 ? 'confirmou' : 'confirmaram'}</small></h3>
+    ${sim.length
+      ? html`<ul class="lista-presencas">${sim.map((x) => {
+          const s = situacaoNoJogo(p, x.id);
+          return html`<li><span class="visto" aria-hidden="true">✓</span><span class="quem"><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[x.posicao]}</small></span>${s ? html`<span class="situacao ${s.toLowerCase()}">${NOME_DA_SITUACAO[s]}</span>` : ''}</li>`;
+        })}</ul>`
+      : html`<p class="legenda">Ninguém confirmou ainda. Confirma no site ou comentando CONFIRMO.</p>`}
+    ${sim.length ? html`<p class="legenda">Quem confirma passa na frente no rodízio, mas pode ficar no Banco se a Posição lotar.</p>` : ''}
+    ${nao.length ? html`<p class="sem-presenca"><strong>Falta confirmar:</strong> ${nao.map((x) => x.nome).join(', ')}</p>` : ''}`;
+}
+
+/** Presença nova sem redesenhar a placa: o Técnico pode estar com um formulário aberto pela metade. */
+export function atualizarPresencas(raiz: ParentNode, p: PainelDoTime): void {
+  const bloco = raiz.querySelector<HTMLElement>('[data-presencas]');
+  if (bloco) bloco.innerHTML = blocoDasPresencas(p).s;
+  for (const x of raiz.querySelectorAll<HTMLElement>('[data-confirmou]')) x.hidden = !p.plano?.confirmados?.includes(x.dataset.confirmou ?? '');
+}
+
 /** Plano do Time (a placa da aba Escalação). */
 export function blocoDoPlanoT3(p: PainelDoTime, agora = new Date()): Html {
   if (!p.tecnicoObrigatorio) return blocoDoPlanoLegado(p, agora);
@@ -125,6 +167,7 @@ export function blocoDoPlanoT3(p: PainelDoTime, agora = new Date()): Html {
     <div class="fixados-do-plano"><span>Titulares fixados</span>${
       pl.fixados.length ? html`<span class="fixados">${pl.fixados.map((id) => html`<span class="fixado">${nomeDe(p, id)}</span>`)}</span>` : html`<span class="legenda">Nenhum: todos pelo rodízio.</span>`
     }</div>
+    <div class="presencas-do-plano" data-presencas>${blocoDasPresencas(p)}</div>
     ${decide ? bonusTatico() : ''}
     ${decide ? formulariosDoPlano(p) : html`<p class="legenda">${p.tecnico ? 'Só o Técnico muda o plano. Sem decisão dele até o Corte, o Time joga no padrão.' : 'Um Técnico decide Postura, Formação e fixados, e é o único que ganha o Bônus tático. Para ter um, peça o Vínculo de Técnico.'}</p>`}
     ${blocoDoCapitao(p)}
@@ -160,6 +203,7 @@ function blocoDoPlanoLegado(p: PainelDoTime, agora = new Date()): Html {
     <div class="fixados-do-plano"><span>Titulares fixados</span>${
       pl.fixados.length ? html`<span class="fixados">${pl.fixados.map((id) => html`<span class="fixado">${nomeDe(p, id)}</span>`)}</span>` : html`<span class="legenda">Nenhum: todos pelo rodízio.</span>`
     }</div>
+    <div class="presencas-do-plano" data-presencas>${blocoDasPresencas(p)}</div>
     ${temSugestao && p.papel === 'TECNICO'
       ? html`<div class="sugestao-do-capitao enxuta"><p><strong>Capitão sugere:</strong> ${[sug!.formacao, sug!.postura ? NOME_DA_POSTURA[sug!.postura] : null, sug!.fixados?.length ? `fixar ${sug!.fixados.map((id) => nomeDe(p, id)).join(', ')}` : null].filter(Boolean).join(', ')}</p></div>`
       : ''}
@@ -193,7 +237,7 @@ function formulariosLegado(p: PainelDoTime, sugere: boolean): Html {
       <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
           const trava = travaDoFixado(pl, x.id);
-          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small></span></label>`;
+          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small>${jaConfirmou(pl, x.id)}</span></label>`;
         }),
       )}</fieldset>
       <p><button type="submit" class="botao">${eu} os titulares</button></p>${estado()}
@@ -252,7 +296,7 @@ function formulariosDoPlano(p: PainelDoTime): Html {
       <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
           const trava = travaDoFixado(pl, x.id);
-          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small></span></label>`;
+          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small>${jaConfirmou(pl, x.id)}</span></label>`;
         }),
       )}</fieldset>
       <p><button type="submit" class="botao">${eu} os titulares</button></p>${estado()}

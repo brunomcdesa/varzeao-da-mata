@@ -1,6 +1,6 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
 import { blocoDoUniforme, ligarVisaoDoUniforme } from '../montador.js';
-import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, ehFormacao, ehFormacaoT4, foraDoMataMata, forcaProvavel, forcaProvavelT4, inscritosAteNoProximoJogo, limiteDoProximoJogo, type EstreiaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
+import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, forcaDaEscalacao, forcaDoElenco, ehFormacao, ehFormacaoT4, foraDoMataMata, limiteDoProximoJogo, type EstreiaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
@@ -13,6 +13,7 @@ import { corridosDaSerie, ehDePontosCorridos, nomeDoTurno, valeNoJogo } from '..
 import type { Pagina } from './tipos.js';
 import { abas } from '../abas.js';
 import { ligarPainelDoTime } from '../ligarPainel.js';
+import type { PainelDoTime } from '../painelDoTime.js';
 import { temporadaDoApp } from '../instalacao.js';
 
 import { titulosDoTime, type CompeticaoDoTime } from '../temporada.js';
@@ -199,7 +200,6 @@ export const paginaTabela: Pagina = async (main) => {
 export const paginaTimes: Pagina = async (main) => {
   const [l, js] = await Promise.all([liga(), jogadores()]);
   const ativos = timesAtivos(l);
-  const onze = onzeEmCampo(temporadaDoApp(l) ?? 0);
   const grade = (times: readonly TimeId[]) => html`<ul class="grade-times">${times.map((t) => {
       const elenco = js.filter((j) => j.time === t);
       const pos = tabelaDaSerie(l, serieDoTime(l, t)).findIndex((x) => x.time === t) + 1;
@@ -209,7 +209,7 @@ export const paginaTimes: Pagina = async (main) => {
         <span class="nome">${id.nome}</span>
         <span class="bordao">“${FALA_DO_TIME[t].bordao}”</span>
         ${tacasDoTime(l, t, 16).length ? html`<span class="tacas">${tacasDoTime(l, t, 16)}</span>` : ''}
-        ${forcaHtml(onze ? forcaProvavelT4(elenco, inscritosAteNoProximoJogo(l.calendario, t)) : forcaProvavel(elenco, inscritosAteNoProximoJogo(l.calendario, t)))}
+        ${forcaHtml(forcaDoElenco(elenco), 'OVR geral do Time')}
         <span class="numeros"><span>${pos ? `${pos}º` : 'estreante'}</span><span>${elenco.length} ${elenco.length === 1 ? 'jogador' : 'jogadores'}</span></span>
       </a></li>`;
     })}</ul>`;
@@ -289,14 +289,15 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
   definirOnzeNoSite(onze, temporadaDoApp(l) ?? 0);
   const novatos = elenco.filter((j) => foraDoMataMata(j, inscritosAte));
   // Com o Plano do Capitão (ADR-0086), a escalação provável sai na Formação escolhida.
-  const provavel = (formacao: Formacao | FormacaoT4 | null, fixados: readonly string[] = []) =>
-    html`<h2 class="secao">Escalação provável <small>${naCopa ? 'próximo jogo · Copa' : inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${nomeNaTela(formacao)}` : ''}</small></h2>
+  const provavel = (formacao: Formacao | FormacaoT4 | null, fixados: readonly string[] = []) => {
+    // Sem Formação escolhida, a T2 em diante escala no 2-2-2 com fora de posição, como a Escalação (ADR-0044).
+    const lugares = onze
+      ? escalacaoProvavelT4(elenco, inscritosAte, ehFormacaoT4(formacao) ? formacao : (formacaoValendo(null) as FormacaoT4), fixados)
+      : escalacaoProvavel(elenco, inscritosAte, (ehFormacao(formacao) ? formacao : null) ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null), fixados);
+    return html`<h2 class="secao">Escalação provável <small>${naCopa ? 'próximo jogo · Copa' : inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${nomeNaTela(formacao)}` : ''}</small></h2>
+      ${forcaHtml(forcaDaEscalacao(lugares), 'OVR da escalação provável')}
       ${campinho(
-        // Sem Formação escolhida, a T2 em diante escala no 2-2-2 com fora de posição, como a Escalação (ADR-0044).
-        (onze
-          ? escalacaoProvavelT4(elenco, inscritosAte, ehFormacaoT4(formacao) ? formacao : (formacaoValendo(null) as FormacaoT4), fixados)
-          : escalacaoProvavel(elenco, inscritosAte, (ehFormacao(formacao) ? formacao : null) ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null), fixados)
-        ).map((x) => ({
+        lugares.map((x) => ({
           posicao: x.posicao,
           time: t,
           username: x.jogador?.username ?? null,
@@ -305,6 +306,25 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
           ...(x.jogador ? { href: `#/jogador/${x.jogador.id}` } : {}),
         })),
       )}`;
+  };
+  // Do Time (ADR-0216): a provável vem da Liga, pela mesma conta da Escalação, já com a Presença.
+  const provavelDaLiga = (formacao: string | null, pl: NonNullable<PainelDoTime['plano']>) =>
+    html`<h2 class="secao">Escalação provável <small>se o Corte fosse agora${formacao ? ` · ${nomeNaTela(formacao as Formacao | FormacaoT4)}` : ''}</small></h2>
+      ${forcaHtml(forcaDaEscalacao(pl.provavel!.titulares), 'OVR da escalação provável')}
+      ${campinho(
+        pl.provavel!.titulares.map((x) => {
+          const j = elenco.find((e) => e.id === x.jogadorId);
+          return {
+            posicao: x.posicao,
+            time: t,
+            username: j?.username ?? null,
+            apelido: j?.apelido ?? null,
+            ovr: x.ovr,
+            ...(j ? { href: `#/jogador/${j.id}`, confirmou: pl.confirmados?.includes(j.id) ?? false } : {}),
+          };
+        }),
+      )}
+      <p class="legenda"><span class="nc-visto" aria-hidden="true">✓</span> confirmou Presença. Muda a cada confirmação, até o Corte.</p>`;
   main.innerHTML = html`<article class="pagina-time" style="--cor:${id.primaria};--cor2:${id.secundaria};--sobre:${tintaSobre(id.primaria)}">
     <header class="faixa-time">
       ${escudoImg(t, 5, '', { reservar: true })}
@@ -316,8 +336,8 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
         ${titulosNoTopo(l, t)}
         ${linha ? html`<p class="campanha">${temSeries(l) ? `Série ${serie} · ` : ''}${pos}º lugar · ${linha.pontos} pontos · ${linha.vitorias}V ${linha.empates}E ${linha.derrotas}D · saldo ${linha.saldo > 0 ? '+' : ''}${linha.saldo}</p>` : ''}
         ${(formaDosTimes(l).get(t) ?? []).length ? html`<p class="forma-time">Últimos jogos ${formaHtml(formaDosTimes(l).get(t)!)}</p>` : ''}
-        ${forcaHtml(onze ? forcaProvavelT4(elenco, inscritosAte) : forcaProvavel(elenco, inscritosAte))}
-        <p class="legenda-forca">Força da escalação provável do próximo jogo (rodízio: entra quem jogou menos${naCopa ? '; na Copa, só quem já estava no Elenco quando ela começou' : inscritosAte ? '; no Mata-mata, só quem já estava no Elenco na Fase de Liga' : ''}).</p>
+        ${forcaHtml(forcaDoElenco(elenco), 'OVR geral do Time')}
+        <p class="legenda-forca">OVR geral: média de todo o Elenco.</p>
         ${estreante ? html`<p class="campanha">Estreia na próxima Temporada, na Série B. Quem comentar ENTRO ${curto(t).toUpperCase()} já entra quando ela começar.</p>` : ''}
       </div>
     </header>
@@ -382,8 +402,13 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
       elenco,
       todos: js,
       // O Plano do Time (só para quem é dele): Formação e titulares fixados mudam a escalação provável.
-      aoMudarPlano: (f, fixados) => {
+      aoMudarPlano: (f, fixados, plano) => {
         const prov = main.querySelector<HTMLElement>('[data-provavel]');
+        // Quem ainda não está nos dados públicos (acabou de se inscrever) apareceria como Base: espera a próxima publicação.
+        if (prov && plano?.provavel && plano.provavel.titulares.every((x) => !x.jogadorId || elenco.some((e) => e.id === x.jogadorId))) {
+          prov.innerHTML = provavelDaLiga(f, plano).s;
+          return;
+        }
         if (prov && (f || fixados.length)) prov.innerHTML = provavel(f as Formacao | FormacaoT4 | null, fixados).s;
       },
     });

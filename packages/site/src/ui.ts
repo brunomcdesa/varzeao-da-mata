@@ -214,6 +214,8 @@ export interface NoCampinho {
   apelido?: string | null;
   ovr: number;
   href?: string;
+  /** Confirmou Presença (ADR-0216): ganha o ✓ no rótulo. */
+  confirmou?: boolean;
 }
 
 /**
@@ -231,7 +233,7 @@ export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
   const lugar = (j: NoCampinho, x: number, y: number, topo: boolean) => {
     if (topo) y = 1 - y;
     const nome = j.username ? j.apelido || `@${j.username}` : 'Base';
-    const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? (onze ? 1.6 : 2) : 1.5)}<span class="nc-rotulo"><span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
+    const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? (onze ? 1.6 : 2) : 1.5)}<span class="nc-rotulo">${j.confirmou ? html`<span class="nc-visto" role="img" aria-label="Confirmou Presença">✓</span>` : ''}<span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
     return html`<li class="no-campinho" style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%">${j.href ? html`<a href="${j.href}">${corpo}</a>` : corpo}</li>`;
   };
   const time = (js: NoCampinho[], topo: boolean) => {

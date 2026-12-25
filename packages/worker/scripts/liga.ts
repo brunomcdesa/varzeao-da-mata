@@ -3,7 +3,8 @@
  *
  *   pnpm liga temporada [--inicio 2026-11-07]        cria a Temporada (7 Rodadas, 12h/14h/16h/18h)
  *   USUARIO=fulano pnpm liga consultar-jogador     só leitura: Time, Temporadas jogadas, saldo e extrato de Moedas
- *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: OVR e Habilidades jogo a jogo; Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
+ *   USUARIO=fulano pnpm liga historico-do-jogador  só leitura: Atividade (última ação da pessoa); OVR e Habilidades jogo a jogo; Transferências, Convites e Trocas casadas, com prazos, respostas e Avisos
+ *   pnpm liga historico-do-jogador                 (sem USUARIO) só leitura: Atividade da Liga inteira, dos mais parados aos mais ativos, e Posições em falta por Time
  *   USUARIO=fulano pnpm liga remover               remove um Jogador que ainda não jogou
  *   USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover   muda o Time à mão (ADR-0029)
  *   DE=velho PARA=novo pnpm liga troca-de-conta [--gravar]   passa o Jogador para outra conta (ADR-0125)
@@ -107,7 +108,9 @@ import {
 import { registrarApoioManual } from '../src/apoioAvulso.js';
 import { trocarDeConta } from '../src/trocaDeConta.js';
 import { consultarJogador } from '../src/consultaJogador.js';
+import { atividadeDaLiga } from '../src/atividadeDaLiga.js';
 import { historicoDoJogador } from '../src/historicoDoJogador.js';
+import { KV } from '../src/nuvem.js';
 import { bancoLocal } from './banco-local.js';
 
 const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -709,7 +712,11 @@ async function main(): Promise<void> {
       }
 
       case 'historico-do-jogador': {
-        for (const l of await historicoDoJogador(banco, process.env.USUARIO ?? '')) console.log(l);
+        // Só o KV (Vínculo): esta consulta não precisa das chaves do R2.
+        const { CF_ACCOUNT_ID: contaId, CF_KV_NAMESPACE_ID: namespaceId, CF_API_TOKEN: token } = process.env;
+        const agenda = contaId && namespaceId && token ? new KV({ contaId, namespaceId, token }) : null;
+        const usuario = (process.env.USUARIO ?? '').trim();
+        for (const l of usuario ? await historicoDoJogador(banco, usuario, agenda) : await atividadeDaLiga(banco, agenda)) console.log(l);
         break;
       }
 

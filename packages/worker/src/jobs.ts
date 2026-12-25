@@ -39,6 +39,7 @@ import { rebalancear } from './rebalanceamento.js';
 import { destaquesDaTemporadaNoBanco } from './destaques.js';
 import { SQL_RODADA_DECISIVA, seriesDaTemporada } from './series.js';
 import { rodarPartida, type DadosDoVideo } from './partida.js';
+import { craqueDaVez } from './craque.js';
 import { craqueDaRodada, dadosDoResumo, fecharRodada, HORA_DO_RESUMO, type DadosDoResumo } from './resumo.js';
 import { exportarSite } from './site.js';
 import { jogadoresComVinculo } from './temporada2.js';
@@ -389,20 +390,6 @@ async function agendar(c: ContextoDoJob, o: { tipo: ItemDaAgenda['tipo']; ref: n
   const item: ItemDaAgenda = { tipo: o.tipo, ref: o.ref, containerId: container, publicarEm: o.publicarEm.toISOString() };
   await gravarNaAgenda(c.agenda, item);
   return item;
-}
-
-/** O Craque da Rodada anterior da mesma Série, que tem a vaga garantida na Escalação (ADR-0017). */
-async function craqueDaVez(banco: Banco, p: LinhaJob): Promise<{ id: string } | null> {
-  const anterior = (
-    await banco.query<{ id: number; fase: 'LIGA' | 'MATA_MATA'; numero: number }>(
-      `SELECT s.id, s.fase, s.numero FROM rodada s JOIN rodada r ON r.temporada_id = s.temporada_id AND s.data = (SELECT max(x.data) FROM rodada x WHERE x.temporada_id = r.temporada_id AND x.data < r.data) WHERE r.id = $1`,
-      [p.rodada_id],
-    )
-  ).rows[0];
-  if (!anterior) return null;
-  // O Craque do dia da Copa (ADR-0088) e o da Supercopa (ADR-0118) são um só, das duas Séries (guardado como A): vale em qualquer jogo.
-  const etapa = etapaDa(anterior.fase, anterior.numero);
-  return craqueDaRodada(banco, anterior.id, etapa === 'COPA' || etapa === 'SUPERCOPA' ? 'A' : p.serie);
 }
 
 /**

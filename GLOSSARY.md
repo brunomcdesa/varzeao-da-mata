@@ -31,7 +31,7 @@ A função do Jogador em campo, informada na Inscrição: GOL, ZAG, MEI ou ATA. 
 _Avoid_: função, papel
 
 **OVR**:
-O resumo da força do Jogador: a média das suas Habilidades com pesos da Posição (ATA 55% Finalização, 25% Drible, 15% Passe, 5% Defesa; MEI 45% Passe, 20% Drible, 20% Defesa, 15% Finalização; ZAG 75% Defesa, 15% Passe, 5% Drible, 5% Finalização; GOL 90% Goleiro, 10% Passe). Não muda por si: muda quando as Habilidades mudam. Na Inscrição, o OVR é sorteado entre 60 e 70 durante a T1 e entre 60 e 65 depois dela (ADR-0056). O dono pode acertar o OVR à mão: todas as Habilidades mudam na mesma proporção, e o OVR ajustado vira a base do Jogador no site (ADR-0079).
+O resumo da força do Jogador: a média das suas Habilidades com pesos da Posição (ATA 55% Finalização, 25% Drible, 15% Passe, 5% Defesa; MEI 45% Passe, 20% Drible, 20% Defesa, 15% Finalização; ZAG 75% Defesa, 15% Passe, 5% Drible, 5% Finalização; GOL 90% Goleiro, 10% Passe). Não muda por si: muda quando as Habilidades mudam. Na Inscrição, o OVR é sorteado entre 60 e 70 durante a T1 e entre 60 e 65 depois dela (ADR-0056). O dono pode acertar o OVR à mão: todas as Habilidades mudam na mesma proporção, e o OVR ajustado vira a base do Jogador no site (ADR-0079). O **OVR geral do Time** é a média de todo o Elenco; o **OVR da escalação provável** é a média de quem entraria em campo no próximo jogo (ADR-0217).
 _Avoid_: overall, nível, rating, força
 
 **Habilidade**:
@@ -70,8 +70,12 @@ _Avoid_: carta, ficha, figurinha
 Comentário feito pela própria pessoa num Reels da Liga que a transforma em Jogador, escolhendo Time e Posição. Só a própria pessoa pode se inscrever; marcar terceiros não inscreve ninguém. Cada @ tem um único Jogador; para trocar de Time durante a Temporada, só com a Transferência.
 _Avoid_: cadastro, entrada, marcação
 
+**Mudança de Posição**:
+Troca de Posição dentro do próprio Time, pelo site ou comentando ("quero virar ponta"). Não gasta a Transferência, não precisa de aprovação e vale a Temporada toda, até na Copa; só precisa de vaga na Posição. O OVR continua o mesmo, as Habilidades são refeitas para a Posição nova, e a mudança vale a partir do próximo Corte. ADR-0218.
+_Avoid_: transferência de posição
+
 **Transferência**:
-Troca de Time, de Posição ou dos dois que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"). Vale uma por Temporada, só na Fase de Liga, e só para um Time com vaga na Posição (ADR-0171). O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
+Troca de Time que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"), podendo já chegar em outra Posição. Mudar só de Posição no próprio Time é a Mudança de Posição. Vale uma por Temporada, só na Fase de Liga, e só para um Time com vaga na Posição (ADR-0171). O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
 _Avoid_: troca, mudança de time, empréstimo
 
 **Troca de Conta**:
@@ -461,7 +465,7 @@ A ordem dos 5 primeiros cobradores da Disputa de pênaltis, escolhida pelo Capit
 _Avoid_: cobradores, lista de pênaltis
 
 **Plano do Time**:
-A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
+A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. Para quem é do Time, ela sai como a Escalação sairia se o Corte fosse agora, já com a Presença (ADR-0216). ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
 
 **Formação**:
 O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. Sai para todos junto com a Escalação (ADR-0203). As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148). Na T5 são 10: as 6 da T4 (o 4-4-2 agora com dois volantes) e mais 4-3-3 (2), o 4-3-3 ofensivo, com três meias e sem volante; 3-4-3; 5-4-1; e 4-2-4, pedidas no Mural de ideias (ADR-0212).
@@ -536,7 +540,7 @@ Jogador com um amarelo na série (amarelos ímpares na Temporada): mais um e ele
 _Avoid_: ameaçado, na corda bamba
 
 **Presença**:
-A confirmação, feita pelo site ou comentando CONFIRMO até o Corte, de que o Jogador quer jogar o próximo jogo do Time. Quem confirmou passa na frente no rodízio da Escalação. ADR-0023.
+A confirmação, feita pelo site ou comentando CONFIRMO até o Corte, de que o Jogador quer jogar o próximo jogo do Time. Quem confirmou passa na frente no rodízio da Escalação. O Plano do Time mostra quem confirmou, quem falta e se cada um vai jogar. ADR-0023 e ADR-0216.
 _Avoid_: check-in, convocação
 
 **Partidas Fora**:

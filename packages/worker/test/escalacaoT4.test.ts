@@ -157,4 +157,42 @@ describe('Plano do Time na T4 (ADR-0148)', () => {
     // Sem o bônus, algum sorteio sai diferente em outras sementes: o campo não é ignorado.
     expect([1, 2, 3, 4, 5, 6, 7, 8].some((seed) => JSON.stringify(simularPartidaT4({ ...base, seed, tecnicoDecidiu: { [lado]: true } }).lances) !== JSON.stringify(simularPartidaT4({ ...base, seed }).lances))).toBe(true);
   });
+
+  it('a escalação provável do painel reflete a Presença na hora e bate com a Escalação de verdade (ADR-0216)', async () => {
+    const { aplicarEscolha, proximaPartidaDoTime } = await import('../src/temporada2.js');
+    const { aprovarTecnico } = await import('../src/tecnico.js');
+    const { painelDoTime } = await import('../src/painel.js');
+    await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    // Três atacantes para as 2 vagas da 4-4-2: pelo rodízio, o último inscrito fica no Banco.
+    const [a1, a2, a3] = [await inscrever('ONC', 'ATA'), await inscrever('ONC', 'ATA'), await inscrever('ONC', 'ATA')];
+    const goleiro = await inscrever('ONC', 'GOL');
+    const rival = await inscrever('TAT', 'ATA');
+    const agora = new Date('2027-01-02T12:00:00Z');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
+    const v = new Set([tec.jogadorId]);
+    const plano = async () => (await painelDoTime(banco, tec.jogadorId, agora, v))!.plano!;
+    const atacantes = (p: Awaited<ReturnType<typeof plano>>) => p.provavel!.titulares.filter((x) => x.posicao === 'ATA').map((x) => x.jogadorId);
+
+    const antes = await plano();
+    expect(antes.confirmados).toEqual([]);
+    expect(antes.provavel!.titulares).toHaveLength(11);
+    expect(atacantes(antes)).toEqual([a1, a2]);
+
+    expect((await aplicarEscolha(banco, a3, { tipo: 'PRESENCA' }, agora, async () => v)).ok).toBe(true);
+    const prox = (await proximaPartidaDoTime(banco, 'ONC', agora))!;
+    // Presença de outro Time na mesma Partida não aparece no painel.
+    await banco.query(`INSERT INTO presenca (partida_id, jogador_id, confirmado_em) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [prox.id, rival, agora.toISOString()]);
+    const depois = await plano();
+    expect(depois.confirmados).toEqual([a3]);
+    expect(atacantes(depois)).toEqual([a3, a1]);
+    expect(depois.provavel!.titulares.some((x) => x.jogadorId === goleiro)).toBe(true);
+
+    // Ler a provável não escala nada; e a Escalação sai igual a ela.
+    expect((await banco.query(`SELECT 1 FROM escalacao WHERE partida_id = $1`, [prox.id])).rows).toHaveLength(0);
+    const job = await rodarPartida(banco, prox.id, { seed: 5 });
+    const lado = job.dados.escalacoes.mandante.time === 'ONC' ? 'mandante' : 'visitante';
+    const esc = job.dados.escalacoes[lado];
+    expect(esc.jogadores.map((j) => ({ posicao: j.posicao, jogadorId: j.jogadorId, ovr: j.ovr }))).toEqual(depois.provavel!.titulares);
+    expect((esc.banco ?? []).map((j) => j.jogadorId)).toEqual(depois.provavel!.banco);
+  });
 });

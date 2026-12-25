@@ -12,6 +12,9 @@ export interface PedidoDoSite {
   processadoEm?: string;
 }
 
+/** Pedido só de Posição, no próprio Time (ADR-0218): não gasta a Transferência. */
+export const soDePosicao = (p: PedidoDoSite): boolean => Boolean(p.posicao && !p.time);
+
 /**
  * Por quanto tempo um pedido já processado ainda vale para o painel: o tempo de o
  * jogadores.json ser republicado com a mudança (1 ou 2 minutos), com folga. Igual à validade

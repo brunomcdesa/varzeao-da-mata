@@ -204,7 +204,7 @@ export async function formacoesDaPartida(b: Banco, partidaId: number, mandante: 
 
 /** Quem confirmou Presença para esta Partida. */
 export async function confirmados(b: Banco, partidaId: number): Promise<Set<string>> {
-  return new Set((await b.query<{ id: string }>(`SELECT jogador_id::text AS id FROM presenca WHERE partida_id = $1`, [partidaId])).rows.map((r) => r.id));
+  return new Set((await b.query<{ id: string }>(`SELECT jogador_id::text AS id FROM presenca WHERE partida_id = $1 ORDER BY confirmado_em, jogador_id`, [partidaId])).rows.map((r) => r.id));
 }
 
 /** O próximo jogo do Time que ainda aceita escolhas (não escalado e antes do Corte). */
