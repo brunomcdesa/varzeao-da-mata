@@ -375,7 +375,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       await banco.query<{ jogador_id: string }>(
         // Pontos corridos (ADR-0187): só as do turno de agora.
         `SELECT t.jogador_id::text AS jogador_id FROM transferencia t JOIN temporada tp ON tp.id = t.temporada_id WHERE tp.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') AND NOT t.janela
-           AND t.turno = $1`,
+           AND NOT t.gratis AND t.turno = $1`,
         [turnoAtual],
       )
     ).rows.map((r) => r.jogador_id),

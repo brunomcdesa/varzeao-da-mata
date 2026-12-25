@@ -11,7 +11,7 @@ import { blocoDaCarteira, ligarCarteira } from './carteira.js';
 import { blocoDoTreino, ligarTreino } from './treino.js';
 import { NOME_DA_POSTURA, capitaniaAindaVale, formacaoValendo, nomeNaTela, formulariosDoCapitao, nomesDosBatedores, valorDoFormulario, type Capitania } from './planoDoTime.js';
 import { linhaDaPresenca } from './presenca.js';
-import { pedidoValido } from './pedidoDoSite.js';
+import { pedidoValido, soDePosicao } from './pedidoDoSite.js';
 import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
 import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, uniformeAgora, type Pose } from '@liga/renderer';
 import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
@@ -327,20 +327,30 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     // Pedido antigo (de outra Temporada, por exemplo) não conta: o Time vem do jogadores.json.
     const estado: Pedido = pedidoValido((await api<Pedido>('transferencia/estado', { sessao: g.sessao }).catch(() => null))?.dados, new Date());
     painel(g, estado, mensagem);
-    if (estado.resultado === 'TRANSFERIDO' && estado.processadoEm && !j.transferenciaUsada) {
-      ajustarLocalmente(j.id, { ...(estado.time ? { time: estado.time } : {}), ...(estado.posicao ? { posicao: estado.posicao } : {}), transferenciaUsada: true });
+    // Só recarrega enquanto a página ainda não mostra a mudança (senão ficaria em volta).
+    const so = soDePosicao(estado);
+    if (estado.resultado === 'TRANSFERIDO' && estado.processadoEm && (so ? estado.posicao !== j.posicao : !j.transferenciaUsada)) {
+      ajustarLocalmente(j.id, { ...(estado.time ? { time: estado.time } : {}), ...(estado.posicao ? { posicao: estado.posicao } : {}), ...(so ? {} : { transferenciaUsada: true }) });
       window.setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 2500);
     }
     if (estado.pedidoEm && !estado.processadoEm && tentativa < 40) timers.push(window.setTimeout(() => void seguir('', tentativa + 1), 10_000));
   }
 
-  function painel(g: Guardado, estado: Pedido, mensagem = '') {
+  function painel(g: Guardado, estado: Pedido, mensagem = '', lugar: 'posicao' | 'transferencia' = 'transferencia', erro = false) {
+    // Mudar só de Posição tem bloco próprio (ADR-0218): não gasta a Transferência nem fecha na Copa.
+    const so = soDePosicao(estado);
     const pendente = Boolean(estado.pedidoEm && !estado.processadoEm);
     const resultado = estado.processadoEm && estado.mensagem ? html`<p class="${estado.resultado === 'TRANSFERIDO' ? 'sucesso' : 'erro'}">${estado.mensagem}</p>` : '';
+    const transferido = !so && estado.resultado === 'TRANSFERIDO';
+    const usada = j.transferenciaUsada || transferido;
+    const opcoesDePosicao = posicoesDaTemporada(treinoJogavel).map((p) => html`<option value="${p}" ${p === j.posicao ? 'selected' : ''}>${NOME_DA_POSICAO[p]}${p === j.posicao ? ' (atual)' : ''}</option>`);
+    const aviso = (onde: 'posicao' | 'transferencia') => (mensagem && lugar === onde ? html`<p class="${erro ? 'erro' : 'sucesso'}">${mensagem}</p>` : '');
 
     // As duas partes ficam recolhidas (no celular ocupam muito); abrem sozinhas quando há
     // algo para mostrar, e lembram se a pessoa abriu.
-    const abrirTransferencia = abertas.has('transferencia') || pendente || Boolean(mensagem) || Boolean(resultado);
+    const comNovidade = pendente || Boolean(resultado);
+    const abrirPosicao = abertas.has('posicao') || (so && comNovidade) || Boolean(mensagem && lugar === 'posicao');
+    const abrirTransferencia = abertas.has('transferencia') || (!so && comNovidade) || Boolean(mensagem && lugar === 'transferencia');
     mostrar(html`<h2 class="secao">Seu personagem</h2>
       ${recemVinculado ? html`<p class="sucesso">Pronto! Este navegador agora está vinculado ao seu Jogador.</p>` : ''}
       ${contaAtiva() && contaGuardada()
@@ -348,27 +358,42 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
           ${boasVindasAdiadas(g.jogadorId) ? html`<p class="aviso-boas-vindas"><a class="botao secundario" href="#/boas-vindas">Terminar as boas-vindas</a></p>` : ''}`
         : html`<p class="legenda">Vinculado a este navegador como @${g.username}. <button type="button" class="link" data-acao="sair">Desvincular</button></p>
           ${contaAtiva() ? html`<p class="legenda"><a href="#/entrar">Entre na Liga</a> para levar o seu Jogador a qualquer aparelho, sem mandar DM de novo.</p>` : ''}`}
-      <details class="dobra" data-dobra="transferencia" ${abrirTransferencia ? 'open' : ''}>
-      <summary>Transferência <small>${j.transferenciaUsada || estado.resultado === 'TRANSFERIDO' ? turno ? `já usada no ${turno === 1 ? '1º turno' : 'returno'}` : 'já usada nesta temporada' : turno ? '1 por turno' : '1 por temporada'}</small></summary>
-      ${mensagem ? html`<p class="sucesso">${mensagem}</p>` : ''}
-      ${resultado}
+      <details class="dobra" data-dobra="posicao" ${abrirPosicao ? 'open' : ''}>
+      <summary>Posição <small>${NOME_DA_POSICAO[j.posicao].toLowerCase()}</small></summary>
+      ${aviso('posicao')}
+      ${so ? resultado : ''}
       ${pendente
+        ? html`<p>${so ? `Pedido enviado: ${NOME_DA_POSICAO[estado.posicao!].toLowerCase()}. A Liga aplica em 1 ou 2 minutos.` : 'Espere o seu pedido de transferência terminar para mudar de posição.'}</p>`
+        : html`<form class="form-posicao">
+              <p>Mude de posição no seu time quando quiser: não gasta a transferência e ninguém precisa aprovar, é só ter vaga. O OVR continua o mesmo e as habilidades são refeitas para a posição nova. Vale a partir do próximo jogo escalado.</p>
+              <label><span>Posição</span><select name="posicao">${opcoesDePosicao}</select></label>
+              <p><button type="submit" class="botao">Mudar de posição</button></p>
+            </form>`}
+      </details>
+      <details class="dobra" data-dobra="transferencia" ${abrirTransferencia ? 'open' : ''}>
+      <summary>Transferência <small>${usada ? turno ? `já usada no ${turno === 1 ? '1º turno' : 'returno'}` : 'já usada nesta temporada' : turno ? '1 por turno' : '1 por temporada'}</small></summary>
+      ${aviso('transferencia')}
+      ${so ? '' : resultado}
+      ${pendente && so
+        ? html`<p>Espere a mudança de posição terminar para pedir a transferência.</p>`
+        : pendente
         ? html`<p>Pedido enviado: ${estado.time ? html`ir para ${curto(estado.time)}` : ''}${estado.time && estado.posicao ? ' como ' : ''}${estado.posicao ? NOME_DA_POSICAO[estado.posicao].toLowerCase() : ''}. A Liga aplica em 1 ou 2 minutos.</p>`
-        : fechado && estado.resultado !== 'TRANSFERIDO'
+        : fechado && !transferido
           ? fechado === 'COPA'
             ? html`<p>Durante a Copa ninguém troca de time. As transferências reabrem depois da Final da Copa, antes da Fase de Liga.</p>`
             : html`<p>A Janela de Transferências abre depois da Supercopa (domingo, 18h). Até lá ninguém troca de time.</p>`
-        : j.transferenciaUsada || estado.resultado === 'TRANSFERIDO'
-          ? estado.resultado === 'TRANSFERIDO'
+        : usada
+          ? transferido
             ? html`<p class="legenda">A página do Jogador atualiza na próxima publicação do site, em alguns minutos.</p>`
             : html`<p>${turno === 1 ? 'Você já usou a transferência do 1º turno. Dá para transferir de novo no returno.' : turno ? 'Você já usou a transferência do returno. Dá para transferir de novo na próxima temporada.' : 'Você já usou a transferência desta temporada. Dá para transferir de novo na próxima.'}</p>`
           : html`<form class="form-transferencia">
-              <p>${turno ? `Uma vez em cada turno da Liga (agora é o ${turno === 1 ? '1º turno' : 'returno'}),` : 'Uma vez por temporada, na Fase de Liga,'} você pode trocar de time, de posição ou dos dois. Vale a partir do próximo jogo escalado, e você leva as suas habilidades.</p>
+              <p>${turno ? `Uma vez em cada turno da Liga (agora é o ${turno === 1 ? '1º turno' : 'returno'}),` : 'Uma vez por temporada, na Fase de Liga,'} você pode trocar de time (e, se quiser, já chegar em outra posição). Vale a partir do próximo jogo escalado, e você leva as suas habilidades.</p>
               <label><span>Time</span><select name="time">
-                ${ativos.map((t) => html`<option value="${t}" ${t === j.time ? 'selected' : ''}>${curto(t)}${t === j.time ? ' (atual)' : ''}</option>`)}
+                <option value="">Escolha o time</option>
+                ${ativos.filter((t) => t !== j.time).map((t) => html`<option value="${t}">${curto(t)}</option>`)}
               </select></label>
               <label><span>Posição</span><select name="posicao">
-                ${posicoesDaTemporada(treinoJogavel).map((p) => html`<option value="${p}" ${p === j.posicao ? 'selected' : ''}>${NOME_DA_POSICAO[p]}${p === j.posicao ? ' (atual)' : ''}</option>`)}
+                ${opcoesDePosicao}
               </select></label>
               <p><button type="submit" class="botao">Pedir transferência</button></p>
             </form>`}
@@ -399,22 +424,35 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       gravar(CHAVE, null);
       convite();
     });
-    const form = caixa.querySelector<HTMLFormElement>('.form-transferencia');
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const dados = new FormData(form);
-      const time = dados.get('time') as TimeId;
-      const posicao = dados.get('posicao') as Posicao;
-      if (time === j.time && posicao === j.posicao) return painel(g, estado, 'Escolha um time ou uma posição diferente.');
-      const destino = [time !== j.time ? curto(time) : '', posicao !== j.posicao ? NOME_DA_POSICAO[posicao].toLowerCase() : ''].filter(Boolean).join(', ');
-      if (!confirm(`Confirmar a transferência (${destino})? Ela só pode ser feita uma vez ${turno ? 'em cada turno' : 'por temporada'}.`)) return;
-      const r = await api<{ ok?: boolean; erro?: string }>('transferencia', { sessao: g.sessao, ...(time !== j.time ? { time } : {}), ...(posicao !== j.posicao ? { posicao } : {}) }).catch(() => null);
+    const enviar = async (pedido: { time?: TimeId; posicao?: Posicao }, onde: 'posicao' | 'transferencia', form: HTMLFormElement) => {
+      const botao = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (botao) botao.disabled = true;
+      const r = await api<{ ok?: boolean; erro?: string }>('transferencia', { sessao: g.sessao, ...pedido }).catch(() => null);
       if (r?.status === 401) {
         gravar(CHAVE, null);
         return convite('O vínculo deste navegador expirou. Vincule de novo.');
       }
-      if (!r?.dados.ok) return painel(g, estado, r?.dados.erro ?? 'Não deu para enviar agora. Tente de novo.');
+      if (!r?.dados.ok) return painel(g, estado, r?.dados.erro ?? 'Não deu para enviar agora. Tente de novo.', onde, true);
       void seguir();
+    };
+    const formPosicao = caixa.querySelector<HTMLFormElement>('.form-posicao');
+    formPosicao?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const posicao = new FormData(formPosicao).get('posicao') as Posicao;
+      if (posicao === j.posicao) return painel(g, estado, 'Escolha uma posição diferente da atual.', 'posicao', true);
+      if (!confirm(`Mudar para ${NOME_DA_POSICAO[posicao].toLowerCase()}? O OVR continua o mesmo e as suas habilidades são refeitas para a posição nova.`)) return;
+      void enviar({ posicao }, 'posicao', formPosicao);
+    });
+    const form = caixa.querySelector<HTMLFormElement>('.form-transferencia');
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const dados = new FormData(form);
+      const time = dados.get('time') as TimeId | '';
+      const posicao = dados.get('posicao') as Posicao;
+      if (!time) return painel(g, estado, 'Escolha o time.', 'transferencia', true);
+      const destino = [curto(time), posicao !== j.posicao ? NOME_DA_POSICAO[posicao].toLowerCase() : ''].filter(Boolean).join(', ');
+      if (!confirm(`Confirmar a transferência (${destino})? Ela só pode ser feita uma vez ${turno ? 'em cada turno' : 'por temporada'}.`)) return;
+      void enviar({ time, ...(posicao !== j.posicao ? { posicao } : {}) }, 'transferencia', form);
     });
   }
 

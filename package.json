@@ -11,6 +11,7 @@
     "apresentacao": "pnpm --filter @liga/renderer apresentacao",
     "postar-apresentacao": "pnpm --filter @liga/worker postar-apresentacao",
     "postar-anuncio": "pnpm --filter @liga/worker postar-anuncio",
+    "postar-natal": "pnpm --filter @liga/worker postar-natal",
     "postar-explicacao": "pnpm --filter @liga/worker postar-explicacao",
     "postar-explicacao-ovr": "pnpm --filter @liga/worker postar-explicacao-ovr",
     "postar-agradecimento-t1": "pnpm --filter @liga/worker postar-agradecimento-t1",

@@ -70,8 +70,12 @@ _Avoid_: carta, ficha, figurinha
 Comentário feito pela própria pessoa num Reels da Liga que a transforma em Jogador, escolhendo Time e Posição. Só a própria pessoa pode se inscrever; marcar terceiros não inscreve ninguém. Cada @ tem um único Jogador; para trocar de Time durante a Temporada, só com a Transferência.
 _Avoid_: cadastro, entrada, marcação
 
+**Mudança de Posição**:
+Troca de Posição dentro do próprio Time, pelo site ou comentando ("quero virar ponta"). Não gasta a Transferência, não precisa de aprovação e vale a Temporada toda, até na Copa; só precisa de vaga na Posição. O OVR continua o mesmo, as Habilidades são refeitas para a Posição nova, e a mudança vale a partir do próximo Corte. ADR-0218.
+_Avoid_: transferência de posição
+
 **Transferência**:
-Troca de Time, de Posição ou dos dois que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"). Vale uma por Temporada, só na Fase de Liga, e só para um Time com vaga na Posição (ADR-0171). O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
+Troca de Time que o Jogador pede comentando (por exemplo, "TRANSFERIR Preguiça"), podendo já chegar em outra Posição. Mudar só de Posição no próprio Time é a Mudança de Posição. Vale uma por Temporada, só na Fase de Liga, e só para um Time com vaga na Posição (ADR-0171). O Jogador leva as Habilidades, e a mudança vale a partir do próximo Corte. ADR-0012.
 _Avoid_: troca, mudança de time, empréstimo
 
 **Troca de Conta**:

@@ -83,6 +83,8 @@ describe('Copa A+B na Pré-temporada (ADR-0088)', () => {
     expect(naCopa.resultado).toBe('TRANSFERENCIA_FECHADA');
     expect(naCopa.mensagem).toContain('Copa');
     expect((await transferirJogador(banco, ids[0]!, { times: ['TAT'] }, { quando: new Date('2026-12-02T20:00:00Z'), ref: 't2' })).resultado).toBe('TRANSFERENCIA_FECHADA');
+    // Mudar só de Posição, no próprio Time, vale até na Copa (ADR-0218).
+    expect((await transferirJogador(banco, ids[0]!, { times: [], posicao: 'ZAG' }, { quando: new Date('2026-12-01T20:00:00Z'), ref: 'p1' })).resultado).toBe('TRANSFERIDO');
     // Com campeão da Copa, reabre (a transferência da Temporada, antes da Fase de Liga).
     await banco.query(`UPDATE temporada SET campeao_copa_id = 'ONC' WHERE id = $1`, [t]);
     expect((await transferirJogador(banco, ids[1]!, { times: ['TAT'] }, { quando: new Date('2026-12-02T23:30:00Z'), ref: 't3' })).resultado).not.toBe('TRANSFERENCIA_FECHADA');

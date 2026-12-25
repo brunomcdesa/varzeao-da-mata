@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { ESPECIALIZACOES } from '@liga/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Banco } from '../src/banco.js';
 import { comentariosALer, corrigirTrocasDePosicao, faixaDoOvrInicial, jogadorPeloUsername, moverJogador, processarComentario, vincularConta, type Comentario } from '../src/coletar.js';
@@ -349,6 +351,45 @@ describe('Transferência (ADR-0012)', () => {
     await processarComentario(banco, comentario('u1', 'ENTRO ONCA MEIA'), ctx);
     expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR arara'), ctx)).toBe('TRANSFERIDO');
     expect((await time('u1')).time_id).toBe('ARA');
+  });
+
+  it('mudar de Posição no próprio Time não gasta a Transferência e pode repetir (ADR-0218)', async () => {
+    await processarComentario(banco, comentario('u1', 'ENTRO ONCA ATA'), ctx);
+    expect(await processarComentario(banco, comentario('u1', 'quero virar goleiro'), ctx)).toBe('TRANSFERIDO');
+    expect(respostas.at(-1)).toMatch(/não gasta a transferência/);
+    expect(await processarComentario(banco, comentario('u1', 'quero virar zagueiro'), ctx)).toBe('TRANSFERIDO');
+    expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR preguiça'), ctx)).toBe('TRANSFERIDO');
+    expect(await time('u1')).toMatchObject({ time_id: 'PRE', posicao: 'ZAG' });
+    // Com a Transferência já usada, a Posição ainda muda; o Time, não.
+    expect(await processarComentario(banco, comentario('u1', 'quero virar meia'), ctx)).toBe('TRANSFERIDO');
+    expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR arara'), ctx)).toBe('TRANSFERENCIA_USADA');
+    expect(await time('u1')).toMatchObject({ time_id: 'PRE', posicao: 'MEI' });
+  });
+
+  it('a Especialização que não é da Posição nova sai (ADR-0218)', async () => {
+    await processarComentario(banco, comentario('u1', 'ENTRO ONCA ATA'), ctx);
+    await banco.query(`UPDATE jogador SET especializacao = $1, especializacao_em = now()`, [ESPECIALIZACOES.ATA[0]]);
+    await processarComentario(banco, comentario('u1', 'quero virar goleiro'), ctx);
+    expect((await banco.query(`SELECT especializacao, especializacao_em FROM jogador`)).rows[0]).toEqual({ especializacao: null, especializacao_em: null });
+  });
+
+  it('a migração 057 devolve a Transferência gasta só com Posição, e só ela (ADR-0218)', async () => {
+    for (const u of ['u1', 'u2']) await processarComentario(banco, comentario(u, 'ENTRO ONCA ATA'), ctx);
+    await processarComentario(banco, comentario('u1', 'quero virar goleiro'), ctx);
+    await banco.query(`UPDATE transferencia SET gratis = false`);
+    await processarComentario(banco, comentario('u2', 'TRANSFERIR preguiça'), ctx);
+    await banco.executar(readFileSync(new URL('../migracoes/057_posicao_nao_gasta_transferencia.sql', import.meta.url), 'utf8'));
+    expect(await processarComentario(banco, comentario('u1', 'TRANSFERIR arara'), ctx)).toBe('TRANSFERIDO');
+    expect(await processarComentario(banco, comentario('u2', 'TRANSFERIR arara'), ctx)).toBe('TRANSFERENCIA_USADA');
+  });
+
+  it('mudar de Posição vale depois que as Transferências fecham, mas só com vaga (ADR-0218)', async () => {
+    await processarComentario(banco, comentario('u1', 'ENTRO ONCA MEIA'), ctx);
+    const tarde = { comentadoEm: new Date('2026-11-10T14:45:00Z') };
+    expect(await processarComentario(banco, comentario('u1', 'quero virar zagueiro', tarde), ctx)).toBe('TRANSFERIDO');
+    await banco.query(`INSERT INTO jogador (ig_user_id, username, time_id, posicao, ovr, inscrito_em) SELECT 'g' || n, 'g' || n, 'ONC', 'GOL', 60, now() FROM generate_series(1, 60) n`);
+    expect(await processarComentario(banco, comentario('u1', 'quero virar goleiro', tarde), ctx)).toBe('DESTINO_CHEIO');
+    expect(await time('u1')).toMatchObject({ time_id: 'ONC', posicao: 'ZAG' });
   });
 
   it('na T4, aceita transferência para uma Posição nova', async () => {

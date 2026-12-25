@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JANELA_DO_PEDIDO_MS, pedidoValido } from '../src/pedidoDoSite.js';
+import { JANELA_DO_PEDIDO_MS, pedidoValido, soDePosicao } from '../src/pedidoDoSite.js';
 
 const agora = new Date('2026-11-18T11:00:00Z');
 const minutosAtras = (m: number) => new Date(agora.getTime() - m * 60_000).toISOString();
@@ -19,6 +19,11 @@ describe('pedido de Transferência no painel (ADR-0085)', () => {
     expect(pedidoValido(p, agora)).toEqual({});
     const noLimite = { ...p, processadoEm: new Date(agora.getTime() - JANELA_DO_PEDIDO_MS - 1).toISOString() };
     expect(pedidoValido(noLimite, agora)).toEqual({});
+  });
+  it('só de Posição é o pedido sem Time (ADR-0218)', () => {
+    expect(soDePosicao({ posicao: 'PON' })).toBe(true);
+    expect(soDePosicao({ time: 'TAT', posicao: 'PON' })).toBe(false);
+    expect(soDePosicao({})).toBe(false);
   });
   it('sem pedido ou com data inválida não conta', () => {
     expect(pedidoValido(null, agora)).toEqual({});
