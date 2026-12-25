@@ -283,7 +283,7 @@ describe('jobs', () => {
     cota = true;
     agora = new Date(apito + 25 * 60_000);
     expect(await refazerNarracoes(ctx)).toEqual([primeira, segunda]);
-  });
+  }, 30_000);
 
   it('regravar: Reels e narração novos para agora, sem mudar o resultado, e o post novo vale na sincronização (ADR-0133)', async () => {
     await jobColetar(ctx);

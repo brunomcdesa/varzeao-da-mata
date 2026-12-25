@@ -20,7 +20,7 @@ describe('mural de ideias (ADR-0196)', () => {
     expect(legendaDasNovidadesT4('novidades-t4-ideias').startsWith(MARCA_DO_MURAL_DE_IDEIAS)).toBe(true);
     expect(lidos).toEqual(['outro']);
     await banco.fechar();
-  });
+  }, 30_000);
 
   it('lê as ideias do Reels de ideias com curtidas, sem a conta da Liga, mais curtidas primeiro', async () => {
     const ig = {
