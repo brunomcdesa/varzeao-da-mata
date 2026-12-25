@@ -1,6 +1,6 @@
 /** Botões de visão do Ao Vivo e do Replay: 2D ou 3D, TV ou Tática, e Seguir um Jogador. */
 import { todosDaEscalacao } from '@liga/renderer';
-import type { EscalacaoPublica, PartidaPublica } from '@liga/shared';
+import { PRIMEIRA_TEMPORADA_COM_MUNDIAL, ehRodadaDoMundial, type EscalacaoPublica, type LigaPublica, type PartidaPublica } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import type { SituacaoDoSeguido } from './legendaDoLance.js';
 import { guardarPreferencia, prefere3d, temWebGL, type Recado } from './tela3d.js';
@@ -17,6 +17,12 @@ function fichas(e: EscalacaoPublica, lado: Lado): Html {
       (j, k) => html`<button type="button" data-seguir="${lado}:${k}" data-nome="${chamado(j)}" data-posicao="${j.posicao}" aria-pressed="false"><b>${j.numero ?? j.posicao}</b> ${chamado(j)}</button>`,
     )}</div>
   </div>`;
+}
+
+/** As escolhas de câmera (2D | 3D, TV | Tática e Seguir) estreiam no apito do primeiro jogo do Mundial da Mata que abre a T5, e ficam dali em diante (ADR-0219). */
+export function camerasLiberadas(l: Pick<LigaPublica, 'temporada' | 'calendario'> | null, agora = Date.now()): boolean {
+  if (!l?.temporada) return false;
+  return l.temporada.numero > PRIMEIRA_TEMPORADA_COM_MUNDIAL || l.calendario.some((p) => ehRodadaDoMundial(p.rodada) && Date.parse(p.apito) <= agora);
 }
 
 export function controlesDaVisao(p: PartidaPublica, meu: string | null): Html {

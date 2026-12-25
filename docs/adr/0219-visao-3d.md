@@ -10,6 +10,7 @@ O Bruno pediu uma opção para ver as Partidas em 3D no Ao Vivo e no Replay, sem
 ## Decisão
 
 - **Chave 2D | 3D** ao lado de TV | Tática e Seguir. Combina com TV e Seguir; a Visão tática é só 2D. O aparelho lembra a escolha.
+- **Estreia com o Mundial da Mata.** Todas as escolhas de câmera (2D | 3D, TV | Tática e Seguir um Jogador) só aparecem a partir do apito do primeiro jogo do Mundial que abre a T5 (`camerasLiberadas`, pelo calendário da Liga), e ficam dali em diante, também nos Replays antigos. Para TV | Tática e Seguir, isso vale no lugar da abertura da T5 (ADR-0179); a Legenda do lance não muda. Antes disso, todo mundo vê o 2D.
 - **Mesma Timeline.** O 3D só desenha: posições, bola, cartões e tempo são os do 2D. Não sobe `VERSAO_SIM` e vale para Replays antigos. Placar, letreiros, cartelas e nomes continuam em pixel, por cima.
 - **Arquivo à parte** (`visao3d.js`, three.js), baixado só por quem escolhe 3D.
 - **Campo 1,5 vez maior** que a proporção do boneco 2D, para onze de cada lado não parecer lotado. Quem está perto demais dá um passo para o lado, aos poucos.

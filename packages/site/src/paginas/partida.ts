@@ -4,7 +4,7 @@ import type { Desempenho, Lado, ResultadoPartida } from '@liga/sim';
 import { contagem, diaLongo, hora, jogadores, liga, partida, situacaoAgora } from '../dados.js';
 import { narradorDa, resultadoDaCobranca, todosDaEscalacao } from '@liga/renderer';
 import { montarTimeline, transmitir } from '../transmissao.js';
-import { controlesDaVisao, ligarVisao } from '../visaoDoReplay.js';
+import { controlesDaVisao, ligarVisao, camerasLiberadas } from '../visaoDoReplay.js';
 import { textoDoLance } from '../textoDoLance.js';
 import { desfechoDoMataMata } from '../mataMata.js';
 import { REACOES, entrarNaSala } from '../reacoes.js';
@@ -194,7 +194,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
                   </div>
                 </div>`
               : html`<p class="legenda">Ao vivo no tempo da Liga: 90 minutos em ${p.longa ? '7' : '4'} e meio${p.intervalo ? ', com 30 segundos de intervalo' : ''}. Não dá para adiantar.</p>`}
-            ${pacote && p.escalacoes ? controlesDaVisao(p, jogadorVinculado()) : ''}
+            ${pacote && camerasLiberadas(aLiga) && p.escalacoes ? controlesDaVisao(p, jogadorVinculado()) : ''}
             ${p.narracao
               ? html`<p><button type="button" class="botao" data-acao="narracao" aria-pressed="false">🔊 Ligar narração</button> <span class="legenda">Narração: ${p.resultado ? narradorDa((p.resultado as { seed: number }).seed).nome : ''}</span></p>`
               : ''}
