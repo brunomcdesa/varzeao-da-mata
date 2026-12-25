@@ -445,7 +445,7 @@ export class Timeline {
   /** Posições depois da física, a cada FISICA.dt (x, y intercalados), por slot. */
   private readonly ordens = new Map<Faixa, Map<string, number>>();
   private corridas: Map<string, Float32Array>;
-  /** Dribles desenhados (ADR-0219), em ordem. */
+  /** Dribles desenhados (ADR-0221), em ordem. */
   readonly dribles: readonly Drible[] = [];
   /** Passes e chutões sem tempo de chegar no trecho deles: a bola segue viajando no trecho seguinte. */
   private readonly voos: readonly VooLongo[];

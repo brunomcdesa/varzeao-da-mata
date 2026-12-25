@@ -56,7 +56,7 @@ describe('Construção da jogada no desenho (T5, ADR-0214)', () => {
     const t = new Timeline(r, escalacoes);
     let vistos = 0;
     r.lances.forEach((l, i) => {
-      // Num lance apertado, os primeiros passos não são desenhados (ADR-0219).
+      // Num lance apertado, os primeiros passos não são desenhados (ADR-0221).
       const p = (t.janelas[i]!.lance as LanceT4).passos;
       if (!p?.length) return;
       expect((l as LanceT4).passos!.slice(-p.length)).toEqual(p);
@@ -129,7 +129,7 @@ describe('Bola solta buscada (T5, ADR-0214)', () => {
   });
 });
 
-describe('Corridas em velocidade de gente (ADR-0218)', () => {
+describe('Corridas em velocidade de gente (ADR-0220)', () => {
   it('ninguém atravessa o campo num instante, e quem finaliza chega na hora', () => {
     let chutes = 0;
     for (let seed = 1; seed <= 3; seed++) {
@@ -160,7 +160,7 @@ describe('Corridas em velocidade de gente (ADR-0218)', () => {
   });
 });
 
-describe('Bola e dribles (ADR-0219)', () => {
+describe('Bola e dribles (ADR-0221)', () => {
   const jogos = [1, 2, 3].map((s) => new Timeline(jogo(s), escalacoes));
   const longe = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * REGUA.x, (a.y - b.y) * REGUA.y);
 
@@ -226,7 +226,7 @@ describe('Bola e dribles (ADR-0219)', () => {
     expect(tipos.size).toBeGreaterThanOrEqual(4);
   });
 
-  it('o lance respira: quem não está nele não se amontoa em volta da bola (ADR-0220)', () => {
+  it('o lance respira: quem não está nele não se amontoa em volta da bola (ADR-0222)', () => {
     for (const tl of jogos) {
       const perto: number[] = [];
       for (const j of tl.janelas) {

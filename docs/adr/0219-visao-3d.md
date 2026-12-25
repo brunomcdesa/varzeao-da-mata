@@ -1,6 +1,6 @@
-# 0217 — Visão 3D no Ao Vivo e no Replay
+# 0219 — Visão 3D no Ao Vivo e no Replay
 
-- Status: proposto (visual aprovado "por enquanto" pelo Bruno em 23/12/2026; só vai ao ar com o OK final)
+- Status: aceito (2026-12-25, com o OK do Bruno)
 - Data: 2026-12-23
 
 ## Contexto

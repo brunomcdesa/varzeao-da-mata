@@ -1,11 +1,11 @@
-# 0218 — Corridas em velocidade de gente
+# 0220 — Corridas em velocidade de gente
 
-- Status: proposto (vai ao ar junto com a Visão 3D, com o OK do Bruno)
+- Status: aceito (2026-12-25, com o OK do Bruno)
 - Data: 2026-12-23
 
 ## Contexto
 
-No desenho da Partida (ADR-0015), a disparada atravessava o campo em uns 3 s de Ao Vivo. Num lance em que o lateral recebia atrás e finalizava na frente, parecia teletransporte no 2D e deslize no 3D (ADR-0217).
+No desenho da Partida (ADR-0015), a disparada atravessava o campo em uns 3 s de Ao Vivo. Num lance em que o lateral recebia atrás e finalizava na frente, parecia teletransporte no 2D e deslize no 3D (ADR-0219).
 
 ## Decisão
 

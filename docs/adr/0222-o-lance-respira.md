@@ -1,6 +1,6 @@
-# 0220 — O lance respira: menos gente em volta da bola
+# 0222 — O lance respira: menos gente em volta da bola
 
-- Status: proposto (vai ao ar junto com a Visão 3D, com o OK do Bruno)
+- Status: aceito (2026-12-25, com o OK do Bruno)
 - Data: 2026-12-23
 
 ## Contexto

@@ -1,5 +1,5 @@
 /**
- * Dribles desenhados (ADR-0219): quando a simulação diz que alguém passou pelo marcador, a Timeline escolhe um drible
+ * Dribles desenhados (ADR-0221): quando a simulação diz que alguém passou pelo marcador, a Timeline escolhe um drible
  * de várzea e põe os dois e a bola no lugar certo. É só desenho: quem passa e quem fica já veio decidido.
  */
 import type { SlotRef } from '@liga/sim';

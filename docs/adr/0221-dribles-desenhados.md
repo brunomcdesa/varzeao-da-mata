@@ -1,6 +1,6 @@
-# 0219 — Dribles desenhados, e a bola e o Jogador sem voltar nem pular
+# 0221 — Dribles desenhados, e a bola e o Jogador sem voltar nem pular
 
-- Status: proposto (vai ao ar junto com a Visão 3D, com o OK do Bruno)
+- Status: aceito (2026-12-25, com o OK do Bruno)
 - Data: 2026-12-23
 
 ## Contexto

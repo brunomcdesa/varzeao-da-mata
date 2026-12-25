@@ -87,7 +87,7 @@ export const FISICA = {
 };
 
 /**
- * Ritmo novo: velocidade de gente (ADR-0218). O campo inteiro leva uns 5 s de Ao Vivo em disparada (antes, 3), e arrancar ou
+ * Ritmo novo: velocidade de gente (ADR-0220). O campo inteiro leva uns 5 s de Ao Vivo em disparada (antes, 3), e arrancar ou
  * frear leva tempo. Para chegar na hora, quem vai jogar sai antes (`Timeline.compromissos`).
  */
 export const FISICA_DE_GENTE: typeof FISICA = { ...FISICA, sprint: 0.0105, trote: 0.0055, aceleracao: 0.002, freada: 0.054 };
