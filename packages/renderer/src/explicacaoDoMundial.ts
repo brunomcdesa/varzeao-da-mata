@@ -28,8 +28,8 @@ export interface DadosDaExplicacaoDoMundial {
   vagas: number;
   /** Primeiro dia do Mundial, YYYY-MM-DD; uma fase por dia. */
   comeca: string;
-  /** Dia da última Rodada da Fase de Liga: até o Corte do último jogo dela dá para transferir. */
-  fimDaLiga: string;
+  /** Dia do jogo que decide a Série A da Temporada em jogo: até o Corte dele, a Inscrição vale para o Mundial. */
+  decisao: string;
 }
 
 type TipoDeEstrela = Parameters<typeof desenharEstrelaSolta>[1];
@@ -127,9 +127,9 @@ export function narracaoDaExplicacaoDoMundial(roteiro: RoteiroExplicacaoDoMundia
   const texto: Record<CartelaDoMundial, string> = {
     ABERTURA: `Vem aí o torneio mais raro do Varzeão: o ${ordinal(d.edicao)} Mundial da Mata!`,
     QUEM: 'Ele só acontece a cada quatro temporadas, e só entra time campeão. Cada título vale pontos no ranking: Supercopa vale quatro, Série A e Copa valem três, e Série B vale dois.',
-    TIMES: `${garantidos}${d.emAberto.length ? ` Ainda dá tempo de entrar: os campeões ${seriesEmAberto(d)} desta temporada também vão.` : ''}`,
+    TIMES: `${garantidos}${d.emAberto.length ? ` Falta definir ${d.emAberto.length === 2 ? 'os campeões' : 'o campeão'} ${seriesEmAberto(d)} desta temporada, ${/^(sábado|domingo)/.test(diaDoMundial(d.decisao).falado) ? 'no' : 'na'} ${diaDoMundial(d.decisao).falado}.` : ''}`,
     CHAVE: `É mata-mata, em jogo único. Empatou, vai pros pênaltis. Começa ${/^(sábado|domingo)/.test(fases[0]!.falado) ? 'no' : 'na'} ${fases[0]!.falado}, uma fase por dia, e a Final é às seis da tarde.`,
-    ELENCO: `Só joga quem estiver no elenco no fim da temporada ${falado(d.temporada)}. Quer ir pra um time classificado? A transferência fecha na última rodada, meia hora antes do último jogo.`,
+    ELENCO: `Só joga quem estiver no elenco no fim da temporada ${falado(d.temporada)}. As transferências já fecharam, mas a inscrição continua aberta. Ainda não joga? Comenta entro, o time e a posição, até meia hora antes da Final da Série A.`,
     PREMIOS: 'O campeão leva a estrela branca, a mais rara de todas, e sessenta moedas pra quem jogou. E tem quatro prêmios individuais: Chuteira, Garçom, Muralha e Luva de Ouro.',
     CHAMADA: 'E aí, quem leva a primeira estrela branca? Comenta o seu palpite!',
   };
@@ -248,7 +248,7 @@ export function desenharQuadroExplicacaoDoMundial(ctx: CanvasRenderingContext2D,
             pin.placa(x, y, 121, alto, { fundo: COR.mataClara, luz: COR.folha, sombra: COR.mataMedia, degrau: 3 });
             forte('?', x + 25, cy + 1, 40, 40, '#FFFFFF');
             forte(`Série ${v}`, x + 49, cy - 9, 20, 66, COR.amarelo, 'left');
-            apoio('vaga em aberto', x + 49, cy + 11, 11, 66, COR.placa, 'left');
+            forte(`sai ${diaDoMundial(d.decisao).escrito}`, x + 49, cy + 11, 15, 66, '#FFFFFF', 'left');
             return;
           }
           pin.tabua(x, y, 121, alto);
@@ -299,13 +299,13 @@ export function desenharQuadroExplicacaoDoMundial(ctx: CanvasRenderingContext2D,
       });
       surge(4, () => {
         pin.placa(14, 216, 242, 124, { fundo: COR.placa, luz: '#FFF8E6', sombra: COR.placaSombra });
-        pin.texto('Quer mudar de Time?', meio, 238, pin.caber('Quer mudar de Time?', 220, 25, display), display, COR.tinta);
-        pin.texto(`Transfira até ${diaDoMundial(d.fimDaLiga).escrito}`, meio, 264, 20, display, '#8C2F1B');
-        apoio('meia hora antes do último jogo da Rodada', meio, 284, 13, 224, COR.tinta);
-        apoio('Comente: TRANSFERIR + Time', meio, 309, 14, 224, '#8C2F1B');
-        apoio('uma por Temporada, só se tiver vaga', meio, 326, 11, 224, COR.madeiraEscura);
+        pin.texto('Ainda não joga?', meio, 238, pin.caber('Ainda não joga?', 220, 25, display), display, COR.tinta);
+        pin.texto(`Inscreva-se até ${diaDoMundial(d.decisao).escrito}`, meio, 264, pin.caber(`Inscreva-se até ${diaDoMundial(d.decisao).escrito}`, 222, 20, display), display, '#8C2F1B');
+        apoio('meia hora antes da Final da Série A', meio, 284, 13, 224, COR.tinta);
+        apoio('ENTRO + Time + Posição', meio, 309, 14, 224, '#8C2F1B');
+        apoio('comente aqui, se tiver vaga no Time', meio, 326, 11, 224, COR.madeiraEscura);
       });
-      surge(6.4, () => apoio('A próxima Janela só abre depois da Supercopa', meio, 360, 12, 238));
+      surge(6.4, () => apoio('Transferências: só depois da Supercopa', meio, 360, 12, 238));
       break;
     }
     case 'PREMIOS': {

@@ -42,7 +42,7 @@ const dados: DadosDaExplicacaoDoMundial = {
   emAberto: ['A', 'B'],
   vagas: 8,
   comeca: '2027-01-01',
-  fimDaLiga: '2026-12-28',
+  decisao: '2026-12-30',
 };
 
 const base = process.env.INIT_CWD ?? process.cwd();

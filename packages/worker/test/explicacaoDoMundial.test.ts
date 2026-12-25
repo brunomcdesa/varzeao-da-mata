@@ -16,7 +16,7 @@ afterEach(async () => {
 
 const series = { A: TIMES_FUNDADORES, B: TIMES_NOVOS };
 
-/** Os campeões de verdade até a Rodada 7 da T4. */
+/** Os campeões de verdade até o fim da Fase de Liga da T4. */
 async function cicloDaT4(): Promise<number> {
   const passada = (numero: number, a: string, b: string | null, copa: string | null) =>
     banco.query(`INSERT INTO temporada (numero, inicio, status, campeao_id, campeao_b_id, campeao_copa_id) VALUES ($1, $2, 'ENCERRADA', $3, $4, $5)`, [numero, `2026-0${numero}-01`, a, b, copa]);
@@ -41,7 +41,9 @@ describe('Reels do Mundial da Mata (ADR-0211): dados do banco e legenda', () => 
     const t4 = await cicloDaT4();
     const d = await dadosDaExplicacaoDoMundial(banco, 5);
     const ligas = (await banco.query<{ n: number }>(`SELECT max(numero)::int AS n FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA'`, [t4])).rows[0]!.n;
-    const final = somarDias(d.fimDaLiga, 2);
+    const final = d.decisao;
+    const ultima = (await banco.query<{ d: string }>(`SELECT to_char(max(data), 'YYYY-MM-DD') AS d FROM rodada WHERE temporada_id = $1 AND fase = 'LIGA'`, [t4])).rows[0]!.d;
+    expect(final).toBe(somarDias(ultima, 2));
     await banco.query(`INSERT INTO rodada (temporada_id, numero, fase, data) VALUES ($1, $2, 'MATA_MATA', $3)`, [t4, estruturaDaLiga(ligas).rodadaDaFinal, final]);
     await banco.query(`UPDATE temporada SET status = 'ENCERRADA', campeao_id = 'CAP', campeao_b_id = 'LEA' WHERE id = $1`, [t4]);
     // A mesma conta do job do Craque da Temporada: Final + 4 + os 3 dias do Mundial.
@@ -50,13 +52,13 @@ describe('Reels do Mundial da Mata (ADR-0211): dados do banco e legenda', () => 
     expect(d.comeca).toBe(dia);
   });
 
-  it('sai sábado 26/12 às 19h30, depois do Resumo da Rodada 7, com a legenda completa', async () => {
+  it('sai segunda 28/12 às 19h30, depois do Resumo da Rodada 9, com a legenda completa', async () => {
     const p = REELS_PROGRAMADOS.find((x) => x.id === 'mundial-da-mata')!;
-    expect(p.publicarEm).toBe('2026-12-26T22:30:00Z');
+    expect(p.publicarEm).toBe('2026-12-28T22:30:00Z');
     expect(REELS_PROGRAMADOS.filter((x) => x.ref === p.ref)).toHaveLength(1);
     await cicloDaT4();
-    const l = legendaDaExplicacaoDoMundial({ ...(await dadosDaExplicacaoDoMundial(banco, 5)), comeca: '2027-01-01', fimDaLiga: '2026-12-28' });
-    for (const x of ['1º Mundial da Mata', 'Jacaré, Preguiça, Boto, Arara, Onça, Tucano', 'campeão da Série A e campeão da Série B', 'Começa sexta, 01/01', 'Final domingo, 03/01, às 18h', 'até segunda, 28/12, 30 min antes', '60 Moedas', '20 Moedas']) expect(l).toContain(x);
+    const l = legendaDaExplicacaoDoMundial({ ...(await dadosDaExplicacaoDoMundial(banco, 5)), comeca: '2027-01-01', decisao: '2026-12-30' });
+    for (const x of ['1º Mundial da Mata', 'Jacaré, Preguiça, Boto, Arara, Onça, Tucano', 'campeão da Série A e campeão da Série B', 'Começa sexta, 01/01', 'Final domingo, 03/01, às 18h', 'até quarta, 30/12, 30 min antes da Final da Série A', '60 Moedas', '20 Moedas']) expect(l).toContain(x);
     expect(l.length).toBeLessThan(2200);
     expect(l).not.toMatch(/undefined|NaN|@/);
   });

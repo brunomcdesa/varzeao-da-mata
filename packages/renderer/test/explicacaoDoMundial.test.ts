@@ -13,7 +13,7 @@ const dados: DadosDaExplicacaoDoMundial = {
   emAberto: ['A', 'B'],
   vagas: 8,
   comeca: '2027-01-01',
-  fimDaLiga: '2026-12-28',
+  decisao: '2026-12-30',
 };
 const falas = (d = dados) => narracaoDaExplicacaoDoMundial(new RoteiroExplicacaoDoMundial(d)).map((f) => f.texto);
 
@@ -37,8 +37,8 @@ describe('Reels que explica o Mundial da Mata (ADR-0211)', () => {
   });
 
   it('conta quem está garantido e as vagas em aberto; sem vaga em aberto, não promete nenhuma', () => {
-    expect(falas()[2]).toBe('Três times já estão garantidos: o Jacaré, a Preguiça e o Tucano. Ainda dá tempo de entrar: os campeões das Séries A e B desta temporada também vão.');
-    expect(falas({ ...dados, emAberto: [] })[2]).not.toContain('Ainda dá tempo');
+    expect(falas()[2]).toBe('Três times já estão garantidos: o Jacaré, a Preguiça e o Tucano. Falta definir os campeões das Séries A e B desta temporada, na quarta-feira, 30 de dezembro.');
+    expect(falas({ ...dados, emAberto: [] })[2]).not.toContain('Falta definir');
   });
 
   it('os números falados são os das regras', () => {

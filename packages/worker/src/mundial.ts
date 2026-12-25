@@ -134,7 +134,7 @@ export async function dadosDaExplicacaoDoMundial(b: Banco, numero: number): Prom
     emAberto,
     vagas: vagasDaChave(garantidos.length + emAberto.length),
     comeca: somarDias(decisao, 2),
-    fimDaLiga: t.fim,
+    decisao,
   };
 }
 
