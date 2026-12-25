@@ -1,0 +1,40 @@
+# Reels de Natal da Liga: grava a arte de Natal em vídeo e publica no feed. À mão, uma vez só:
+# cada execução com postar=true publica um Reels novo.
+name: natal
+on:
+  workflow_dispatch:
+    inputs:
+      postar:
+        description: 'Publicar no Instagram (sem marcar, só grava e mostra a legenda)'
+        type: boolean
+        default: false
+concurrency: natal
+jobs:
+  natal:
+    runs-on: ubuntu-latest
+    environment: PROD
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_APP_ID: ${{ vars.IG_APP_ID }}
+      IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET_PUBLICO: ${{ vars.R2_BUCKET_PUBLICO }}
+      R2_BUCKET_PRIVADO: ${{ vars.R2_BUCKET_PRIVADO }}
+      R2_URL_PUBLICA: ${{ vars.R2_URL_PUBLICA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+        with:
+          video: 'true'
+      - run: pnpm --filter @liga/renderer exec tsx scripts/previa-natal.ts "$RUNNER_TEMP/natal"
+      - if: ${{ !inputs.postar }}
+        run: pnpm postar-natal
+      - if: ${{ inputs.postar }}
+        run: pnpm postar-natal --postar --video "$RUNNER_TEMP/natal/natal.mp4"

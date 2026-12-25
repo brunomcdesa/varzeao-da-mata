@@ -14,6 +14,7 @@
     "verificar": "tsx scripts/verificar.ts",
     "postar-apresentacao": "tsx scripts/postar-apresentacao.ts",
     "postar-anuncio": "tsx scripts/postar-anuncio.ts",
+    "postar-natal": "tsx scripts/postar-natal.ts",
     "postar-explicacao": "tsx scripts/postar-explicacao.ts",
     "postar-explicacao-ovr": "tsx scripts/postar-explicacao-ovr.ts",
     "postar-agradecimento-t1": "tsx scripts/postar-agradecimento-t1.ts",
