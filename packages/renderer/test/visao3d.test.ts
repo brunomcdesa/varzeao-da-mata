@@ -19,8 +19,9 @@ import { pecasDoTecnico, poseDoTecnico } from '../src/visao3d/tecnico.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca } from '../src/penaltis.js';
 import { visualDoTecnico } from '../src/tecnico.js';
 import { LARGURA, mundoX, mundoZ } from '../src/visao3d/medidas.js';
-import { Gestos, poseDoGesto } from '../src/visao3d/gestos.js';
+import { Gestos, correr, jeitoDe, poseDoGesto } from '../src/visao3d/gestos.js';
 import { Ritmo } from '../src/visao3d/ritmo.js';
+import { GRAVA, PASSA, aberturaDoRepeteco, pontoDoRepeteco } from '../src/visao3d/repeteco.js';
 
 const ORDEM: Posicao[] = ['GOL', 'ZAG', 'ZAG', 'MEI', 'MEI', 'ATA', 'ATA'];
 const pub = (time: TimeId, ovr: number): EscalacaoPublica =>
@@ -55,6 +56,33 @@ describe('Visão 3D: câmera', () => {
       }
       expect(maior).toBeLessThan(2);
     }
+  });
+
+  it('a bola fica no quadro, e a câmera fecha no drible e abre quando a bola viaja', () => {
+    const lente = new PerspectiveCamera(46, 9 / 16, 1, 125);
+    let [dentro, total] = [0, 0];
+    for (const tl of [...tls, ...jogos]) {
+      for (let t = 0; t <= tl.duracaoDoJogo; t += 7) {
+        if (tl.estado(t).pausa || tl.janelas.some((j) => j.lance.tipo === 'GOL' && t > j.resolucao && t < j.resolucao + 90)) continue;
+        const c = cameraEm(tl, t);
+        lente.position.set(...c.pos);
+        lente.lookAt(...c.alvo);
+        lente.updateMatrixWorld();
+        const { pos } = tl.bolaNoInstante(t);
+        const p = new Vector3(mundoX(pos), 0.3, mundoZ(pos)).project(lente);
+        total++;
+        if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1) dentro++;
+      }
+    }
+    expect(dentro / total).toBeGreaterThan(0.97);
+    const longe = (tl: Timeline, t: number) => {
+      const c = cameraEm(tl, t);
+      return Math.hypot(...c.pos.map((x, i) => x - c.alvo[i]!));
+    };
+    const tl = jogos.find((x) => x.dribles.length)!;
+    const media = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+    const sempre = media(Array.from({ length: 200 }, (_, k) => longe(tl, (k / 200) * tl.duracaoDoJogo)));
+    expect(media(tl.dribles.map((d) => longe(tl, d.t)))).toBeLessThan(sempre * 0.85);
   });
 
   it('quem pede menos movimento não tem aproximação no gol', () => {
@@ -438,6 +466,46 @@ describe('Visão 3D: duelos e cobranças', () => {
       n++;
     }
     expect(n).toBeGreaterThan(0);
+  });
+});
+
+describe('Visão 3D: corrida', () => {
+  it('cada braço vai com a perna do outro lado, e a cabeça desfaz o giro dos ombros', () => {
+    for (const v of [2, 6, 11]) {
+      const esquerda = correr(-Math.PI / 2, v, 1);
+      const direita = correr(Math.PI / 2, v, 1);
+      // Perna para a frente é negativo; braço também.
+      expect(esquerda.qE!).toBeLessThan(esquerda.qD!);
+      expect(esquerda.oD!).toBeLessThan(esquerda.oE!);
+      expect(direita.oE!).toBeLessThan(direita.oD!);
+      expect(Math.sign(esquerda.ty!)).toBe(-Math.sign(direita.ty!));
+      expect(Math.abs(esquerda.hy! + esquerda.ty! + esquerda.ry!)).toBeLessThan(0.12);
+    }
+    // Quanto mais rápido, mais amplo e mais inclinado.
+    expect(correr(Math.PI / 2, 11, 1).oD!).toBeGreaterThan(correr(Math.PI / 2, 3, 1).oD!);
+    expect(correr(0, 11, 1).tx!).toBeGreaterThan(correr(0, 3, 1).tx!);
+  });
+
+  it('cada um corre do seu jeito, sempre igual para o mesmo Jogador', () => {
+    expect(jeitoDe(0.31)).toEqual(jeitoDe(0.31));
+    expect(new Set([0.1, 0.3, 0.5, 0.7, 0.9].map((n) => JSON.stringify(jeitoDe(n)))).size).toBe(5);
+  });
+});
+
+describe('Visão 3D: o gol de novo', () => {
+  it('passa o lance inteiro para a frente, mais devagar que ele, e cabe na comemoração', () => {
+    let antes = -Infinity;
+    for (let s = PASSA.de; s <= PASSA.ate; s += 0.05) {
+      const p = pontoDoRepeteco(s);
+      expect(p).toBeGreaterThanOrEqual(antes);
+      antes = p;
+    }
+    expect(pontoDoRepeteco(PASSA.de)).toBeCloseTo(GRAVA.de);
+    expect(antes).toBeCloseTo(GRAVA.ate, 1);
+    expect(PASSA.ate - PASSA.de).toBeGreaterThan((GRAVA.ate - GRAVA.de) * 1.3);
+    expect(aberturaDoRepeteco(PASSA.de)).toBe(0);
+    expect(aberturaDoRepeteco(2.2)).toBe(1);
+    expect(aberturaDoRepeteco(PASSA.ate)).toBe(0);
   });
 });
 
