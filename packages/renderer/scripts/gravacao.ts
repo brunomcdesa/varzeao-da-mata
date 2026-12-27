@@ -392,6 +392,8 @@ export const gravarMudancaDeEndereco = gravadorFixo('MUDANCA_DE_ENDERECO');
 export const gravarAmistosos = gravadorFixo('AMISTOSOS');
 export const gravarExplicacaoDoMundial = gravadorDe('MUNDIAL');
 export const gravarNovidades = gravadorDe('NOVIDADES');
+export const gravarFimDaTemporada = gravadorDe('FIM_DA_TEMPORADA');
+export const gravarAberturaAutomatica = gravadorDe('ABERTURA_AUTOMATICA');
 
 /**
  * Grava o Reels da Partida. Devolve a duração do vídeo (s). Não altera `partida`.

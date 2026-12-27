@@ -2,6 +2,7 @@
  * Catálogo dos Reels de cartelas: para cada um, como montar o roteiro, narrar e desenhar. O gravador
  * (Node) e a página de gravação (navegador) leem daqui. Reels novo = um módulo e uma entrada aqui.
  */
+import { NARRADOR_DA_ABERTURA, RoteiroDaAberturaAutomatica, desenharQuadroDaAberturaAutomatica, narracaoDaAberturaAutomatica, type DadosDaAberturaAutomatica } from './aberturaDaTemporada.js';
 import { RoteiroAberturaDaTemporada, desenharQuadroAbertura, narracaoDaAbertura, type DadosDaAberturaDaTemporada } from './aberturaTemporada.js';
 import { NARRADOR_DO_AGRADECIMENTO, RoteiroAgradecimentoT1, desenharQuadroAgradecimentoT1, narracaoDoAgradecimentoT1, type DadosDoAgradecimentoT1 } from './agradecimentoT1.js';
 import { RoteiroAgradecimentoT2, desenharQuadroAgradecimentoT2, narracaoDoAgradecimentoT2, type DadosDoAgradecimentoT2 } from './agradecimentoT2.js';
@@ -13,6 +14,7 @@ import { definirEstrelas } from './escudos.js';
 import { NARRADOR_DA_EXPLICACAO_DO_MUNDIAL, RoteiroExplicacaoDoMundial, desenharQuadroExplicacaoDoMundial, narracaoDaExplicacaoDoMundial, type DadosDaExplicacaoDoMundial } from './explicacaoDoMundial.js';
 import { RoteiroExplicacao, desenharQuadroExplicacao, narracaoDaExplicacao, type DadosDaExplicacao } from './explicacaoEscalacao.js';
 import { RoteiroExplicacaoOvr, desenharQuadroExplicacaoOvr, narracaoDaExplicacaoOvr, type DadosDaExplicacaoOvr } from './explicacaoOvr.js';
+import { NARRADOR_DO_FIM_DA_TEMPORADA, RoteiroDoFimDaTemporada, desenharQuadroDoFimDaTemporada, narracaoDoFimDaTemporada, type DadosDoFimDaTemporada } from './fimDaTemporada.js';
 import { NARRADOR_DA_MUDANCA_DE_ENDERECO, RoteiroMudancaDeEndereco, desenharQuadroMudancaDeEndereco, narracaoDaMudancaDeEndereco } from './mudancaDeEndereco.js';
 import type { EventoSonoro, Fala } from './narracao.js';
 import { RoteiroNovidades, desenharQuadroNovidades, narracaoDasNovidades, type DadosDasNovidades } from './novidades.js';
@@ -40,6 +42,8 @@ export interface DadosDosReels {
   AMISTOSOS: null;
   MUNDIAL: DadosDaExplicacaoDoMundial;
   NOVIDADES: DadosDasNovidades;
+  FIM_DA_TEMPORADA: DadosDoFimDaTemporada;
+  ABERTURA_AUTOMATICA: DadosDaAberturaAutomatica;
 }
 export type TipoDeReels = keyof DadosDosReels;
 
@@ -184,5 +188,20 @@ export const CATALOGO_DOS_REELS: { readonly [K in TipoDeReels]: ReelsDeCartelas<
     narrar: narracaoDasNovidades,
     eventos: (r) => r.eventos(),
     desenhar: desenharQuadroNovidades,
+  }),
+  FIM_DA_TEMPORADA: reels({
+    nome: (d: DadosDoFimDaTemporada) => `${d.retrospectiva ? `Retrospectiva ${d.retrospectiva.ano} e fim` : 'Fim'} da Temporada ${d.temporada.numero}`,
+    narrador: NARRADOR_DO_FIM_DA_TEMPORADA,
+    roteiro: (d, m) => new RoteiroDoFimDaTemporada(d, m),
+    narrar: narracaoDoFimDaTemporada,
+    desenhar: desenharQuadroDoFimDaTemporada,
+  }),
+  ABERTURA_AUTOMATICA: reels({
+    nome: (d: DadosDaAberturaAutomatica) => `Abertura da Temporada ${d.temporada}`,
+    narrador: NARRADOR_DA_ABERTURA,
+    roteiro: (d, m) => new RoteiroDaAberturaAutomatica(d, m),
+    narrar: narracaoDaAberturaAutomatica,
+    aoPreparar: (d) => definirEstrelas(d.estrelas ?? {}),
+    desenhar: desenharQuadroDaAberturaAutomatica,
   }),
 };

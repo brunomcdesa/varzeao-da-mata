@@ -34,3 +34,5 @@ export { desenharPresente } from './presente.js';
 export { CAIXA_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';
 export { desenharPorCimaDo3D, coresPara3D, nomesNaTela, type Projetar } from './porCimaDo3D.js';
 export { Ritmo, type Qualidade } from './visao3d/ritmo.js';
+export { RoteiroDoFimDaTemporada, narracaoDoFimDaTemporada, campeoesPorEscrito, type DadosDoFimDaTemporada, type JogadorEmDestaque, type NumerosDaLiga, type TemporadaNoReels } from './fimDaTemporada.js';
+export { RoteiroDaAberturaAutomatica, narracaoDaAberturaAutomatica, type DadosDaAberturaAutomatica } from './aberturaDaTemporada.js';

@@ -10,20 +10,11 @@
  * Agendado, quem publica é a borda (o container vale 24 h, então o horário tem de ser nas
  * próximas 24 h). Depois de publicado, o coletar lê os comentários desse post sempre.
  */
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { Instagram, conectar, gravarNaAgenda, guardarPostDeInscricao, legendaDaApresentacao, nuvemDoAmbiente, prepararBanco, tokenGuardado } from '../src/index.js';
+import { gravarNaAgenda, guardarPostDeInscricao, legendaDaApresentacao } from '../src/index.js';
+import { caminhoDoDono, carregarEnv, comBanco, comVideoTemporario, instagramDaLiga, nuvemOuSair, prepararPost, publicarContainer, sair, subirVideo } from './postarReels.js';
 
-const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-try {
-  process.loadEnvFile(join(raizRepo, '.env'));
-} catch {
-  /* sem .env */
-}
-
+carregarEnv();
 const { values: args } = parseArgs({
   options: {
     em: { type: 'string' },
@@ -33,11 +24,6 @@ const { values: args } = parseArgs({
     'so-legenda': { type: 'boolean' },
   },
 });
-const base = process.env.INIT_CWD ?? process.cwd();
-const sair = (m: string): never => {
-  console.error(m);
-  process.exit(1);
-};
 
 /** "19:00" (hoje) ou "2026-11-08T12:00", sempre no horário de Brasília. */
 function horario(texto: string, agora: Date): Date {
@@ -49,15 +35,13 @@ function horario(texto: string, agora: Date): Date {
 }
 
 if (!process.env.DATABASE_URL) sair('Falta DATABASE_URL no .env.');
-const banco = conectar();
-try {
-  await prepararBanco(banco);
+await comBanco(async (banco) => {
   const temporada = (await banco.query<{ id: number; inicio: string | Date }>(`SELECT id, inicio FROM temporada ORDER BY numero DESC LIMIT 1`)).rows[0];
   if (!temporada) sair('Nenhuma Temporada criada (pnpm liga temporada --inicio AAAA-MM-DD).');
   const estreia = args.estreia ?? (temporada!.inicio instanceof Date ? temporada!.inicio.toISOString() : String(temporada!.inicio)).slice(0, 10);
   const legenda = legendaDaApresentacao(estreia);
   console.log(`Legenda:\n${legenda}\n`);
-  if (args['so-legenda']) process.exit(0);
+  if (args['so-legenda']) return;
 
   const agora = new Date();
   if (!args.agora && !args.em) sair('Diga quando: --em 19:00, --em 2026-11-08T12:00 ou --agora.');
@@ -66,46 +50,34 @@ try {
     sair('O horário tem de ser entre 5 minutos e 23 horas a partir de agora (o container do Instagram vale 24 h).');
   }
 
-  const nuvem = nuvemDoAmbiente() ?? sair('Faltam as variáveis do Cloudflare no .env.');
-  const token = (await tokenGuardado(banco))?.token ?? process.env.IG_ACCESS_TOKEN;
-  if (!process.env.IG_USER_ID || !token) sair('Faltam IG_USER_ID e IG_ACCESS_TOKEN no .env.');
-  const ig = new Instagram({ userId: process.env.IG_USER_ID!, token: token! });
+  const { armazenamento, agenda } = nuvemOuSair();
+  const ig = await instagramDaLiga(banco);
 
-  // 1. O vídeo: o informado ou um gravado agora, com a voz do Locutor.
-  let arquivo = args.video ? resolve(base, args.video) : '';
-  let temporario = '';
-  if (!arquivo) {
+  // 1. O vídeo: o informado ou um gravado agora, com a voz do Locutor. Sobe para o bucket público.
+  const videoUrl = args.video ? await subirVideo(armazenamento, 'apresentacao', caminhoDoDono(args.video)) : await gravarESubir();
+  console.log(`Vídeo no ar: ${videoUrl}`);
+
+  async function gravarESubir(): Promise<string> {
     if (!process.env.GEMINI_API_KEY) sair('Sem GEMINI_API_KEY o vídeo sai sem narração. Ponha a chave no .env ou passe --video.');
-    temporario = await mkdtemp(join(tmpdir(), 'varzea-apresentacao-'));
-    arquivo = join(temporario, 'apresentacao.mp4');
     const { gravarApresentacao } = await import('@liga/renderer/gravacao');
     const { DADOS_DA_APRESENTACAO } = await import('@liga/renderer');
     console.log('Gravando o vídeo...');
-    await gravarApresentacao({ ...DADOS_DA_APRESENTACAO, estreia }, { saida: arquivo, crf: 18 });
+    return comVideoTemporario('apresentacao', async (saida) => {
+      await gravarApresentacao({ ...DADOS_DA_APRESENTACAO, estreia }, { saida, crf: 18 });
+      return subirVideo(armazenamento, 'apresentacao', saida);
+    });
   }
 
-  // 2. Sobe para o bucket público (o Instagram baixa de lá).
-  const chave = `videos/apresentacao-${Date.now()}.mp4`;
-  await nuvem.armazenamento.enviar('publico', chave, new Uint8Array(await readFile(arquivo)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
-  if (temporario) await rm(temporario, { recursive: true, force: true });
-  const videoUrl = nuvem.armazenamento.urlPublica(chave);
-  console.log(`Vídeo no ar: ${videoUrl}`);
-
-  // 3. Container do Reels com a legenda; espera o Instagram processar.
+  // 2. Container do Reels com a legenda; espera o Instagram processar.
   console.log('Criando o Reels no Instagram (o processamento leva de 30 s a alguns minutos)...');
-  const container = await ig.criarReels({ videoUrl, legenda, capaEmMs: 1500 });
-  await ig.esperarContainer(container);
+  const container = await prepararPost(ig, { videoUrl, legenda, capaEmMs: 1500 });
 
-  // 4. Publica já ou deixa na agenda da borda.
+  // 3. Publica já ou deixa na agenda da borda.
   if (args.agora) {
-    const mediaId = await ig.publicar(container);
-    await guardarPostDeInscricao(banco, mediaId);
-    console.log(`Publicado: ${(await ig.linkDaMidia(mediaId)) ?? mediaId}`);
+    await guardarPostDeInscricao(banco, await publicarContainer(ig, container));
   } else {
-    await gravarNaAgenda(nuvem.agenda, { tipo: 'APRESENTACAO', ref: temporada!.id, containerId: container, publicarEm: publicarEm.toISOString() });
+    await gravarNaAgenda(agenda, { tipo: 'APRESENTACAO', ref: temporada!.id, containerId: container, publicarEm: publicarEm.toISOString() });
     const quando = publicarEm.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
     console.log(`Agendado para ${quando} (horário de Brasília). A borda publica sozinha; o próximo coletar registra o post.`);
   }
-} finally {
-  await banco.fechar();
-}
+});

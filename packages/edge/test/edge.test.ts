@@ -192,7 +192,12 @@ describe('relógio dos jobs', () => {
       expect(jobsDoMinuto(new Date(`2026-11-18T${h + 1}:00:00Z`))).toEqual(['programados']);
     }
     expect(jobsDoMinuto(new Date('2026-11-18T14:30:00Z'))).toEqual([]);
-    expect(jobsDoMinuto(new Date('2026-11-18T21:30:00Z'))).toEqual([]);
+  });
+
+  it('Virada da Temporada (ADR-0223): tenta toda noite, 90 e 60 min antes das 20h e das 21h, sem repetir o job', () => {
+    for (const h of ['21:30', '22:00', '22:30', '23:00']) expect(jobsDoMinuto(new Date(`2027-01-25T${h}:00Z`))).toEqual(['programados']);
+    expect(jobsDoMinuto(new Date('2027-01-25T23:30:00Z'))).toEqual([]);
+    expect(jobsDoMinuto(new Date('2026-11-17T22:30:00Z'))).toEqual(['programados']);
   });
 
   it('chama o workflow_dispatch com origem=borda; sem token não faz nada', async () => {

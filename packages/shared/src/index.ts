@@ -548,6 +548,7 @@ export * from './destaques.js';
 export * from './briga.js';
 export * from './chances.js';
 export * from './programados.js';
+export * from './virada.js';
 export * from './estrelas.js';
 export * from './temporada3.js';
 export * from './tecnicoObrigatorio.js';

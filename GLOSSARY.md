@@ -236,6 +236,14 @@ _Avoid_: jornada, dia de jogo
 O Reels das 19h que fecha o dia: placares e tabelas das duas Séries, Novos Contratados e Candidatos a Craque de cada Série. Nenhuma Partida da Rodada acontece depois dele.
 _Avoid_: compacto, melhores momentos, recap
 
+**Virada da Temporada**:
+Do jogo que decide a Liga até a Abertura da Temporada seguinte, na noite do outro dia. Tem dois Reels automáticos: o Fim da Temporada (20h) e a Abertura (21h do dia seguinte) (ADR-0223).
+_Avoid_: transição, encerramento
+
+**Retrospectiva**:
+O Fim da Temporada da última Temporada do ano: além do agradecimento, relembra os campeões das últimas Temporadas, os totais da Liga e os recordistas (ADR-0223).
+_Avoid_: recap, melhores do ano
+
 **Pré-temporada**:
 Os dias antes da primeira Rodada de uma Temporada, dedicados a apresentar os Times, captar Inscrições e abrir a Janela de Transferências. Até a T2, sem Partidas; a partir da T3, termina com os dias da Copa (3 com 16 Times, 5 com 20), depois que a Janela fecha (ADR-0088, ADR-0178).
 _Avoid_: aquecimento, lançamento
