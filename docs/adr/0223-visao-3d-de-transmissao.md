@@ -1,6 +1,6 @@
 # 0223 — Visão 3D com cara de transmissão
 
-- Status: proposto (aguarda o OK do Bruno na prévia)
+- Status: aceito (2026-12-27, com o OK do Bruno)
 - Data: 2026-12-27
 
 ## Contexto
