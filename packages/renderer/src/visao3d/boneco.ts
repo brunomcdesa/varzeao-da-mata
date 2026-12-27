@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { TimeId } from '@liga/shared';
 import { escudo } from '../escudos.js';
 import { corDoNumero, type Visual } from '../sprites.js';
-import { JUNTAS, type Junta, type Pose } from './gestos.js';
+import { JUNTAS, jeitoDe, type JeitoDeCorrer, type Junta, type Pose } from './gestos.js';
 import { limitar, suave } from './medidas.js';
 import { Passos, alcance, dobrar } from './passos.js';
 
@@ -23,12 +23,14 @@ export const DEGRAUS = (() => {
 
 const GROSSURA_DO_CONTORNO = 0.022;
 /** Contorno: a mesma malha um pouco maior, só com as faces de trás. */
-export function materialDoContorno(): THREE.MeshBasicMaterial {
+export function materialDoContorno(pano?: DoBoneco['pano']): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: '#17100a', side: THREE.BackSide });
+  m.customProgramCacheKey = () => (pano ? 'contorno-pano' : 'contorno');
   m.onBeforeCompile = (s) => {
-    s.vertexShader = `attribute float contorno;\n${s.vertexShader}`.replace(
+    if (pano) s.uniforms.pano = pano;
+    s.vertexShader = `${pano ? 'uniform vec3 pano;\n' : ''}attribute float contorno;\n${s.vertexShader}`.replace(
       '#include <project_vertex>',
-      `#ifdef USE_SKINNING\n transformed += normalize(objectNormal) * ${GROSSURA_DO_CONTORNO} * contorno;\n#endif\n#include <project_vertex>`,
+      `${pano ? SOLTA_A_BARRA : ''}\n#ifdef USE_SKINNING\n transformed += normalize(objectNormal) * ${GROSSURA_DO_CONTORNO} * contorno;\n#endif\n#include <project_vertex>`,
     );
   };
   return m;
@@ -64,10 +66,13 @@ const NO_MUNDO = OSSOS.map(([mae, x, y], i) => {
   return [i, sx, sy] as const;
 });
 
-// ---------------------------------------------------------------- textura (768×512): camisa em cima, os dois rostos (sério e feliz) embaixo, branco à direita
+// ---------------------------------------------------------------- textura (1024×512): camisa em cima e branco à direita dela; os quatro rostos embaixo
 const T = 512;
-const LARGURA_DA_TEXTURA = 768;
-const BRANCO: [number, number] = [0.86, 0.5];
+const LARGURA_DA_TEXTURA = 1024;
+const BRANCO: [number, number] = [0.86, 0.75];
+/** Os rostos, na ordem em que estão na textura. */
+export const ROSTOS = ['SERIO', 'FELIZ', 'BRAVO', 'CANSADO'] as const;
+export type Rosto = (typeof ROSTOS)[number];
 
 function pintarCamisa(g: CanvasRenderingContext2D, v: Visual, time: TimeId | null): void {
   g.fillStyle = v.camisa;
@@ -147,11 +152,12 @@ function pintarCamisa(g: CanvasRenderingContext2D, v: Visual, time: TimeId | nul
   }
 }
 
-/** O rosto: sério no jogo; feliz (olhos fechados de alegria e boca aberta) na comemoração. */
-function pintarRosto(g: CanvasRenderingContext2D, v: Visual, feliz: boolean): void {
+/** O rosto: sério no jogo; feliz na comemoração; bravo no chute, na dividida e no gol sofrido; cansado no fim e ao piscar. */
+function pintarRosto(g: CanvasRenderingContext2D, v: Visual, cara: Rosto): void {
+  const [feliz, bravo, cansado] = [cara === 'FELIZ', cara === 'BRAVO', cara === 'CANSADO'];
   const mulher = v.boneco === 'FEMININO';
   g.save();
-  g.translate(feliz ? 256 : 0, 256);
+  g.translate(ROSTOS.indexOf(cara) * 256, 256);
   g.beginPath();
   g.rect(0, 0, 256, 256);
   g.clip();
@@ -219,15 +225,25 @@ function pintarRosto(g: CanvasRenderingContext2D, v: Visual, feliz: boolean): vo
       g.quadraticCurveTo(x - fora * 7, 82, x + fora * 33, 115);
       g.quadraticCurveTo(x - fora * 3, 95, x - fora * 27, 139);
       g.fill();
+      if (cansado) {
+        // Pálpebra pesada: cobre o olho até quase o fim.
+        g.fillStyle = v.pele;
+        g.beginPath();
+        g.ellipse(x + fora * 2, 108, 38, 23, 0, 0, 7);
+        g.fill();
+        traco('#1d120b', 8, [x - fora * 27, 134, x, 126, x + fora * 32, 127]);
+      }
     }
     if (mulher) for (const k of [0, 1]) traco('#1d120b', 5, [x + fora * (21 + k * 3), 117 + k * 6, x + fora * (28 + k * 3), 113 + k * 6, x + fora * (33 + k * 3), 106 + k * 7]);
     // Sobrancelha: grossa por dentro, fina por fora, com cara de quem quer ganhar.
-    const [y, m] = [feliz ? -15 : -9, mulher ? 0.6 : 1];
+    const [y, m] = [feliz ? -15 : bravo ? 2 : cansado ? -4 : -9, mulher ? 0.6 : 1];
+    // Bravo, a ponta de dentro desce; cansado, sobe.
+    const dentro = bravo ? 11 : cansado ? -9 : 0;
     g.fillStyle = v.cabelo;
     g.beginPath();
-    g.moveTo(x - fora * 24, 97 + y);
+    g.moveTo(x - fora * 24, 97 + y + dentro);
     g.quadraticCurveTo(x + fora * 6, 78 + y, x + fora * 32, 94 + y);
-    g.quadraticCurveTo(x + fora * 8, (78 - 13 * m) + y, x - fora * 23, 97 - 13 * m + y);
+    g.quadraticCurveTo(x + fora * 8, (78 - 13 * m) + y, x - fora * 23, 97 - 13 * m + y + dentro);
     g.fill();
     elipse(x + fora * 20, 164, 17, 10, 'rgba(214,84,72,0.17)');
   }
@@ -248,6 +264,30 @@ function pintarRosto(g: CanvasRenderingContext2D, v: Visual, feliz: boolean): vo
     g.fillStyle = '#ffffff';
     g.fillRect(90, 178, 76, 17);
     g.restore();
+  } else if (bravo) {
+    // Dentes cerrados.
+    g.fillStyle = '#4a1613';
+    g.beginPath();
+    g.moveTo(100, 200);
+    g.quadraticCurveTo(128, 180, 156, 200);
+    g.quadraticCurveTo(152, 214, 128, 212);
+    g.quadraticCurveTo(104, 214, 100, 200);
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = '#fffaf0';
+    g.fillRect(98, 194, 60, 12);
+    g.fillStyle = 'rgba(70,30,20,0.55)';
+    for (const x of [114, 127, 140]) g.fillRect(x, 188, 2.5, 20);
+    g.restore();
+  } else if (cansado) {
+    // Boca aberta puxando o ar e suor na testa.
+    elipse(129, 202, 15, 12, '#4a1613');
+    elipse(129, 208, 9, 5, '#c9605a');
+    for (const [x, y, r] of [[52, 74, 5], [206, 88, 6], [160, 62, 4]] as const) {
+      elipse(x, y, r, r * 1.5, 'rgba(214,240,255,0.85)');
+      elipse(x - r * 0.3, y - r * 0.4, r * 0.35, r * 0.5, '#ffffff');
+    }
   } else if (mulher) {
     elipse(128, 194, 15, 6, '#b04a4a');
     traco('#7a2f24', 4, [110, 191, 128, 197, 146, 191]);
@@ -268,8 +308,7 @@ function texturaDe(v: Visual, time: TimeId | null): THREE.CanvasTexture {
   pintarCamisa(g, v, time);
   // A camisa dá a volta: repete o começo depois do fim, para não aparecer uma linha nas costas.
   g.drawImage(c, 0, 0, 24, 256, T, 0, 24, 256);
-  pintarRosto(g, v, false);
-  pintarRosto(g, v, true);
+  for (const cara of ROSTOS) pintarRosto(g, v, cara);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -313,9 +352,12 @@ function emendar(normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribut
 }
 
 class Montagem {
+  /** `longe`: a versão de quem está distante, com menos faces e sem os detalhes miúdos. */
+  constructor(private readonly longe: boolean) {}
   private readonly geos: THREE.BufferGeometry[] = [];
 
   por(osso: number, base: THREE.BufferGeometry, cor: string, x: number, y: number, z: number, o: Jeito = {}): void {
+    if (this.longe && o.semContorno && !o.textura) return;
     const g = base.clone();
     const [, ox, oy] = NO_MUNDO[osso]!;
     const m = new THREE.Matrix4().compose(
@@ -333,7 +375,7 @@ class Montagem {
       peso[i * 4] = 1;
       qual[i * 4] = osso;
       contorno[i] = o.semContorno ? 0 : 1;
-      if (o.textura === 'ROSTO') [uv[i * 2], uv[i * 2 + 1]] = [(uv[i * 2]! * 0.996 + 0.002) / 3, uv[i * 2 + 1]! * 0.496 + 0.002];
+      if (o.textura === 'ROSTO') [uv[i * 2], uv[i * 2 + 1]] = [(uv[i * 2]! * 0.996 + 0.002) / 4, uv[i * 2 + 1]! * 0.496 + 0.002];
       else [uv[i * 2], uv[i * 2 + 1]] = BRANCO;
     }
     g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
@@ -349,7 +391,7 @@ class Montagem {
    * (`segue`), e a dobra sai lisa. `camisa`: usa o desenho da camisa em vez da cor.
    */
   tubo(em: number, aneis: readonly Anel[], cor: string, segue: (y: number) => readonly [number, number, number], o: { n?: number; quadrado?: number; camisa?: true; semContorno?: true; contorno?: (y: number, seno: number) => number } = {}): void {
-    const n = o.n ?? 10;
+    const n = this.longe ? Math.max(6, Math.round((o.n ?? 10) * 0.6)) : (o.n ?? 10);
     const [, ox, oy] = NO_MUNDO[em]!;
     // Com textura, a coluna das costas é dobrada (a emenda do desenho).
     const colunas = o.camisa ? n + 1 : n;
@@ -547,8 +589,8 @@ function deitado(aneis: readonly (readonly [number, number, number, number])[], 
 const CHUTEIRA = deitado([[0.222, 0, 0, -0.055], [0.212, 0.04, 0.018, -0.056], [0.18, 0.068, 0.031, -0.05], [0.13, 0.08, 0.042, -0.04], [0.08, 0.079, 0.056, -0.026], [0.03, 0.073, 0.072, -0.01], [-0.03, 0.068, 0.076, -0.005], [-0.075, 0.056, 0.066, -0.014], [-0.1, 0.03, 0.04, -0.03], [-0.106, 0, 0, -0.035]], 2.3);
 const SOLA = deitado([[0.232, 0, 0, -0.078], [0.222, 0.048, 0.01, -0.079], [0.18, 0.077, 0.013, -0.079], [0.11, 0.087, 0.013, -0.079], [0.03, 0.074, 0.013, -0.079], [-0.05, 0.07, 0.013, -0.079], [-0.1, 0.045, 0.012, -0.079], [-0.113, 0, 0, -0.079]], 2.6);
 
-function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
-  const m = new Montagem();
+function geometriaDe(v: Visual, goleiro: boolean, longe = false): THREE.BufferGeometry {
+  const m = new Montagem(longe);
   const mulher = v.boneco === 'FEMININO';
   const [it, det] = [v.itens ?? {}, v.detalhesDosItens ?? {}];
   const luva = goleiro ? (it.LUVA ?? '#f4f1e6') : null;
@@ -699,11 +741,27 @@ function geometriaDe(v: Visual, goleiro: boolean): THREE.BufferGeometry {
   return m.fechar();
 }
 
+interface DoBoneco {
+  /** Qual dos `ROSTOS` aparece. */
+  rosto: { value: number };
+  /** Para onde a barra da camisa voa (unidades do mundo). */
+  pano: { value: THREE.Vector3 };
+}
+/** A barra da camisa solta: vai com o vento da corrida, mais do lado para onde ele empurra, e não entra no calção. */
+const SOLTA_A_BARRA = `#ifdef USE_SKINNING
+  if (uv.x < 0.501 && uv.y > 0.5) {
+    float solta = 1.0 - smoothstep(0.52, 0.74, uv.y);
+    vec3 daqui = normalize(objectNormal);
+    float leva = max(0.0, dot(daqui, normalize(pano + vec3(1e-5))));
+    transformed += pano * solta * (0.25 + leva) + daqui * solta * length(pano) * 0.28;
+  }
+#endif`;
+
 /** Fio de luz quente na borda de cima do boneco: ele se destaca do gramado. */
-function luzNaBorda(s: THREE.WebGLProgramParametersWithUniforms, feliz: { value: number }): void {
-  // Rosto feliz: a mesma malha passa a ler o desenho ao lado na textura.
-  s.uniforms.feliz = feliz;
-  s.vertexShader = `uniform float feliz;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n if (vMapUv.x < 0.3334 && vMapUv.y < 0.5) vMapUv.x += feliz * 0.33333;');
+function luzNaBorda(s: THREE.WebGLProgramParametersWithUniforms, u: DoBoneco): void {
+  // Trocar de rosto: a mesma malha passa a ler outro desenho na textura.
+  Object.assign(s.uniforms, u);
+  s.vertexShader = `uniform float rosto;\nuniform vec3 pano;\n${s.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n if (vMapUv.x < 0.2501 && vMapUv.y < 0.5) vMapUv.x += rosto * 0.25;').replace('#include <project_vertex>', `${SOLTA_A_BARRA}\n#include <project_vertex>`);
   s.fragmentShader = s.fragmentShader.replace(
     '#include <opaque_fragment>',
     `float borda = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5) * smoothstep(-0.2, 0.7, normal.y);
@@ -719,7 +777,6 @@ const OSSO_DE: Record<Preso, number> = { QUADRIL: TRONCO, TRONCO, CABECA, BRACO_
 const NA_MAO = new THREE.Matrix4().makeTranslation(0, -0.24, 0);
 
 const LIMITES = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3);
-const CONTORNO = materialDoContorno();
 
 /** O pé procura ficar plano no chão; com o joelho bem dobrado, a ponta estica. */
 const tornozelo = (coxa: number, joelho: number): number => {
@@ -734,6 +791,8 @@ export class Boneco {
   readonly raiz = new THREE.Group();
   private readonly ossos: THREE.Bone[];
   private readonly malha: THREE.SkinnedMesh;
+  private readonly inteira: THREE.BufferGeometry;
+  private simples: THREE.BufferGeometry | null = null;
   private readonly contorno: THREE.SkinnedMesh;
   readonly atual = Object.fromEntries(JUNTAS.map((k) => [k, 0])) as Record<Junta, number>;
   /** Para onde o corpo olha (0 = para baixo no campo) e a fase da corrida. */
@@ -746,40 +805,63 @@ export class Boneco {
   /** Quanto cada perna obedece ao chão (1) ou à pose do gesto (0), e quanto o quadril desceu para os pés alcançarem. */
   private readonly firme: [number, number] = [1, 1];
   private desce = 0;
-  /** 1 = rosto de alegria (gol do Time dele). */
-  readonly feliz = { value: 0 };
+  private readonly u: DoBoneco = { rosto: { value: 0 }, pano: { value: new THREE.Vector3() } };
+  private readonly vento = new THREE.Vector3();
+  /** O jeito dele de correr. */
+  readonly jeito: JeitoDeCorrer;
   /** Comemoração da Loja de quem é este boneco. */
   comemoracao: Visual['comemoracao'];
   /** Último quadro em que apareceu (para esconder quem saiu). */
   visto = -1;
 
   /** `semente` (0 a 1) dá a cada um altura e corpo um pouco diferentes. */
-  constructor(v: Visual, time: TimeId | null, goleiro: boolean, semente = 0.5) {
+  constructor(private readonly v: Visual, time: TimeId | null, private readonly goleiro: boolean, semente = 0.5) {
     this.ossos = OSSOS.map(([, x, y]) => {
       const b = new THREE.Bone();
       b.position.set(x, y, 0);
       return b;
     });
     OSSOS.forEach(([mae], i) => mae >= 0 && this.ossos[mae]!.add(this.ossos[i]!));
-    const geo = geometriaDe(v, goleiro);
+    const geo = (this.inteira = geometriaDe(v, goleiro));
     const mat = new THREE.MeshToonMaterial({ map: texturaDe(v, time), vertexColors: true, gradientMap: DEGRAUS });
-    mat.onBeforeCompile = (s) => luzNaBorda(s, this.feliz);
+    mat.onBeforeCompile = (s) => luzNaBorda(s, this.u);
     mat.customProgramCacheKey = () => 'boneco';
     this.malha = new THREE.SkinnedMesh(geo, mat);
     this.malha.castShadow = true;
-    this.contorno = new THREE.SkinnedMesh(geo, CONTORNO);
+    this.contorno = new THREE.SkinnedMesh(geo, materialDoContorno(this.u.pano));
     this.raiz.add(this.ossos[CORPO]!, this.malha, this.contorno);
-    const largo = 1.0 + ((semente * 7.3) % 1) * 0.12;
+    // Uns mais altos, uns mais magros, uns mais fortes.
+    const largo = (goleiro ? 1.02 : 0.95) + ((semente * 7.3) % 1) * 0.19;
+    this.jeito = jeitoDe(semente);
     this.raiz.updateMatrixWorld(true);
     const esqueleto = new THREE.Skeleton(this.ossos);
     this.malha.bind(esqueleto, new THREE.Matrix4());
     this.contorno.bind(esqueleto, new THREE.Matrix4());
-    this.raiz.scale.set(largo, 1.0 + semente * 0.08 + (goleiro ? 0.02 : 0), largo);
+    this.raiz.scale.set(largo, (goleiro ? 1.04 : 0.96) + semente * (goleiro ? 0.07 : 0.14), largo);
     this.malha.boundingSphere = this.contorno.boundingSphere = LIMITES;
+  }
+
+  usarRosto(r: Rosto): void {
+    this.u.rosto.value = ROSTOS.indexOf(r);
+  }
+
+  /** A camisa vai atrás do movimento, com uma onda no ritmo da passada. `s`, `dt`: s de Ao Vivo. */
+  ventar(s: number, dt: number, naHora: boolean): void {
+    const { vx, vz, v } = this.passos;
+    const forca = Math.min(0.055, v * 0.006) * (1 + 0.35 * Math.sin(s * 17 + this.jeito.braco * 40));
+    const k = naHora ? 1 : 1 - Math.exp(-dt * 12);
+    this.vento.set(v > 0.3 ? (-vx / v) * forca : 0, Math.max(0, forca * 0.25 - this.passos.sobe() * 0.25), v > 0.3 ? (-vz / v) * forca : 0);
+    this.u.pano.value.lerp(this.vento, k);
   }
 
   comContorno(sim: boolean): void {
     this.contorno.visible = sim;
+  }
+
+  /** De longe, o boneco usa a malha simples (feita na primeira vez que precisa). */
+  deLonge(sim: boolean): void {
+    if (sim) this.simples ??= geometriaDe(this.v, this.goleiro, true);
+    this.malha.geometry = this.contorno.geometry = sim ? this.simples! : this.inteira;
   }
 
   /** Leva cada junta um pedaço do caminho até a pose (`k` = 1: na hora). */
@@ -795,14 +877,14 @@ export class Boneco {
     const o = this.ossos;
     o[CORPO]!.rotation.set(v.rx, this.rumo + v.ry, v.rz, 'YXZ');
     o[CORPO]!.position.set(v.dx * c + v.dz * s, v.y < 0 ? v.y * DESCE : v.y, -v.dx * s + v.dz * c);
-    o[TRONCO]!.rotation.set(v.tx, v.ty, 0);
-    o[CABECA]!.rotation.set(v.hx, 0, v.hz);
+    o[TRONCO]!.rotation.set(v.tx, v.ty, v.tz);
+    o[CABECA]!.rotation.set(v.hx, v.hy, v.hz, 'YXZ');
     o[QE]!.rotation.set(v.qE, 0, -v.pE);
     o[QD]!.rotation.set(v.qD, 0, v.pD);
     o[JE]!.rotation.x = v.jE;
     o[JD]!.rotation.x = v.jD;
-    o[PE]!.rotation.x = tornozelo(v.rx + v.qE, v.jE);
-    o[PD]!.rotation.x = tornozelo(v.rx + v.qD, v.jD);
+    o[PE]!.rotation.set(tornozelo(v.rx + v.qE, v.jE), 0, 0);
+    o[PD]!.rotation.set(tornozelo(v.rx + v.qD, v.jD), 0, 0);
     o[OE]!.rotation.set(v.oE, v.gE, -v.aE, 'XZY');
     o[OD]!.rotation.set(v.oD, -v.gD, v.aD, 'XZY');
     o[OE]!.scale.y = 1 + v.sE;
@@ -843,6 +925,8 @@ export class Boneco {
       coxa.set(coxa.x + (q - coxa.x) * f, 0, coxa.z + (r - coxa.z) * f);
       joelho.x += (j - joelho.x) * f;
       pontaDoPe.x += (limitar(pe.ponta - (v.rx + q + j), -1, 1) - pontaDoPe.x) * f;
+      // O quadril gira na passada; o pé continua apontando para onde vai.
+      pontaDoPe.y = -limitar(v.ry, -0.35, 0.35) * f;
     }
   }
 
@@ -894,10 +978,12 @@ export class Boneco {
   }
 
   destruir(): void {
-    this.malha.geometry.dispose();
+    this.inteira.dispose();
+    this.simples?.dispose();
     const m = this.malha.material as THREE.MeshToonMaterial;
     m.map?.dispose();
     m.dispose();
+    (this.contorno.material as THREE.Material).dispose();
     this.malha.skeleton.dispose();
   }
 }

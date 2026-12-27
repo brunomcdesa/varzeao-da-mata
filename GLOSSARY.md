@@ -158,6 +158,10 @@ _Avoid_: mapa, radar
 O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0219).
 _Avoid_: modo realista, versão 3D do jogo
 
+**O gol de novo**:
+A janelinha da Visão 3D que passa o gol devagar, visto de trás da trave, durante a comemoração (ADR-0223).
+_Avoid_: replay (é a Partida inteira, no site), VAR
+
 **Drible desenhado**:
 A caneta, o elástico, o drible da vaca, a pedalada ou o chapéu que aparece quando a simulação diz que alguém passou pelo marcador. É só desenho: não muda o lance nem o OVR (ADR-0221).
 

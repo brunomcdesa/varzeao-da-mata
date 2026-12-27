@@ -16,10 +16,11 @@ export interface Luz {
 }
 
 export const LUZ_DO_CLIMA: Record<Clima, Luz> = {
-  SOL: { ceu: '#2f5a38', neblina: ['#2b4c33', 44, 98], sol: ['#ffe3ad', 2.1], ambiente: ['#fff6e0', '#4c6a3c', 1.45], chao: '#ffffff', sombra: 0.3 },
-  NUBLADO: { ceu: '#4c6468', neblina: ['#4a6262', 40, 95], sol: ['#e6ecee', 1.35], ambiente: ['#e8f0f4', '#54685a', 1.65], chao: '#dde4e4', sombra: 0.16 },
-  CHUVA: { ceu: '#34474f', neblina: ['#364a51', 32, 84], sol: ['#c9d6e2', 1.0], ambiente: ['#cfdbe6', '#46585a', 1.6], chao: '#b9c6cb', sombra: 0.12 },
-  LAMA: { ceu: '#556058', neblina: ['#4c5a4c', 40, 95], sol: ['#f1e2c4', 1.55], ambiente: ['#f2ecdc', '#5a5a40', 1.55], chao: '#ece4d4', sombra: 0.22 },
+  // Fim de tarde: sol baixo e quente, sombra comprida puxada para o azul.
+  SOL: { ceu: '#ffdc9a', neblina: ['#a9a566', 42, 135], sol: ['#ffdca4', 2.7], ambiente: ['#dfe8ff', '#6d7a3c', 1.2], chao: '#fff3d2', sombra: 0.44 },
+  NUBLADO: { ceu: '#c3cdca', neblina: ['#7d9490', 40, 125], sol: ['#e6ecee', 1.35], ambiente: ['#e8f0f4', '#54685a', 1.65], chao: '#f0f4f0', sombra: 0.24 },
+  CHUVA: { ceu: '#7f9298', neblina: ['#566c73', 30, 105], sol: ['#c9d6e2', 1.0], ambiente: ['#cfdbe6', '#46585a', 1.6], chao: '#ccd8da', sombra: 0.12 },
+  LAMA: { ceu: '#cfc6a4', neblina: ['#8d957a', 40, 125], sol: ['#f1e2c4', 1.55], ambiente: ['#f2ecdc', '#5a5a40', 1.55], chao: '#ece4d4', sombra: 0.22 },
 };
 
 /** Poças pintadas no gramado, nos mesmos lugares do 2D. `x`, `y`, `w`, `h`: o campo na textura. */

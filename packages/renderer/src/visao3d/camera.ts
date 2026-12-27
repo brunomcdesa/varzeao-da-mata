@@ -1,5 +1,6 @@
 /**
- * Câmera da Visão 3D: alta, atrás de quem ataca, seguindo a bola. Só contas, tiradas do tempo de jogo:
+ * Câmera da Visão 3D: de transmissão, atrás de quem ataca, perto da bola. Abre quando a bola viaja e fecha no
+ * drible, na dividida e no chute. Só contas, tiradas do tempo de jogo:
  * o mesmo instante dá sempre o mesmo quadro, no Ao Vivo, no Replay e depois de pular na barra.
  */
 import type { Lance, SlotRef } from '@liga/sim';
@@ -24,6 +25,9 @@ export interface Virada {
 export const DURACAO_DA_VIRADA = 2.25;
 /** Depois do gol, a câmera fica na comemoração antes de virar (s de Ao Vivo). */
 const FICA_NO_GOL = 3.6;
+
+/** Metade da largura que cabe na tela a 1 unidade de distância (lente de 46°, 9:16). */
+const MEIA_TELA = 0.239;
 
 const FINALIZOU = new Set<Lance['tipo']>(['GOL', 'DEFESA', 'FORA', 'BLOQUEIO']);
 
@@ -79,6 +83,19 @@ function media(t: number, raio: number, fim: number, onde: (t: number) => { x: n
     peso += w;
   }
   return { x: x / peso, z: z / peso };
+}
+
+/** Quanto a bola se espalha em volta do foco nos segundos por perto: pouco na condução, muito no lançamento. */
+function espalha(tl: Timeline, t: number, fim: number, foco: { x: number; z: number }): number {
+  let [soma, peso] = [0, 0];
+  for (let k = -8; k <= 8; k++) {
+    const w = 9 - Math.abs(k);
+    const p = tl.bolaNoInstante(limitar(t + (emJogo(1.8) * k) / 8, 0, fim)).pos;
+    // Para os lados pesa mais: a tela é em pé.
+    soma += w * Math.hypot((mundoX(p) - foco.x) * 1.7, mundoZ(p) - foco.z);
+    peso += w;
+  }
+  return soma / peso;
 }
 
 /**
@@ -138,17 +155,21 @@ export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null;
   const seguido = o.seguido ?? null;
   const foco = seguido ? media(t, 0.6, fim, (x) => tl.posicaoNoInstante(seguido, x)) : media(t, 1.1, fim, (x) => tl.bolaNoInstante(x).pos);
   // Altura, distância para trás e deslocamento para o lado.
-  let [alto, longe, lado] = seguido ? [8.2, 11, 0.8] : [16.5, 22, 2.4];
-  let [mira, puxa] = [0.9, 0.5];
+  const aberta = seguido || o.semMovimento ? 0.4 : suave((espalha(tl, t, fim, foco) - 1.5) / 7);
+  let [alto, longe, lado] = seguido ? [6.4, 10, 0.8] : [8.6 + 4.6 * aberta, 14 + 6 * aberta, 2.2];
+  // A bola fica um pouco abaixo do meio: sobra tela para o que vem pela frente.
+  let [mira, puxa] = seguido ? [0.9, 0.5] : [0.9, 3];
   // Segue menos para os lados do que para a frente: o gol fica no quadro mesmo com a bola na ponta.
-  let lateral = seguido ? 1 : 0.82;
-  let [tremor, sobe] = [0, 0];
+  let lateral = seguido ? 1 : 0.9;
+  let [tremor, sobe, fechada] = [0, 0, 0];
   const misturar = (peso: number, a: number, l: number, d: number) => {
     alto += (a - alto) * peso;
     longe += (l - longe) * peso;
     lado += (d - lado) * peso;
   };
   if (!o.semMovimento) {
+    // Drible: chega perto para se ver o que o pé faz.
+    if (!seguido) for (const d of tl.dribles) if (Math.abs(t - d.t) < emJogo(2.5)) misturar(0.85 * janela(t, d.t - emJogo(0.5), d.t + emJogo(0.7), emJogo(0.9), emJogo(1.1)), 5.2, 9.6, 2.4);
     for (const j of tl.janelas) {
       if (t < j.inicio - 40 || t > Math.max(j.fim, j.resolucao + emJogo(5.5))) continue;
       const l = j.lance;
@@ -157,13 +178,14 @@ export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null;
         // Pênalti e falta: ângulo próprio, mais baixo e perto, com o gol inteiro no quadro.
         const naBola = janela(t, j.inicio, j.resolucao + emJogo(0.6), 24, 24);
         if (parada === 'PENALTI') {
-          misturar(naBola, 11.5, 16.5, 3.6);
+          misturar(naBola, 8.6, 14.5, 3.4);
           foco.z += (Math.sign(foco.z || 1) * (FUNDO - 5) - foco.z) * naBola;
-        } else if (parada === 'FALTA_DIRETA') misturar(naBola, 11, 17.5, 3.4);
+        } else if (parada === 'FALTA_DIRETA') misturar(naBola, 8.6, 15, 3.2);
         // Escanteio: quem cobra e a beira da área cabem juntos; depois a câmera corre com a bola.
-        else if (parada === 'ESCANTEIO') misturar(naBola, 14, 20, -1);
+        else if (parada === 'ESCANTEIO') misturar(naBola, 11.5, 17.5, -1);
         // Chute: aproxima um pouco até a bola chegar.
-        if (FINALIZOU.has(l.tipo) && parada !== 'PENALTI') misturar(0.75 * janela(t, j.resolucao - emJogo(1.4), j.resolucao + emJogo(0.7), emJogo(1), emJogo(0.8)), 11.5, 16.5, 2.6);
+        if (FINALIZOU.has(l.tipo) && parada !== 'PENALTI') misturar(0.75 * janela(t, j.resolucao - emJogo(1.4), j.resolucao + emJogo(0.7), emJogo(1), emJogo(0.8)), 7, 14, 2.4);
+        else if (l.tipo === 'DESARME' || l.tipo === 'FALTA') misturar(0.7 * janela(t, j.resolucao - emJogo(0.4), j.resolucao + emJogo(0.5), emJogo(0.9), emJogo(1)), 6.2, 11, 2.4);
       }
       if (l.tipo !== 'GOL') continue;
       const dt = emVivo(t - j.resolucao);
@@ -177,7 +199,8 @@ export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null;
         if (peso > 0) {
           foco.x += (mundoX(palco.pos) - foco.x) * peso;
           foco.z += (mundoZ(palco.pos) - foco.z) * peso;
-          misturar(peso, 5.2, 10.5, 2.4);
+          misturar(peso, 4, 9.6, 2.4);
+          fechada = Math.max(fechada, peso);
           lateral += (1 - lateral) * peso;
           mira += 0.5 * peso;
           puxa -= 0.5 * peso;
@@ -190,11 +213,20 @@ export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null;
   const virando = Math.sin(limitar(angulo / Math.PI) * Math.PI);
   alto += 3 * virando;
   const [s, c] = [Math.sin(angulo), Math.cos(angulo)];
-  const x = foco.x * lateral;
+  let [x, z] = [foco.x * lateral, foco.z];
+  if (!seguido) {
+    // A bola não escapa pela beira da tela: passou de dois terços do caminho, a câmera vai junto.
+    const bola = media(t, 0.35, fim, (q) => tl.bolaNoInstante(q).pos);
+    const fora = (bola.x - x) * c - (bola.z - z) * s;
+    const cabe = Math.hypot(alto, longe) * MEIA_TELA * 0.6;
+    const falta = Math.sign(fora) * Math.max(0, Math.abs(fora) - cabe) * (1 - fechada);
+    x += falta * c;
+    z -= falta * s;
+  }
   const dt = (1 - tremor) * 0.5;
   return {
-    pos: [x + lado * c + longe * s + Math.sin(dt * 70) * 0.25 * tremor, alto + Math.cos(dt * 55) * 0.18 * tremor, foco.z + longe * c - lado * s],
-    alvo: [x, mira, foco.z - puxa * c],
+    pos: [x + lado * c + longe * s + Math.sin(dt * 70) * 0.38 * tremor, alto + Math.cos(dt * 55) * 0.27 * tremor, z + longe * c - lado * s],
+    alvo: [x, mira, z - puxa * c],
     sobe,
   };
 }

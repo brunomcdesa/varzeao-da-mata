@@ -8,7 +8,7 @@ import { COM_A_BOLA, chavesDaDefesa, chutesNoGol, montarDefesa, type Defesa } fr
 import { LARGURA, COMPRIMENTO, alturaDaBola, emJogo, emVivo, limitar, suave } from './medidas.js';
 
 /** s estica o braço (a defesa no limite); q quadril, j joelho, o ombro (frente/trás), a ombro (abre), c cotovelo (E/D); t tronco, h cabeça; y, dx, dz e r movem o corpo todo. */
-export const JUNTAS = ['qE', 'qD', 'jE', 'jD', 'oE', 'oD', 'aE', 'aD', 'cE', 'cD', 'gE', 'gD', 'pE', 'pD', 'tx', 'ty', 'hx', 'hz', 'y', 'rx', 'ry', 'rz', 'dx', 'dz', 'sE', 'sD'] as const;
+export const JUNTAS = ['qE', 'qD', 'jE', 'jD', 'oE', 'oD', 'aE', 'aD', 'cE', 'cD', 'gE', 'gD', 'pE', 'pD', 'tx', 'ty', 'tz', 'hx', 'hy', 'hz', 'y', 'rx', 'ry', 'rz', 'dx', 'dz', 'sE', 'sD'] as const;
 export type Junta = (typeof JUNTAS)[number];
 export type Pose = Partial<Record<Junta, number>>;
 type Chaves = [number, Pose][];
@@ -309,40 +309,74 @@ const DISPARADA = 7.5;
 /** Para onde o corpo olha: devagar, ou recuando sem pressa, para a bola; correndo, para onde vai (o `rumoDaT5` do 2D). */
 export const olhaABola = (v: number, vai: number, olha: number): boolean => v < 4.5 || (v < 11.25 && Math.cos(vai - olha) < 0);
 
+/** O jeito de correr de cada um: quanto o braço vai, quanto o cotovelo abre, quanto o tronco gira e cai para a frente. */
+export interface JeitoDeCorrer {
+  braco: number;
+  abre: number;
+  gira: number;
+  cai: number;
+}
+export const jeitoDe = (n: number): JeitoDeCorrer => {
+  const r = (k: number) => Math.sin(n * 127.1 + k * 311.7) * 0.5 + 0.5;
+  return { braco: 0.82 + 0.36 * r(1), abre: 0.32 * r(2), gira: 0.75 + 0.5 * r(3), cai: 0.12 * r(4) - 0.05 };
+};
+const COMUM: JeitoDeCorrer = { braco: 1, abre: 0.12, gira: 1, cai: 0 };
+
 /**
- * Corrida ou caminhada. `fase` em radianos; `v`, velocidade; `frente` e `lateral`, para onde anda em
- * relação ao rumo do corpo (frente: 1 = para a frente, -1 = de costas; lateral: 1 = para a direita dele).
+ * Corrida ou caminhada, do quadril para cima (as pernas são dos `Passos`; as daqui valem quando o pé está solto).
+ * `fase` em radianos: sen = -1 com a perna esquerda toda à frente. `v`, velocidade; `frente` e `lateral`, para onde
+ * anda em relação ao rumo do corpo (frente: 1 = para a frente, -1 = de costas; lateral: 1 = para a direita dele).
  */
-export function correr(fase: number, v: number, frente: number, lateral = 0): Pose {
+export function correr(fase: number, v: number, frente: number, lateral = 0, jeito: JeitoDeCorrer = COMUM): Pose {
   const [s, c] = [Math.sin(fase), Math.cos(fase)];
-  const forca = limitar(v / 5);
+  const forca = suave(v / 7);
   const dispara = suave((v - DISPARADA * 0.75) / (DISPARADA * 0.5)) * Math.max(0, frente);
   // De lado, a perna abre e fecha em vez de ir à frente e atrás.
   const deLado = suave((Math.abs(lateral) - 0.5) / 0.4);
-  const abre = (0.35 + 0.65 * forca + 0.2 * dispara) * (1 - deLado * 0.75);
+  const reto = 1 - deLado * 0.75;
+  const abre = (0.32 + 0.6 * forca + 0.2 * dispara) * reto;
   const sentido = frente >= 0 ? 1 : -0.7;
-  const dobra = 0.6 + 1.1 * forca + 0.35 * dispara;
-  const passo = deLado * 0.3 * forca;
+  const dobra = 0.5 + 1.2 * forca + 0.35 * dispara;
   const costas = Math.max(0, -frente) * forca;
+  const base = deLado + costas;
+  // Braço contrário à perna. Vai mais para trás do que para a frente; o cotovelo fecha na frente e abre atrás.
+  const vai = (0.34 + 0.62 * forca + 0.24 * dispara) * jeito.braco * reto;
+  const [oE, oD] = [-s * vai + 0.16 * forca, s * vai + 0.16 * forca];
+  const cotovelo = 0.35 + 1.15 * forca + 0.1 * dispara;
+  const fecha = (0.14 + 0.3 * forca) * reto;
+  // Quadril e ombros giram ao contrário um do outro, e a cabeça desfaz o giro: continua olhando para a frente.
+  const quadril = -s * (0.09 + 0.13 * forca + 0.05 * dispara) * reto * sentido;
+  const ombros = s * (0.1 + 0.17 * forca + 0.1 * dispara) * jeito.gira * reto;
+  // O corpo passa para cima do pé que está no chão.
+  const peso = Math.cos(fase + 0.35);
+  const tomba = peso * (0.055 - 0.02 * forca);
+  const cai = 0.04 + (0.17 * forca + jeito.cai * forca) * Math.max(0, frente) + 0.14 * dispara + 0.12 * base;
   return {
-    qE: s * abre * sentido - 0.1 * forca - Math.max(0, -s) * 0.3 * dispara - 0.2 * (deLado + costas),
-    qD: -s * abre * sentido - 0.1 * forca - Math.max(0, s) * 0.3 * dispara - 0.2 * (deLado + costas),
-    jE: 0.15 + Math.max(0, -c * sentido) * dobra * (1 - deLado * 0.5) + 0.35 * (deLado + costas),
-    jD: 0.15 + Math.max(0, c * sentido) * dobra * (1 - deLado * 0.5) + 0.35 * (deLado + costas),
-    pE: 0.04 + passo * (1 + s),
-    pD: 0.04 + passo * (1 + s),
-    oE: -s * abre * 1.1,
-    oD: s * abre * 1.1,
-    aE: 0.2 + 0.4 * (deLado + costas),
-    aD: 0.2 + 0.4 * (deLado + costas),
-    gE: 0.3,
-    gD: 0.3,
-    cE: -0.45 - 1.0 * forca - 0.15 * dispara,
-    cD: -0.45 - 1.0 * forca - 0.15 * dispara,
-    tx: 0.05 + 0.2 * forca * Math.max(0, frente) + 0.2 * dispara + 0.12 * (deLado + costas),
-    ty: s * (0.17 * forca + 0.1 * dispara),
-    hx: -0.08 * forca - 0.16 * dispara,
-    y: Math.abs(c) * (0.04 + 0.13 * forca + 0.05 * dispara) - 0.05 * (deLado + costas),
+    qE: s * abre * sentido - 0.1 * forca - Math.max(0, -s) * 0.3 * dispara - 0.2 * base,
+    qD: -s * abre * sentido - 0.1 * forca - Math.max(0, s) * 0.3 * dispara - 0.2 * base,
+    jE: 0.15 + Math.max(0, -c * sentido) * dobra * (1 - deLado * 0.5) + 0.35 * base,
+    jD: 0.15 + Math.max(0, c * sentido) * dobra * (1 - deLado * 0.5) + 0.35 * base,
+    pE: 0.04 + deLado * 0.3 * forca * (1 + s),
+    pD: 0.04 + deLado * 0.3 * forca * (1 + s),
+    oE,
+    oD,
+    aE: 0.14 + 0.1 * forca + jeito.abre * forca + 0.4 * base,
+    aD: 0.14 + 0.1 * forca + jeito.abre * forca + 0.4 * base,
+    // O punho vem para o meio do peito quando o braço está na frente.
+    gE: 0.25 + Math.max(0, s) * 0.35 * forca,
+    gD: 0.25 + Math.max(0, -s) * 0.35 * forca,
+    cE: -cotovelo - s * fecha,
+    cD: -cotovelo + s * fecha,
+    tx: cai + Math.abs(c) * 0.035 * forca,
+    ty: ombros - quadril,
+    tz: -tomba * 0.8,
+    hx: -cai * 0.75,
+    hy: -ombros * 0.85,
+    hz: tomba * 0.4,
+    ry: quadril,
+    rz: tomba * 0.55,
+    dx: peso * (0.035 - 0.02 * forca),
+    y: Math.abs(c) * (0.04 + 0.13 * forca + 0.05 * dispara) - 0.05 * base,
   };
 }
 
@@ -351,16 +385,23 @@ export const naMarcacao = (p: Pose, f: number): Pose =>
   f <= 0 ? p : { ...p, y: (p.y ?? 0) - 0.09 * f, qE: (p.qE ?? 0) - 0.4 * f, qD: (p.qD ?? 0) - 0.4 * f, jE: (p.jE ?? 0) + 0.65 * f, jD: (p.jD ?? 0) + 0.65 * f, pE: (p.pE ?? 0) + 0.12 * f, pD: (p.pD ?? 0) + 0.12 * f, tx: (p.tx ?? 0) + 0.2 * f, hx: (p.hx ?? 0) - 0.15 * f, aE: (p.aE ?? 0) + 0.6 * f, aD: (p.aD ?? 0) + 0.6 * f };
 
 /** Parado: respira; o goleiro em perigo fica na base, de luvas abertas. */
-export function parado(s: number, goleiroEmPerigo: boolean, semente: number): Pose {
+export function parado(s: number, goleiroEmPerigo: boolean, semente: number, cansado = 0): Pose {
   if (goleiroEmPerigo) {
     return { qE: -0.55, qD: -0.55, jE: 1, jD: 1, aE: 0.9, aD: 0.9, oE: -0.5, oD: -0.5, cE: -0.7, cD: -0.7, tx: 0.3, hx: -0.2, y: -0.14 + Math.abs(Math.sin(s * 9)) * 0.05 };
   }
   // Peso numa perna só, trocando devagar, joelhos soltos e braços relaxados.
-  const r = Math.sin(s * 3 + semente);
+  const r = Math.sin(s * (3 + 1.6 * cansado) + semente);
   const lado = Math.sin(s * 0.45 + semente * 2);
+  // Olha em volta de vez em quando, sem virar o corpo.
+  const hy = 0.38 * suave((Math.sin(s * 0.7 + semente * 3) - 0.55) / 0.3) * (Math.sin(semente * 9) > 0 ? 1 : -1);
+  // Cansado, apoia as mãos nos joelhos e puxa o ar; ou põe as mãos na cintura.
+  if (cansado > 0.55 && Math.sin(semente * 5) > 0.15)
+    return { pE: 0.16, pD: 0.16, qE: -0.62, qD: -0.62, jE: 0.62, jD: 0.62, y: -0.1 + r * 0.012, tx: 0.86 + r * 0.05, hx: -0.42 - r * 0.05, oE: -0.98, oD: -0.98, aE: 0.12, aD: 0.12, gE: 0.1, gD: 0.1, cE: -0.22, cD: -0.22 };
+  if (Math.sin(semente * 7 + Math.floor(s / 9) * 2.4) > 0.72 - 0.5 * cansado)
+    return { pE: 0.17, pD: 0.13, qE: -0.1 - Math.max(0, lado) * 0.16, qD: -0.1 - Math.max(0, -lado) * 0.16, jE: 0.16 + Math.max(0, lado) * 0.26, jD: 0.16 + Math.max(0, -lado) * 0.26, oE: 0.14, oD: 0.14, aE: 0.63, aD: 0.63, gE: 1.04, gD: 1.04, cE: -1.52, cD: -1.52, tx: 0.03 + r * 0.02, hy, hz: -lado * 0.04, dx: -lado * 0.04, y: -0.012 + r * 0.008 };
   return {
     pE: 0.13 + lado * 0.04, pD: 0.13 - lado * 0.04, qE: -0.1 - Math.max(0, lado) * 0.16, qD: -0.1 - Math.max(0, -lado) * 0.16, jE: 0.16 + Math.max(0, lado) * 0.26, jD: 0.16 + Math.max(0, -lado) * 0.26,
-    aE: 0.17 + r * 0.03, aD: 0.17 + r * 0.03, oE: 0.06, oD: 0.06, gE: 0.35, gD: 0.35, cE: -0.42, cD: -0.42, dx: -lado * 0.03, tx: 0.05, ty: lado * 0.08, hz: -lado * 0.04, y: -0.012 + r * 0.008,
+    aE: 0.17 + r * 0.03, aD: 0.17 + r * 0.03, oE: 0.06, oD: 0.06, gE: 0.35, gD: 0.35, cE: -0.42, cD: -0.42, dx: -lado * 0.03, tx: 0.05, ty: lado * 0.08, hy, hz: -lado * 0.04, y: -0.012 + r * 0.008,
   };
 }
 

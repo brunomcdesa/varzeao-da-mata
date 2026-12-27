@@ -21,9 +21,10 @@ import { bolaEm, cenaDaDisputa, naDisputa } from './disputa.js';
 import { foraDaArea, semEncostar } from './separar.js';
 import { pecasDoTecnico, poseDoTecnico } from './tecnico.js';
 import { COMEMORA, comemorarOGol } from './comemoracoes.js';
-import { montarEstadio, type Estadio } from './estadio.js';
+import { montarEstadio, naTerra, type Estadio } from './estadio.js';
 import { BRACO_LEVANTADO, Gestos, abracado, comemorar, correr, naMarcacao, olhaABola, parado, pernasLivres, poseDoGesto, type Gesto, type Pose } from './gestos.js';
 import { COMPRIMENTO, FUNDO, LARGURA, MEIO_GOL, alturaDaBola, emJogo, emVivo, limitar, mundoX, mundoZ, suave, velocidade } from './medidas.js';
+import { GRAVA, Repeteco, aberturaDoRepeteco } from './repeteco.js';
 import type { Qualidade } from './ritmo.js';
 
 export type { Qualidade } from './ritmo.js';
@@ -48,16 +49,22 @@ export interface NaTela {
   visivel: boolean;
 }
 
-const POEIRAS = 40;
+const POEIRAS = 130;
 const CONFETES = 220;
 /** Distância da câmera até onde o boneco tem contorno. */
-const CONTORNO_ATE = 31;
+const CONTORNO_ATE = 27;
+/** Distância a partir da qual o boneco usa a malha simples. */
+const LONGE = 21;
 /** Distância (do pé à câmera) em que um boneco taparia a cena. */
 const PERTO_DEMAIS = 6;
 const PERTO_NA_COMEMORACAO = 10;
 const MAX_BONECOS = 26;
 /** Distância da câmera em que o nome fica no tamanho de sempre. */
-const DISTANCIA_DE_REFERENCIA = 24;
+const DISTANCIA_DE_REFERENCIA = 20;
+/** Com que pressa (por s) o corpo segue a pose da corrida. */
+const SEGUE_A_CORRIDA = 24;
+/** Gestos de fazer careta. */
+const ESFORCO = new Set<Gesto['tipo']>(['CHUTE', 'CARRINHO', 'BOTE', 'DEFESA', 'CABECEIO', 'QUEDA', 'ARREMESSO']);
 
 /** As cores do rastro de fogo do 2D, da bola para o rabo. */
 const FOGO = ['#FFF2A8', '#F7C531', '#F08A1C', '#D8322A', '#7A1F2B'];
@@ -79,7 +86,7 @@ interface Gol {
 export class Visao3D {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly cena = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(46, 9 / 16, 1, 125);
+  private readonly camera = new THREE.PerspectiveCamera(46, 9 / 16, 1, 165);
   private readonly sol = new THREE.DirectionalLight('#ffe3ad', 2.1);
   private readonly estadio: Estadio;
   private readonly gestos: Gestos;
@@ -111,6 +118,12 @@ export class Visao3D {
   private quadroN = 0;
   private qualidade: Qualidade = 'ALTA';
   private largura = 0;
+  private readonly corDaTerra: string;
+  /** Torrões que a chuteira levantou há pouco. */
+  private torroes: { x: number; z: number; s: number; forca: number; terra: boolean }[] = [];
+  private readonly noChao = new Map<string, [boolean, boolean]>();
+  private readonly repeteco = new Repeteco();
+  private abre = 0;
   /** Quanto a bola está indo à frente do pé (0 a 1). */
   private solta = 0;
 
@@ -119,7 +132,7 @@ export class Visao3D {
     const { cena, renderer } = this;
     const clima = op.timeline.t2?.clima ?? 'SOL';
     const luz = LUZ_DO_CLIMA[clima];
-    cena.background = new THREE.Color(clima === 'SOL' ? COR.mataMedia : luz.ceu);
+    cena.background = new THREE.Color(luz.ceu);
     cena.fog = new THREE.Fog(...luz.neblina);
     this.sol.color.set(luz.sol[0]);
     this.sol.intensity = luz.sol[1];
@@ -127,8 +140,8 @@ export class Visao3D {
     this.sol.castShadow = true;
     Object.assign(this.sol.shadow.camera, { left: -15, right: 15, top: 18, bottom: -18, near: 1, far: 70 });
     this.sol.shadow.bias = -0.002;
-    // Luz fria de trás: separa o boneco do gramado.
-    const contra = new THREE.DirectionalLight('#bfe4ff', 0.9);
+    // Luz de trás: separa o boneco do gramado.
+    const contra = new THREE.DirectionalLight(clima === 'SOL' ? '#ffb070' : '#bfe4ff', clima === 'SOL' ? 1.3 : 0.9);
     contra.position.set(-10, 9, -20);
     cena.add(contra);
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -137,7 +150,7 @@ export class Visao3D {
     this.chuva = clima === 'CHUVA' ? new Chuva(cena) : null;
     this.duelos = new Duelos(op.timeline);
     this.gestos = new Gestos(op.timeline);
-    this.chaoDaSombra = new THREE.Mesh(new THREE.PlaneGeometry(LARGURA + 6, COMPRIMENTO + 8), new THREE.ShadowMaterial({ opacity: luz.sombra }));
+    this.chaoDaSombra = new THREE.Mesh(new THREE.PlaneGeometry(LARGURA + 6, COMPRIMENTO + 8), new THREE.ShadowMaterial({ color: '#0a1d2b', opacity: luz.sombra }));
     this.chaoDaSombra.rotation.x = -Math.PI / 2;
     this.chaoDaSombra.position.y = 0.02;
     this.chaoDaSombra.receiveShadow = true;
@@ -153,7 +166,8 @@ export class Visao3D {
       return i;
     };
     this.sombras = instancias(plano(new THREE.CircleGeometry(0.46, 18)), new THREE.MeshBasicMaterial({ color: '#0c1c08', transparent: true, opacity: 0.3, depthWrite: false }), MAX_BONECOS + 1);
-    this.poeira = instancias(new THREE.IcosahedronGeometry(0.15, 1), new THREE.MeshBasicMaterial({ color: { SOL: '#cfa27a', NUBLADO: '#c0997a', CHUVA: '#a9c0c8', LAMA: '#6d4826' }[clima], transparent: true, opacity: 0.55, depthWrite: false }), POEIRAS);
+    this.corDaTerra = { SOL: '#dcae7c', NUBLADO: '#c0997a', CHUVA: '#a9c0c8', LAMA: '#6d4826' }[clima];
+    this.poeira = instancias(new THREE.IcosahedronGeometry(0.15, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }), POEIRAS);
     this.confete = instancias(new THREE.PlaneGeometry(0.16, 0.26), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), CONFETES);
     this.confete.visible = false;
     this.aderecos = new Aderecos(cena);
@@ -293,7 +307,12 @@ export class Visao3D {
       const cz = b.raiz.position.z - b.atual.dx * Math.sin(b.rumo) + b.atual.dz * Math.cos(b.rumo);
       if (tapa(b.raiz.position)) b.raiz.visible = false;
       // De longe o contorno não aparece, e é metade do peso do boneco.
-      b.comContorno(this.qualidade !== 'BAIXA' && Math.hypot(b.raiz.position.x - cam.pos[0], cam.pos[1], b.raiz.position.z - cam.pos[2]) < CONTORNO_ATE);
+      const longe = Math.hypot(b.raiz.position.x - cam.pos[0], cam.pos[1], b.raiz.position.z - cam.pos[2]);
+      b.comContorno(this.qualidade !== 'BAIXA' && longe < CONTORNO_ATE);
+      b.deLonge(longe > (this.qualidade === 'BAIXA' ? LONGE / 2 : LONGE));
+      if (!pulou && b.raiz.visible) this.pisou(b, `${j.slot.lado}${j.slot.indice}`, s);
+      // O pé de apoio arranca terra na hora do chute.
+      if (bruto?.tipo === 'CHUTE' && !pulou && t >= bruto.contato && t - passo < bruto.contato) this.levanta(cx, cz, s, 1.5);
       if (b.raiz.visible) porSombra(cx, cz, b.atual.y, Math.abs(b.atual.rx) + Math.abs(b.atual.rz) > 0.9 ? 1.5 : 1);
       if (bruto) {
         const tau = emVivo(t - bruto.contato);
@@ -306,12 +325,15 @@ export class Visao3D {
             this.o.position.set(cx + Math.cos(a) * dep * 2.2, 0.12 + Math.sin((dep / 0.6) * Math.PI) * (0.25 + (k % 3) * 0.18), cz + Math.sin(a) * dep * 2.2);
             this.o.scale.setScalar(Math.max(0.01, 1.5 - dep * 2.4));
             this.o.updateMatrix();
+            this.poeira.setColorAt(po, this.cor.set(this.corDaTerra));
             this.poeira.setMatrixAt(po++, this.o.matrix);
           }
         }
       }
     }
     for (const b of this.bonecos.values()) if (b.visto !== this.quadroN) b.raiz.visible = false;
+    po = this.poeiraDaCorrida(s, po);
+    if (this.poeira.instanceColor) this.poeira.instanceColor.needsUpdate = true;
     this.poeira.count = po;
     this.poeira.instanceMatrix.needsUpdate = true;
     const enfeites: Enfeitado[] = this.desenharTecnicos(e, s, dt, pulou, porSombra);
@@ -347,13 +369,15 @@ export class Visao3D {
     // Câmera e o sol, que anda com ela (sombra nítida só onde se olha).
     this.camera.position.set(...cam.pos);
     this.camera.lookAt(...cam.alvo);
-    if (cam.sobe) this.camera.setViewOffset(9, 16, 0, 16 * cam.sobe, 9, 16);
+    // Com a janelinha do gol aberta à esquerda, a cena vai um pouco para a direita e quem marcou não fica atrás dela.
+    this.abre = this.janelinha(t, o.semMovimento === true);
+    if (cam.sobe || this.abre) this.camera.setViewOffset(9, 16, -1.15 * this.abre, 16 * cam.sobe, 9, 16);
     else this.camera.clearViewOffset();
     this.camera.updateMatrixWorld();
     // Preso numa grade, para a beira da sombra não tremer enquanto a câmera anda.
     const [sx, sz] = [Math.round(cam.alvo[0]), Math.round(cam.alvo[2])];
     this.sol.target.position.set(sx, 0, sz);
-    this.sol.position.set(sx + 11, 24, sz + 7);
+    this.sol.position.set(sx + 20, 19, sz + 8);
     this.estadio.pontas[0].visible = cam.pos[2] > -FUNDO;
     this.estadio.pontas[1].visible = cam.pos[2] < FUNDO;
 
@@ -373,7 +397,77 @@ export class Visao3D {
     this.marca.visible = !!seguido;
     if (seguido) this.marca.position.copy(this.peDe(seguido)!).setY(0.04);
     this.estadio.bandeiras(s);
+    for (const x of this.estadio.bichos) x.mover(s);
+    // Só a torcida que está na frente da câmera.
+    const vai = Math.sign(cam.alvo[2] - cam.pos[2]);
+    const vira = Math.abs(cam.alvo[0] - cam.pos[0]) > 5;
+    this.estadio.torcida.forEach((q, i) => (q.grupo.visible = i === 2 || vira || (i === 0) === vai < 0));
     this.renderer.render(this.cena, this.camera);
+    if (!o.semMovimento) this.deNovo(t, pb);
+  }
+
+  /** Quanto da janelinha do gol está aberto agora. */
+  private janelinha(t: number, calmo: boolean): number {
+    if (calmo || this.qualidade === 'BAIXA' || naDisputa(this.op.timeline, t)) return 0;
+    for (const [k, j] of this.op.timeline.janelas.entries()) {
+      const s = emVivo(t - j.resolucao);
+      if (j.lance.tipo === 'GOL' && this.repeteco.aberto(k, s)) return aberturaDoRepeteco(s);
+    }
+    return 0;
+  }
+
+  /** O gol visto do outro lado: grava durante o lance e passa devagar na comemoração. */
+  private deNovo(t: number, bola: THREE.Vector3): void {
+    // Na qualidade média, grava um quadro sim, um não.
+    if (this.qualidade === 'BAIXA' || (this.qualidade === 'MEDIA' && this.quadroN % 2) || naDisputa(this.op.timeline, t)) return;
+    for (const [k, j] of this.op.timeline.janelas.entries()) {
+      if (j.lance.tipo !== 'GOL') continue;
+      const s = emVivo(t - j.resolucao);
+      if (s < GRAVA.de || s > 5) continue;
+      if (s <= GRAVA.ate) {
+        const [entrou, chute] = [this.op.timeline.bolaNoInstante(j.resolucao).pos, this.op.timeline.bolaNoInstante(j.resolucao - emJogo(0.7)).pos];
+        // Sem o papel picado: de perto ele taparia a lente.
+        const papel = this.confete.visible;
+        this.confete.visible = false;
+        this.repeteco.gravar(this.renderer, this.cena, k, s, entrou.y < 0.5 ? -1 : 1, bola, mundoX(chute));
+        this.confete.visible = papel;
+      } else if (this.repeteco.aberto(k, s)) this.repeteco.passar(this.renderer, s);
+    }
+  }
+
+  /** Cada passada forte levanta um torrão onde o pé saiu do chão. */
+  private pisou(b: Boneco, quem: string, s: number): void {
+    const antes = this.noChao.get(quem) ?? [true, true];
+    const agora: [boolean, boolean] = [b.passos.pes[0].noChao, b.passos.pes[1].noChao];
+    this.noChao.set(quem, agora);
+    const v = b.passos.v;
+    b.passos.pes.forEach((pe, i) => {
+      if (antes[i] && !agora[i] && v > 5.5) this.levanta(pe.px, pe.pz, s, limitar((v - 4) / 8, 0.3, 1));
+    });
+  }
+  private levanta(x: number, z: number, s: number, forca: number): void {
+    this.torroes.push({ x, z, s, forca, terra: naTerra(x, z) });
+    if (this.torroes.length > 30) this.torroes.shift();
+  }
+  /** Na terra sobe poeira; na grama, voam uns fiapos. Devolve quantas instâncias da poeira já usou. */
+  private poeiraDaCorrida(s: number, po: number): number {
+    this.torroes = this.torroes.filter((p) => s >= p.s && s - p.s < 0.7);
+    const { o } = this;
+    for (const p of this.torroes) {
+      const [d, n] = [s - p.s, p.terra ? 4 : 3];
+      for (let k = 0; k < n && po < POEIRAS; k++) {
+        const a = k * 2.1 + p.x * 7 + p.z * 3;
+        const abre = d * (p.terra ? 1.1 : 1.8) * p.forca;
+        o.position.set(p.x + Math.cos(a) * abre, p.terra ? 0.1 + d * (0.7 + k * 0.2) * p.forca : Math.max(0.03, 0.05 + d * (2.2 + k * 0.5) - 5.5 * d * d), p.z + Math.sin(a) * abre);
+        o.rotation.set(d * 9 + k, k, d * 7);
+        o.scale.setScalar(p.terra ? (0.3 + d * 1.7) * p.forca * Math.max(0.01, 1 - (d / 0.7) ** 2) : 0.3 * (1 - d / 0.75));
+        o.updateMatrix();
+        this.poeira.setColorAt(po, this.cor.set(p.terra ? this.corDaTerra : k % 2 ? '#2f5f22' : '#6b4526'));
+        this.poeira.setMatrixAt(po++, o.matrix);
+      }
+    }
+    o.rotation.set(0, 0, 0);
+    return po;
   }
 
   /**
@@ -426,7 +520,7 @@ export class Visao3D {
   private ondeABola(p: Ponto, altura: number, cabeca: number, gol: ReturnType<Visao3D['haGol']>, para: THREE.Vector3): THREE.Vector3 {
     para.set(mundoX(p), alturaDaBola(altura, cabeca), mundoZ(p));
     // No gol a bola passa da linha, bate na rede e cai.
-    if (gol?.rede && Math.abs(para.x) < MEIO_GOL && Math.abs(para.z - gol.z * FUNDO) < 2.4) para.z = gol.z * (FUNDO + 1.25 * suave(gol.s / 0.12));
+    if (gol?.rede && Math.abs(para.x) < MEIO_GOL && Math.abs(para.z - gol.z * FUNDO) < 2.4) para.z = gol.z * (FUNDO + 1.45 * suave(gol.s / 0.12));
     return para;
   }
 
@@ -474,7 +568,11 @@ export class Visao3D {
     // O Time que marcou festeja junto; quem levou o gol baixa a cabeça.
     const clima = gol && !j.saindo ? suave(gol.s / 0.25) * (1 - suave((gol.s - gol.dura) / Math.min(0.7, gol.dura * 0.25))) : 0;
     const festeja = clima > 0 && gol!.lado === j.slot.lado;
-    b.feliz.value = festeja && clima > 0.3 ? 1 : 0;
+    // Rosto: alegria no gol, dentes cerrados no esforço, cansaço no fim do jogo; e todo mundo pisca.
+    const cansado = suave((e.minuto - 55) / 35);
+    const esforco = !!gesto && gesto.peso > 0.4 && ESFORCO.has(g!.tipo);
+    const pisca = (s + semente * 5) % (2.6 + (semente % 1.7)) < 0.11;
+    b.usarRosto(festeja && clima > 0.3 ? 'FELIZ' : (clima > 0.3 && !festeja) || esforco || v > 9.5 || b.marca > 0.6 ? 'BRAVO' : pisca || (cansado > 0.5 && v < 5 && Math.sin(semente * 5) > 0.15) ? 'CANSADO' : 'SERIO');
     if (!preso) {
       const falta = Math.atan2(Math.sin(alvo - b.rumo), Math.cos(alvo - b.rumo));
       const virou = falta * (naHora ? 1 : 1 - Math.exp(-dt * 11));
@@ -489,6 +587,7 @@ export class Visao3D {
     const { passos } = b;
     passos.andar(b.raiz.position.x, b.raiz.position.z, b.rumo, naHora ? 0 : dt, 0.18 + 0.1 * b.marca + (naBase ? 0.1 : 0), chuta);
     b.fase = passos.bracos();
+    b.ventar(s, dt, naHora);
     /** Para onde o boneco vai de verdade, em relação ao corpo. */
     const [anda, indo] = [passos.v, Math.atan2(passos.vx, passos.vz) - b.rumo];
     let pose: Pose;
@@ -496,12 +595,17 @@ export class Visao3D {
     const disputa = e.penaltis ? cenaDaDisputa(this.op.timeline) : null;
     if (ehAutor) pose = comemorarOGol(b.comemoracao, gol!.s, this.op.times[j.slot.lado], v);
     else if (festeja && v <= 2) pose = comemorar(s, semente);
-    else if (anda > 0.5 && !naBase) pose = { ...correr(b.fase, anda, Math.cos(indo), -Math.sin(indo)), y: passos.sobe() };
+    else if (anda > 0.5 && !naBase) pose = { ...correr(naHora ? b.fase : passos.bracos(1 / SEGUE_A_CORRIDA), anda, Math.cos(indo), -Math.sin(indo), b.jeito), y: passos.sobe() };
     else if (disputa?.naFila(j, t)) pose = abracado(s, semente);
-    else pose = parado(s, naBase, semente);
+    else pose = parado(s, naBase, semente, cansado);
     if (ehAutor ? gol!.s >= COMEMORA.de || anda < 0.6 : festeja && v <= 2) firme = false;
     // Arranca caindo para a frente e freia jogando o corpo para trás.
-    else pose = { ...pose, tx: (pose.tx ?? 0) + limitar((passos.ax * Math.sin(b.rumo) + passos.az * Math.cos(b.rumo)) * 0.007, -0.2, 0.2) };
+    else {
+      const [s0, c0] = [Math.sin(b.rumo), Math.cos(b.rumo)];
+      const [frente, lado] = [passos.ax * s0 + passos.az * c0, passos.ax * c0 - passos.az * s0];
+      // Freando, senta no quadril; mudando de direção, joga o corpo para o lado novo.
+      pose = { ...pose, tx: (pose.tx ?? 0) + limitar(frente * 0.011, -0.26, 0.3), hx: (pose.hx ?? 0) - limitar(frente * 0.006, -0.12, 0.16), y: (pose.y ?? 0) - limitar(-frente * 0.004, 0, 0.12) - limitar(Math.abs(lado) * 0.0025, 0, 0.08), rz: (pose.rz ?? 0) - limitar(lado * 0.005, -0.16, 0.16) };
+    }
     if (!ehAutor && !j.saindo) {
       b.marca += (marca * (1 - limitar((v - 6) / 3)) - b.marca) * (naHora ? 1 : 1 - Math.exp(-dt * 6));
       pose = naMarcacao({ ...pose, rz: (pose.rz ?? 0) - b.curva }, b.marca);
@@ -514,7 +618,7 @@ export class Visao3D {
       for (const k of new Set([...Object.keys(pose), ...Object.keys(p)]) as Set<keyof Pose>) mistura[k] = (pose[k] ?? 0) * (1 - gesto.peso) + (p[k] ?? 0) * gesto.peso;
       pose = mistura;
     }
-    b.mover(pose, naHora ? 1 : 1 - Math.exp(-dt * (gesto && gesto.peso > 0.5 ? 50 : ehAutor ? 32 : 14)));
+    b.mover(pose, naHora ? 1 : 1 - Math.exp(-dt * (gesto && gesto.peso > 0.5 ? 50 : ehAutor ? 32 : anda > 1.5 && firme ? SEGUE_A_CORRIDA : 14)));
     const [le, ld] = gesto && g ? pernasLivres(g) : [0, 0];
     b.pisar(firme ? [1 - le * (gesto?.peso ?? 0), 1 - ld * (gesto?.peso ?? 0)] : [0, 0], naHora ? 1 : 1 - Math.exp(-dt * 16));
   }
@@ -633,7 +737,7 @@ export class Visao3D {
       const gesto = gestoDoTecnico(e, lado);
       const alvo = Math.atan2(mundoX(e.bola) - p.x, mundoZ(e.bola) - p.z);
       b.rumo += Math.atan2(Math.sin(alvo - b.rumo), Math.cos(alvo - b.rumo)) * (pulou ? 1 : 1 - Math.exp(-dt * 4));
-      b.feliz.value = gesto === 'VIBRA' ? 1 : 0;
+      b.usarRosto(gesto === 'VIBRA' ? 'FELIZ' : 'SERIO');
       b.mover(poseDoTecnico(gesto, s, !!de.itens?.PRANCHETA || !!de.itens?.MAO), pulou ? 1 : 1 - Math.exp(-dt * 10));
       porSombra(p.x, p.z, b.atual.y);
       return { b, chaoParado: true, pecas: pecasDoTecnico(de.itens, { camisa: de.visual.camisa, detalhe: de.detalhe, doTime: de.doTime }, gesto) };
@@ -650,13 +754,13 @@ export class Visao3D {
       const v = a.array as Float32Array;
       v.set(r.base);
       if (mexe) {
-        const forca = 0.8 * Math.exp(-gol.s * 2.5) * Math.cos(gol.s * 14);
+        const forca = 1.35 * Math.exp(-gol.s * 2.1) * Math.cos(gol.s * 13);
         const { x, y } = this.bola.position;
-        for (let k = 0; k < v.length; k += 3) if (Math.abs(v[k + 2]!) > FUNDO + 0.5) v[k + 2]! += r.lado * forca * Math.exp(-((v[k]! - x) ** 2 + (v[k + 1]! - y) ** 2) / 1.6);
+        for (let k = 0; k < v.length; k += 3) if (Math.abs(v[k + 2]!) > FUNDO + 0.5) v[k + 2]! += r.lado * forca * Math.exp(-((v[k]! - x) ** 2 + (v[k + 1]! - y) ** 2) / 2.6);
       }
       a.needsUpdate = true;
     }
-    this.estadio.torcida.mover(gol?.s ?? 0, gol && !calmo ? gol.lado : null, gol ? suave(gol.s / 0.3) * (1 - suave((gol.s - gol.dura - 0.2) / (gol.dura < 2 ? 0.4 : 1))) : 0);
+    for (const q of this.estadio.torcida) q.mover(gol?.s ?? 0, gol && !calmo ? gol.lado : null, gol ? suave(gol.s / 0.3) * (1 - suave((gol.s - gol.dura - 0.2) / (gol.dura < 2 ? 0.4 : 1))) : 0);
     this.confete.visible = !!gol && gol.confete !== null && gol.s < 3.2 && !calmo;
     if (!gol || gol.confete === null || !this.confete.visible) return;
     const { o } = this;
@@ -693,7 +797,7 @@ export class Visao3D {
     const d = this.v.distanceTo(this.camera.position);
     this.v.project(this.camera);
     const [x, y] = [(this.v.x + 1) / 2, (1 - this.v.y) / 2];
-    return { x, y, escala: DISTANCIA_DE_REFERENCIA / d, visivel: !sumiu && this.v.z < 1 && x > -0.1 && x < 1.1 && y > -0.05 && y < 1.05 };
+    return { x, y, escala: DISTANCIA_DE_REFERENCIA / d, visivel: !sumiu && !(this.abre > 0.3 && x < 0.42 && y > 0.14 && y < 0.35) && this.v.z < 1 && x > -0.1 && x < 1.1 && y > -0.05 && y < 1.05 };
   }
 
   /** Para medir: desenhos e triângulos do último quadro. */
@@ -707,6 +811,7 @@ export class Visao3D {
     this.juiz?.destruir();
     for (const { b } of this.tecnicos) b.destruir();
     this.aderecos.destruir();
+    this.repeteco.destruir();
     this.cena.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh && !(x as THREE.LineSegments).isLineSegments) return;

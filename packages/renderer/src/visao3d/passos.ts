@@ -129,7 +129,7 @@ export class Passos {
       // O joelho puxa o pé para cima mais cedo na corrida.
       const alto = Math.sin(Math.PI * u ** (1 - 0.3 * forca));
       const solta = PONTA * Math.sin((0.35 + 0.45 * forca) * limitar(v / 1.5)) * (1 - suave(u / 0.5));
-      p.y = TORNOZELO + solta + alto * (0.07 + 0.05 * limitar(v / 2) + 0.24 * forca);
+      p.y = TORNOZELO + solta + alto * (0.07 + 0.05 * limitar(v / 2) + 0.3 * forca + 0.1 * suave((v - 6) / 5));
       p.ponta = (0.35 + 0.45 * forca) * limitar(v / 1.5) * (1 - suave(u / 0.75)) - 0.28 * forca * suave((u - 0.5) / 0.4);
     }
   }
@@ -140,9 +140,13 @@ export class Passos {
     return Math.cos(4 * Math.PI * (this.fase - apoio / 2 - 0.25)) * (0.015 + 0.075 * suave((this.v - 1) / 7));
   }
 
-  /** A fase da corrida para os braços: sen = -1 com a perna esquerda toda à frente. */
-  bracos(): number {
-    return this.fase * 2 * Math.PI - Math.PI / 2 + marcha(this.v, this.deLado).apoio * 0.6;
+  /**
+   * A fase da corrida para os braços: sen = -1 com a perna esquerda toda à frente. `atraso`: s que o corpo leva para
+   * chegar na pose; a fase vai adiantada nisso, para o braço bater junto com a perna contrária.
+   */
+  bracos(atraso = 0): number {
+    const ritmo = (this.v / marcha(this.v, this.deLado).ciclo) * 2 * Math.PI;
+    return Math.atan(ritmo * atraso) + this.fase * 2 * Math.PI - Math.PI / 2 + marcha(this.v, this.deLado).apoio * 0.6;
   }
 }
 
