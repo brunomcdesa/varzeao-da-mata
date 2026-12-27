@@ -12,9 +12,9 @@ import { FONTE_DISPLAY, FONTE_TEXTO, plaquinha } from './desenho.js';
 import { ALTURA_ESCUDO, LARGURA_ESCUDO, escudo as escudoDoTime } from './escudos.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import type { Pose } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export interface DadosDoRebalanceamentoT2 {
   /** Jogadores que mudaram de Time no Rebalanceamento. */
@@ -35,42 +35,17 @@ export const NARRADOR_DO_REBALANCEAMENTO = 'DITO';
 // ---------------------------------------------------------------- roteiro
 
 export type CartelaRebalanceamento = 'ABERTURA' | 'REGRA' | 'PRIMOS' | 'NUMEROS' | 'FUNDADOR' | 'CHAMADA';
-export type SegmentoRebalanceamento = Segmento & { cartela: CartelaRebalanceamento };
+export type SegmentoRebalanceamento = SegmentoDeCartela<CartelaRebalanceamento>;
 
 const CARTELAS: readonly CartelaRebalanceamento[] = ['ABERTURA', 'REGRA', 'PRIMOS', 'NUMEROS', 'FUNDADOR', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaRebalanceamento, number> = { ABERTURA: 5, REGRA: 8.5, PRIMOS: 9, NUMEROS: 6.5, FUNDADOR: 8, CHAMADA: 8 };
-const CORTE = 0.3;
 
-export class RoteiroRebalanceamentoT2 {
-  readonly segmentos: SegmentoRebalanceamento[];
-  readonly duracao: number;
-
+export class RoteiroRebalanceamentoT2 extends RoteiroDeCartelas<CartelaRebalanceamento> {
   constructor(
     readonly dados: DadosDoRebalanceamentoT2,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    let cursor = 0;
-    this.segmentos = CARTELAS.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoRebalanceamento; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
+    super(CARTELAS, DURACAO_BASE, minimos);
   }
 }
 
@@ -290,11 +265,5 @@ export function desenharQuadroRebalanceamentoT2(ctx: CanvasRenderingContext2D, r
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }

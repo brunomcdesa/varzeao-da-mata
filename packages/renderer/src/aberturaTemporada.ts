@@ -10,10 +10,10 @@ import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import type { Pose } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export interface DadosDaAberturaDaTemporada {
   temporada: number;
@@ -130,7 +130,7 @@ export function dadosDaAberturaT4(o: {
 }
 
 export type CartelaAbertura = 'ABERTURA' | 'SERIES' | 'ACESSO' | 'COPA' | 'SUPERCOPA' | 'JANELA' | 'ONZE' | 'NOVIDADES' | 'ENTRAR' | 'AGENDA' | 'CHAMADA';
-export type SegmentoAbertura = Segmento & { cartela: CartelaAbertura };
+export type SegmentoAbertura = SegmentoDeCartela<CartelaAbertura>;
 
 const ORDEM: CartelaAbertura[] = ['ABERTURA', 'SERIES', 'ACESSO', 'NOVIDADES', 'ENTRAR', 'AGENDA', 'CHAMADA'];
 /** Da T3 em diante, a Copa entra logo depois do Sobe e desce (ADR-0088). */
@@ -138,39 +138,15 @@ const ORDEM_COM_COPA: CartelaAbertura[] = ['ABERTURA', 'SERIES', 'ACESSO', 'COPA
 /** A T4 abre pela Supercopa; a Janela de Transferências segue fechada até o fim do jogo. */
 const ORDEM_T4: CartelaAbertura[] = ['ABERTURA', 'SUPERCOPA', 'JANELA', 'ONZE', 'AGENDA', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaAbertura, number> = { ABERTURA: 4.5, SERIES: 9, ACESSO: 6.5, COPA: 9, SUPERCOPA: 7, JANELA: 6, ONZE: 6, NOVIDADES: 8, ENTRAR: 8.5, AGENDA: 7, CHAMADA: 6 };
-const CORTE = 0.3;
 
-export class RoteiroAberturaDaTemporada {
-  readonly segmentos: SegmentoAbertura[];
-  readonly duracao: number;
+const ordemDasCartelas = (d: DadosDaAberturaDaTemporada) => (d.supercopa ? ORDEM_T4 : d.copa ? ORDEM_COM_COPA : ORDEM);
 
+export class RoteiroAberturaDaTemporada extends RoteiroDeCartelas<CartelaAbertura> {
   constructor(
     readonly dados: DadosDaAberturaDaTemporada,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    let cursor = 0;
-    const ordem = dados.supercopa ? ORDEM_T4 : dados.copa ? ORDEM_COM_COPA : ORDEM;
-    this.segmentos = ordem.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoAbertura; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
+    super(ordemDasCartelas(dados), DURACAO_BASE, minimos);
   }
 }
 
@@ -882,11 +858,5 @@ export function desenharQuadroAbertura(ctx: CanvasRenderingContext2D, roteiro: R
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }

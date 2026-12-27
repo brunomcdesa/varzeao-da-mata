@@ -10,8 +10,8 @@ import { FONTE_DISPLAY, FONTE_TEXTO, plaquinha } from './desenho.js';
 import { ALTURA_ESCUDO, LARGURA_ESCUDO, escudo as escudoDoTime } from './escudos.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export interface DadosDoPerfilDoTime {
   /** Os Perfis do Time oficiais, na ordem em que aparecem (no máximo 4 cabem na cartela). */
@@ -29,42 +29,17 @@ export const MAX_PERFIS_NA_CARTELA = 4;
 // ---------------------------------------------------------------- roteiro
 
 export type CartelaPerfilDoTime = 'ABERTURA' | 'EXEMPLOS' | 'REGRAS' | 'PEDIDO' | 'GANHA' | 'CHAMADA';
-export type SegmentoPerfilDoTime = Segmento & { cartela: CartelaPerfilDoTime };
+export type SegmentoPerfilDoTime = SegmentoDeCartela<CartelaPerfilDoTime>;
 
 const CARTELAS: readonly CartelaPerfilDoTime[] = ['ABERTURA', 'EXEMPLOS', 'REGRAS', 'PEDIDO', 'GANHA', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaPerfilDoTime, number> = { ABERTURA: 5, EXEMPLOS: 7.5, REGRAS: 10, PEDIDO: 7.5, GANHA: 9.5, CHAMADA: 7 };
-const CORTE = 0.3;
 
-export class RoteiroPerfilDoTime {
-  readonly segmentos: SegmentoPerfilDoTime[];
-  readonly duracao: number;
-
+export class RoteiroPerfilDoTime extends RoteiroDeCartelas<CartelaPerfilDoTime> {
   constructor(
     readonly dados: DadosDoPerfilDoTime,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    let cursor = 0;
-    this.segmentos = CARTELAS.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoPerfilDoTime; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
+    super(CARTELAS, DURACAO_BASE, minimos);
   }
 }
 
@@ -291,11 +266,5 @@ export function desenharQuadroPerfilDoTime(ctx: CanvasRenderingContext2D, roteir
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }

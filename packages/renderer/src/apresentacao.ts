@@ -8,9 +8,9 @@ import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel, contraste } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import { aparencia, sprite, type Pose, type Visual } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export interface DadosDaApresentacao {
   temporada: number;
@@ -33,44 +33,17 @@ export const DADOS_PADRAO: Omit<DadosDaApresentacao, 'estreia'> = {
 
 export type CartelaApresentacao = 'ABERTURA' | 'TIMES' | 'PARTIDA' | 'ENTRAR' | 'POSICOES' | 'EVOLUCAO' | 'AGENDA' | 'CHAMADA';
 
-export type SegmentoApresentacao = Segmento & { cartela: CartelaApresentacao };
+export type SegmentoApresentacao = SegmentoDeCartela<CartelaApresentacao>;
 
 const ORDEM: CartelaApresentacao[] = ['ABERTURA', 'TIMES', 'PARTIDA', 'ENTRAR', 'POSICOES', 'EVOLUCAO', 'AGENDA', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaApresentacao, number> = { ABERTURA: 4, TIMES: 6, PARTIDA: 6, ENTRAR: 8, POSICOES: 5.5, EVOLUCAO: 7, AGENDA: 6.5, CHAMADA: 6.5 };
-const CORTE = 0.3;
 
-export class RoteiroApresentacao {
-  readonly segmentos: SegmentoApresentacao[];
-  readonly duracao: number;
-
+export class RoteiroApresentacao extends RoteiroDeCartelas<CartelaApresentacao> {
   constructor(
     readonly dados: DadosDaApresentacao,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    let cursor = 0;
-    this.segmentos = ORDEM.map((cartela, i) => {
-      const inicio = cursor;
-      // Uma folga depois da fala, para a imagem respirar antes do corte.
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoApresentacao; indice: number; progresso: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const progresso = tempo / (segmento.fim - segmento.inicio);
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, progresso, tempo, escurecer: 1 - Math.min(entrada, saida) };
+    super(ORDEM, DURACAO_BASE, minimos);
   }
 }
 
@@ -471,11 +444,5 @@ export function desenharQuadroApresentacao(ctx: CanvasRenderingContext2D, roteir
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }

@@ -20,6 +20,7 @@ import { spriteDoTecnico } from './tecnico.js';
 import { Timeline } from './timeline.js';
 import { DURACAO_DO_CARTAO, cameraQueSegue, closeNoJuiz, desenharCartaoGigante, desenharEscudoDaLiga, tempoComPausa, veu, type MomentoDoCartao, type PartidaParaVideo } from './video.js';
 import { desenharEstrelaSolta } from './escudos.js';
+import { RoteiroEmSequencia, emSequencia, escurecerTela, type MinimosDaNarracao } from './roteiroDeCartelas.js';
 
 export type ReelsDeNovidades = 'CAMPO' | 'CAPITAO' | 'JOGADOR' | 'SITE' | 'T3_CAMPO' | 'T3_LOJA' | 'T3_PALPITE' | 'T3_CAPITAO' | 'T3_LOJA2' | 'T3_TECNICO' | 'T4_TECNICO' | 'T4_UNIFORME' | 'T4_LOJA' | 'T4_LOJA2' | 'T4_TREINO' | 'T4_ONZE' | 'T4_PARTIDA_LONGA' | 'T4_EXPANSAO' | 'T4_APOIE' | 'T4_IDEIAS';
 /** As séries de Reels de cada Temporada: a T2 (ADR-0063) e a T3 (ADR-0092). */
@@ -573,45 +574,28 @@ export function cenasDasNovidades(d: DadosDasNovidades): CenaNovidade[] {
 // ---------------------------------------------------------------- roteiro
 
 export type SegmentoNovidade = Segmento & { cena: CenaNovidade };
-const CORTE = 0.3;
 
-export class RoteiroNovidades {
-  readonly cenas: CenaNovidade[];
-  readonly segmentos: SegmentoNovidade[];
-  readonly duracao: number;
+/** As cartelas dos Narradores: eles se apresentam em sequência, sem escurecer entre um e outro. */
+const CARTELAS_DOS_NARRADORES: readonly string[] = ['NARRADORES', 'NARRADOR'];
+const ehDosNarradores = (s: SegmentoNovidade | undefined): boolean => !!s && 'cartela' in s.cena.visual && CARTELAS_DOS_NARRADORES.includes(s.cena.visual.cartela);
 
+export class RoteiroNovidades extends RoteiroEmSequencia<SegmentoNovidade> {
   constructor(
     readonly dados: DadosDasNovidades,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    this.cenas = cenasDasNovidades(dados);
-    let cursor = 0;
-    this.segmentos = this.cenas.map((cena, i) => {
-      const inicio = cursor;
-      cursor += Math.max(cena.base, minimos[i]?.antes ?? 0);
-      // Trecho de jogo: música baixa, como nos lances do Reels da Partida.
-      return { tipo: 'clipe' in cena.visual ? 'TROCA' : 'ABERTURA', cena, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
+    super(
+      emSequencia(
+        cenasDasNovidades(dados),
+        (cena, i) => Math.max(cena.base, minimos[i]?.antes ?? 0),
+        // Trecho de jogo: música baixa, como nos lances do Reels da Partida.
+        (cena, tempo) => ({ tipo: 'clipe' in cena.visual ? 'TROCA' : 'ABERTURA', cena, ...tempo }),
+      ),
+    );
   }
 
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoNovidade; indice: number; tempo: number; progresso: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    // Os Narradores se apresentam em sequência, sem escurecer entre eles.
-    const emSequencia = (i: number) => this.segmentos[i]?.cena.visual && 'cartela' in this.segmentos[i]!.cena.visual && ['NARRADORES', 'NARRADOR'].includes((this.segmentos[i]!.cena.visual as { cartela: string }).cartela);
-    const juntaAntes = indice > 0 && emSequencia(indice) && emSequencia(indice - 1);
-    const juntaDepois = emSequencia(indice) && emSequencia(indice + 1);
-    const entrada = indice === 0 || juntaAntes ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 || juntaDepois ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, progresso: tempo / (segmento.fim - segmento.inicio), escurecer: 1 - Math.min(entrada, saida) };
+  protected override emendaComOProximo(indice: number): boolean {
+    return ehDosNarradores(this.segmentos[indice]) && ehDosNarradores(this.segmentos[indice + 1]);
   }
 
   /** Instante de jogo de um trecho no progresso `p` (0–1): o momento principal cai em 55%. */
@@ -811,7 +795,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
       pin.tabua(24, 446, 222, 30);
       pin.texto(leg, COLUNAS / 2, 461, pin.caber(leg, 200, 22, display), display, COR.amarelo, { contorno: COR.contorno });
     }, 8);
-    escurecer(ctx, q.escurecer);
+    escurecerTela(ctx, q.escurecer);
     return;
   }
 
@@ -2216,7 +2200,7 @@ export function desenharQuadroNovidades(ctx: CanvasRenderingContext2D, roteiro: 
     }
   }
   pin.ctx.restore();
-  escurecer(ctx, q.escurecer);
+  escurecerTela(ctx, q.escurecer);
 }
 
 /** Quanto o conteúdo de cada cartela desce para ficar no meio da tela (a LISTA se centraliza sozinha). */
@@ -2226,12 +2210,3 @@ const DESCE: Partial<Record<string, number>> = {
   VINCULO: 44, APELIDO: 52, ESPECIALIZACAO: 14, TREINO: 58, PRESENCA: 58, RESENHA: 56, SELECAO: 24,
   APP: 14, ESTRELA: 40,
 };
-
-function escurecer(ctx: CanvasRenderingContext2D, alfa: number): void {
-  if (alfa <= 0) return;
-  ctx.save();
-  ctx.globalAlpha = alfa;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.restore();
-}
