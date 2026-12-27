@@ -1,5 +1,5 @@
 /**
- * Virada da Temporada (ADR-0223): dois Reels que saem sozinhos toda vez que uma Temporada acaba. O
+ * Virada da Temporada (ADR-0224): dois Reels que saem sozinhos toda vez que uma Temporada acaba. O
  * Fim da Temporada, na noite da decisão da Liga, e a Abertura da próxima, na noite seguinte, com ela
  * já criada. Aqui ficam as datas e as regras puras; os dados saem do banco na hora de gravar.
  */

@@ -1,4 +1,4 @@
-# 0223 — Virada da Temporada automática: Fim, Retrospectiva e Abertura
+# 0224 — Virada da Temporada automática: Fim, Retrospectiva e Abertura
 
 - Status: proposto (aguardando o OK do Bruno na prévia)
 - Data: 2026-12-27

@@ -1,5 +1,5 @@
 /**
- * Reels de Abertura de qualquer Temporada em pontos corridos (ADR-0223): o que vem primeiro (Mundial
+ * Reels de Abertura de qualquer Temporada em pontos corridos (ADR-0224): o que vem primeiro (Mundial
  * e Supercopa, se houver), as Séries com quem subiu e caiu, como funciona a Liga, as novidades, a
  * agenda e a chamada. Tudo vem dos dados. As Aberturas da T2 à T4 moram em `aberturaTemporada.ts`.
  */
