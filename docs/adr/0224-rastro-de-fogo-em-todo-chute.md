@@ -1,6 +1,6 @@
 # 0224 — Rastro de fogo em todo chute
 
-- Status: proposto (esperando a prévia)
+- Status: aceito (2026-12-28, prévia aprovada pelo Bruno)
 - Data: 2026-12-28
 - Muda: ADR-0155 (só no chute que vira gol)
 
