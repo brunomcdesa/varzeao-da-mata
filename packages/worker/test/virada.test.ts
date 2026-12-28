@@ -75,7 +75,7 @@ async function jogarAte(temporada: number, dia: string): Promise<void> {
   }
 }
 
-describe('Virada da Temporada, de ponta a ponta (ADR-0225)', () => {
+describe('Virada da Temporada, de ponta a ponta (ADR-0226)', () => {
   it('T4 → T5: o Fim sai na noite da Final e a Abertura na noite seguinte, sozinhos e uma vez só', async () => {
     const t4 = await cicloAteAT4();
     await jogarAte(t4, '2026-12-29');

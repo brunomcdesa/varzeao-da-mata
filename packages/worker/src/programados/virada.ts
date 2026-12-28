@@ -1,5 +1,5 @@
 /**
- * Virada da Temporada (ADR-0225): os Reels de Fim da Temporada e de Abertura da próxima, com data e
+ * Virada da Temporada (ADR-0226): os Reels de Fim da Temporada e de Abertura da próxima, com data e
  * dados tirados do banco. As regras puras (horários, última do ano, novidades) estão no shared.
  */
 import {

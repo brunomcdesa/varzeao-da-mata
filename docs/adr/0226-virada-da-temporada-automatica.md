@@ -1,4 +1,4 @@
-# 0225 — Virada da Temporada automática: Fim, Retrospectiva e Abertura
+# 0226 — Virada da Temporada automática: Fim, Retrospectiva e Abertura
 
 - Status: aceito (2026-12-28, com o OK do Bruno)
 - Data: 2026-12-27

@@ -1,5 +1,5 @@
 /**
- * Prévia dos Reels da virada da Temporada (ADR-0225), com dados de exemplo da virada T4 → T5:
+ * Prévia dos Reels da virada da Temporada (ADR-0226), com dados de exemplo da virada T4 → T5:
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-virada.ts <pasta> [fim|abertura] [--video]
  *

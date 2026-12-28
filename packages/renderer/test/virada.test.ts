@@ -19,7 +19,7 @@ const abertura: DadosDaAberturaAutomatica = {
 };
 const simples: DadosDaAberturaAutomatica = { temporada: 7, serieA: TIMES_FUNDADORES, serieB: TIMES_NOVOS, subiram: [], cairam: [], ligaEm: '2027-03-01', novidades: [] };
 
-describe('Fim da Temporada (ADR-0225)', () => {
+describe('Fim da Temporada (ADR-0226)', () => {
   it('numa Temporada comum: agradece, mostra os números e os campeões e chama a Abertura', () => {
     const r = new RoteiroDoFimDaTemporada(fim);
     expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'NUMEROS', 'TEMPORADA', 'OBRIGADO', 'PROXIMA']);
@@ -40,7 +40,7 @@ describe('Fim da Temporada (ADR-0225)', () => {
   });
 });
 
-describe('Duração com a voz (ADR-0225)', () => {
+describe('Duração com a voz (ADR-0226)', () => {
   it('até a Retrospectiva mais cheia (4 Temporadas com os 5 Títulos) cabe nos 90 s da aba Reels', () => {
     const cheia = (numero: number): TemporadaNoReels => ({ ...t(numero), campeoes: (['A', 'B', 'COPA', 'SUPERCOPA', 'MUNDIAL'] as const).map((titulo) => ({ titulo, time: 'TAM' })), artilheiro: recorde });
     const recorde = { username: 'x', apelido: 'Pedrofarodegol', time: 'TAM', total: 134 } as const;
@@ -51,7 +51,7 @@ describe('Duração com a voz (ADR-0225)', () => {
   });
 });
 
-describe('Abertura automática (ADR-0225)', () => {
+describe('Abertura automática (ADR-0226)', () => {
   it('a da T5 anuncia as novidades sem explicar: quem explica são os Reels de novidades', () => {
     const r = new RoteiroDaAberturaAutomatica(abertura);
     expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'NOVIDADES', 'SERIES', 'AGENDA', 'CHAMADA']);

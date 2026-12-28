@@ -1,5 +1,5 @@
 /**
- * Reels de Abertura de qualquer Temporada (ADR-0225): as novidades sem entrar em detalhe (quem explica
+ * Reels de Abertura de qualquer Temporada (ADR-0226): as novidades sem entrar em detalhe (quem explica
  * são os Reels de novidades), as Séries com quem subiu e caiu, a agenda e a chamada. Tudo vem dos dados. As Aberturas da T2 à T4 moram em `aberturaTemporada.ts`.
  */
 import { FALA_DO_TIME, type Estrelas, type NovidadeDaTemporada, type TimeId } from '@liga/shared';

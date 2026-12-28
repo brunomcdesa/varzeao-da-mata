@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REELS_PROGRAMADOS, diasAteADecisao, dispararProgramadosAgora, dispararViradaAgora, ehUltimaDecisaoDoAno, programadosDaVez, reelsDaVirada, viradaDoId } from '@liga/shared';
 
-describe('Virada da Temporada: regras puras (ADR-0225)', () => {
+describe('Virada da Temporada: regras puras (ADR-0226)', () => {
   it('Fim às 20h do dia da decisão e Abertura às 21h do dia seguinte, em Brasília', () => {
     expect(reelsDaVirada(4, '2026-12-30')).toMatchObject([
       { id: 'fim-da-temporada-4', publicarEm: '2026-12-30T23:00:00.000Z' },

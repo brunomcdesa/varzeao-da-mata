@@ -1,7 +1,7 @@
 /**
  * Catálogo dos Reels Programados: para cada id, de que Temporada ele fala, a legenda e a gravação. O
  * job não conhece nenhum Reels pelo nome; Programado novo = uma entrada aqui. Os da virada da
- * Temporada (ADR-0225) não têm entrada por Temporada: o id já diz tudo.
+ * Temporada (ADR-0226) não têm entrada por Temporada: o id já diz tudo.
  */
 import { DIAS_DA_COPA, viradaDoId, type TimeId } from '@liga/shared';
 import { DADOS_DA_ABERTURA_T2, dadosDaAberturaT3 } from '@liga/renderer';

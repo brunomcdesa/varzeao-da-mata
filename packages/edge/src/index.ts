@@ -388,7 +388,7 @@ export function jobsDoMinuto(agora: Date): string[] {
   if (m >= 25 && m <= 29 && HORAS_DE_JOGO.includes(h + 1)) jobs.push(...JOBS_DO_CORTE);
   if (m === 10 && h === 18) jobs.push('resumo');
   // Reels Programados (ADR-0051): 90 e 60 minutos antes do horário de cada um. Os da virada da
-  // Temporada (ADR-0225) tentam toda noite; o job só grava no dia certo.
+  // Temporada (ADR-0226) tentam toda noite; o job só grava no dia certo.
   if (dispararProgramadosAgora(agora) || dispararViradaAgora(agora)) jobs.push('programados');
   return jobs;
 }
