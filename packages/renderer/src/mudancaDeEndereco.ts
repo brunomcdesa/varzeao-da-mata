@@ -9,8 +9,8 @@ import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, plaquinha } from './desenho.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 /** O Narrador do Reels da Mudança de Endereço: Seu Dito, como nos outros anúncios. */
 export const NARRADOR_DA_MUDANCA_DE_ENDERECO = 'DITO';
@@ -21,39 +21,14 @@ export const ENDERECO_ANTIGO = 'varzeao-da-mata.pages.dev';
 // ---------------------------------------------------------------- roteiro
 
 export type CartelaMudancaDeEndereco = 'ABERTURA' | 'ENDERECO' | 'APP' | 'CONTINUA' | 'CARA_NOVA' | 'CHAMADA';
-export type SegmentoMudancaDeEndereco = Segmento & { cartela: CartelaMudancaDeEndereco };
+export type SegmentoMudancaDeEndereco = SegmentoDeCartela<CartelaMudancaDeEndereco>;
 
 const CARTELAS: readonly CartelaMudancaDeEndereco[] = ['ABERTURA', 'ENDERECO', 'APP', 'CONTINUA', 'CARA_NOVA', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaMudancaDeEndereco, number> = { ABERTURA: 4.5, ENDERECO: 7, APP: 9.5, CONTINUA: 7, CARA_NOVA: 10, CHAMADA: 6 };
-const CORTE = 0.3;
 
-export class RoteiroMudancaDeEndereco {
-  readonly segmentos: SegmentoMudancaDeEndereco[];
-  readonly duracao: number;
-
-  constructor(minimos: Record<number, { antes?: number }> = {}) {
-    let cursor = 0;
-    this.segmentos = CARTELAS.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoMudancaDeEndereco; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
+export class RoteiroMudancaDeEndereco extends RoteiroDeCartelas<CartelaMudancaDeEndereco> {
+  constructor(minimos: MinimosDaNarracao = {}) {
+    super(CARTELAS, DURACAO_BASE, minimos);
   }
 }
 
@@ -288,11 +263,5 @@ export function desenharQuadroMudancaDeEndereco(ctx: CanvasRenderingContext2D, r
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }

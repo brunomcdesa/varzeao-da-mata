@@ -13,6 +13,7 @@ import { COLUNAS, COR, LINHAS, Pincel, contraste } from './pixel.js';
 import type { Segmento } from './roteiro.js';
 import { aparencia, itensDe, sprite } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroEmSequencia, emSequencia, escurecerTela, type MinimosDaNarracao } from './roteiroDeCartelas.js';
 
 type EtapaDoPlacar = EtapaDaCopa | 'SUPERCOPA' | 'MUNDIAL';
 
@@ -160,7 +161,6 @@ export function posicaoNaCartela(j: { posicao: Posicao; posicaoDeOrigem?: Posica
 const ehFeminina = (d: Pick<DadosDoResumo, 'aparencias'>, username: string): boolean => ehFeminino(d.aparencias?.[username.toLowerCase()]);
 
 const DURACAO_BASE: Record<Cartela, number> = { ABERTURA: 3, PLACARES: 5, AMISTOSOS: 5, DESTINOS: 8, FINALISTAS: 5, CAMPEAO: 6, PREMIOS: 9, JA_CAMPEAO: 6, TABELA: 6, ACESSO: 7, CHANCES: 7, NOVOS: 4, CANDIDATOS: 7, CRAQUE: 7, DESTAQUES: 6, POSICOES: 7, APOIADORES: 6, CHAMADA: 5, COMPARTILHE: 6 };
-const CORTE = 0.3;
 /** Até onde as listas das cartelas podem ir, em pixels da grade (a tela tem 480). */
 export const RODAPE = 462;
 
@@ -177,90 +177,82 @@ export const gradeDaSelecao = (n: number): { topo: number; alto: number } => ({ 
 /** Passo das linhas das Chances: com 2 blocos, cada um tem 176 de altura (19 por linha com 8 Times, 15 com 10). */
 export const passoDasChances = (blocos: number, linhas: number): number => (blocos > 1 ? Math.min(19, Math.floor(154 / linhas)) : Math.min(36, Math.floor(320 / linhas)));
 
-export class RoteiroResumo {
-  readonly segmentos: SegmentoResumo[];
-  readonly duracao: number;
+interface CartelaDoResumo {
+  cartela: Cartela;
+  serie?: Serie;
+  etapa?: EtapaDoPlacar;
+}
 
+/** Quais cartelas este Resumo mostra, na ordem. */
+function cartelasDoResumo(dados: DadosDoResumo): CartelaDoResumo[] {
+  const cartelas: Cartela[] = ['ABERTURA'];
+  if (dados.craqueDaTemporada || dados.fimDaTemporada) {
+    // Resumo da Temporada: campeão, Craque eleito, artilheiro e goleiro.
+    if (dados.fimDaTemporada && dados.campeao) cartelas.push('CAMPEAO');
+    if (dados.craqueDaTemporada) cartelas.push('CRAQUE');
+    if (dados.fimDaTemporada?.artilheiro || dados.fimDaTemporada?.goleiro) cartelas.push('DESTAQUES');
+    if (dados.fimDaTemporada && dados.destaques?.length) cartelas.push('POSICOES');
+    if (dados.fimDaTemporada?.apoiadores?.length) cartelas.push('APOIADORES');
+  }
+  else {
+    if (dados.craqueDaRodada || dados.craqueDaRodadaB) cartelas.push('CRAQUE');
+    // Amistosos (ADR-0129): uma cartela só, antes dos placares da disputa, para o jogo que vale fechar o dia (ADR-0139).
+    if (dados.amistosos?.length) cartelas.push('AMISTOSOS');
+    if (dados.placares.length) cartelas.push('PLACARES');
+    if (dados.destinosDaCopa) cartelas.push('DESTINOS');
+    if (dados.final?.length) cartelas.push('FINALISTAS');
+    if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa || dados.mundial?.campeao) cartelas.push('CAMPEAO');
+    // Mundial da Mata (ADR-0211): os prêmios individuais, no lugar do Craque.
+    if (dados.mundial?.premios?.length) cartelas.push('PREMIOS');
+    if (dados.jaCampeao?.length) cartelas.push('JA_CAMPEAO');
+    if (dados.fase === 'LIGA') cartelas.push('TABELA');
+    // Última Rodada dos pontos corridos: quem sobe e quem cai (no lugar das Chances).
+    if (dados.corridos?.ultima && dados.tabelaB) cartelas.push('ACESSO');
+    if (dados.fase === 'LIGA' && dados.chances?.length) cartelas.push('CHANCES');
+    if (dados.totalNovos > 0) cartelas.push('NOVOS');
+    if (dados.destaques?.length) cartelas.push('POSICOES');
+    if (dados.candidatos.length) cartelas.push('CANDIDATOS');
+  }
+  cartelas.push('CHAMADA', 'COMPARTILHE');
+  // Com Série B: cada cartela por Série vira duas, a da A e a da B (se a B tiver o que mostrar).
+  const comSeries = !!dados.tabelaB || !!dados.destaques?.some((x) => x.serie === 'B');
+  const lista: CartelaDoResumo[] = cartelas.flatMap((cartela): CartelaDoResumo[] => {
+    // Copa (ADR-0137) e Supercopa: cartelas de placares separadas por etapa.
+    if (cartela === 'PLACARES' && etapasDosPlacares(dados).length) return etapasDosPlacares(dados).map((etapa) => ({ cartela, etapa }));
+    if (cartela === 'JA_CAMPEAO') return dados.jaCampeao!.map((j) => ({ cartela, ...(j.serie ? { serie: j.serie } : {}) }));
+    if (!comSeries || !POR_SERIE.has(cartela)) return [{ cartela }];
+    return (['A', 'B'] as const).filter((serie) => {
+      const x = dadosDaSerie(dados, serie);
+      return cartela === 'PLACARES' ? x.placares.length > 0 : cartela === 'TABELA' ? x.tabela.length > 0 : cartela === 'POSICOES' ? (x.destaques?.length ?? 0) > 0 : x.candidatos.length > 0;
+    }).map((serie) => ({ cartela, serie }));
+  });
+  // Campeão e Craque da Temporada: com Série B, uma cartela para cada Série.
+  const dupla = (cartela: Cartela, temB: boolean) => {
+    const k = lista.findIndex((x) => x.cartela === cartela);
+    if (k >= 0 && temB) lista.splice(k, 1, { cartela, serie: 'A' }, { cartela, serie: 'B' });
+  };
+  dupla('CAMPEAO', !!dados.campeaoB);
+  dupla('CRAQUE', !!(dados.craqueDaTemporadaB || (dados.craqueDaRodada && dados.craqueDaRodadaB)));
+  // Só a B tem Craque da Rodada (a A ficou sem Candidatos): a cartela é da B.
+  if (!dados.craqueDaRodada && dados.craqueDaRodadaB && !dados.craqueDaTemporada) {
+    const k = lista.findIndex((x) => x.cartela === 'CRAQUE');
+    if (k >= 0) lista[k] = { cartela: 'CRAQUE', serie: 'B' };
+  }
+  return lista;
+}
+
+export class RoteiroResumo extends RoteiroEmSequencia<SegmentoResumo> {
   constructor(
     readonly dados: DadosDoResumo,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    const cartelas: Cartela[] = ['ABERTURA'];
-    if (dados.craqueDaTemporada || dados.fimDaTemporada) {
-      // Resumo da Temporada: campeão, Craque eleito, artilheiro e goleiro.
-      if (dados.fimDaTemporada && dados.campeao) cartelas.push('CAMPEAO');
-      if (dados.craqueDaTemporada) cartelas.push('CRAQUE');
-      if (dados.fimDaTemporada?.artilheiro || dados.fimDaTemporada?.goleiro) cartelas.push('DESTAQUES');
-      if (dados.fimDaTemporada && dados.destaques?.length) cartelas.push('POSICOES');
-      if (dados.fimDaTemporada?.apoiadores?.length) cartelas.push('APOIADORES');
-    }
-    else {
-      if (dados.craqueDaRodada || dados.craqueDaRodadaB) cartelas.push('CRAQUE');
-      // Amistosos (ADR-0129): uma cartela só, antes dos placares da disputa, para o jogo que vale fechar o dia (ADR-0139).
-      if (dados.amistosos?.length) cartelas.push('AMISTOSOS');
-      if (dados.placares.length) cartelas.push('PLACARES');
-      if (dados.destinosDaCopa) cartelas.push('DESTINOS');
-      if (dados.final?.length) cartelas.push('FINALISTAS');
-      if (dados.campeao || dados.campeaoCopa || dados.campeaoSupercopa || dados.mundial?.campeao) cartelas.push('CAMPEAO');
-      // Mundial da Mata (ADR-0211): os prêmios individuais, no lugar do Craque.
-      if (dados.mundial?.premios?.length) cartelas.push('PREMIOS');
-      if (dados.jaCampeao?.length) cartelas.push('JA_CAMPEAO');
-      if (dados.fase === 'LIGA') cartelas.push('TABELA');
-      // Última Rodada dos pontos corridos: quem sobe e quem cai (no lugar das Chances).
-      if (dados.corridos?.ultima && dados.tabelaB) cartelas.push('ACESSO');
-      if (dados.fase === 'LIGA' && dados.chances?.length) cartelas.push('CHANCES');
-      if (dados.totalNovos > 0) cartelas.push('NOVOS');
-      if (dados.destaques?.length) cartelas.push('POSICOES');
-      if (dados.candidatos.length) cartelas.push('CANDIDATOS');
-    }
-    cartelas.push('CHAMADA', 'COMPARTILHE');
-    // Com Série B: cada cartela por Série vira duas, a da A e a da B (se a B tiver o que mostrar).
-    const comSeries = !!dados.tabelaB || !!dados.destaques?.some((x) => x.serie === 'B');
-    const lista: { cartela: Cartela; serie?: Serie; etapa?: EtapaDoPlacar }[] = cartelas.flatMap((cartela): { cartela: Cartela; serie?: Serie; etapa?: EtapaDoPlacar }[] => {
-      // Copa (ADR-0137) e Supercopa: cartelas de placares separadas por etapa.
-      if (cartela === 'PLACARES' && etapasDosPlacares(dados).length) return etapasDosPlacares(dados).map((etapa) => ({ cartela, etapa }));
-      if (cartela === 'JA_CAMPEAO') return dados.jaCampeao!.map((j) => ({ cartela, ...(j.serie ? { serie: j.serie } : {}) }));
-      if (!comSeries || !POR_SERIE.has(cartela)) return [{ cartela }];
-      return (['A', 'B'] as const).filter((serie) => {
-        const x = dadosDaSerie(dados, serie);
-        return cartela === 'PLACARES' ? x.placares.length > 0 : cartela === 'TABELA' ? x.tabela.length > 0 : cartela === 'POSICOES' ? (x.destaques?.length ?? 0) > 0 : x.candidatos.length > 0;
-      }).map((serie) => ({ cartela, serie }));
-    });
-    // Campeão e Craque da Temporada: com Série B, uma cartela para cada Série.
-    const dupla = (cartela: Cartela, temB: boolean) => {
-      const k = lista.findIndex((x) => x.cartela === cartela);
-      if (k >= 0 && temB) lista.splice(k, 1, { cartela, serie: 'A' }, { cartela, serie: 'B' });
-    };
-    dupla('CAMPEAO', !!dados.campeaoB);
-    dupla('CRAQUE', !!(dados.craqueDaTemporadaB || (dados.craqueDaRodada && dados.craqueDaRodadaB)));
-    // Só a B tem Craque da Rodada (a A ficou sem Candidatos): a cartela é da B.
-    if (!dados.craqueDaRodada && dados.craqueDaRodadaB && !dados.craqueDaTemporada) {
-      const k = lista.findIndex((x) => x.cartela === 'CRAQUE');
-      if (k >= 0) lista[k] = { cartela: 'CRAQUE', serie: 'B' };
-    }
-    let cursor = 0;
-    this.segmentos = lista.map(({ cartela, serie, etapa }, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], minimos[i]?.antes ?? 0);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor, ...(serie ? { serie } : {}), ...(etapa ? { etapa } : {}) };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoResumo; indice: number; progresso: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const progresso = tempo / (segmento.fim - segmento.inicio);
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, progresso, tempo, escurecer: 1 - Math.min(entrada, saida) };
+    super(
+      emSequencia(
+        cartelasDoResumo(dados),
+        ({ cartela }, i) => Math.max(DURACAO_BASE[cartela], minimos[i]?.antes ?? 0),
+        (item, tempo) => ({ tipo: 'ABERTURA', ...item, ...tempo }),
+      ),
+    );
   }
 }
 
@@ -1363,13 +1355,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }
 
 const SELO: Record<'bom' | 'ruim' | 'apagado', { fundo: string; tinta: string }> = {

@@ -11,9 +11,9 @@ import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import type { Pose } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export const POSICOES: readonly Posicao[] = ['GOL', 'ZAG', 'MEI', 'ATA'];
 export type ElencoPorPosicao = Record<Posicao, number>;
@@ -96,44 +96,20 @@ export function quandoEscrito(iso: string): string {
 // ---------------------------------------------------------------- roteiro
 
 export type CartelaExplicacao = 'ABERTURA' | 'FORMACAO' | 'CORTE' | 'ORDEM' | 'EXEMPLO' | 'VAGAS' | 'AVISOS' | 'CHAMADA';
-export type SegmentoExplicacao = Segmento & { cartela: CartelaExplicacao };
+export type SegmentoExplicacao = SegmentoDeCartela<CartelaExplicacao>;
 
 const ORDEM: CartelaExplicacao[] = ['ABERTURA', 'FORMACAO', 'CORTE', 'ORDEM', 'EXEMPLO', 'VAGAS', 'AVISOS', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaExplicacao, number> = { ABERTURA: 4, FORMACAO: 6, CORTE: 6.5, ORDEM: 9, EXEMPLO: 9, VAGAS: 9, AVISOS: 8, CHAMADA: 6 };
-const CORTE = 0.3;
 
-export class RoteiroExplicacao {
-  readonly segmentos: SegmentoExplicacao[];
-  readonly duracao: number;
+export class RoteiroExplicacao extends RoteiroDeCartelas<CartelaExplicacao> {
   readonly exemplo: TimeId;
 
   constructor(
     readonly dados: DadosDaExplicacao,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
+    super(ORDEM, DURACAO_BASE, minimos);
     this.exemplo = dados.exemplo ?? exemploPadrao(dados.elencos);
-    let cursor = 0;
-    this.segmentos = ORDEM.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoExplicacao; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
   }
 }
 
@@ -464,11 +440,5 @@ export function desenharQuadroExplicacao(ctx: CanvasRenderingContext2D, roteiro:
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }
