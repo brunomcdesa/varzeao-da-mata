@@ -52,7 +52,7 @@ async function ligaDesigual() {
   await por('ONC', 'ZAG', 4);
 }
 
-describe('Teto do Elenco (ADR-0226)', () => {
+describe('Teto do Elenco (ADR-0227)', () => {
   it('é a média da Liga mais 4, e sobe quando a Liga cresce', () => {
     expect(tetoDoElenco([24, 22, 16, 7, 8, 7])).toBe(18);
     expect(tetoDoElenco([20, 20])).toBe(24);

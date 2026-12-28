@@ -362,7 +362,7 @@ function destinoDoNovato(
 
 type Motivo = 'PEDIDO' | 'OUTRO_DA_A' | 'SERIE_B' | 'OUTRO_TIME' | 'NO_TETO';
 
-/** Quantos Jogadores cada Time ativo tem, no Elenco e na Posição, e o teto do Elenco (ADR-0226). */
+/** Quantos Jogadores cada Time ativo tem, no Elenco e na Posição, e o teto do Elenco (ADR-0227). */
 async function vagasComTeto(b: Banco, ativos: readonly TimeId[], posicao: Posicao, menos?: string): Promise<{ vagas: VagaDoTime<TimeId>[]; teto: number }> {
   const contagem = await elencos(b, ativos, menos);
   const na = await naPosicaoPorTime(b, ativos, posicao, menos);
@@ -371,13 +371,13 @@ async function vagasComTeto(b: Banco, ativos: readonly TimeId[], posicao: Posica
   return { vagas: ativos.map((time) => ({ time, elenco: contagem.get(time) ?? 0, naPosicao: na.get(time) ?? 0 })), teto };
 }
 
-/** O Teto do Elenco vale na Temporada de agora (T5 em diante, ADR-0226)? */
+/** O Teto do Elenco vale na Temporada de agora (T5 em diante, ADR-0227)? */
 async function tetoAgora(b: Banco): Promise<boolean> {
   const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY status = 'EM_ANDAMENTO' DESC, numero LIMIT 1`)).rows[0];
   return !!t && temTetoDoElenco(t.numero);
 }
 
-/** O Time está no teto e já tem alguém na Posição: a Fila dele espera (ADR-0226). */
+/** O Time está no teto e já tem alguém na Posição: a Fila dele espera (ADR-0227). */
 export async function noTetoDoElenco(b: Banco, time: TimeId, posicao: Posicao): Promise<boolean> {
   if (!(await tetoAgora(b))) return false;
   const { series } = await seriesAtivas(b);
@@ -425,7 +425,7 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
     const naPosicaoDeTodos = comDuasDeOito ? await naPosicaoPorTime(b, ativos, noPedido) : null;
     const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, limites[noPedido], naPosicaoDeTodos);
     ({ time, motivo } = d);
-    // T5 em diante (ADR-0226): Time no teto ou Posição cheia, o novato vai para quem mais precisa,
+    // T5 em diante (ADR-0227): Time no teto ou Posição cheia, o novato vai para quem mais precisa,
     // em qualquer Série: sem ninguém na Posição e com o menor Elenco.
     if (await tetoAgora(b)) {
       const { vagas, teto } = await vagasComTeto(b, ativos, noPedido);
@@ -642,7 +642,7 @@ export async function transferirJogador(
   // Limite por Posição (ADR-0080): a Transferência (e a troca de Posição no mesmo Time) segue a
   // mesma regra da Inscrição. Conta o destino sem ele; cheia, a troca não acontece.
   const t3 = await temporadaComRegrasT3(b, temporada);
-  // Teto do Elenco (ADR-0226): Time no teto só recebe na Posição em que não tem ninguém. Não gasta
+  // Teto do Elenco (ADR-0227): Time no teto só recebe na Posição em que não tem ninguém. Não gasta
   // a troca nem entra na Fila. Troca casada não muda o tamanho de ninguém.
   if (!o.ignorarLimite && !soPosicao && temTetoDoElenco((await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporada])).rows[0]!.numero)) {
     const { series } = await seriesAtivas(b);

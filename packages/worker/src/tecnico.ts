@@ -1006,7 +1006,7 @@ async function chamarFila(b: Banco, agora: Date): Promise<AvisoDoPedido[]> {
   const copa = grupos.length > 0 && (await trocasFechadasAgora(b, agora)) !== null;
   for (const g of grupos) {
     if (await posicaoCheia(b, g.time_id, g.posicao)) continue;
-    // Time no teto do Elenco (ADR-0226): a Fila dele espera, com o lugar guardado.
+    // Time no teto do Elenco (ADR-0227): a Fila dele espera, com o lugar guardado.
     if (await noTetoDoElenco(b, g.time_id, g.posicao)) continue;
     // Já existe um pedido da Fila esperando o Técnico nessa vaga: espera ele.
     const esperando = (await b.query(`SELECT 1 FROM pedido_transferencia WHERE para_time = $1 AND posicao = $2 AND origem = 'FILA' AND status = 'ABERTO'`, [g.time_id, g.posicao])).rows.length;

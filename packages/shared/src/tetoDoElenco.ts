@@ -1,5 +1,5 @@
 /**
- * Teto do Elenco (ADR-0226): da T5 em diante, um Time que já tem a média da Liga mais a folga não
+ * Teto do Elenco (ADR-0227): da T5 em diante, um Time que já tem a média da Liga mais a folga não
  * recebe ninguém pela Inscrição nem pela Transferência, a não ser numa Posição em que não tem
  * ninguém. Regras puras; quem lê o banco é o worker.
  */

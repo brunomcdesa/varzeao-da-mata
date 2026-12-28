@@ -1,6 +1,6 @@
 # ADR-0171: Sem equilíbrio de Elencos na Inscrição e na Transferência
 
-**Status:** aceito (14/12/2026); da T5 em diante, substituído pela ADR-0226
+**Status:** aceito (14/12/2026); da T5 em diante, substituído pela ADR-0227
 
 ## Contexto
 

@@ -437,7 +437,7 @@ Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem pr
 _Avoid_: permuta, troca simples
 
 **Teto do Elenco**:
-Da T5 em diante, o máximo de Jogadores com que um Time ainda recebe gente: a média da Liga mais 4. No teto, só entra alguém na Posição em que o Time não tem ninguém; os outros vão para o Time sem ninguém na Posição e com o menor Elenco (ADR-0226).
+Da T5 em diante, o máximo de Jogadores com que um Time ainda recebe gente: a média da Liga mais 4. No teto, só entra alguém na Posição em que o Time não tem ninguém; os outros vão para o Time sem ninguém na Posição e com o menor Elenco (ADR-0227).
 _Avoid_: lotação, trava, equilíbrio
 
 **Fila de espera**:

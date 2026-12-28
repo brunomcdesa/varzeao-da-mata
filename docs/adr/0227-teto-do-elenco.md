@@ -1,4 +1,4 @@
-# 0226 — Teto do Elenco: a média da Liga mais 4
+# 0227 — Teto do Elenco: a média da Liga mais 4
 
 - Status: aceito (pedido do dono)
 - Data: 2026-12-28
