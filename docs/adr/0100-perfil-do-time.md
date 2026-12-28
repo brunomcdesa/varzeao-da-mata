@@ -27,7 +27,7 @@ Jogadores criaram, por conta própria, perfis no Instagram para os seus Times (@
 
 - Tabela `perfil_do_time` (migração 026): um perfil por Time, com o @ único entre os Times.
 - Workflow `perfil-do-time` (`pnpm liga perfil-do-time`): com o @ reconhece o perfil, sem o @ tira. Sem "gravar" é a simulação. Se o Time já tem outro perfil, recusa, e "trocar" passa por cima disso.
-- O job `partida` cria o Reels com `collaborators` (até 3 na API, aqui no máximo 2). Se o Instagram recusar o convite (@ trocado, perfil privado), o Reels é criado de novo sem colaboradores: a Partida nunca fica sem Reels.
+- O job `partida` cria o Reels com `collaborators` (até 3 na API, aqui no máximo 2). Se o Instagram recusar o convite (@ trocado, perfil privado), tenta cada @ sozinho, porque um @ ruim derruba a lista inteira e o outro Time perdia o convite junto. Se nenhum passar, o Reels sai sem colaboradores: a Partida nunca fica sem Reels.
 - Cada Perfil do Time precisa aceitar o convite no próprio Reels. Pela API, o convite pode não gerar notificação, então o Time procura no Reels.
 - A Meta só oferece colaboradores no Facebook Login (token `EAA…`). O workflow `testar-colaborador` cria um container com colaborador sem publicar nada e mostra se a conta da Liga consegue.
 
