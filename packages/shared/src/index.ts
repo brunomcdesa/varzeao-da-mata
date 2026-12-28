@@ -556,6 +556,7 @@ export * from './copa.js';
 export * from './moedas.js';
 export * from './cartoes.js';
 export * from './onze.js';
+export * from './tetoDoElenco.js';
 export * from './conta.js';
 export * from './dicasDaLiga.js';
 export * from './treino.js';

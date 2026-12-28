@@ -4,7 +4,7 @@
  * não muda nada (idempotência pelo ig_comment_id).
  */
 import type { Habilidades, HabilidadesT4, Posicao, PosicaoT4, TimeId } from '@liga/shared';
-import { ESPECIALIZACOES, LIMITE_POR_POSICAO_T4, POSICOES, onzeEmCampo, ovrExatoT4 } from '@liga/shared';
+import { ESPECIALIZACOES, LIMITE_POR_POSICAO_T4, POSICOES, cabeNoTeto, onzeEmCampo, ovrExatoT4, prioridadeParaReceber, temTetoDoElenco, tetoDoElenco, timesQuePrecisam, type VagaDoTime } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
 import { comentarioDeAntesDaTroca } from './trocaDeConta.js';
 import type { Banco } from './banco.js';
@@ -360,7 +360,31 @@ function destinoDoNovato(
   return { time, motivo: 'PEDIDO' };
 }
 
-type Motivo = 'PEDIDO' | 'OUTRO_DA_A' | 'SERIE_B' | 'OUTRO_TIME';
+type Motivo = 'PEDIDO' | 'OUTRO_DA_A' | 'SERIE_B' | 'OUTRO_TIME' | 'NO_TETO';
+
+/** Quantos Jogadores cada Time ativo tem, no Elenco e na Posição, e o teto do Elenco (ADR-0226). */
+async function vagasComTeto(b: Banco, ativos: readonly TimeId[], posicao: Posicao, menos?: string): Promise<{ vagas: VagaDoTime<TimeId>[]; teto: number }> {
+  const contagem = await elencos(b, ativos, menos);
+  const na = await naPosicaoPorTime(b, ativos, posicao, menos);
+  // A média conta todo mundo, inclusive quem está pedindo para trocar.
+  const teto = tetoDoElenco([...(await elencos(b, ativos)).values()]);
+  return { vagas: ativos.map((time) => ({ time, elenco: contagem.get(time) ?? 0, naPosicao: na.get(time) ?? 0 })), teto };
+}
+
+/** O Teto do Elenco vale na Temporada de agora (T5 em diante, ADR-0226)? */
+async function tetoAgora(b: Banco): Promise<boolean> {
+  const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY status = 'EM_ANDAMENTO' DESC, numero LIMIT 1`)).rows[0];
+  return !!t && temTetoDoElenco(t.numero);
+}
+
+/** O Time está no teto e já tem alguém na Posição: a Fila dele espera (ADR-0226). */
+export async function noTetoDoElenco(b: Banco, time: TimeId, posicao: Posicao): Promise<boolean> {
+  if (!(await tetoAgora(b))) return false;
+  const { series } = await seriesAtivas(b);
+  const { vagas, teto } = await vagasComTeto(b, [...series.A, ...series.B], posicao);
+  const v = vagas.find((x) => x.time === time);
+  return !!v && !cabeNoTeto(v, teto);
+}
 
 /** Quantos Jogadores cada Time tem numa Posição. */
 async function naPosicaoPorTime(b: Banco, times: readonly TimeId[], posicao: Posicao, menos?: string): Promise<Map<string, number>> {
@@ -401,6 +425,19 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
     const naPosicaoDeTodos = comDuasDeOito ? await naPosicaoPorTime(b, ativos, noPedido) : null;
     const d = destinoDoNovato(pedido, series, contagem, hashSimples(c.igCommentId), naPosicaoDaA, limites[noPedido], naPosicaoDeTodos);
     ({ time, motivo } = d);
+    // T5 em diante (ADR-0226): Time no teto ou Posição cheia, o novato vai para quem mais precisa,
+    // em qualquer Série: sem ninguém na Posição e com o menor Elenco.
+    if (await tetoAgora(b)) {
+      const { vagas, teto } = await vagasComTeto(b, ativos, noPedido);
+      const livres = timesQuePrecisam(vagas, limites[noPedido], teto);
+      const doPedido = vagas.find((v) => v.time === pedido)!;
+      if (livres.length) {
+        const cabe = livres.some((v) => v.time === pedido);
+        const empatados = livres.filter((v) => prioridadeParaReceber(v, livres[0]!) === 0);
+        time = cabe ? pedido : empatados[hashSimples(c.igCommentId) % empatados.length]!.time;
+        motivo = cabe ? 'PEDIDO' : doPedido.naPosicao >= limites[noPedido] ? 'OUTRO_TIME' : 'NO_TETO';
+      }
+    }
   }
   // Mudou de Time (Posição cheia): segue na mesma Posição.
   const posicao = noPedido;
@@ -453,6 +490,8 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
       ? `@${c.username} você entrou no Varzeão da Mata! Agora é ${vaga}.${fundador} Seu boneco já está no site (link na bio). ⚽`
       : motivo === 'OUTRO_TIME'
         ? `@${c.username} as vagas de ${NOME_DA_POSICAO_FALADO[posicao]} ${doTime(pedido)} já estão completas, então você entrou no time ${doTime(time)}, da Série ${series.A.includes(time) ? 'A' : 'B'}. Agora é ${vaga}. Bem-vindo ao Varzeão! ⚽`
+      : motivo === 'NO_TETO'
+        ? `@${c.username} o elenco ${doTime(pedido)} já está completo, então você entrou no time ${doTime(time)}, que precisava de gente. Agora é ${vaga}. Bem-vindo ao Varzeão! ⚽`
       : motivo === 'OUTRO_DA_A'
         ? `@${c.username} as vagas de ${NOME_DA_POSICAO_FALADO[posicao]} ${doTime(pedido)} já estão completas, então você entrou no time ${doTime(time)}, também da Série A. Agora é ${vaga}. Bem-vindo ao Varzeão! ⚽`
         : `@${c.username} as vagas de ${NOME_DA_POSICAO_FALADO[posicao]} estão completas em todos os times da Série A, então você começa na Série B, no time ${doTime(time)}. Agora é ${vaga}. Dá para subir com o time ou transferir na próxima Janela. Bem-vindo ao Varzeão! ⚽`
@@ -603,6 +642,22 @@ export async function transferirJogador(
   // Limite por Posição (ADR-0080): a Transferência (e a troca de Posição no mesmo Time) segue a
   // mesma regra da Inscrição. Conta o destino sem ele; cheia, a troca não acontece.
   const t3 = await temporadaComRegrasT3(b, temporada);
+  // Teto do Elenco (ADR-0226): Time no teto só recebe na Posição em que não tem ninguém. Não gasta
+  // a troca nem entra na Fila. Troca casada não muda o tamanho de ninguém.
+  if (!o.ignorarLimite && !soPosicao && temTetoDoElenco((await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE id = $1`, [temporada])).rows[0]!.numero)) {
+    const { series } = await seriesAtivas(b);
+    const { vagas, teto } = await vagasComTeto(b, [...series.A, ...series.B], posicao, jogadorId);
+    if (!cabeNoTeto(vagas.find((v) => v.time === destino)!, teto)) {
+      const precisam = timesQuePrecisam(vagas, LIMITE_POR_POSICAO_T4[posicao], teto)
+        .filter((v) => v.time !== j.time_id)
+        .slice(0, 4)
+        .map((v) => doTime(v.time).replace(/^d[oa] /, ''));
+      return {
+        resultado: 'DESTINO_CHEIO',
+        mensagem: `o elenco ${doTime(destino)} já está completo (${teto} jogadores), então a transferência não deu. Não gastou a sua troca.${precisam.length ? ` Times que mais precisam de ${NOME_DA_POSICAO_FALADO[posicao]}: ${precisam.join(', ')}.` : ''} ⚽`,
+      };
+    }
+  }
   if (!o.ignorarLimite && (destino !== j.time_id || posicao !== j.posicao)) {
     const { series } = await seriesAtivas(b);
     const todos = [...series.A, ...series.B];

@@ -436,6 +436,10 @@ _Avoid_: proposta, sondagem, oferta
 Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111). Quem não tem Vínculo só entra numa Troca casada se o Time dele tiver quem possa recusar (ADR-0149).
 _Avoid_: permuta, troca simples
 
+**Teto do Elenco**:
+Da T5 em diante, o máximo de Jogadores com que um Time ainda recebe gente: a média da Liga mais 4. No teto, só entra alguém na Posição em que o Time não tem ninguém; os outros vão para o Time sem ninguém na Posição e com o menor Elenco (ADR-0226).
+_Avoid_: lotação, trava, equilíbrio
+
 **Fila de espera**:
 A ordem de chegada de quem quer uma Posição cheia num Time, novato ou veterano. Quando abre a vaga, o primeiro entra ou vira Pedido (ADR-0111). Passa de uma Temporada para a outra (ADR-0172).
 _Avoid_: lista de espera, reserva
