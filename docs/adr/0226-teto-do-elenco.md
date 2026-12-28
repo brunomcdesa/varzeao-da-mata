@@ -1,6 +1,6 @@
 # 0226 — Teto do Elenco: a média da Liga mais 4
 
-- Status: proposto (aguardando o dono)
+- Status: aceito (pedido do dono)
 - Data: 2026-12-28
 
 ## Contexto
