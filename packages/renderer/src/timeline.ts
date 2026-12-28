@@ -171,7 +171,7 @@ export const DURACAO_JOGADA = 150;
 /** Depois de gol (e no Apito Inicial), tempo mínimo para a comemoração e a saída de bola. */
 const RESERVA_SAIDA = 70;
 /**
- * T5 (ADR-0225): a festa do gol, em s de jogo depois de a bola entrar. Quem marcou comemora de `de` a
+ * T5 (ADR-0226): a festa do gol, em s de jogo depois de a bola entrar. Quem marcou comemora de `de` a
  * `ate`, parado no lugar, e a saída de bola espera até `saida`. A Partida não fica mais longa: o tempo
  * sai do toque de bola.
  */
@@ -258,7 +258,7 @@ export interface EstadoQuadro {
   bolaVel?: Ponto;
   jogadores: JogadorNoQuadro[];
   destaque: Destaque | null;
-  /** T5 (ADR-0225): quem está comemorando o gol. */
+  /** T5 (ADR-0226): quem está comemorando o gol. */
   festa?: FestaDoGol;
   /** Lance em andamento (índice em `lances`), ou -1. */
   lanceAtual: number;
@@ -720,7 +720,7 @@ export class Timeline {
     return this.janelas.find((j) => j.lance.tipo === 'GOL' && !!j.lance.finalizador && t >= j.resolucao + 4 && t < j.resolucao + FESTA_DO_GOL.ate) ?? null;
   }
 
-  /** T5 (ADR-0225): quem está comemorando em t, quanto da comemoração passou e quanto do destaque dela já abriu. */
+  /** T5 (ADR-0226): quem está comemorando em t, quanto da comemoração passou e quanto do destaque dela já abriu. */
   festaEm(t: number): FestaDoGol | null {
     const j = this.golEmFesta(t);
     if (!j) return null;
@@ -1988,7 +1988,7 @@ export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
  */
 function montarJanelas(lances: readonly Lance[], tempo: TempoDeJogo, t5 = false): Janela[] {
   const MINIMO = 120;
-  // T5 (ADR-0225): o lance depois de um gol, e o apito depois do último, esperam a comemoração (se couber).
+  // T5 (ADR-0226): o lance depois de um gol, e o apito depois do último, esperam a comemoração (se couber).
   const espera = lances.map((_, i): number => (t5 && lances[i - 1]?.tipo === 'GOL' ? 60 : 0));
   const noApito = t5 && lances.at(-1)?.tipo === 'GOL' ? 75 : 0;
   const cabe = lances.length * MINIMO + espera.reduce((a, b) => a + b, 0) + noApito <= tempo.fim - tempo.inicio;

@@ -50,7 +50,7 @@ export function desenharPorCimaDo3D(ctx: CanvasRenderingContext2D, tl: Timeline,
   const texto = o.fonteTexto ?? FONTE_TEXTO;
   const slot = o.seguindo ? lugarDoSeguido(tl, t, o.seguindo) : null;
   const seguido = slot ? e.jogadores.find((j) => !j.saindo && j.slot.lado === slot.lado && j.slot.indice === slot.indice) : undefined;
-  // Comemoração em destaque (ADR-0225): a luz fica em quem marcou.
+  // Comemoração em destaque (ADR-0226): a luz fica em quem marcou.
   const festa = !seguido && e.festa && e.festa.peso > 0 ? e.festa : null;
   const autor = festa ? e.jogadores.find((j) => !j.saindo && j.slot.lado === festa.slot.lado && j.slot.indice === festa.slot.indice) : undefined;
   if (festa && autor) {

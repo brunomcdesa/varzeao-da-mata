@@ -10,7 +10,7 @@ type Ponto = readonly [number, number, string];
 export interface QuadroDaT5 extends QuadroDoBicho {
   /** Pixels do boneco que o conjunto sobe. */
   pulo?: number;
-  /** De que lado a cabeça está, para vestir cabelo, barba e chapéu; OUTRA: não veste (ADR-0226). */
+  /** De que lado a cabeça está, para vestir cabelo, barba e chapéu; OUTRA: não veste (ADR-0227). */
   cabeca?: 'FRENTE' | 'COSTAS' | 'LADO' | 'OUTRA';
   /** Linhas que o boneco desce na grade depois de vestido (agachado, sentado, dentro da água). */
   desce?: number;

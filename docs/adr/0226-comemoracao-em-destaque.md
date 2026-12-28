@@ -1,6 +1,6 @@
-# 0225 — A comemoração do gol em destaque
+# 0226 — A comemoração do gol em destaque
 
-- Status: proposto (aguarda o OK do Bruno na prévia)
+- Status: aceito (prévia em vídeo aprovada pelo Bruno em 28/12/2026)
 - Data: 2026-12-28
 
 ## Contexto

@@ -13,7 +13,7 @@ export type ComemoracaoEm3D = ComemoracaoDaLoja | 'TROVAO' | 'ROBO' | 'BOXE' | '
 
 /** s de Ao Vivo depois do gol em que a Comemoração da Loja começa e acaba (antes dela, corre festejando). */
 export const COMEMORA = { de: 0.65, ate: 2.7 };
-/** Na T5 o jogo espera, e ela dura mais (ADR-0225). */
+/** Na T5 o jogo espera, e ela dura mais (ADR-0226). */
 export const comemoraEm = (t5: boolean): { de: number; ate: number } => (t5 ? { de: emVivo(FESTA_DO_GOL.de), ate: emVivo(FESTA_DO_GOL.ate) } : COMEMORA);
 
 const onda = (s: number, vezes: number, fase = 0) => Math.sin(s * Math.PI * 2 * vezes + fase);

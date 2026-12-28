@@ -9,7 +9,7 @@ import { efeitosDoSite } from '../src/efeitosDoSite.js';
 import { pecasDaComemoracao } from '../src/visao3d/aderecos.js';
 import { comemoraEm } from '../src/visao3d/comemoracoes.js';
 
-/** A comemoração do gol em destaque, só na T5 (ADR-0225). */
+/** A comemoração do gol em destaque, só na T5 (ADR-0226). */
 const esc = (time: TimeId) => ({ time, jogadores: posicoesDaFormacaoT4('4-3-3').map((posicao, i) => ({ jogadorId: `${time}${i}`, posicao, ovr: 72, habilidades: habilidadesDoPerfilT4(posicao, 72) })) });
 const e = { mandante: esc('ONC'), visitante: esc('CAP') };
 const jogo = (seed: number, t5: boolean) => {

@@ -54,7 +54,7 @@ trecho em 3D só como extra num Reels especial.
 | Ideia | Status |
 |---|---|
 | Liga em 3D | em conversa (a maioria quer pixel: recomendo descartar) |
-| Comemorações mais viajadas | aceita: gestos reais na T5 (ADR-0226) |
+| Comemorações mais viajadas | aceita: gestos reais na T5 (ADR-0227) |
 | Copa das Regiões | em conversa (esperar mais Times) |
 | Desafio de pênaltis | em conversa (ninguém comentou) |
 | Ranking de Torcidas | em conversa (apoio de 7) |

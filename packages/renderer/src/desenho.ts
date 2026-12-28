@@ -87,7 +87,7 @@ let escalaAtual = ESCALA_BONECO;
 export const FONTE_DISPLAY = '"Jersey 10", sans-serif';
 export const FONTE_TEXTO = '"Pixelify Sans", sans-serif';
 
-/** Escurece tudo menos um círculo de luz, em degraus de pixel (a comemoração do gol, ADR-0225). */
+/** Escurece tudo menos um círculo de luz, em degraus de pixel (a comemoração do gol, ADR-0226). */
 export function desenharHolofote(pin: Pincel, c: Ponto, raio: number, forca: number): void {
   if (forca <= 0.01) return;
   const { ctx, px } = pin;
@@ -180,7 +180,7 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
     desenharJogador(pin, j, o, fase, estado);
   }
   if (!juizDesenhado) desenharJuiz(pin, juiz!, o, fase, estado);
-  // Comemoração em destaque (ADR-0225): o resto do campo escurece e quem marcou fica por cima de todos.
+  // Comemoração em destaque (ADR-0226): o resto do campo escurece e quem marcou fica por cima de todos.
   const festa = estado.festa && estado.festa.peso > 0 ? estado.festa : undefined;
   const autor = festa && ordem.find((j) => !j.saindo && j.slot.lado === festa.slot.lado && j.slot.indice === festa.slot.indice);
   if (festa && autor) {
@@ -314,7 +314,7 @@ function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase
   // Comemoração de gol da Loja (ADR-0101): só quem marcou, no começo do destaque do gol.
   const gol = e?.destaque?.tipo === 'GOL' && !e.destaque.penalti ? e.destaque : null;
   const comemora = visual.comemoracao && gol && j.acao === 'COMEMORANDO' && gol.protagonista.lado === j.slot.lado && gol.protagonista.indice === j.slot.indice && gol.progresso < FIM_DA_COMEMORACAO;
-  // T5 (ADR-0225): a comemoração dura mais, e o jogo espera.
+  // T5 (ADR-0226): a comemoração dura mais, e o jogo espera.
   const festa = e?.festa?.slot.lado === j.slot.lado && e.festa.slot.indice === j.slot.indice && !j.saindo ? e.festa : null;
   if (festa && visual.comemoracao && festa.f >= 0) return desenharComemoracao(pin, j, visual, Math.min(1, festa.f * 1.2), o.times[j.slot.lado]);
   if (comemora && !e?.t5) return desenharComemoracao(pin, j, visual, gol.progresso / FIM_DA_COMEMORACAO, o.times[j.slot.lado]);

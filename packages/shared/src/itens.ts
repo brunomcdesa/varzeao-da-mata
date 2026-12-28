@@ -228,7 +228,7 @@ export const ITENS_DA_T4_2: readonly Item[] = [
 
 /**
  * Abertura da T5 (ADR-0194, fase 5): Itens de verão, só à venda em janeiro, Faixa da T5 e o que o Técnico
- * põe na beira do campo, mais duas comemorações raras (ADR-0226). Segunda fase (6, Rodada 4): duas
+ * põe na beira do campo, mais duas comemorações raras (ADR-0227). Segunda fase (6, Rodada 4): duas
  * comemorações raras, quatro épicas e a Coroa, que é Item de Conquista.
  */
 export type RostoDaLoja = 'OCULOS' | 'PROTETOR';
