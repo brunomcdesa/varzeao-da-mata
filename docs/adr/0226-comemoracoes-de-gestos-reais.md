@@ -1,4 +1,4 @@
-# ADR-0212: Comemorações de gestos reais na T5
+# ADR-0226: Comemorações de gestos reais na T5
 
 - **Situação:** aceita (22/12/2026). Completa a Loja da T5 (ADR-0194).
 

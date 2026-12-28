@@ -5,13 +5,16 @@
  */
 import type { ComemoracaoDaLoja, TimeId } from '@liga/shared';
 import { correr, type Pose } from './gestos.js';
-import { limitar, suave } from './medidas.js';
+import { FESTA_DO_GOL } from '../timeline.js';
+import { emVivo, limitar, suave } from './medidas.js';
 
 /** Também as de gestos reais da Loja da T5 (ADR próprio), que ainda não estão no catálogo. */
 export type ComemoracaoEm3D = ComemoracaoDaLoja | 'TROVAO' | 'ROBO' | 'BOXE' | 'PEIXINHO';
 
 /** s de Ao Vivo depois do gol em que a Comemoração da Loja começa e acaba (antes dela, corre festejando). */
 export const COMEMORA = { de: 0.65, ate: 2.7 };
+/** Na T5 o jogo espera, e ela dura mais (ADR-0225). */
+export const comemoraEm = (t5: boolean): { de: number; ate: number } => (t5 ? { de: emVivo(FESTA_DO_GOL.de), ate: emVivo(FESTA_DO_GOL.ate) } : COMEMORA);
 
 const onda = (s: number, vezes: number, fase = 0) => Math.sin(s * Math.PI * 2 * vezes + fase);
 const rampa = (f: number, de: number, ate: number) => suave((f - de) / (ate - de));
@@ -187,12 +190,12 @@ export function poseDaComemoracao(c: ComemoracaoEm3D, f: number, s: number, time
 }
 
 /** Quem marcou, em todos os instantes: corre festejando e, na hora dela, faz a Comemoração da Loja. */
-export function comemorarOGol(c: ComemoracaoEm3D | undefined, s: number, time: TimeId, v: number): Pose {
+export function comemorarOGol(c: ComemoracaoEm3D | undefined, s: number, time: TimeId, v: number, quando = COMEMORA): Pose {
   // Sem Item: corre e soca o ar, com um salto no meio.
   const corre = correr(s * 14, Math.max(4, v), 1);
-  const f = (s - COMEMORA.de) / (COMEMORA.ate - COMEMORA.de);
-  if (c && f >= 0 && f < 1) return juntar({ ...corre, ...BRACOS_PARA_CIMA }, poseDaComemoracao(c, f, s - COMEMORA.de, time), rampa(f, 0, 0.08));
-  if (s < COMEMORA.de) return { ...corre, aE: 1.9, aD: 1.9, cE: -0.5, cD: -0.5, hx: -0.15 };
+  const f = (s - quando.de) / (quando.ate - quando.de);
+  if (c && f >= 0 && f < 1) return juntar({ ...corre, ...BRACOS_PARA_CIMA }, poseDaComemoracao(c, f, s - quando.de, time), rampa(f, 0, 0.08));
+  if (s < quando.de) return { ...corre, aE: 1.9, aD: 1.9, cE: -0.5, cD: -0.5, hx: -0.15 };
   const salto = limitar(((s - 0.5) % 0.9) / 0.6);
   const alto = Math.sin(salto * Math.PI);
   return { y: alto * 0.75, oD: -2.9, aD: 0.1, cD: -1.4 + alto * 1.35, aE: 0.5, oE: 0.2, cE: -1.7, qE: -0.2 - alto * 1.1, jE: 0.4 + alto * 1.3, qD: 0.1 + alto * 0.35, jD: 0.3 + alto * 0.5, hx: -0.25, ty: -0.25 };

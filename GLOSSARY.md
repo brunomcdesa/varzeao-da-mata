@@ -158,6 +158,10 @@ _Avoid_: mapa, radar
 O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0219).
 _Avoid_: modo realista, versão 3D do jogo
 
+**Festa do gol**:
+Os segundos depois do gol em que o jogo espera e a tela destaca quem marcou, a partir da T5 (ADR-0225).
+_Avoid_: pausa (é a do Intervalo e da Prorrogação)
+
 **O gol de novo**:
 A janelinha da Visão 3D que passa o gol devagar, visto de trás da trave, durante a comemoração (ADR-0223).
 _Avoid_: replay (é a Partida inteira, no site), VAR
@@ -824,7 +828,7 @@ Comemoração de gol rara (100 Moedas) e Item de época de dezembro: a caixa cha
 _Avoid_: presente de Natal, caixa surpresa
 
 **Pulo do trovão**, **Robô**, **Boxe na bandeirinha** e **Peixinho**:
-Comemorações de gol da T5 com base em gestos reais do futebol e um final viajado. Boxe e Peixinho são raras (100 Moedas) e entram na abertura; Pulo do trovão e Robô são épicas (200) e entram na Rodada 4. O nome não cita jogador (ADR-0212).
+Comemorações de gol da T5 com base em gestos reais do futebol e um final viajado. Boxe e Peixinho são raras (100 Moedas) e entram na abertura; Pulo do trovão e Robô são épicas (200) e entram na Rodada 4. O nome não cita jogador (ADR-0226).
 _Avoid_: nome de jogador na comemoração
 
 **Patrocinador**:

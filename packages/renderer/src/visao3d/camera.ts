@@ -25,6 +25,8 @@ export interface Virada {
 export const DURACAO_DA_VIRADA = 2.25;
 /** Depois do gol, a câmera fica na comemoração antes de virar (s de Ao Vivo). */
 const FICA_NO_GOL = 3.6;
+/** Na T5 a festa é mais longa (ADR-0225). */
+const FICA_NO_GOL_T5 = 4.1;
 
 /** Metade da largura que cabe na tela a 1 unidade de distância (lente de 46°, 9:16). */
 const MEIA_TELA = 0.239;
@@ -52,7 +54,7 @@ export function viradas(tl: Timeline): Virada[] {
     const antes = tl.janelas[i - 1];
     if (antes && !chega(j.lance) && tl.janelas[i + 1]?.lance.ataque !== j.lance.ataque) return;
     if (!antes) return void lista.push({ de: -Infinity, sentido });
-    const livre = antes.lance.tipo === 'GOL' ? antes.resolucao + emJogo(FICA_NO_GOL) : Math.max(antes.fim, antes.resolucao + emJogo(0.8));
+    const livre = antes.lance.tipo === 'GOL' ? antes.resolucao + emJogo(tl.visualT5 ? FICA_NO_GOL_T5 : FICA_NO_GOL) : Math.max(antes.fim, antes.resolucao + emJogo(0.8));
     lista.push({ de: livre, sentido });
   });
   if (!lista.length) lista.push({ de: -Infinity, sentido: -1 });
@@ -118,7 +120,7 @@ export function palcoDoGol(tl: Timeline, j: Timeline['janelas'][number]): PalcoD
       ...tl.acoesPerto(j.resolucao, emJogo(6)).filter((a) => a.acao !== 'COMEMORANDO' && a.slot.lado === quem.lado && a.slot.indice === quem.indice && a.inicio > j.resolucao + emJogo(0.5)).map((a) => emVivo(a.inicio - j.resolucao)),
       99,
     );
-    const volta = Math.min(3.7, toca - 0.3);
+    const volta = Math.min(tl.visualT5 ? 4.6 : 3.7, toca - 0.3);
     palcos.set(j.lance, (p = { pos: tl.posicaoNoInstante(quem, j.resolucao + emJogo(0.45)), segura: Math.max(0, volta - 1), volta }));
   }
   return p;
@@ -199,7 +201,9 @@ export function cameraEm(tl: Timeline, t: number, o: { seguido?: SlotRef | null;
         if (peso > 0) {
           foco.x += (mundoX(palco.pos) - foco.x) * peso;
           foco.z += (mundoZ(palco.pos) - foco.z) * peso;
-          misturar(peso, 4, 9.6, 2.4);
+          // Vai chegando devagar enquanto ele comemora.
+          const chega = tl.visualT5 ? suave((dt - 0.9) / 2.6) : 0;
+          misturar(peso, 4 - 0.5 * chega, 9.6 - 1.3 * chega, 2.4);
           fechada = Math.max(fechada, peso);
           lateral += (1 - lateral) * peso;
           mira += 0.5 * peso;

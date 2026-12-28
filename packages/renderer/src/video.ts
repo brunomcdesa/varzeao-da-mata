@@ -8,7 +8,7 @@ import { FALA_DO_TIME, IDENTIDADE, destinoDoVencedor, NOME_DO_GRUPO, NOME_DO_PER
 import type { Lado, ResultadoPartida, SlotRef } from '@liga/sim';
 import { cenario } from './cenario.js';
 import { desenharCartelaDaPausa, tabuaDosNumeros } from './pausa.js';
-import { ESCALA_BONECO, FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
+import { ESCALA_BONECO, FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, desenharQuadro, desenharTabuaDoPlacar, lugarDoLetreiroDoGol, noCampo, plaquinha, plaquinhasDaBriga, rotulo, type Camera, type OpcoesDesenho } from './desenho.js';
 import type { EstadoQuadro, Timeline } from './timeline.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
 import { ALTURA_ESCUDO, LARGURA_ESCUDO, filaDeEstrelas } from './escudos.js';
@@ -242,6 +242,31 @@ export const definirCampoDoOnze = (z: number): void => {
 export const cameraDoOnze = (tl: Timeline, jogoEm: (d: number) => number): Camera => ({ ...cameraQueSegue(tl, jogoEm, ZOOM_DO_ONZE), escalaBoneco: ESCALA_BONECO / ZOOM_DO_ONZE });
 export const ehOnze = (tl: Timeline): boolean => tl.escalacoes.mandante.jogadores.length === 11;
 
+/** Zoom da câmera na comemoração do gol (ADR-0225). */
+export const ZOOM_DA_FESTA = 2.6;
+
+/**
+ * T5 (ADR-0225): na comemoração a câmera chega perto de quem marcou e o põe na metade da tela que o
+ * letreiro do gol deixa livre; depois volta para a bola.
+ */
+export function comFestaDoGol(tl: Timeline, t: number, c: Camera): Camera {
+  const festa = tl.festaEm(t);
+  if (!festa || festa.peso <= 0) return c;
+  const p = noCampo(tl.posicaoNoInstante(festa.slot, t));
+  const emCima = lugarDoLetreiroDoGol(festa.golEmCima).sai > 0;
+  const mais = (a: number, b: number) => a + (b - a) * festa.peso;
+  const zoom = mais(c.zoom, ZOOM_DA_FESTA);
+  // Metade livre: entre o placar e a faixa (gol em cima) ou abaixo da torcida (gol embaixo).
+  const naTela = emCima ? 178 : 372;
+  const [meiaL, meiaA] = [COLUNAS / 2 / zoom, LINHAS / 2 / zoom];
+  return {
+    ...c,
+    cx: Math.min(COLUNAS - meiaL, Math.max(meiaL, mais(c.cx, p.x))),
+    cy: Math.min(LINHAS - meiaA, Math.max(meiaA, mais(c.cy, p.y - 9 + (LINHAS / 2 - naTela) / ZOOM_DA_FESTA))),
+    zoom,
+  };
+}
+
 /**
  * Câmera e rastro de um quadro de LANCE no Reels (ADR-0072). Tudo sai do tempo de vídeo,
  * então o quadro N continua igual em qualquer ordem de gravação.
@@ -262,7 +287,7 @@ export function daCamera(roteiro: Roteiro, q: QuadroRoteiro, tVideo: number, est
   }
   // Rastro: a bola nos últimos 0,2 s de vídeo.
   const rastro = [0.2, 0.15, 0.1, 0.05, 0].map((d) => tl.bolaNoInstante(jogoEm(tVideo - d)));
-  return { camera, rastro };
+  return { camera: comFestaDoGol(tl, q.tJogo, camera), rastro };
 }
 
 /**

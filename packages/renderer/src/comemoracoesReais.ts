@@ -1,5 +1,5 @@
 /**
- * Comemorações da T5 com base em gestos reais do futebol e um final viajado (ADR-0212): Pulo do
+ * Comemorações da T5 com base em gestos reais do futebol e um final viajado (ADR-0226): Pulo do
  * trovão, Robô, Boxe na bandeirinha e Peixinho. Mesmo formato de comemoracoesT5.ts: 6 quadros, a
  * grade do boneco e o efeito atrás e na frente. A cabeça fica no alto da grade para vestir cabelo,
  * barba e chapéu; `desce` e `inclina` a põem no lugar depois.

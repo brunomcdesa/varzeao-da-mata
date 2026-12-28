@@ -15,7 +15,7 @@ import type { Lado, SlotRef } from '@liga/sim';
 import { ESCALA_BONECO, desenharQuadro, noCampo, type Camera, type OpcoesDesenho } from './desenho.js';
 import { desenharVisaoTatica, type OpcoesDaTatica } from './visaoTatica.js';
 import { cartelaDaPausaEm, desenharCartelaDaPausa } from './pausa.js';
-import { DURACAO_DO_CARTAO, cameraDoOnze, desenharCartaoGigante, ehOnze, type MomentoDoCartao } from './video.js';
+import { DURACAO_DO_CARTAO, cameraDoOnze, comFestaDoGol, desenharCartaoGigante, ehOnze, type MomentoDoCartao } from './video.js';
 import { VELOCIDADE_AO_VIVO, type Timeline } from './timeline.js';
 
 /** Quanto dura o tremor do gol (s de Ao Vivo). */
@@ -122,6 +122,7 @@ export function desenharQuadroDoSite(ctx: CanvasRenderingContext2D, tl: Timeline
     // Seguir um Jogador: a câmera é dele enquanto está em campo; fora dele, a de sempre.
     const slot = o.seguindo ? lugarDoSeguido(tl, t, o.seguindo) : null;
     if (slot) efeitos.camera = { ...efeitos.camera, ...cameraDoSeguido(tl, t, slot) };
+    else if (!o.semMovimento && efeitos.camera) efeitos.camera = comFestaDoGol(tl, t, efeitos.camera);
     desenharQuadro(ctx, tl.estado(t), { ...o, ...efeitos });
   }
   // Intervalo e Prorrogação (T6, ADR-0210): a cartela cobre o campo enquanto o jogo está parado.
