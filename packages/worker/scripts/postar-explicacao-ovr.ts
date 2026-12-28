@@ -8,30 +8,14 @@
  *
  * Os números do vídeo vêm das regras do jogo (não do banco).
  */
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
 import { TIMES, type TimeId } from '@liga/shared';
 import { PARAMETROS } from '@liga/sim';
-import { CORTE_MINUTOS, Instagram, conectar, nuvemDoAmbiente, prepararBanco, tokenGuardado } from '../src/index.js';
-
-const raizRepo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-try {
-  process.loadEnvFile(join(raizRepo, '.env'));
-} catch {
-  /* sem .env */
-}
-const { values: args } = parseArgs({ options: { gravar: { type: 'boolean' }, postar: { type: 'boolean' }, video: { type: 'string' }, copia: { type: 'string' }, time: { type: 'string', default: 'CAP' }, 'so-legenda': { type: 'boolean' } } });
-const sair = (m: string): never => {
-  console.error(m);
-  process.exit(1);
-};
+import { CORTE_MINUTOS } from '../src/index.js';
+import { reelsAMao, sair } from './postarReels.js';
 
 const BONUS = Math.round((PARAMETROS.multiplicadorResenha - 1) * 100);
 
-export const LEGENDA_DA_EXPLICACAO_DO_OVR = [
+const LEGENDA = [
   '📈 Quer ver o seu OVR subir? A partir de agora ele pesa mais em cada lance!',
   '',
   'Como funciona:',
@@ -52,35 +36,14 @@ export const LEGENDA_DA_EXPLICACAO_DO_OVR = [
   '#varzeaodamata #futebol #varzea',
 ].join('\n');
 
-console.log(`Legenda:\n${LEGENDA_DA_EXPLICACAO_DO_OVR}\n`);
-if (args['so-legenda']) process.exit(0);
-
-if (args.gravar) {
-  const nuvem = nuvemDoAmbiente() ?? sair('Faltam as variáveis do Cloudflare.');
-  const time = args.time!.toUpperCase() as TimeId;
-  if (!TIMES.includes(time)) sair(`Time desconhecido: ${time}`);
-  const pasta = await mkdtemp(join(tmpdir(), 'varzea-explicacao-ovr-'));
-  const arquivo = join(pasta, 'ovr.mp4');
-  const { gravarExplicacaoOvr } = await import('@liga/renderer/gravacao');
-  await gravarExplicacaoOvr({ time, multiplicadorResenha: PARAMETROS.multiplicadorResenha, corteMinutos: CORTE_MINUTOS }, { saida: arquivo, crf: 18 });
-  const chave = `videos/explicacao-ovr-${Date.now()}.mp4`;
-  await nuvem.armazenamento.enviar('publico', chave, new Uint8Array(await readFile(arquivo)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
-  if (args.copia) await copyFile(arquivo, resolve(process.env.INIT_CWD ?? process.cwd(), args.copia));
-  await rm(pasta, { recursive: true, force: true });
-  console.log(`VIDEO_URL=${nuvem.armazenamento.urlPublica(chave)}`);
-} else if (args.postar) {
-  if (!args.video?.startsWith('https://')) sair('Passe --video com o link do R2 que o --gravar mostrou.');
-  const banco = conectar();
-  try {
-    await prepararBanco(banco);
-    const token = (await tokenGuardado(banco))?.token ?? process.env.IG_ACCESS_TOKEN;
-    if (!process.env.IG_USER_ID || !token) sair('Faltam IG_USER_ID e IG_ACCESS_TOKEN.');
-    const ig = new Instagram({ userId: process.env.IG_USER_ID!, token: token! });
-    const container = await ig.criarReels({ videoUrl: args.video!, legenda: LEGENDA_DA_EXPLICACAO_DO_OVR, capaEmMs: 2500 });
-    await ig.esperarContainer(container);
-    const mediaId = await ig.publicar(container);
-    console.log(`Publicado: ${(await ig.linkDaMidia(mediaId)) ?? mediaId}`);
-  } finally {
-    await banco.fechar();
-  }
-} else sair('Use --gravar, --postar --video <link> ou --so-legenda.');
+await reelsAMao({
+  nome: 'explicacao-ovr',
+  capaEmMs: 2500,
+  opcoes: { time: 'CAP' },
+  lerDados: async (opcoes) => {
+    const time = opcoes.time!.toUpperCase() as TimeId;
+    return TIMES.includes(time) ? time : sair(`Time desconhecido: ${time}`);
+  },
+  legenda: LEGENDA,
+  gravar: (g, time, o) => g.gravarExplicacaoOvr({ time, multiplicadorResenha: PARAMETROS.multiplicadorResenha, corteMinutos: CORTE_MINUTOS }, o),
+});

@@ -11,8 +11,8 @@ import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho
 import { desenharEstrelaSolta } from './escudos.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export const NARRADOR_DA_EXPLICACAO_DO_MUNDIAL = 'DITO';
 
@@ -72,42 +72,17 @@ export function fasesDoMundial(d: Pick<DadosDaExplicacaoDoMundial, 'vagas' | 'co
 // ---------------------------------------------------------------- roteiro
 
 export type CartelaDoMundial = 'ABERTURA' | 'QUEM' | 'TIMES' | 'CHAVE' | 'ELENCO' | 'PREMIOS' | 'CHAMADA';
-export type SegmentoDoMundial = Segmento & { cartela: CartelaDoMundial };
+export type SegmentoDoMundial = SegmentoDeCartela<CartelaDoMundial>;
 
 const CARTELAS: readonly CartelaDoMundial[] = ['ABERTURA', 'QUEM', 'TIMES', 'CHAVE', 'ELENCO', 'PREMIOS', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaDoMundial, number> = { ABERTURA: 5, QUEM: 9, TIMES: 10, CHAVE: 9, ELENCO: 9, PREMIOS: 9, CHAMADA: 6 };
-const CORTE = 0.3;
 
-export class RoteiroExplicacaoDoMundial {
-  readonly segmentos: SegmentoDoMundial[];
-  readonly duracao: number;
-
+export class RoteiroExplicacaoDoMundial extends RoteiroDeCartelas<CartelaDoMundial> {
   constructor(
     readonly dados: DadosDaExplicacaoDoMundial,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    let cursor = 0;
-    this.segmentos = CARTELAS.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoDoMundial; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
+    super(CARTELAS, DURACAO_BASE, minimos);
   }
 }
 
@@ -344,11 +319,5 @@ export function desenharQuadroExplicacaoDoMundial(ctx: CanvasRenderingContext2D,
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }

@@ -1,0 +1,196 @@
+/**
+ * Reels de Abertura de qualquer Temporada (ADR-0226): as novidades sem entrar em detalhe (quem explica
+ * são os Reels de novidades), as Séries com quem subiu e caiu, a agenda e a chamada. Tudo vem dos dados. As Aberturas da T2 à T4 moram em `aberturaTemporada.ts`.
+ */
+import { FALA_DO_TIME, type Estrelas, type NovidadeDaTemporada, type TimeId } from '@liga/shared';
+import { dataDa, lista, NUMERO_FALADO } from './apresentacao.js';
+import type { Fala } from './narracao.js';
+import { COR } from './pixel.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao } from './roteiroDeCartelas.js';
+import { MEIO, TelaDeCartela, VERDE } from './telaDeCartela.js';
+
+export interface DadosDaAberturaAutomatica {
+  temporada: number;
+  /** Estrelas de Título nos escudos (ADR-0060). */
+  estrelas?: Partial<Record<TimeId, Estrelas>>;
+  serieA: readonly TimeId[];
+  serieB: readonly TimeId[];
+  /** Quem trocou de Série desde a Temporada anterior. */
+  subiram: readonly TimeId[];
+  cairam: readonly TimeId[];
+  /** Dias AAAA-MM-DD. */
+  ligaEm: string;
+  copaEm?: string;
+  mundialEm?: string;
+  supercopaEm?: string;
+  novidades: readonly NovidadeDaTemporada[];
+}
+
+type CartelaDaAbertura = 'ABERTURA' | 'NOVIDADES' | 'SERIES' | 'AGENDA' | 'CHAMADA';
+const DURACAO_BASE: Record<CartelaDaAbertura, number> = { ABERTURA: 4.5, NOVIDADES: 8, SERIES: 7.5, AGENDA: 7, CHAMADA: 6.5 };
+
+const cartelasDaAbertura = (d: DadosDaAberturaAutomatica): CartelaDaAbertura[] => [
+  'ABERTURA',
+  ...(d.novidades.length ? (['NOVIDADES'] as const) : []),
+  'SERIES',
+  'AGENDA',
+  'CHAMADA',
+];
+
+export class RoteiroDaAberturaAutomatica extends RoteiroDeCartelas<CartelaDaAbertura> {
+  constructor(
+    readonly dados: DadosDaAberturaAutomatica,
+    minimos: MinimosDaNarracao = {},
+  ) {
+    super(cartelasDaAbertura(dados), DURACAO_BASE, minimos);
+  }
+}
+
+// ---------------------------------------------------------------- narração
+
+export const NARRADOR_DA_ABERTURA = 'DITO';
+
+const curto = (t: TimeId) => FALA_DO_TIME[t].curto;
+const falado = (n: number) => (n > 1 && NUMERO_FALADO[n]) || String(n);
+/** "sexta, dia primeiro", "domingo, dia quatro". */
+const diaFalado = (dia: string): string => {
+  const d = dataDa({ estreia: dia });
+  return `${d.semana}, dia ${d.dia === 1 ? 'primeiro' : falado(d.dia)}`;
+};
+const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** Os começos de cada competição, em ordem. */
+function agenda(d: DadosDaAberturaAutomatica): { nome: string; artigo: string; dia: string }[] {
+  const dias = [
+    { nome: 'Mundial da Mata', artigo: 'O', dia: d.mundialEm },
+    { nome: 'Supercopa', artigo: 'A', dia: d.supercopaEm },
+    { nome: 'Copa', artigo: 'A', dia: d.copaEm },
+    { nome: 'Liga', artigo: 'A', dia: d.ligaEm },
+  ];
+  return dias.flatMap(({ dia, ...x }) => (dia ? [{ ...x, dia }] : []));
+}
+
+export function narracaoDaAberturaAutomatica(roteiro: RoteiroDaAberturaAutomatica): Fala[] {
+  const d = roteiro.dados;
+  const n = d.temporada;
+  const fala = (c: CartelaDaAbertura): string => {
+    switch (c) {
+      case 'ABERTURA':
+        return `Vem aí a temporada ${falado(n)} do Varzeão da Mata!`;
+      case 'SERIES':
+        return [
+          `São ${falado(d.serieA.length + d.serieB.length)} times em duas séries.`,
+          ...(d.subiram.length ? [`${d.subiram.length > 1 ? 'Subiram' : 'Subiu'} para a Série A: ${lista(d.subiram.map(curto))}.`] : []),
+          ...(d.cairam.length ? [`${d.cairam.length > 1 ? 'Caíram' : 'Caiu'} para a Série B: ${lista(d.cairam.map(curto))}.`] : []),
+        ].join(' ');
+      case 'NOVIDADES':
+        return `Tem novidade chegando: ${lista(d.novidades.map((x) => (x.titulo.startsWith('Nov') ? minuscula(x.titulo) : x.titulo)))}! Os detalhes você vê nos próximos Reels.`;
+      case 'AGENDA':
+        return `Anota aí! ${agenda(d).map(({ nome, artigo, dia }) => `${artigo} ${nome}, ${diaFalado(dia)}`).join('. ')}.`;
+      case 'CHAMADA':
+        return 'Quer jogar? Comenta ENTRO, o time e a posição, e garante a sua vaga!';
+    }
+  };
+  return roteiro.segmentos.map((s, i): Fala => {
+    const animado = s.cartela !== 'SERIES' && s.cartela !== 'AGENDA';
+    return { id: `abertura-automatica-${i}`, texto: fala(s.cartela), inicio: s.inicio + 0.35, limite: s.fim, tom: animado ? 'animado' : 'normal', segmento: i, parte: 'antes' };
+  });
+}
+
+// ---------------------------------------------------------------- desenho
+
+/** "sexta, 01/01". */
+const diaNaTela = (dia: string): string => {
+  const [, m, d] = dia.split('-');
+  return `${dataDa({ estreia: dia }).semana}, ${d}/${m}`;
+};
+
+/** Tábuas empilhadas de duas linhas: um nome pequeno e o que importa grande. */
+function tabuas(tela: TelaDeCartela, linhas: readonly (readonly [nome: string, valor: string])[], o: { y: number; passo: number; de: number; cada: number }): void {
+  linhas.forEach(([nome, valor], k) => {
+    const y = o.y + k * o.passo;
+    const alto = o.passo - 8;
+    tela.surge(o.de + k * o.cada, () => {
+      tela.pin.tabua(14, y, 242, alto);
+      tela.texto(nome, y + alto * 0.3, 14, { largura: 222, cor: COR.placaSombra });
+      tela.display(valor, y + alto * 0.66, 25, { largura: 222 });
+    }, { dy: 12 });
+  });
+}
+
+function cartelaDasSeries(tela: TelaDeCartela, d: DadosDaAberturaAutomatica): void {
+  tela.titulo(`${d.serieA.length + d.serieB.length} Times, 2 Séries`);
+  ([['Série A', d.serieA, d.subiram, 'subiu'], ['Série B', d.serieB, d.cairam, 'caiu']] as const).forEach(([nome, times, novos, verbo], k) => {
+    const y = 72 + k * 180;
+    const de = 0.4 + k * 2.4;
+    tela.surge(de, () => {
+      tela.pin.tabua(12, y, 246, 172);
+      tela.display(nome, y + 18, 20, { cor: COR.amarelo });
+    });
+    times.forEach((time, i) => {
+      const cx = MEIO + ((i % 5) - 2) * 46;
+      const yy = y + 34 + Math.floor(i / 5) * 66;
+      tela.surge(de + 0.3 + i * 0.08, () => {
+        const novo = novos.includes(time);
+        tela.escudo(time, cx, yy, 1.6);
+        tela.texto(curto(time), yy + 46, 9, { x: cx, largura: 44 });
+        if (novo) tela.texto(verbo, yy + 56, 9, { x: cx, largura: 44, cor: verbo === 'subiu' ? '#7FD36B' : '#FF9C8A' });
+      }, { dy: 8 });
+    });
+  });
+}
+
+export function desenharQuadroDaAberturaAutomatica(ctx: CanvasRenderingContext2D, roteiro: RoteiroDaAberturaAutomatica, tVideo: number, o: { escudo?: CanvasImageSource } = {}): void {
+  const q = roteiro.em(tVideo);
+  const d = roteiro.dados;
+  const tela = new TelaDeCartela(ctx, q.tempo, tVideo, o.escudo);
+  switch (q.segmento.cartela) {
+    case 'ABERTURA':
+      tela.surge(0, () => tela.escudoGrandeDaLiga(100, 96), { dur: 0.6, dy: -20 });
+      tela.surge(0.5, () => {
+        tela.display('Temporada', 196, 34, { espessura: 1.5 });
+        tela.display(String(d.temporada), 258, 84 * tela.pulso(0.05), { cor: COR.amarelo, espessura: 2 });
+      });
+      tela.surge(1.2, () => {
+        tela.pin.tabua(60, 306, 150, 30);
+        tela.display('vem aí!', 321, 18);
+      });
+      tela.grade([...d.serieA, ...d.serieB], 352, { colunas: 10, passoX: 26, passoY: 34, escala: 1.15, de: 1.6 });
+      break;
+    case 'SERIES':
+      cartelaDasSeries(tela, d);
+      break;
+    case 'NOVIDADES': {
+      tela.titulo('Vem novidade aí');
+      const passo = Math.min(84, 330 / d.novidades.length);
+      d.novidades.forEach((x, k) => {
+        const y = 80 + k * passo;
+        tela.surge(0.4 + k * 1, () => {
+          tela.pin.tabua(14, y, 242, passo - 8);
+          tela.display(x.titulo, y + passo * 0.31, 24, { largura: 222, cor: COR.amarelo });
+          tela.texto(x.apoio, y + passo * 0.63, 14, { largura: 222 });
+        }, { dy: 12 });
+      });
+      tela.surge(0.8 + d.novidades.length, () => tela.texto('Os detalhes, nos próximos Reels', 92 + d.novidades.length * passo, 14, { cor: VERDE }));
+      break;
+    }
+    case 'AGENDA': {
+      tela.titulo('Anota aí');
+      tabuas(tela, agenda(d).map(({ nome, dia }) => [nome, diaNaTela(dia)] as const), { y: 80, passo: 84, de: 0.4, cada: 0.8 });
+      break;
+    }
+    case 'CHAMADA':
+      tela.surge(0, () => tela.display('Quer jogar?', 72, 40, { espessura: 1.5 }));
+      tela.surge(0.6, () => {
+        tela.pin.tabua(14, 112, 242, 122);
+        tela.texto('Comente', 132, 15, { cor: COR.placaSombra });
+        tela.display('ENTRO', 162, 38 * tela.pulso(0.03), { cor: COR.amarelo, espessura: 1.5 });
+        tela.display('+ Time + Posição', 202, 26, { largura: 222 });
+      });
+      tela.surge(1.6, () => tela.texto(`Ex.: ENTRO ${curto(d.serieB[0] ?? d.serieA[0]!).toUpperCase()} ATACANTE`, 256, 14, { cor: VERDE }));
+      tela.surge(2, () => tela.fila(d.serieA.slice(0, 8), 290, 2.5));
+      tela.surge(2.6, () => tela.escudoGrandeDaLiga(392, 70));
+      break;
+  }
+  escurecerTela(ctx, q.escurecer);
+}

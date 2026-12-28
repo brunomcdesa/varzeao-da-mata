@@ -14,7 +14,7 @@
  * - /admin — Painel do Dono (ADR-0121), atrás do Cloudflare Access (admin.varzeaodamata.com.br).
  */
 
-import { dispararProgramadosAgora, FALA_DO_TIME, HORAS_DE_JOGO, serieDoCandidato, type Posicao, type TimeId } from '@liga/shared';
+import { dispararProgramadosAgora, dispararViradaAgora, FALA_DO_TIME, HORAS_DE_JOGO, serieDoCandidato, type Posicao, type TimeId } from '@liga/shared';
 import { marcarPendencia } from './pendencias.js';
 import { transferirJogador } from '../../worker/src/coletar.js';
 import { aplicarPerfil } from '../../worker/src/perfil.js';
@@ -387,8 +387,9 @@ export function jobsDoMinuto(agora: Date): string[] {
   // novo; dispararJobs marca na AGENDA o que já saiu na hora e não repete.
   if (m >= 25 && m <= 29 && HORAS_DE_JOGO.includes(h + 1)) jobs.push(...JOBS_DO_CORTE);
   if (m === 10 && h === 18) jobs.push('resumo');
-  // Reels Programados (ADR-0051): 90 e 60 minutos antes do horário de cada um.
-  if (dispararProgramadosAgora(agora)) jobs.push('programados');
+  // Reels Programados (ADR-0051): 90 e 60 minutos antes do horário de cada um. Os da virada da
+  // Temporada (ADR-0226) tentam toda noite; o job só grava no dia certo.
+  if (dispararProgramadosAgora(agora) || dispararViradaAgora(agora)) jobs.push('programados');
   return jobs;
 }
 

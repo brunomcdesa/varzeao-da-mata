@@ -8,7 +8,7 @@ describe('Reels de ideias (ADR-0196)', () => {
     expect(REELS_DE_NOVIDADES).toContain('T4_IDEIAS');
     expect(SERIE_DE_NOVIDADES[4]).not.toContain('T4_IDEIAS');
     expect(NARRADOR_DAS_NOVIDADES.T4_IDEIAS).toBe('ZE');
-    expect(new RoteiroNovidades(dados).cenas).toHaveLength(5);
+    expect(new RoteiroNovidades(dados).segmentos).toHaveLength(5);
     expect(REELS_PROGRAMADOS.find((p) => p.id === ID_DAS_NOVIDADES.T4_IDEIAS)?.publicarEm).toBe('2026-12-16T22:30:00Z');
   });
 });

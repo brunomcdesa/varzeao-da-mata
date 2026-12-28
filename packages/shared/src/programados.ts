@@ -10,6 +10,8 @@ export interface ReelsProgramado {
   ref: number;
   /** Quando publicar, em UTC. */
   publicarEm: string;
+  /** Até quantos minutos depois do horário o job ainda tenta (padrão: TENTAR_ATE_MIN). */
+  tentarAteMin?: number;
 }
 
 export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
@@ -87,7 +89,7 @@ export function programadosDaVez(agora: Date, lista: readonly ReelsProgramado[] 
   const t = agora.getTime();
   return lista.filter((p) => {
     const em = Date.parse(p.publicarEm);
-    return t >= em - GRAVAR_DESDE_MIN * 60_000 && t < em + TENTAR_ATE_MIN * 60_000;
+    return t >= em - GRAVAR_DESDE_MIN * 60_000 && t < em + (p.tentarAteMin ?? TENTAR_ATE_MIN) * 60_000;
   });
 }
 

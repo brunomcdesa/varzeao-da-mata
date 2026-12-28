@@ -263,7 +263,7 @@ export interface VozNaMixagem {
   fim?: number;
 }
 
-export function mixar(o: { duracao: number; segmentos: Segmento[]; eventos: EventoSonoro[]; vozes: VozNaMixagem[] }): { esq: Float32Array; dir: Float32Array } {
+export function mixar(o: { duracao: number; segmentos: readonly Segmento[]; eventos: EventoSonoro[]; vozes: VozNaMixagem[] }): { esq: Float32Array; dir: Float32Array } {
   const n = Math.ceil(o.duracao * TAXA);
   const intensidade = (t: number) => {
     const s = o.segmentos.find((x) => t < x.fim) ?? o.segmentos[o.segmentos.length - 1]!;

@@ -12,9 +12,9 @@ import { FONTE_DISPLAY, FONTE_TEXTO } from './desenho.js';
 import { ALTURA_ESCUDO, LARGURA_ESCUDO, escudo as escudoDoTime } from './escudos.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import type { Pose } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export { NARRADOR_DO_AGRADECIMENTO };
 
@@ -39,42 +39,17 @@ export const FORMATO_DA_T2 = `${TIMES_DA_T2.length} Times em ${Object.keys(GRUPO
 // ---------------------------------------------------------------- roteiro
 
 export type CartelaAgradecimentoT2 = 'ABERTURA' | 'NUMEROS' | 'OBRIGADO' | 'MOEDAS' | 'CHAMADA';
-export type SegmentoAgradecimentoT2 = Segmento & { cartela: CartelaAgradecimentoT2 };
+export type SegmentoAgradecimentoT2 = SegmentoDeCartela<CartelaAgradecimentoT2>;
 
 const CARTELAS: readonly CartelaAgradecimentoT2[] = ['ABERTURA', 'NUMEROS', 'OBRIGADO', 'MOEDAS', 'CHAMADA'];
 const DURACAO_BASE: Record<CartelaAgradecimentoT2, number> = { ABERTURA: 5.5, NUMEROS: 8, OBRIGADO: 8.5, MOEDAS: 11, CHAMADA: 7 };
-const CORTE = 0.3;
 
-export class RoteiroAgradecimentoT2 {
-  readonly segmentos: SegmentoAgradecimentoT2[];
-  readonly duracao: number;
-
+export class RoteiroAgradecimentoT2 extends RoteiroDeCartelas<CartelaAgradecimentoT2> {
   constructor(
     readonly dados: DadosDoAgradecimentoT2,
-    minimos: Record<number, { antes?: number }> = {},
+    minimos: MinimosDaNarracao = {},
   ) {
-    let cursor = 0;
-    this.segmentos = CARTELAS.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoAgradecimentoT2; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
+    super(CARTELAS, DURACAO_BASE, minimos);
   }
 }
 
@@ -291,11 +266,5 @@ export function desenharQuadroAgradecimentoT2(ctx: CanvasRenderingContext2D, rot
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }
