@@ -60,6 +60,12 @@ export const PARAMETROS_ONZE = {
     BLITZ: { chance: 0.25, bonus: 0.08 },
   } as Readonly<Record<JogadaT5, { chance: number; bonus: number }>>,
   blitzExposta: 0.08,
+  /**
+   * Rebote (T5 em diante, ADR-0225): chance de a defesa soltar a bola, a disputa da sobra (Finalização ×
+   * Defesa) e o chute de quem ganhou. O `desconto` sai dos chutes com a bola rolando, para a média de
+   * gols ficar igual à de antes do Rebote (`scripts/calibrar-rebote.ts`).
+   */
+  rebote: { chance: 0.28, disputa: 0.42, chute: 0.42, desconto: 0.02, quemChega: { ATA: 3, PON: 2, MEI: 1 } },
   /** Jogada de outra Formação (ADR-0212): sai nesta fração da chance que tem na Formação dela. */
   jogadaForaDaFormacao: 0.25,
   /** Cobertura: o zagueiro que cobre (Marcação) contra quem passou (Velocidade). */

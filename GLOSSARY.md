@@ -746,7 +746,7 @@ O chute que bate no poste ou no travessão e não entra, a partir da T3 (ADR-009
 _Avoid_: poste, bola no ferro
 
 **Rebote**:
-A bola que o goleiro defende e solta, a partir da T3. Um atacante disputa com um zagueiro: se o atacante vence, chuta de novo; se o zagueiro vence, afasta (ADR-0094).
+A bola que o goleiro defende e solta, a partir da T3. Um atacante disputa com um zagueiro: se o atacante vence, chuta de novo; se o zagueiro vence, afasta (ADR-0094). Ficou de fora do jogo com onze em campo na T4 e voltou na T5 (ADR-0225).
 _Avoid_: sobra, segunda bola
 
 **Chute de longe**:
