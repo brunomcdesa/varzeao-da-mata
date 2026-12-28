@@ -1,9 +1,9 @@
 /**
- * Prévia dos Reels da virada da Temporada (ADR-0224), com dados de exemplo da virada T4 → T5:
+ * Prévia dos Reels da virada da Temporada (ADR-0225), com dados de exemplo da virada T4 → T5:
  *
  *   pnpm --filter @liga/renderer exec tsx scripts/previa-virada.ts <pasta> [fim|abertura] [--video]
  *
- * Sem --video, só quadros parados. Os campeões das Séries da T4 e os Times do Mundial são inventados;
+ * Sem --video, só quadros parados. Os campeões e as Séries são inventados;
  * no Reels de verdade tudo vem do banco.
  */
 import { join } from 'node:path';
@@ -54,10 +54,8 @@ export const ABERTURA_DE_EXEMPLO: DadosDaAberturaAutomatica = {
   serieB,
   subiram: ['TAM', 'RAT'],
   cairam: ['COR', 'LOB'],
-  trocam: 3,
-  rodadas: 18,
-  mundial: { edicao: 1, times: ['JAC', 'ONC', 'BOT', 'PRE', 'ARA', 'TUC', 'TAM'], comeca: '2027-01-01', final: '2027-01-03' },
-  supercopa: { mandante: 'ONC', visitante: 'PRE', dia: '2027-01-04' },
+  mundialEm: '2027-01-01',
+  supercopaEm: '2027-01-04',
   copaEm: '2027-01-06',
   ligaEm: '2027-01-11',
   novidades: NOVIDADES_DA_TEMPORADA[5]!,

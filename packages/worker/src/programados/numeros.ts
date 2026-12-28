@@ -3,7 +3,7 @@ import type { TimeId } from '@liga/shared';
 import type { NumerosDaLiga } from '@liga/renderer';
 import type { Banco } from '../banco.js';
 
-/** Falta algo para gravar, mas vai chegar: a virada (ADR-0224) espera a próxima tentativa. */
+/** Falta algo para gravar, mas vai chegar: a virada (ADR-0225) espera a próxima tentativa. */
 export class AindaNaoDa extends Error {}
 
 const DA_TEMPORADA = `FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id WHERE t.numero`;

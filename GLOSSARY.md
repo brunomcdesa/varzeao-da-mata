@@ -241,11 +241,11 @@ O Reels das 19h que fecha o dia: placares e tabelas das duas Séries, Novos Cont
 _Avoid_: compacto, melhores momentos, recap
 
 **Virada da Temporada**:
-Do jogo que decide a Liga até a Abertura da Temporada seguinte, na noite do outro dia. Tem dois Reels automáticos: o Fim da Temporada (20h) e a Abertura (21h do dia seguinte) (ADR-0224).
+Do jogo que decide a Liga até a Abertura da Temporada seguinte, na noite do outro dia. Tem dois Reels automáticos: o Fim da Temporada (20h) e a Abertura (21h do dia seguinte) (ADR-0225).
 _Avoid_: transição, encerramento
 
 **Retrospectiva**:
-O Fim da Temporada da última Temporada do ano: além do agradecimento, relembra os campeões das últimas Temporadas, os totais da Liga e os recordistas (ADR-0224).
+O Fim da Temporada da última Temporada do ano: além do agradecimento, relembra os campeões das últimas Temporadas, os totais da Liga e os recordistas (ADR-0225).
 _Avoid_: recap, melhores do ano
 
 **Pré-temporada**:

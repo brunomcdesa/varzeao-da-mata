@@ -1,6 +1,6 @@
 /**
  * Job `programados` (ADR-0051): grava e agenda os Reels Programados, os de data marcada
- * (REELS_PROGRAMADOS, no shared) e os da virada da Temporada (ADR-0224, pelo banco).
+ * (REELS_PROGRAMADOS, no shared) e os da virada da Temporada (ADR-0225, pelo banco).
  * Retomável: a marca `programados/<id>` na agenda diz que já foi agendado, e a chave da agenda
  * (tipo + ref + horário) é a mesma em toda tentativa, então nunca publica duas vezes.
  */

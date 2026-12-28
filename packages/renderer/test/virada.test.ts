@@ -13,14 +13,13 @@ const retrospectiva: DadosDoFimDaTemporada = {
   proxima: { aberturaAs: 21, mundialEm: '2027-01-01' },
 };
 const abertura: DadosDaAberturaAutomatica = {
-  temporada: 5, serieA: TIMES_FUNDADORES, serieB: TIMES_NOVOS, subiram: ['TUC'], cairam: ['ONC', 'JAC'], trocam: 3, rodadas: 18, ligaEm: '2027-01-11', copaEm: '2027-01-06',
-  mundial: { edicao: 1, times: ['JAC', 'ONC', 'BOT', 'PRE', 'ARA', 'TUC', 'TAM'], comeca: '2027-01-01', final: '2027-01-03' },
-  supercopa: { mandante: 'ONC', visitante: 'PRE', dia: '2027-01-04' },
+  temporada: 5, serieA: TIMES_FUNDADORES, serieB: TIMES_NOVOS, subiram: ['TUC'], cairam: ['ONC', 'JAC'], ligaEm: '2027-01-11', copaEm: '2027-01-06',
+  mundialEm: '2027-01-01', supercopaEm: '2027-01-04',
   novidades: NOVIDADES_DA_TEMPORADA[5]!,
 };
-const simples: DadosDaAberturaAutomatica = { temporada: 7, serieA: TIMES_FUNDADORES, serieB: TIMES_NOVOS, subiram: [], cairam: [], trocam: 3, rodadas: 18, ligaEm: '2027-03-01', novidades: [] };
+const simples: DadosDaAberturaAutomatica = { temporada: 7, serieA: TIMES_FUNDADORES, serieB: TIMES_NOVOS, subiram: [], cairam: [], ligaEm: '2027-03-01', novidades: [] };
 
-describe('Fim da Temporada (ADR-0224)', () => {
+describe('Fim da Temporada (ADR-0225)', () => {
   it('numa Temporada comum: agradece, mostra os números e os campeões e chama a Abertura', () => {
     const r = new RoteiroDoFimDaTemporada(fim);
     expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'NUMEROS', 'TEMPORADA', 'OBRIGADO', 'PROXIMA']);
@@ -41,7 +40,7 @@ describe('Fim da Temporada (ADR-0224)', () => {
   });
 });
 
-describe('Duração com a voz (ADR-0224)', () => {
+describe('Duração com a voz (ADR-0225)', () => {
   it('até a Retrospectiva mais cheia (4 Temporadas com os 5 Títulos) cabe nos 90 s da aba Reels', () => {
     const cheia = (numero: number): TemporadaNoReels => ({ ...t(numero), campeoes: (['A', 'B', 'COPA', 'SUPERCOPA', 'MUNDIAL'] as const).map((titulo) => ({ titulo, time: 'TAM' })), artilheiro: recorde });
     const recorde = { username: 'x', apelido: 'Pedrofarodegol', time: 'TAM', total: 134 } as const;
@@ -52,17 +51,18 @@ describe('Duração com a voz (ADR-0224)', () => {
   });
 });
 
-describe('Abertura automática (ADR-0224)', () => {
-  it('a da T5 conta o Mundial, a Supercopa, as Séries, os pontos corridos e as novidades', () => {
+describe('Abertura automática (ADR-0225)', () => {
+  it('a da T5 anuncia as novidades sem explicar: quem explica são os Reels de novidades', () => {
     const r = new RoteiroDaAberturaAutomatica(abertura);
-    expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'MUNDIAL', 'SUPERCOPA', 'SERIES', 'LIGA', 'NOVIDADES', 'AGENDA', 'CHAMADA']);
+    expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'NOVIDADES', 'SERIES', 'AGENDA', 'CHAMADA']);
     const falas = narracaoDaAberturaAutomatica(r).map((f) => f.texto).join(' ');
-    for (const x of ['temporada cinco', 'Sete times num mata-mata', 'Jogo único', 'Subiu para a Série A', 'Caíram para a Série B', 'dezoito rodadas', 'dez Formações', 'Comenta ENTRO']) expect(falas).toContain(x);
+    for (const x of ['temporada cinco', 'novo torneio', 'novo formato de Liga', 'próximos Reels', 'O Mundial da Mata, sexta, dia primeiro', 'Subiu para a Série A', 'Caíram para a Série B', 'Comenta ENTRO']) expect(falas).toContain(x);
+    expect(falas).not.toMatch(/pontos corridos|Formaç|Pressão|3D/);
   });
 
   it('sem Mundial, Supercopa, trocas nem novidades, as cartelas somem', () => {
     const r = new RoteiroDaAberturaAutomatica(simples);
-    expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'SERIES', 'LIGA', 'AGENDA', 'CHAMADA']);
+    expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'SERIES', 'AGENDA', 'CHAMADA']);
     expect(narracaoDaAberturaAutomatica(r).map((f) => f.texto).join(' ')).not.toMatch(/Mundial|Supercopa|Subi|Cai|Copa|novidade/);
   });
 });

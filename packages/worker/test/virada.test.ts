@@ -75,7 +75,7 @@ async function jogarAte(temporada: number, dia: string): Promise<void> {
   }
 }
 
-describe('Virada da Temporada, de ponta a ponta (ADR-0224)', () => {
+describe('Virada da Temporada, de ponta a ponta (ADR-0225)', () => {
   it('T4 → T5: o Fim sai na noite da Final e a Abertura na noite seguinte, sozinhos e uma vez só', async () => {
     const t4 = await cicloAteAT4();
     await jogarAte(t4, '2026-12-29');
@@ -110,13 +110,13 @@ describe('Virada da Temporada, de ponta a ponta (ADR-0224)', () => {
     expect(await programadosEm('2026-12-31T23:00:00Z')).toEqual([]);
 
     const abertura = await dadosDaAbertura(banco, 5);
-    expect(abertura).toMatchObject({ temporada: 5, rodadas: 18, trocam: 3, mundial: { edicao: 1, comeca: '2027-01-01' } });
+    expect(abertura).toMatchObject({ temporada: 5, mundialEm: '2027-01-01' });
     expect([abertura.subiram.length, abertura.cairam.length]).toEqual([2, 2]);
-    expect(abertura.supercopa!.dia > abertura.mundial!.final).toBe(true);
-    expect(abertura.copaEm! > abertura.supercopa!.dia && abertura.ligaEm > abertura.copaEm!).toBe(true);
+    expect(abertura.supercopaEm! > abertura.mundialEm!).toBe(true);
+    expect(abertura.copaEm! > abertura.supercopaEm! && abertura.ligaEm > abertura.copaEm!).toBe(true);
     const l = legendaDaAberturaAutomatica(abertura);
     expect(legendas[1]).toBe(l);
-    for (const t of ['Temporada 5', 'Mundial da Mata: começa sexta, 01/01', '18 Rodadas', '10 Formações', 'ENTRO + TIME + POSIÇÃO']) expect(l).toContain(t);
+    for (const t of ['Temporada 5', 'Mundial da Mata: sexta, 01/01', 'Novo torneio', 'Novo formato de Liga', 'ENTRO + TIME + POSIÇÃO']) expect(l).toContain(t);
     for (const x of legendas) {
       expect(x.length).toBeLessThan(2200);
       expect(x).not.toMatch(/undefined|NaN|null|@/);

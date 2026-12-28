@@ -1,5 +1,5 @@
 /**
- * Reels de Fim da Temporada (ADR-0224), de qualquer Temporada: obrigado, números, campeões e o
+ * Reels de Fim da Temporada (ADR-0225), de qualquer Temporada: obrigado, números, campeões e o
  * convite para a próxima. Na última do ano vira a Retrospectiva: uma cartela por Temporada, a
  * história toda em números e os recordistas. Tudo vem dos dados; nada fixo de uma Temporada só.
  */

@@ -1,10 +1,9 @@
 /**
- * Reels de Abertura de qualquer Temporada em pontos corridos (ADR-0224): o que vem primeiro (Mundial
- * e Supercopa, se houver), as Séries com quem subiu e caiu, como funciona a Liga, as novidades, a
- * agenda e a chamada. Tudo vem dos dados. As Aberturas da T2 à T4 moram em `aberturaTemporada.ts`.
+ * Reels de Abertura de qualquer Temporada (ADR-0225): as novidades sem entrar em detalhe (quem explica
+ * são os Reels de novidades), as Séries com quem subiu e caiu, a agenda e a chamada. Tudo vem dos dados. As Aberturas da T2 à T4 moram em `aberturaTemporada.ts`.
  */
-import { FALA_DO_TIME, HORA_DA_SUPERCOPA, type Estrelas, type NovidadeDaTemporada, type TimeId } from '@liga/shared';
-import { dataDa, horaFalada, lista, NUMERO_FALADO } from './apresentacao.js';
+import { FALA_DO_TIME, type Estrelas, type NovidadeDaTemporada, type TimeId } from '@liga/shared';
+import { dataDa, lista, NUMERO_FALADO } from './apresentacao.js';
 import type { Fala } from './narracao.js';
 import { COR } from './pixel.js';
 import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao } from './roteiroDeCartelas.js';
@@ -19,27 +18,21 @@ export interface DadosDaAberturaAutomatica {
   /** Quem trocou de Série desde a Temporada anterior. */
   subiram: readonly TimeId[];
   cairam: readonly TimeId[];
-  /** Quantos sobem e quantos caem no fim desta. */
-  trocam: number;
-  rodadas: number;
   /** Dias AAAA-MM-DD. */
   ligaEm: string;
   copaEm?: string;
-  mundial?: { edicao: number; times: readonly TimeId[]; comeca: string; final: string };
-  supercopa?: { mandante: TimeId; visitante: TimeId; dia: string };
+  mundialEm?: string;
+  supercopaEm?: string;
   novidades: readonly NovidadeDaTemporada[];
 }
 
-type CartelaDaAbertura = 'ABERTURA' | 'MUNDIAL' | 'SUPERCOPA' | 'SERIES' | 'LIGA' | 'NOVIDADES' | 'AGENDA' | 'CHAMADA';
-const DURACAO_BASE: Record<CartelaDaAbertura, number> = { ABERTURA: 4.5, MUNDIAL: 7, SUPERCOPA: 6.5, SERIES: 7.5, LIGA: 7.5, NOVIDADES: 8, AGENDA: 7, CHAMADA: 6.5 };
+type CartelaDaAbertura = 'ABERTURA' | 'NOVIDADES' | 'SERIES' | 'AGENDA' | 'CHAMADA';
+const DURACAO_BASE: Record<CartelaDaAbertura, number> = { ABERTURA: 4.5, NOVIDADES: 8, SERIES: 7.5, AGENDA: 7, CHAMADA: 6.5 };
 
 const cartelasDaAbertura = (d: DadosDaAberturaAutomatica): CartelaDaAbertura[] => [
   'ABERTURA',
-  ...(d.mundial ? (['MUNDIAL'] as const) : []),
-  ...(d.supercopa ? (['SUPERCOPA'] as const) : []),
-  'SERIES',
-  'LIGA',
   ...(d.novidades.length ? (['NOVIDADES'] as const) : []),
+  'SERIES',
   'AGENDA',
   'CHAMADA',
 ];
@@ -66,6 +59,17 @@ const diaFalado = (dia: string): string => {
 };
 const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
+/** Os começos de cada competição, em ordem. */
+function agenda(d: DadosDaAberturaAutomatica): { nome: string; artigo: string; dia: string }[] {
+  const dias = [
+    { nome: 'Mundial da Mata', artigo: 'O', dia: d.mundialEm },
+    { nome: 'Supercopa', artigo: 'A', dia: d.supercopaEm },
+    { nome: 'Copa', artigo: 'A', dia: d.copaEm },
+    { nome: 'Liga', artigo: 'A', dia: d.ligaEm },
+  ];
+  return dias.flatMap(({ dia, ...x }) => (dia ? [{ ...x, dia }] : []));
+}
+
 export function narracaoDaAberturaAutomatica(roteiro: RoteiroDaAberturaAutomatica): Fala[] {
   const d = roteiro.dados;
   const n = d.temporada;
@@ -73,28 +77,22 @@ export function narracaoDaAberturaAutomatica(roteiro: RoteiroDaAberturaAutomatic
     switch (c) {
       case 'ABERTURA':
         return `Vem aí a temporada ${falado(n)} do Varzeão da Mata!`;
-      case 'MUNDIAL':
-        return `Ela abre com o Mundial da Mata! ${falado(d.mundial!.times.length).replace(/^./, (l) => l.toUpperCase())} times num mata-mata, começando ${diaFalado(d.mundial!.comeca)}. A Final é ${diaFalado(d.mundial!.final)}.`;
-      case 'SUPERCOPA':
-        return `Tem Supercopa ${diaFalado(d.supercopa!.dia)}, às ${horaFalada(HORA_DA_SUPERCOPA, true)}: ${curto(d.supercopa!.mandante)} contra ${curto(d.supercopa!.visitante)}. Jogo único!`;
       case 'SERIES':
         return [
           `São ${falado(d.serieA.length + d.serieB.length)} times em duas séries.`,
           ...(d.subiram.length ? [`${d.subiram.length > 1 ? 'Subiram' : 'Subiu'} para a Série A: ${lista(d.subiram.map(curto))}.`] : []),
           ...(d.cairam.length ? [`${d.cairam.length > 1 ? 'Caíram' : 'Caiu'} para a Série B: ${lista(d.cairam.map(curto))}.`] : []),
         ].join(' ');
-      case 'LIGA':
-        return `A Liga é em pontos corridos: ${falado(d.rodadas)} rodadas, turno e returno, uma por dia. Quem somar mais pontos é o campeão. ${falado(d.trocam).replace(/^./, (l) => l.toUpperCase())} sobem e ${falado(d.trocam)} caem.`;
       case 'NOVIDADES':
-        return `E tem novidade: ${lista(d.novidades.map((x) => minuscula(x.titulo.replace(/^\d+/, (k) => falado(Number(k))))))}.`;
+        return `Tem novidade chegando: ${lista(d.novidades.map((x) => minuscula(x.titulo)))}! Os detalhes você vê nos próximos Reels.`;
       case 'AGENDA':
-        return `${d.copaEm ? `A Copa começa ${diaFalado(d.copaEm)}. ` : ''}A Liga começa ${diaFalado(d.ligaEm)}.`;
+        return `Anota aí! ${agenda(d).map(({ nome, artigo, dia }) => `${artigo} ${nome}, ${diaFalado(dia)}`).join('. ')}.`;
       case 'CHAMADA':
         return 'Quer jogar? Comenta ENTRO, o time e a posição, e garante a sua vaga!';
     }
   };
   return roteiro.segmentos.map((s, i): Fala => {
-    const animado = s.cartela !== 'SERIES' && s.cartela !== 'LIGA' && s.cartela !== 'AGENDA';
+    const animado = s.cartela !== 'SERIES' && s.cartela !== 'AGENDA';
     return { id: `abertura-automatica-${i}`, texto: fala(s.cartela), inicio: s.inicio + 0.35, limite: s.fim, tom: animado ? 'animado' : 'normal', segmento: i, parte: 'antes' };
   });
 }
@@ -118,15 +116,6 @@ function tabuas(tela: TelaDeCartela, linhas: readonly (readonly [nome: string, v
       tela.display(valor, y + alto * 0.66, 25, { largura: 222 });
     }, { dy: 12 });
   });
-}
-
-function agenda(d: DadosDaAberturaAutomatica): (readonly [string, string])[] {
-  return [
-    ...(d.mundial ? [['Mundial da Mata', diaNaTela(d.mundial.comeca)] as const] : []),
-    ...(d.supercopa ? [['Supercopa', diaNaTela(d.supercopa.dia)] as const] : []),
-    ...(d.copaEm ? [['Copa', diaNaTela(d.copaEm)] as const] : []),
-    ['Liga', diaNaTela(d.ligaEm)] as const,
-  ];
 }
 
 function cartelaDasSeries(tela: TelaDeCartela, d: DadosDaAberturaAutomatica): void {
@@ -168,53 +157,12 @@ export function desenharQuadroDaAberturaAutomatica(ctx: CanvasRenderingContext2D
       });
       tela.grade([...d.serieA, ...d.serieB], 352, { colunas: 10, passoX: 26, passoY: 34, escala: 1.15, de: 1.6 });
       break;
-    case 'MUNDIAL': {
-      const m = d.mundial!;
-      tela.titulo('Abre com o Mundial');
-      tela.surge(0.4, () => {
-        tela.estrela('mundial', MEIO - 14, 74, 4);
-        tela.display('Mundial da Mata', 124, 27, { cor: COR.amarelo, espessura: 1.5 });
-        tela.texto(`Edição ${m.edicao}: ${m.times.length} Times, mata-mata`, 148, 14);
-      });
-      tela.grade(m.times, 170, { colunas: 4, passoX: 58, passoY: 56, escala: 1.7, de: 1, nomes: true });
-      const base = 174 + Math.ceil(m.times.length / 4) * 56;
-      tabuas(tela, [['Começa', diaNaTela(m.comeca)], ['Final', diaNaTela(m.final)]], { y: Math.min(base, 306), passo: 66, de: 2.4, cada: 0.6 });
-      break;
-    }
-    case 'SUPERCOPA': {
-      const s = d.supercopa!;
-      tela.titulo('Supercopa');
-      ([[s.mandante, 72, -1], [s.visitante, 198, 1]] as const).forEach(([time, cx]) =>
-        tela.surge(0.4, () => {
-          tela.escudo(time, cx, 104, 4.6);
-          tela.display(curto(time), 236, 24, { x: cx, largura: 116 });
-        }, { dy: 14 }),
-      );
-      tela.surge(0.9, () => tela.display('×', 160, 40 * tela.pulso(), { cor: COR.amarelo, espessura: 1.5 }));
-      tabuas(tela, [[diaNaTela(s.dia), `às ${HORA_DA_SUPERCOPA}h`]], { y: 270, passo: 84, de: 1.6, cada: 0 });
-      tela.surge(2.4, () => tela.texto('Jogo único, pênaltis no empate', 382, 14, { cor: VERDE }));
-      tela.surge(3, () => tela.texto('Transferências só abrem depois dela', 404, 13));
-      break;
-    }
     case 'SERIES':
       cartelaDasSeries(tela, d);
       break;
-    case 'LIGA':
-      tela.titulo('Liga em pontos corridos');
-      tabuas(
-        tela,
-        [
-          ['Turno e returno', `${d.rodadas} Rodadas`],
-          ['Quem somar mais pontos', 'É o campeão'],
-          ['Da Série B para a A', `Sobem ${d.trocam}`],
-          ['Da Série A para a B', `Caem ${d.trocam}`],
-        ],
-        { y: 80, passo: 84, de: 0.4, cada: 1.1 },
-      );
-      break;
     case 'NOVIDADES': {
-      tela.titulo(`Novidades da T${d.temporada}`);
-      const passo = Math.min(84, 344 / d.novidades.length);
+      tela.titulo('Vem novidade aí');
+      const passo = Math.min(84, 330 / d.novidades.length);
       d.novidades.forEach((x, k) => {
         const y = 80 + k * passo;
         tela.surge(0.4 + k * 1, () => {
@@ -223,11 +171,12 @@ export function desenharQuadroDaAberturaAutomatica(ctx: CanvasRenderingContext2D
           tela.texto(x.apoio, y + passo * 0.63, 14, { largura: 222 });
         }, { dy: 12 });
       });
+      tela.surge(0.8 + d.novidades.length, () => tela.texto('Os detalhes, nos próximos Reels', 92 + d.novidades.length * passo, 14, { cor: VERDE }));
       break;
     }
     case 'AGENDA': {
       tela.titulo('Anota aí');
-      tabuas(tela, agenda(d), { y: 80, passo: 84, de: 0.4, cada: 0.8 });
+      tabuas(tela, agenda(d).map(({ nome, dia }) => [nome, diaNaTela(dia)] as const), { y: 80, passo: 84, de: 0.4, cada: 0.8 });
       break;
     }
     case 'CHAMADA':

@@ -1,5 +1,5 @@
 /**
- * Virada da Temporada (ADR-0224): dois Reels que saem sozinhos toda vez que uma Temporada acaba. O
+ * Virada da Temporada (ADR-0225): dois Reels que saem sozinhos toda vez que uma Temporada acaba. O
  * Fim da Temporada, na noite da decisão da Liga, e a Abertura da próxima, na noite seguinte, com ela
  * já criada. Aqui ficam as datas e as regras puras; os dados saem do banco na hora de gravar.
  */
@@ -73,16 +73,19 @@ export interface NovidadeDaTemporada {
   apoio: string;
 }
 
-/** O que estreia em cada Temporada, para a Abertura contar. Temporada sem nada aqui fica sem a cartela. */
+/**
+ * O que estreia em cada Temporada, para a Abertura contar sem entrar em detalhe: quem explica são os
+ * Reels de novidades. Temporada sem nada aqui fica sem a cartela.
+ */
 export const NOVIDADES_DA_TEMPORADA: Readonly<Record<number, readonly NovidadeDaTemporada[]>> = {
   5: [
-    { titulo: '10 Formações', apoio: 'cada uma com a sua Jogada' },
-    { titulo: 'Pressão', apoio: 'o Técnico escolhe: Alta, Normal ou Baixa' },
-    { titulo: 'Visão 3D', apoio: 'no Ao Vivo e no Replay' },
-    { titulo: 'Loja de verão', apoio: 'Itens novos na sacola' },
+    { titulo: 'Novo torneio', apoio: 'para abrir a Temporada' },
+    { titulo: 'Novo formato de Liga', apoio: 'muda o jeito de ser campeão' },
+    { titulo: 'Novidades em campo', apoio: 'e mais escolhas para o Técnico' },
+    { titulo: 'Novo jeito de assistir', apoio: 'no Ao Vivo e no Replay' },
   ],
   6: [
-    { titulo: 'Intervalo', apoio: 'pausa com os números do 1º tempo' },
-    { titulo: 'Prorrogação', apoio: 'no mata-mata, antes dos pênaltis' },
+    { titulo: 'Novidade no meio do jogo', apoio: 'em todas as Partidas' },
+    { titulo: 'Novo jeito de decidir', apoio: 'nos jogos de mata-mata' },
   ],
 };

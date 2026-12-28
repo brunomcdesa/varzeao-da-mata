@@ -1,19 +1,14 @@
 /**
- * Virada da Temporada (ADR-0224): os Reels de Fim da Temporada e de Abertura da próxima, com data e
+ * Virada da Temporada (ADR-0225): os Reels de Fim da Temporada e de Abertura da próxima, com data e
  * dados tirados do banco. As regras puras (horários, última do ano, novidades) estão no shared.
  */
 import {
   diasAteADecisao,
-  diasDoMundial,
-  edicaoDoMundial,
   ehUltimaDecisaoDoAno,
-  FALA_DO_TIME,
   HORA_DA_ABERTURA,
-  HORA_DA_SUPERCOPA,
   NOVIDADES_DA_TEMPORADA,
   reelsDaVirada,
   TEMPORADAS_NA_RETROSPECTIVA,
-  timesQueTrocamDeSerie,
   type JogadorPublico,
   type LigaPublica,
   type ReelsProgramado,
@@ -134,12 +129,11 @@ export function legendaDoReelsDeFim(d: DadosDoFimDaTemporada): string {
 
 // ---------------------------------------------------------------- Abertura
 
-/** Primeiro dia da Liga, da Copa e do Mundial da Temporada, e quantas Rodadas a Liga tem. */
+/** Primeiro dia da Liga, da Copa e do Mundial da Temporada. */
 async function agendaDaTemporada(banco: Banco, temporadaId: number) {
   return (
-    await banco.query<{ liga: string | null; rodadas: number; copa: string | null; mundial: string | null }>(
+    await banco.query<{ liga: string | null; copa: string | null; mundial: string | null }>(
       `SELECT to_char(min(r.data) FILTER (WHERE r.fase = 'LIGA'), 'YYYY-MM-DD') AS liga,
-              coalesce(max(r.numero) FILTER (WHERE r.fase = 'LIGA'), 0)::int AS rodadas,
               to_char(min(r.data) FILTER (WHERE p.copa_etapa NOT IN ('SUPERCOPA', 'MUNDIAL')), 'YYYY-MM-DD') AS copa,
               to_char(min(r.data) FILTER (WHERE p.copa_etapa = 'MUNDIAL'), 'YYYY-MM-DD') AS mundial
          FROM rodada r LEFT JOIN partida p ON p.rodada_id = r.id AND NOT p.amistoso WHERE r.temporada_id = $1`,
@@ -155,7 +149,6 @@ export async function dadosDaAbertura(banco: Banco, numero: number): Promise<Dad
   const { A, B } = await seriesDaTemporada(banco, t.id);
   const antes = anterior ? await seriesDaTemporada(banco, anterior.id) : { A: [], B: [] };
   const dias = await agendaDaTemporada(banco, t.id);
-  const doMundial = dias.mundial ? await timesDoMundialNoBanco(banco, numero) : [];
   const supercopa = await supercopaDaTemporada(banco, numero);
   return {
     temporada: numero,
@@ -164,34 +157,32 @@ export async function dadosDaAbertura(banco: Banco, numero: number): Promise<Dad
     serieB: B,
     subiram: A.filter((x) => antes.B.includes(x)),
     cairam: B.filter((x) => antes.A.includes(x)),
-    trocam: timesQueTrocamDeSerie(numero),
-    rodadas: dias.rodadas,
     ligaEm: dias.liga!,
     ...(dias.copa ? { copaEm: dias.copa } : {}),
-    ...(dias.mundial ? { mundial: { edicao: edicaoDoMundial(numero), times: doMundial, comeca: dias.mundial, final: somarDias(dias.mundial, diasDoMundial(doMundial.length) - 1) } } : {}),
-    ...(supercopa ? { supercopa } : {}),
+    ...(dias.mundial ? { mundialEm: dias.mundial } : {}),
+    ...(supercopa ? { supercopaEm: supercopa.dia } : {}),
     novidades: NOVIDADES_DA_TEMPORADA[numero] ?? [],
   };
 }
 
 export function legendaDaAberturaAutomatica(d: DadosDaAberturaAutomatica): string {
   const quando = (dia: string) => diaEscrito(dia).texto;
-  const s = d.supercopa;
   return [
     `⚽ Vem aí a Temporada ${d.temporada} do Varzeão da Mata!`,
     '',
-    ...(d.mundial ? [`🌍 Mundial da Mata: começa ${quando(d.mundial.comeca)}, Final ${quando(d.mundial.final)}.`] : []),
-    ...(s ? [`🏆 Supercopa: ${FALA_DO_TIME[s.mandante].curto} × ${FALA_DO_TIME[s.visitante].curto}, ${quando(s.dia)}, às ${HORA_DA_SUPERCOPA}h.`] : []),
+    ...(d.novidades.length ? ['✨ Tem novidade chegando:', ...d.novidades.map((x) => `👉 ${x.titulo}, ${x.apoio}`), 'Os detalhes, nos próximos Reels!', ''] : []),
+    '📅 Anota aí:',
+    ...(d.mundialEm ? [`🌍 Mundial da Mata: ${quando(d.mundialEm)}.`] : []),
+    ...(d.supercopaEm ? [`🏆 Supercopa: ${quando(d.supercopaEm)}.`] : []),
     ...(d.copaEm ? [`💚 Copa: ${quando(d.copaEm)}.`] : []),
-    `📅 Liga: ${quando(d.ligaEm)}. ${d.rodadas} Rodadas em pontos corridos, turno e returno. Sobem ${d.trocam} e caem ${d.trocam}.`,
+    `⚽ Liga: ${quando(d.ligaEm)}.`,
     '',
     `🥇 Série A: ${lista(d.serieA)}`,
     `🥈 Série B: ${lista(d.serieB)}`,
-    ...(d.novidades.length ? ['', '✨ Novidades:', ...d.novidades.map((x) => `👉 ${x.titulo}: ${x.apoio}`)] : []),
     '',
     'Pra jogar, comente:',
     '👉 ENTRO + TIME + POSIÇÃO',
-    ...(s ? ['🔒 Transferências só abrem depois da Supercopa.'] : []),
+    ...(d.supercopaEm ? ['🔒 Transferências só abrem depois da Supercopa.'] : []),
     '',
     '#varzeaodamata #futebol #varzea',
   ].join('\n');

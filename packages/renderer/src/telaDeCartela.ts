@@ -1,6 +1,6 @@
 /**
  * O que toda cartela nova precisa: fundo do campinho, título na tábua, entrada suave, escudos e
- * bonecos. Os Reels desenham só o conteúdo (Fim da Temporada e Abertura da Temporada, ADR-0224).
+ * bonecos. Os Reels desenham só o conteúdo (Fim da Temporada e Abertura da Temporada, ADR-0225).
  */
 import { IDENTIDADE, type Posicao, type TimeId } from '@liga/shared';
 import { boneco, entre, uniforme } from './apresentacao.js';
