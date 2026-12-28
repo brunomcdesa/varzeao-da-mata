@@ -170,6 +170,12 @@ export function vooDaT5(trecho: { altura: number; chute?: boolean; chegaNaCabeca
 export const DURACAO_JOGADA = 150;
 /** Depois de gol (e no Apito Inicial), tempo mínimo para a comemoração e a saída de bola. */
 const RESERVA_SAIDA = 70;
+/**
+ * T5 (ADR-0228): a festa do gol, em s de jogo depois de a bola entrar. Quem marcou comemora de `de` a
+ * `ate`, parado no lugar, e a saída de bola espera até `saida`. A Partida não fica mais longa: o tempo
+ * sai do toque de bola.
+ */
+export const FESTA_DO_GOL = { de: 12, ate: 74, saida: 90, letreiro: 92, reserva: 120 } as const;
 /** T5: toque de bola mais curto que isso (s de jogo) não dá tempo de buscar a bola solta: ela espera parada. */
 const TOQUE_CURTO = 20;
 /** Velocidade da bola no toque de bola (campo por s de jogo) e limites de cada passe (s). */
@@ -181,6 +187,15 @@ const PEGANDO = 5;
 const PEGA_A_BOLA = 0.04;
 const PASSE_MIN = 3;
 const PASSE_MAX = 12;
+
+/** T5: a comemoração do gol em andamento. `f` vai de 0 a 1 dentro dela (negativo antes); `peso`, de 0 a 1, é o destaque na tela. */
+export interface FestaDoGol {
+  slot: SlotRef;
+  f: number;
+  peso: number;
+  /** O gol foi no alto da tela (a faixa fica embaixo). */
+  golEmCima: boolean;
+}
 
 export type TipoDestaque = 'GOL' | 'DEFESA' | 'BLOQUEIO' | 'DESARME' | 'FORA' | 'FALTA';
 
@@ -243,6 +258,8 @@ export interface EstadoQuadro {
   bolaVel?: Ponto;
   jogadores: JogadorNoQuadro[];
   destaque: Destaque | null;
+  /** T5 (ADR-0228): quem está comemorando o gol. */
+  festa?: FestaDoGol;
   /** Lance em andamento (índice em `lances`), ou -1. */
   lanceAtual: number;
   /** O chute que está no ar (ou acabou de chegar): quem chutou e se vira gol (para o Rastro de fogo, ADR-0224). */
@@ -397,6 +414,7 @@ interface Intervalo {
 
 /** Por quantos segundos de jogo um destaque fica na tela. */
 const DURACAO_DESTAQUE: Record<TipoDestaque, number> = { GOL: 75, DEFESA: 40, BLOQUEIO: 35, DESARME: 25, FORA: 30, FALTA: 45 };
+const duracaoDoDestaque = (tipo: TipoDestaque, t5: boolean): number => (t5 && tipo === 'GOL' ? FESTA_DO_GOL.letreiro : DURACAO_DESTAQUE[tipo]);
 /** Intervalo (s de jogo) usado para medir a velocidade de cada Jogador. */
 const DT_VEL = 0.6;
 
@@ -505,7 +523,7 @@ export class Timeline {
     for (const tempo of tempos) {
       const base = encaixe.janelas.length;
       const dele = tempos.length === 1 ? lances : lances.filter((l) => l.minuto > tempo.minutoDe && l.minuto <= tempo.minutoAte);
-      const cheias = montarJanelas(dele, tempo);
+      const cheias = montarJanelas(dele, tempo, this.visualT5);
       const e = this.novo ? encaixarJogadas(cheias, dele, tempo, this.visualT5) : { janelas: cheias, intervalos: [] };
       encaixe.janelas.push(...e.janelas);
       encaixe.intervalos.push(...e.intervalos.map((x) => ({ ...x, antes: x.antes + base })));
@@ -689,7 +707,7 @@ export class Timeline {
     const antes = this.janelas[i - 1];
     const depois = this.janelas[i + 1];
     return {
-      de: antes ? Math.max(antes.fim, antes.resolucao + DURACAO_DESTAQUE[antes.lance.tipo]) : 0,
+      de: antes ? Math.max(antes.fim, antes.resolucao + duracaoDoDestaque(antes.lance.tipo, this.visualT5)) : 0,
       ate: Math.min(depois ? depois.inicio : Infinity, this.fimDoTempoEm(this.janelas[i]!.inicio)),
     };
   }
@@ -702,6 +720,21 @@ export class Timeline {
   /** Quando acaba o tempo de jogo em andamento em t. */
   fimDoTempoEm(t: number): number {
     return this.tempoEm(t).fim;
+  }
+
+  /** T5: o gol que está sendo comemorado em t. */
+  private golEmFesta(t: number): Janela | null {
+    if (!this.visualT5) return null;
+    return this.janelas.find((j) => j.lance.tipo === 'GOL' && !!j.lance.finalizador && t >= j.resolucao + 4 && t < j.resolucao + FESTA_DO_GOL.ate) ?? null;
+  }
+
+  /** T5 (ADR-0228): quem está comemorando em t, quanto da comemoração passou e quanto do destaque dela já abriu. */
+  festaEm(t: number): FestaDoGol | null {
+    const j = this.golEmFesta(t);
+    if (!j) return null;
+    const s = t - j.resolucao;
+    const { de, ate } = FESTA_DO_GOL;
+    return { slot: j.lance.finalizador!, f: (s - de) / (ate - de), peso: suave(limitar((s - 6) / 12)) * (1 - suave(limitar((s - ate + 12) / 12))), golEmCima: this.bolaNoInstante(j.resolucao).pos.y < 0.5 };
   }
 
   /** O jogo está parado em t (Intervalo ou Prorrogação, T6)? */
@@ -775,7 +808,7 @@ export class Timeline {
       if (t < j.resolucao) continue;
       const tipo = j.lance.tipo;
       if (tipo === 'FALTA' && j.lance.falta && t < j.resolucao + DURACAO_DESTAQUE.FALTA) return { tipo: 'FALTA', autor: this.corridaEm(j.lance.falta.autor, t) };
-      if (tipo === 'GOL' && t < j.resolucao + DURACAO_DESTAQUE.GOL) return { tipo: 'GOL' };
+      if (tipo === 'GOL' && t < j.resolucao + duracaoDoDestaque('GOL', this.visualT5)) return { tipo: 'GOL' };
       break;
     }
     return { tipo: 'JOGO', bola };
@@ -935,6 +968,8 @@ export class Timeline {
     const pos = slots.map((s) => ({ ...this.alvoDe(s, 0, this.faixaEm(0), 0, MEIO).pos }));
     const vel = slots.map(() => ({ x: 0, y: 0 }));
     let comEla = '';
+    /** T5: onde cada autor de gol ficou para comemorar. */
+    const palcos = new Map<Janela, Ponto>();
     for (let k = 0; k < n; k++) {
       const t = Math.min(k * this.fisica.dt, this.duracaoDoJogo);
       const indice = this.faixaEm(t);
@@ -943,6 +978,7 @@ export class Timeline {
       const faixa = this.faixas[indice];
       const dono = this.novo ? this.donoEm(indice, f) : null;
       const agora = this.dribles.filter((d) => t > d.t - PLANTA.antes && t < d.t + PLANTA.depois);
+      const festa = this.golEmFesta(t);
       if (!dono || chave(dono.slot) !== comEla) comEla = '';
       slots.forEach((s, i) => {
         const p = pos[i]!;
@@ -950,7 +986,10 @@ export class Timeline {
         if (k > 0) {
           this.virarSePreciso(k, t, p, v);
           const plantado = agora.find((d) => mesmoSlot(d.marcador, s));
-          const alvo = plantado ? { pos: plantado.plantado, naJogada: true, teto: undefined } : this.comPressa(s, t, p, this.alvoDe(s, t, indice, f, bola));
+          // Quem marcou para ali perto e comemora até a festa acabar.
+          const comemora = festa && mesmoSlot(festa.lance.finalizador!, s);
+          if (comemora && !palcos.has(festa)) palcos.set(festa, { x: limitar(p.x + v.x * 5, 0.08, 0.92), y: limitar(p.y + v.y * 5, 0.07, 0.93) });
+          const alvo = comemora ? { pos: palcos.get(festa)!, naJogada: true, teto: undefined } : plantado ? { pos: plantado.plantado, naJogada: true, teto: undefined } : this.comPressa(s, t, p, this.alvoDe(s, t, indice, f, bola));
           let dy = alvo.pos.y - p.y;
           if (dono && mesmoSlot(dono.slot, s)) {
             if (!dono.busca || entre(p, dono.busca) <= PEGA_A_BOLA) comEla = chave(s);
@@ -1174,6 +1213,7 @@ export class Timeline {
     const agora = this.posicoesEm(t);
     const antes = this.posicoesEm(this.poucoAntes(t));
     const plano = k >= 0 ? this.faixas[k]!.plano : null;
+    const festa = this.festaEm(t);
     const f = k >= 0 ? this.fracao(k, t) : 0;
 
     const jogadores: JogadorNoQuadro[] = agora
@@ -1183,7 +1223,7 @@ export class Timeline {
         const especial = plano?.acoes.find((x) => x.slot.lado === j.slot.lado && x.slot.indice === j.slot.indice && f >= x.de && f < x.ate);
         const correndo = Math.hypot(vel.x, vel.y) > 0.0016;
         const progressoAcao = especial && this.visualT5 ? limitar((f - especial.de) / Math.max(1e-6, especial.ate - especial.de)) : undefined;
-        return { ...j, vel, olhar: bola, acao: especial?.acao ?? (correndo ? 'CORRENDO' : 'PARADO'), ...(progressoAcao !== undefined ? { progressoAcao } : {}) };
+        return { ...j, vel, olhar: bola, acao: festa && mesmoSlot(festa.slot, j.slot) ? 'COMEMORANDO' : especial?.acao ?? (correndo ? 'CORRENDO' : 'PARADO'), ...(progressoAcao !== undefined ? { progressoAcao } : {}) };
       })
       // T2: o expulso não volta mais ao campo.
       .filter((j) => t < (this.saidas.get(chave(j.slot)) ?? Infinity));
@@ -1235,6 +1275,7 @@ export class Timeline {
         return jogada ? { jogada } : {};
       })(),
       ...(chute ? { chute } : {}),
+      ...(festa ? { festa } : {}),
       estilo: indice >= 0 ? this.planos[indice]!.estilo : null,
       encerrada: t >= this.duracaoDoJogo && !this.disputa,
       penaltis: null,
@@ -1442,7 +1483,7 @@ export class Timeline {
       if (anterior) {
         const janela = this.janelas[iv.antes - 1]!;
         const rede = fimDaBola(this.planos[iv.antes - 1]!) ?? { x: 0.5, y: golAlvo(anterior.ataque) };
-        const fimDaFesta = Math.max(4, janela.resolucao + DURACAO_DESTAQUE.GOL * 0.8 - iv.inicio);
+        const fimDaFesta = Math.max(4, janela.resolucao + (this.visualT5 ? FESTA_DO_GOL.saida : DURACAO_DESTAQUE.GOL * 0.8) - iv.inicio);
         // O goleiro que sofreu tira a bola da rede e manda para o meio.
         const G = anterior.defensor;
         const pegada: Ponto = { x: rede.x, y: rede.y + (rede.y < 0.5 ? 0.025 : -0.025) };
@@ -1474,7 +1515,10 @@ export class Timeline {
       X = R;
       if (time !== posse) {
         // Quem marcou rouba a bola logo depois da saída.
-        const S = alvoFinal ?? doTime(posse, 'MEI')[0] ?? doTime(posse, 'ZAG', 'ATA')[0]!;
+        // T5: quem marcou acabou de comemorar lá na frente e não chega a tempo; rouba outro.
+        const autor = this.visualT5 ? anterior?.finalizador : undefined;
+        const daVez = alvoFinal && !(autor && mesmo(alvoFinal, autor)) ? alvoFinal : null;
+        const S = daVez ?? doTime(posse, 'MEI').find((s) => !autor || !mesmo(s, autor)) ?? doTime(posse, 'ZAG', 'ATA')[0]!;
         const perto = lerpP(base(R), base(S), 0.3);
         // O ladrão sai correndo quando a saída é cobrada e só rouba quando chega.
         const corrida = distancia(base(S), perto) / (this.fisica.sprint * 0.85) + 3;
@@ -1784,7 +1828,7 @@ export class Timeline {
     for (let i = this.janelas.length - 1; i >= 0; i--) {
       const j = this.janelas[i]!;
       const tipo = j.lance.tipo;
-      const dur = DURACAO_DESTAQUE[tipo];
+      const dur = duracaoDoDestaque(tipo, this.visualT5);
       if (t >= j.resolucao && t < j.resolucao + dur) {
         const protagonista =
           tipo === 'GOL' || tipo === 'FORA' ? (j.lance.finalizador ?? j.lance.criador) : j.lance.defensor;
@@ -1858,7 +1902,7 @@ function encaixar(cheias: readonly Janela[], lances: readonly Lance[], tempo: Te
     while (g1 + 1 < lances.length && imediato(lances[g1 + 1]!)) g1++;
     const inicio = cheias[g0]!.inicio;
     const espaco = cheias[g1]!.fim - inicio;
-    const reserva = g0 === 0 || lances[g0 - 1]!.tipo === 'GOL' ? RESERVA_SAIDA : 0;
+    const reserva = g0 === 0 || lances[g0 - 1]!.tipo === 'GOL' ? (t5 && g0 > 0 ? FESTA_DO_GOL.reserva : RESERVA_SAIDA) : 0;
     let n = 0;
     for (let i = g0; i <= g1; i++) n += peso(lances[i]!);
     // T5: sem espaço, a construção encolhe (a jogada volta ao tamanho de sempre) antes de comer a
@@ -1950,14 +1994,20 @@ export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
  * Cada lance ocupa o intervalo desde o fim do anterior até um pouco depois do seu minuto,
  * com duração mínima para a jogada caber na tela.
  */
-function montarJanelas(lances: readonly Lance[], tempo: TempoDeJogo): Janela[] {
+function montarJanelas(lances: readonly Lance[], tempo: TempoDeJogo, t5 = false): Janela[] {
   const MINIMO = 120;
+  // T5 (ADR-0228): o lance depois de um gol, e o apito depois do último, esperam a comemoração (se couber).
+  const espera = lances.map((_, i): number => (t5 && lances[i - 1]?.tipo === 'GOL' ? 60 : 0));
+  const noApito = t5 && lances.at(-1)?.tipo === 'GOL' ? 75 : 0;
+  const cabe = lances.length * MINIMO + espera.reduce((a, b) => a + b, 0) + noApito <= tempo.fim - tempo.inicio;
+  const minimoDe = (i: number) => MINIMO + (cabe ? espera[i]! : 0);
+  /** Tempo que os lances depois do `i` ainda precisam. */
+  const depois = lances.map((_, i) => lances.slice(i + 1).reduce((a, _l, k) => a + minimoDe(i + 1 + k), cabe ? noApito : 0));
   const janelas: Janela[] = [];
   let cursor = tempo.inicio;
   lances.forEach((lance, i) => {
-    const restantes = lances.length - i;
-    const alvoFim = Math.max(tempo.inicio + ((lance.minuto - tempo.minutoDe) * (tempo.fim - tempo.inicio)) / (tempo.minutoAte - tempo.minutoDe) + 20, cursor + MINIMO);
-    const fim = Math.min(alvoFim, tempo.fim - (restantes - 1) * MINIMO);
+    const alvoFim = Math.max(tempo.inicio + ((lance.minuto - tempo.minutoDe) * (tempo.fim - tempo.inicio)) / (tempo.minutoAte - tempo.minutoDe) + 20, cursor + minimoDe(i));
+    const fim = Math.min(alvoFim, tempo.fim - depois[i]!);
     const inicio = cursor;
     const fResolucao = lance.tipo === 'DESARME' || lance.tipo === 'FALTA' ? F_RESOLUCAO_DESARME : F_RESOLUCAO_CHUTE;
     janelas.push({ lance, inicio, fim, resolucao: inicio + (fim - inicio) * fResolucao });

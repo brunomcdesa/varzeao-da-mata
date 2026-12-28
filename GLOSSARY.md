@@ -158,6 +158,10 @@ _Avoid_: mapa, radar
 O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0219).
 _Avoid_: modo realista, versão 3D do jogo
 
+**Festa do gol**:
+Os segundos depois do gol em que o jogo espera e a tela destaca quem marcou, a partir da T5 (ADR-0228).
+_Avoid_: pausa (é a do Intervalo e da Prorrogação)
+
 **O gol de novo**:
 A janelinha da Visão 3D que passa o gol devagar, visto de trás da trave, durante a comemoração (ADR-0223).
 _Avoid_: replay (é a Partida inteira, no site), VAR
@@ -443,6 +447,10 @@ _Avoid_: proposta, sondagem, oferta
 **Troca casada**:
 Dois Jogadores da mesma Posição, em Times diferentes, trocando de lugar sem precisar de vaga. Os dois precisam aceitar (ADR-0111). Quem não tem Vínculo só entra numa Troca casada se o Time dele tiver quem possa recusar (ADR-0149).
 _Avoid_: permuta, troca simples
+
+**Teto do Elenco**:
+Da T5 em diante, o máximo de Jogadores com que um Time ainda recebe gente: a média da Liga mais 4. No teto, só entra alguém na Posição em que o Time não tem ninguém; os outros vão para o Time sem ninguém na Posição e com o menor Elenco (ADR-0227).
+_Avoid_: lotação, trava, equilíbrio
 
 **Fila de espera**:
 A ordem de chegada de quem quer uma Posição cheia num Time, novato ou veterano. Quando abre a vaga, o primeiro entra ou vira Pedido (ADR-0111). Passa de uma Temporada para a outra (ADR-0172).
@@ -830,6 +838,10 @@ _Avoid_: touca, gorro do Papai Noel
 **Abrir presente**:
 Comemoração de gol rara (100 Moedas) e Item de época de dezembro: a caixa chacoalha, a tampa voa e sai uma taça com confete (ADR-0177).
 _Avoid_: presente de Natal, caixa surpresa
+
+**Pulo do trovão**, **Robô**, **Boxe na bandeirinha** e **Peixinho**:
+Comemorações de gol da T5 com base em gestos reais do futebol e um final viajado. Boxe e Peixinho são raras (100 Moedas) e entram na abertura; Pulo do trovão e Robô são épicas (200) e entram na Rodada 4. O nome não cita jogador (ADR-0229).
+_Avoid_: nome de jogador na comemoração
 
 **Patrocinador**:
 Marca que paga um pacote por Temporada para aparecer na Liga, a partir da T4: Placa, quadro "oferecido por" no Resumo ou camisa de um Time (uma marca por Time). Bets, álcool, cigarro, política e clubes reais ficam de fora. Quem fecha no meio de uma Temporada só aparece na seguinte, e a Escalação guarda os Patrocinadores da época (ADR-0108).
