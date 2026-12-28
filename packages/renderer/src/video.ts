@@ -56,6 +56,8 @@ export interface PartidaParaVideo {
   torcida?: Record<Lado, number>;
   /** Arquibancada natalina (ADR-0177): jogos de 18 a 25/12. */
   natal?: boolean;
+  /** Estádio do mandante (ADR-0231): só nos pontos corridos. */
+  estadio?: TimeId;
   /** Grito da Temporada de cada lado (ADR-0112). */
   gritos?: Partial<Record<Lado, string>>;
   /** Técnico de cada lado (ADR-0111) e o lugar do Capitão (ADR-0112), a partir da T3. */

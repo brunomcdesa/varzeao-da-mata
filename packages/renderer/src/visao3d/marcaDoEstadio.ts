@@ -889,3 +889,25 @@ export function marcaDoEstadio(time: TimeId): THREE.Group | null {
   desenho(e);
   return e.fechar();
 }
+
+/** A mesma Marca, montada em fatias de poucos milésimos entre um quadro e outro. Devolve como parar. */
+export function marcaAosPoucos(time: TimeId, pronta: (m: THREE.Group) => void): () => void {
+  const desenho = DESENHO[time];
+  if (!desenho) return () => {};
+  const e = new Escultura(GRAO);
+  let passos: ReturnType<Escultura['aosPoucos']> | null = null;
+  const fatia = () => {
+    if (!passos) {
+      desenho(e);
+      passos = e.aosPoucos();
+    }
+    const ate = performance.now() + 5;
+    do {
+      const p = passos.next();
+      if (p.done) return pronta(p.value);
+    } while (performance.now() < ate);
+    relogio = setTimeout(fatia, 12);
+  };
+  let relogio = setTimeout(fatia, 300);
+  return () => clearTimeout(relogio);
+}

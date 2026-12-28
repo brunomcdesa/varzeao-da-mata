@@ -4,8 +4,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { JOGADA_DA_FORMACAO_T5, QUATRO_QUATRO_DOIS_T5, habilidadesDoPerfilT4, posicoesDaFormacaoT4, type FormacaoT4, type TimeId } from '@liga/shared';
+import { JOGADA_DA_FORMACAO_T5, TIMES_DOS_ESTADIOS, QUATRO_QUATRO_DOIS_T5, habilidadesDoPerfilT4, posicoesDaFormacaoT4, type FormacaoT4, type TimeId } from '@liga/shared';
 import { simularPartidaT4, type EscalacaoT4, type LanceT4 } from '@liga/sim';
+import type { DadosDosEstadios } from '../src/anuncioDosEstadios.js';
 import { TELAS_DA_CONTA, type DadosDasNovidadesT5, type LanceDeExemplo, type ReelsDaT5, type TelaDaConta } from '../src/novidadesT5.js';
 import { Timeline } from '../src/timeline.js';
 import type { PartidaParaVideo } from '../src/video.js';
@@ -56,4 +57,18 @@ export function dadosDasNovidadesT5(reels: ReelsDaT5, quando: Pick<DadosDasNovid
     ...(reels === 'CAMPO' ? { lances: [lanceDaFormacao('3-4-3', 'TUC', 'ONC'), lanceDaFormacao('4-3-3 (2)', 'CAP', 'JAC'), lanceDaFormacao('4-2-4', 'ARA', 'LEA')] } : {}),
     ...(reels === 'ASSISTIR' ? { gol3d: { ...folha, imagem: dataUrl(arquivo, 'jpeg') } } : {}),
   };
+}
+
+/** O Reels dos Estádios (ADR-0231): as fotos das Marcas e um gol na trave de cima, onde a Marca aparece. */
+export function dadosDosEstadios(ligaEm: string): DadosDosEstadios {
+  const foto = (nome: string) => dataUrl(fileURLToPath(new URL(`../video/estadios/${nome}.jpg`, import.meta.url)), 'jpeg');
+  const fotos = Object.fromEntries([...TIMES_DOS_ESTADIOS, 'visao-3d'].map((n) => [n, foto(n)])) as DadosDosEstadios['fotos'];
+  for (let seed = 1; seed < 200; seed++) {
+    const partida = partidaDaT5(seed, ['JAC', '4-4-2'], ['TUC', '4-4-2']);
+    const tl = new Timeline(partida.resultado, partida.escalacoes);
+    if (tl.t2?.clima && tl.t2.clima !== 'SOL') continue;
+    const j = tl.janelas.find(({ lance, resolucao }) => lance.tipo === 'GOL' && !lance.bolaParada && tl.bolaNoInstante(resolucao).pos.y < 0.2);
+    if (j) return { ligaEm, fotos, lance: { partida, chave: j.resolucao } };
+  }
+  throw new Error('Nenhum gol de exemplo na trave de cima');
 }

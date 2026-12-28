@@ -140,7 +140,7 @@ const chamada = (d: DadosDasNovidadesT5, fala: string, grande: string, detalhe: 
   }, true);
 
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const diaDaLiga = (d: DadosDasNovidadesT5) => {
+export const diaDaLiga = (d: { ligaEm: string }) => {
   const { dia, semana } = dataDa({ estreia: d.ligaEm });
   const [, m, dd] = d.ligaEm.split('-');
   return { falado: `${semana}, dia ${dia === 1 ? 'primeiro' : dia}`, escrito: `${maiuscula(semana)}, ${dd}/${m}` };

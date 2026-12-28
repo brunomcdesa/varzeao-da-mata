@@ -201,7 +201,7 @@ export class Peca {
   }
 
   /** A malha da peça: uma célula com mudança de sinal vira um vértice; `escuro` diz quanto a dobra escurece. */
-  malha(escuro: (p: V3, n: V3) => number): THREE.BufferGeometry {
+  *malha(escuro: (p: V3, n: V3) => number): Generator<void, THREE.BufferGeometry> {
     const cel = this.o.cel ?? 0.1;
     const [a, b] = this.caixaEnvolvente(cel * 2);
     const B = 4;
@@ -215,9 +215,10 @@ export class Peca {
     const [bx, by] = [(n[0] - 1) / B, (n[1] - 1) / B];
     const feito = new Uint8Array(v.length);
     v.fill(1);
-    for (let k = 0; k < n[2] - 1; k += B)
+    for (let k = 0; k < n[2] - 1; k += B) {
       for (let j = 0; j < n[1] - 1; j += B)
         for (let i = 0; i < n[0] - 1; i += B) {
+          if (i % (4 * B) === 0) yield;
           const [x, y, z] = [a[0] + i * cel + meio, a[1] + j * cel + meio, a[2] + k * cel + meio];
           const d = this.distancia(x, y, z);
           const longe = Math.abs(d) > alcance * 1.7 + 0.12;
@@ -241,6 +242,7 @@ export class Peca {
                 v[q] = this.distancia(a[0] + ii * cel, a[1] + jj * cel, a[2] + kk * cel, perto);
               }
         }
+    }
     const pos: number[] = [];
     const nor: number[] = [];
     const cor: number[] = [];
@@ -250,9 +252,10 @@ export class Peca {
     const w = new Float32Array(8);
     const ARESTAS = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const;
     const [c, e] = [new THREE.Color(), new THREE.Color()];
-    for (let k = 0; k < n[2] - 1; k++)
+    for (let k = 0; k < n[2] - 1; k++) {
       for (let j = 0; j < n[1] - 1; j++)
         for (let i = 0; i < n[0] - 1; i++) {
+          if (!i) yield;
           const q0 = id(i, j, k);
           let dentro = 0;
           for (let q = 0; q < 8; q++) if ((w[q] = v[q0 + PULO[q]!]!) < 0) dentro++;
@@ -292,6 +295,7 @@ export class Peca {
           sombrear(c, escuro([x, y, z], [nx, ny, nz]), ny);
           cor.push(c.r, c.g, c.b);
         }
+    }
     const idx: number[] = [];
     const quadro = (p: number, q: number, r: number, s: number, vira: boolean) => {
       if (p < 0 || q < 0 || r < 0 || s < 0) return;
@@ -369,10 +373,13 @@ if (vRisco.w > 0.0) {
 }
 
 /** Tira o que ninguém vê: as costas da Marca e o que está dentro de outra peça. */
-function enxugar(g: THREE.BufferGeometry, dentro: (p: V3) => boolean): void {
+function* enxugar(g: THREE.BufferGeometry, dentro: (p: V3) => boolean): Generator<void, void> {
   const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
   const fora = new Uint8Array(p.count);
-  for (let i = 0; i < p.count; i++) if (n.getZ(i) < -0.8 || dentro([p.getX(i), p.getY(i), p.getZ(i)])) fora[i] = 1;
+  for (let i = 0; i < p.count; i++) {
+    if (i % 100 === 0) yield;
+    if (n.getZ(i) < -0.8 || dentro([p.getX(i), p.getY(i), p.getZ(i)])) fora[i] = 1;
+  }
   const idx = g.index!.array;
   const fica: number[] = [];
   for (let i = 0; i < idx.length; i += 3) if (!(fora[idx[i]!] && fora[idx[i + 1]!] && fora[idx[i + 2]!])) fica.push(idx[i]!, idx[i + 1]!, idx[i + 2]!);
@@ -446,9 +453,9 @@ export class Escultura {
   };
   private readonly caixas = new Map<Peca, [V3, V3]>();
 
-  private semSobra(peca: Peca): THREE.BufferGeometry {
-    const g = peca.malha(this.escuro);
-    enxugar(g, (p) => this.pecas.some((q) => {
+  private *semSobra(peca: Peca): Generator<void, THREE.BufferGeometry> {
+    const g = yield* peca.malha(this.escuro);
+    yield* enxugar(g, (p) => this.pecas.some((q) => {
       if (q === peca) return false;
       const [a, b] = this.caixas.get(q)!;
       return p[0] > a[0] && p[1] > a[1] && p[2] > a[2] && p[0] < b[0] && p[1] < b[1] && p[2] < b[2] && q.deRaspao(p[0], p[1], p[2], 0.1) < -0.09;
@@ -458,8 +465,18 @@ export class Escultura {
 
   /** A escultura pronta: a malha e o contorno. */
   fechar(): THREE.Group {
+    const passos = this.aosPoucos();
+    for (;;) {
+      const p = passos.next();
+      if (p.done) return p.value;
+    }
+  }
+  /** O mesmo, em passos curtos, para montar sem travar a transmissão. */
+  *aosPoucos(): Generator<void, THREE.Group> {
     for (const p of this.pecas) this.caixas.set(p, p.caixaEnvolvente(0.1));
-    const g = mergeGeometries([...this.pecas.map((p) => this.semSobra(p)), ...this.soltas])!;
+    const malhas: THREE.BufferGeometry[] = [];
+    for (const p of this.pecas) malhas.push(yield* this.semSobra(p));
+    const g = mergeGeometries([...malhas, ...this.soltas])!;
     const grupo = new THREE.Group();
     const borda = new THREE.MeshBasicMaterial({ color: '#17100a', side: THREE.BackSide });
     borda.customProgramCacheKey = () => 'contorno-escultura';

@@ -41,6 +41,8 @@ export interface OpcoesDaVisao3D {
   natal?: boolean;
   /** De quem é o Estádio (ADR-0231), como no 2D. */
   estadio?: TimeId | null;
+  /** Monta a Marca do Estádio de uma vez (gravação e prévia); no site ela vem aos poucos. */
+  marcaNaHora?: boolean;
 }
 
 /** Onde um ponto do campo cai na tela: x e y de 0 a 1, e o tamanho relativo (1 no meio da cena). */
@@ -148,7 +150,7 @@ export class Visao3D {
     cena.add(contra);
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    this.estadio = montarEstadio(cena, op.times, op.visualDoTorcedor, { clima, natal: op.natal === true, estadio: op.estadio ?? null });
+    this.estadio = montarEstadio(cena, op.times, op.visualDoTorcedor, { clima, natal: op.natal === true, estadio: op.estadio ?? null, marcaNaHora: op.marcaNaHora === true });
     this.chuva = clima === 'CHUVA' ? new Chuva(cena) : null;
     this.duelos = new Duelos(op.timeline);
     this.gestos = new Gestos(op.timeline);
@@ -814,6 +816,7 @@ export class Visao3D {
   }
 
   destruir(): void {
+    this.estadio.parar();
     for (const b of this.bonecos.values()) b.destruir();
     this.juiz?.destruir();
     for (const { b } of this.tecnicos) b.destruir();

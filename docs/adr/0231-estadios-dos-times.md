@@ -1,6 +1,6 @@
 # 0231 — Estádio de cada Time, Presidente e Caixa do Clube
 
-- Status: regras aceitas pelo Bruno em 2026-12-28; o visual da T5 aguarda aprovação da prévia; valores da T6 aguardam simulação
+- Status: regras aceitas pelo Bruno em 2026-12-28; visual e nomes da T5 aprovados pelo Bruno em 2026-12-28; o Reels de anúncio aguarda aprovação da prévia; valores da T6 aguardam simulação
 - Data: 2026-12-28
 
 ## Contexto
@@ -35,6 +35,8 @@ Estádio próprio foi a ideia mais curtida do mural, de @aranha_futebol_clube. O
 
 ## Consequências
 
-- Montar a Marca leva de 0,3 a 0,7 s no servidor de testes, uma vez, ao abrir a Visão 3D. Falta medir num celular.
+- Montar a Marca de uma vez leva de 0,3 a 0,7 s. No site ela é montada em fatias entre um quadro e outro e aparece 2 a 6 s depois de abrir a Visão 3D. Medido com a CPU 4 vezes mais lenta: 95% das fatias até 8 ms, a maior com 72 ms. Falta conferir num celular de verdade.
 - Time guardado que entrar na Liga precisa de nome, Marca 2D e Marca 3D; um teste cobra.
-- Enquanto a prévia não é aprovada, nenhuma Partida usa o Estádio: a opção `estadio` vem vazia.
+- `estadioDaPartida` (shared) decide quem tem Estádio; o worker manda no vídeo e no arquivo da Partida. O Narrador diz o lugar na abertura ("na Pedra da Onça").
+- A página do Time mostra a Marca e o nome desde que a T5 está no ar; a da Partida, só nos jogos da Liga.
+- O Reels (`anuncioDosEstadios.ts`, id `estadios-dos-times`) só entra em `REELS_PROGRAMADOS` depois de aprovado. O dia da Rodada 1 vem do calendário no banco. As fotos das Marcas (`renderer/video/estadios/`) saem de `scripts/previa-estadios.ts`: mudou a Marca, refaça a foto.

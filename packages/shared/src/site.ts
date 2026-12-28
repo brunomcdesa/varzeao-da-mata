@@ -359,6 +359,8 @@ export interface EscalacaoPublica {
 }
 
 export interface PartidaPublica {
+  /** Estádio do mandante (ADR-0231): só nos pontos corridos, a partir da T5. Sem ele, Campo do Varzeão. */
+  estadio?: TimeId;
   id: number;
   rodada: number;
   fase: 'LIGA' | 'MATA_MATA';

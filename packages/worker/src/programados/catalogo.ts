@@ -25,7 +25,7 @@ import {
 } from './legendasDaT2.js';
 import { legendaDaAberturaT3, legendaDasNovidadesT3, legendaDosAmistosos } from './legendasDaT3.js';
 import { legendaDaExplicacaoDoMundial, legendaDasNovidadesT4 } from './legendasDaT4.js';
-import { datasDasNovidadesT5, idDaT5, legendaDasNovidadesT5, reelsDaT5 } from './novidadesDaT5.js';
+import { datasDasNovidadesT5, idDaT5, legendaDasNovidadesT5, legendaDosEstadios, reelsDaT5 } from './novidadesDaT5.js';
 import { dadosDaAbertura, dadosDoFimDaTemporada, legendaDaAberturaAutomatica, legendaDoReelsDeFim } from './virada.js';
 
 type Gravacao = typeof import('@liga/renderer/gravacao');
@@ -140,6 +140,13 @@ const CATALOGO: Readonly<Record<string, EntradaDoCatalogo>> = {
   'novidades-t4-apoie': NOVIDADES_T4,
   'novidades-t4-ideias': NOVIDADES_T4,
   'mundial-da-mata': { ...T4, ...comDados((c) => dadosDaExplicacaoDoMundial(c.banco, 5), legendaDaExplicacaoDoMundial, (g, d, o) => g.gravarExplicacaoDoMundial(d, o)) },
+  // Estádios dos Times (ADR-0231): só entra em REELS_PROGRAMADOS depois da aprovação da prévia.
+  'estadios-dos-times': {
+    temporada: 5,
+    estreiaPrevista: '2027-01-01',
+    legenda: async (c) => legendaDosEstadios(await datasDasNovidadesT5(c.banco)),
+    gravar: async (g, c, saida) => g.gravarEstadios(g.dadosDosEstadios((await datasDasNovidadesT5(c.banco)).ligaEm), opcoes(saida)),
+  },
   ...Object.fromEntries(REELS_DA_T5.map((r) => [idDaT5(r), NOVIDADES_T5])),
 };
 

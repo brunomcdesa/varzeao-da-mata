@@ -8,7 +8,7 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida, formacaoPadraoDoOnze, formacaoValeNaTemporada, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS } from '@liga/shared';
+import { estadioDaPartida, GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida, formacaoPadraoDoOnze, formacaoValeNaTemporada, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
@@ -44,6 +44,8 @@ export interface DadosDoVideo {
   torcida?: Record<Lado, number>;
   /** Arquibancada natalina (ADR-0177): jogos de 18 a 25/12. */
   natal?: boolean;
+  /** Estádio do mandante (ADR-0231): só nos pontos corridos. */
+  estadio?: TimeId;
   gritos?: Partial<Record<Lado, string>>;
   tecnicos?: BeiraDoCampo['tecnicos'];
   /** Marcação individual (ADR-0112) pelos lugares na Escalação, para a fala do Narrador. */
@@ -306,6 +308,8 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
   if (p.amistoso) dados.amistoso = true;
   // Arquibancada natalina (ADR-0177): pelo dia do Apito Inicial.
   if (ehJogoDeNatal(p.apito_inicial)) dados.natal = true;
+  const estadio = estadioDaPartida({ temporada: p.temporada, fase: p.fase, mandante: p.mandante_id, amistoso: p.amistoso, copa: p.copa_etapa });
+  if (estadio) dados.estadio = estadio;
   if (briga) dados.briga = briga;
   // Estatísticas da Partida (ADR-0158): a partir da T4.
   if (temEstatisticasDaPartida(p.temporada)) dados.estatisticas = true;

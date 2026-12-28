@@ -4,7 +4,7 @@
  *
  * Regra do glossário: o Locutor fala dos Jogadores pela Posição e pelo Time, nunca pelo @.
  */
-import { FALA_DO_TIME, type JogadaT5, destinoDoVencedor, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
+import { ESTADIOS, FALA_DO_TIME, type JogadaT5, destinoDoVencedor, NOME_DA_ETAPA_DA_COPA, type PerfilDoJuiz, concordar, deQuemDepende, doTime, ehGoleada, listaDeTimes, brigaDoTime, ehUltimaRodada, necessidadeNaBriga, necessidadeNoRebaixamento, nomeDoClassico, situacoesNaBriga, situacoesNoRebaixamento, textoDaNecessidade, textoDaNecessidadeNoRebaixamento, valeAPermanencia, type BrigaPeloMataMata, type Escalacao, type MataMataDaPartida, type Posicao, type PosicaoT4, NOME_DA_POSICAO_T4, type TimeId } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type LanceT4, type SlotRef } from '@liga/sim';
 import { narradorDa } from './narradores.js';
 import { F_CHUTE_PENALTI, instanteDaCobranca, resultadoDaCobranca } from './penaltis.js';
@@ -92,6 +92,8 @@ export interface OpcoesNarracao {
   suspensao?: SuspensaoNaPartida | null;
   /** Amistoso (ADR-0129): a abertura diz que é Amistoso, sem valer pontos. */
   amistoso?: boolean;
+  /** Estádio do mandante (ADR-0231): a abertura diz onde é o jogo. */
+  estadio?: TimeId | null;
   /**
    * Boneco feminino de cada ocupante (titulares e depois o Banco), guardado na Escalação
    * (ADR-0156): o Narrador diz "a goleira", "a atacante da Onça".
@@ -191,6 +193,8 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
   // Abertura: o Narrador da Partida se apresenta.
   const narrador = narradorDa(r.seed);
   const classico = nomeDoClassico(r.times.mandante, r.times.visitante);
+  const casa = o.estadio ? ESTADIOS[o.estadio] : undefined;
+  const la = casa ? `${casa.em} ${casa.nome}` : null;
   falas.push({
     id: 'abertura',
     texto: `${narrador.apresentacao} ${
@@ -199,8 +203,8 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
         : o.mataMata
         ? `${o.aoVivo ? '' : 'Melhores momentos! '}${aberturaDoMataMata(o.mataMata, r.times.mandante, r.times.visitante, r.seed)}`
         : classico
-          ? `${o.aoVivo ? 'É o' : 'Melhores momentos do'} ${classico}! ${curto('mandante')} contra ${curto('visitante')}!`
-          : `${o.aoVivo ? 'Bola rolando no' : 'Melhores momentos do'} Varzeão da Mata! ${curto('mandante')} contra ${curto('visitante')}!`
+          ? `${o.aoVivo ? 'É o' : 'Melhores momentos do'} ${classico}! ${curto('mandante')} contra ${curto('visitante')}${la ? `, ${la}` : ''}!`
+          : `${o.aoVivo ? `Bola rolando ${la ?? 'no Varzeão da Mata'}` : `Melhores momentos ${la ?? 'do Varzeão da Mata'}`}! ${curto('mandante')} contra ${curto('visitante')}!`
     }${o.briga ? ` ${aberturaDaBriga(o.briga, r.times)}` : ''}${tl.t2 ? ` ${FALA_DO_CLIMA[tl.t2.clima]}` : ''}${r.juiz ? ` ${FALA_DO_JUIZ[r.juiz]}` : ''}`,
     inicio: 0.25,
     limite: segs[0]!.fim,

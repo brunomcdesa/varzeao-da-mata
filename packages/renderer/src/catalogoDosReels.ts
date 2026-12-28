@@ -9,6 +9,7 @@ import { RoteiroAgradecimentoT2, desenharQuadroAgradecimentoT2, narracaoDoAgrade
 import { RoteiroAgradecimentoT3, desenharQuadroAgradecimentoT3, narracaoDoAgradecimentoT3, type DadosDoAgradecimentoT3 } from './agradecimentoT3.js';
 import { RoteiroAnuncio, desenharQuadroAnuncio, narracaoDoAnuncio, type TelaDoSite } from './anuncio.js';
 import { NARRADOR_DOS_AMISTOSOS, RoteiroAmistosos, desenharQuadroAmistosos, narracaoDosAmistosos } from './anuncioDosAmistosos.js';
+import { NARRADOR_DOS_ESTADIOS, RoteiroDosEstadios, desenharQuadroDosEstadios, narracaoDosEstadios, prepararEstadios, type DadosDosEstadios } from './anuncioDosEstadios.js';
 import { RoteiroApresentacao, desenharQuadroApresentacao, narracaoDaApresentacao, type DadosDaApresentacao } from './apresentacao.js';
 import { definirEstrelas } from './escudos.js';
 import { NARRADOR_DA_EXPLICACAO_DO_MUNDIAL, RoteiroExplicacaoDoMundial, desenharQuadroExplicacaoDoMundial, narracaoDaExplicacaoDoMundial, type DadosDaExplicacaoDoMundial } from './explicacaoDoMundial.js';
@@ -41,6 +42,7 @@ export interface DadosDosReels {
   PERFIL_DO_TIME: DadosDoPerfilDoTime;
   MUDANCA_DE_ENDERECO: null;
   AMISTOSOS: null;
+  ESTADIOS: DadosDosEstadios;
   MUNDIAL: DadosDaExplicacaoDoMundial;
   NOVIDADES: DadosDasNovidades;
   NOVIDADES_T5: DadosDasNovidadesT5;
@@ -169,6 +171,14 @@ export const CATALOGO_DOS_REELS: { readonly [K in TipoDeReels]: ReelsDeCartelas<
     roteiro: (_: null, m) => new RoteiroMudancaDeEndereco(m),
     narrar: narracaoDaMudancaDeEndereco,
     desenhar: desenharQuadroMudancaDeEndereco,
+  }),
+  ESTADIOS: reels({
+    nome: () => 'Estádios dos Times',
+    narrador: NARRADOR_DOS_ESTADIOS,
+    roteiro: (d: DadosDosEstadios, m) => new RoteiroDosEstadios(d, m),
+    narrar: narracaoDosEstadios,
+    aoPreparar: prepararEstadios,
+    desenhar: desenharQuadroDosEstadios,
   }),
   AMISTOSOS: reels({
     nome: () => 'Amistosos',

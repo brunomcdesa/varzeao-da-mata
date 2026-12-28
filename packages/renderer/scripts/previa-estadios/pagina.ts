@@ -47,7 +47,7 @@ g.desenhar = (time: TimeId, padrao = false) => {
   ctx.drawImage(folha, 0, 80, 540, 960);
   visao?.destruir();
   const c = document.createElement('canvas');
-  visao = new Visao3D(c, { timeline: tl, times: tl.resultado.times, ...coresPara3D(tl, o), visualDoTorcedor: (x, nome) => visualDoJogador(x, 'MEI', nome), estadio: o.estadio ?? null });
+  visao = new Visao3D(c, { timeline: tl, times: tl.resultado.times, ...coresPara3D(tl, o), visualDoTorcedor: (x, nome) => visualDoJogador(x, 'MEI', nome), marcaNaHora: true });
   visao.ajustar(540);
   for (let k = 20; k >= 0; k--) visao.desenhar(tl.estado(t - k * 0.05 * VELOCIDADE_AO_VIVO), t - k * 0.05 * VELOCIDADE_AO_VIVO);
   console.log(padrao ? 'NEUTRO' : time, 'cena', JSON.stringify(visao.medidas()));

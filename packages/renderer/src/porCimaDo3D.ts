@@ -2,7 +2,7 @@
  * O que vai por cima da Visão 3D, em pixel art como no 2D: nomes, placar, letreiros, cartelas e cartão
  * gigante. Não usa three.js: recebe de fora onde cada ponto do campo caiu na tela.
  */
-import { IDENTIDADE, type ItensEquipados } from '@liga/shared';
+import { IDENTIDADE, type ItensEquipados, type TimeId } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
 import { FONTE_TEXTO, desenharHolofote, desenharNome, desenharPlacarELetreiros, desenharSetaDaBola, desenharSetaDoSeguido, rotulo, visualDe, type OpcoesDesenho } from './desenho.js';
@@ -93,7 +93,7 @@ export interface TecnicoEm3D {
 }
 
 /** O que a Visão 3D precisa saber da Partida, com as mesmas cores e itens do 2D. */
-export const coresPara3D = (tl: Timeline, o: OpcoesDesenho): { visualDoJogador: (j: JogadorNoQuadro, e: EstadoQuadro) => Visual; visualDoJuiz: (e: EstadoQuadro) => Visual; tecnicos: Partial<Record<Lado, TecnicoEm3D>>; natal: boolean } => ({
+export const coresPara3D = (tl: Timeline, o: OpcoesDesenho): { visualDoJogador: (j: JogadorNoQuadro, e: EstadoQuadro) => Visual; visualDoJuiz: (e: EstadoQuadro) => Visual; tecnicos: Partial<Record<Lado, TecnicoEm3D>>; natal: boolean; estadio: TimeId | null } => ({
   visualDoJogador: (j, e) => visualDe(j, o, e),
   visualDoJuiz: (e) => visualDoJuiz(tl.resultado.times, e.t2?.segundoUniforme ?? null, e.juiz?.seed ?? 0),
   tecnicos: Object.fromEntries(
@@ -103,4 +103,5 @@ export const coresPara3D = (tl: Timeline, o: OpcoesDesenho): { visualDoJogador: 
     }),
   ),
   natal: o.natal === true,
+  estadio: o.estadio ?? null,
 });

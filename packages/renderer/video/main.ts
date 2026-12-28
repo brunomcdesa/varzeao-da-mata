@@ -126,6 +126,7 @@ async function preparar(dados: PartidaParaVideo, quadrosPorSegundo = 30): Promis
     ...(dados.uniformes ? { uniformes: dados.uniformes } : {}),
     ...(dados.gritos ? { gritos: dados.gritos } : {}),
     ...(dados.natal ? { natal: true } : {}),
+    ...(dados.estadio ? { estadio: dados.estadio } : {}),
     ...(dados.tecnicos ? { tecnicos: dados.tecnicos } : {}),
     ...(dados.capitaes ? { capitaes: dados.capitaes } : {}),
     ...(dados.suspensao ? { suspensao: dados.suspensao } : {}),

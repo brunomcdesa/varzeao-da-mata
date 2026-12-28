@@ -1,7 +1,8 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
 import { blocoDoUniforme, ligarVisaoDoUniforme } from '../montador.js';
-import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, forcaDaEscalacao, forcaDoElenco, ehFormacao, ehFormacaoT4, foraDoMataMata, limiteDoProximoJogo, type EstreiaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
+import { type TimePublico, ESTADIOS, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, forcaDaEscalacao, forcaDoElenco, ehFormacao, ehFormacaoT4, foraDoMataMata, limiteDoProximoJogo, type EstreiaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
+import { desenharMarcaDoEstadio } from '@liga/renderer';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
 import { blocoDoPlano, definirOnzeNoSite, formacaoValendo, nomeNaTela, planoDaCapitania, valorDoFormulario, type Capitania } from '../planoDoTime.js';
@@ -325,6 +326,8 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
         }),
       )}
       <p class="legenda"><span class="nc-visto" aria-hidden="true">✓</span> confirmou Presença. Muda a cada confirmação, até o Corte.</p>`;
+  // Estádio (ADR-0231): aparece quando a Temporada dos pontos corridos está no ar.
+  const temEstadio = !!ESTADIOS[t] && temPontosCorridos(l.temporada?.numero ?? 0);
   main.innerHTML = html`<article class="pagina-time" style="--cor:${id.primaria};--cor2:${id.secundaria};--sobre:${tintaSobre(id.primaria)}">
     <header class="faixa-time">
       ${escudoImg(t, 5, '', { reservar: true })}
@@ -333,6 +336,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
         <p class="bordao">“${FALA_DO_TIME[t].bordao}”</p>
         ${tecnicoDoTime ? html`<p class="tecnico-do-time"><span class="cargo">Técnico</span> ${tecnicoDoTime.apelido ?? `@${tecnicoDoTime.username}`}</p>` : quemDecideNoTime(l.times.find((x) => x.id === t)?.decide)}
         ${perfil ? html`<p class="perfil-do-time"><a href="https://www.instagram.com/${perfil}/" target="_blank" rel="noopener">${iconeInstagram()}<span>@${perfil.split(/(?<=[._])/).map((parte, i) => (i ? html`<wbr>${parte}` : parte))}</span></a><small>Perfil oficial do Time</small></p>` : ''}
+        ${temEstadio ? html`<p class="estadio-do-time"><canvas width="84" height="18" role="img" aria-label="${ESTADIOS[t]!.marca}" data-estadio></canvas><span><span class="cargo">Estádio</span> ${ESTADIOS[t]!.nome}</span></p>` : ''}
         ${titulosNoTopo(l, t)}
         ${linha ? html`<p class="campanha">${temSeries(l) ? `Série ${serie} · ` : ''}${pos}º lugar · ${linha.pontos} pontos · ${linha.vitorias}V ${linha.empates}E ${linha.derrotas}D · saldo ${linha.saldo > 0 ? '+' : ''}${linha.saldo}</p>` : ''}
         ${(formaDosTimes(l).get(t) ?? []).length ? html`<p class="forma-time">Últimos jogos ${formaHtml(formaDosTimes(l).get(t)!)}</p>` : ''}
@@ -390,6 +394,8 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
       estreante ? 'elenco' : 'escalacao',
     )}</div>
   </article>`.s;
+  const telaDoEstadio = main.querySelector<HTMLCanvasElement>('canvas[data-estadio]');
+  if (telaDoEstadio) desenharMarcaDoEstadio(telaDoEstadio.getContext('2d')!, t);
 
   const lugarDoUniforme = main.querySelector<HTMLElement>('[data-uniforme]');
   if (lugarDoUniforme) ligarVisaoDoUniforme(lugarDoUniforme, t, l.times.find((x) => x.id === t)?.uniforme);

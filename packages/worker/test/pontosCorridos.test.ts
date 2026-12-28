@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MOEDAS, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, ordemDaUltimaRodada, ordenarPontosCorridos, timesQueCaem, tituloGarantido, turnoDaRodada, type BrigaPeloMataMata, type LigaPublica, type LinhaDaBriga, type TimeId } from '@liga/shared';
+import { MOEDAS, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, ordemDaUltimaRodada, ordenarPontosCorridos, timesQueCaem, tituloGarantido, turnoDaRodada, type BrigaPeloMataMata, type LigaPublica, type LinhaDaBriga, type PartidaPublica, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { brigaDe } from '../src/briga.js';
 import { criarTemporada } from '../src/calendario.js';
@@ -196,6 +196,21 @@ describe('Temporada em pontos corridos no banco (ADR-0187)', () => {
     };
     expect(await versao(liga!.id)).toBe(VERSAO_SIM_T5);
     expect(await versao(copa.id)).toBe(VERSAO_SIM_T5);
+  });
+
+  it('Estádio do mandante na Liga, no vídeo e no site; a Copa fica no Campo do Varzeão (ADR-0231)', async () => {
+    const [liga] = await jogosDa(1);
+    const copa = (await banco.query<{ id: number }>(`SELECT p.id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND p.copa_etapa = 'CLASSICO' ORDER BY p.id LIMIT 1`, [t])).rows[0]!;
+    const noVideo = async (id: number) => {
+      let estadio: TimeId | undefined;
+      await rodarPartida(banco, id, { seed: 3, gravar: { gravador: async (d) => void (estadio = d.estadio), saida: 'x.mp4' } });
+      return estadio;
+    };
+    expect(await noVideo(liga!.id)).toBe(liga!.mandante);
+    expect(await noVideo(copa.id)).toBeUndefined();
+    const { arquivos } = await exportarSite(banco, new Date('2027-01-26T01:00:00Z'));
+    expect((arquivos.get(`partidas/${liga!.id}.json`) as PartidaPublica).estadio).toBe(liga!.mandante);
+    expect(arquivos.get(`partidas/${copa.id}.json`)).not.toHaveProperty('estadio');
   });
 
   it('uma Transferência por turno, sem acumular', async () => {

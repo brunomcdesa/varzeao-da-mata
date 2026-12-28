@@ -93,3 +93,23 @@ const CORPO: Record<ReelsDaT5, (d: DatasDasNovidadesT5) => string[]> = {
 export function legendaDasNovidadesT5(r: ReelsDaT5, d: DatasDasNovidadesT5): string {
   return [`Novidades da Temporada 5 (${REELS_DA_T5.indexOf(r) + 1}/${REELS_DA_T5.length})`, '', ...CORPO[r](d), '', 'Link na bio.', '', '#varzeaodamata #futebol #varzea #pixelart'].join('\n');
 }
+
+/** Reels dos Estádios dos Times (ADR-0231). */
+export function legendaDosEstadios(d: Pick<DatasDasNovidadesT5, 'ligaEm'>): string {
+  return [
+    '🏟️ Agora todo Time do Varzeão tem casa!',
+    '',
+    '20 Times, 20 Estádios, cada um com a sua marca atrás do gol: no Reels, no Ao Vivo, no Replay e em 3D.',
+    '🏠 Vale nos jogos da Liga, na casa do mandante. Copa, Supercopa, Mundial e Amistosos seguem no Campo do Varzeão.',
+    '⚖️ É só visual: não muda nada em campo.',
+    '',
+    '💡 A ideia mais curtida do Mural, de @aranha_futebol_clube. Valeu!',
+    '',
+    `🗓️ Os Estádios abrem na Rodada 1, ${diaEscrito(d.ligaEm).texto}.`,
+    '💬 Qual é o mais bonito?',
+    '',
+    'Link na bio.',
+    '',
+    '#varzeaodamata #futebol #varzea #pixelart',
+  ].join('\n');
+}

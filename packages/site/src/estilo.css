@@ -6247,3 +6247,22 @@ body.com-folha .abas-app {
 .bv .dicas b { display: flex; justify-content: space-between; gap: 8px; }
 .bv .dicas p { margin: 4px 0 0; }
 .selo-nova { background: var(--amarelo); color: var(--tinta); font-size: 0.75em; padding: 1px 6px; }
+
+/* Estádio do Time (ADR-0231): a Marca em pixel e o nome, na faixa da página do Time. */
+.estadio-do-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.estadio-do-time canvas {
+  width: 168px;
+  height: 36px;
+  image-rendering: pixelated;
+  background: #20331f;
+  border: 2px solid #20140b;
+  border-radius: 4px;
+}
+.estadio-nome {
+  font-size: 0.85em;
+}

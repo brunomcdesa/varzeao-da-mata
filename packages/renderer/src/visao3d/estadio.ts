@@ -12,7 +12,7 @@ import { DEGRAUS } from './boneco.js';
 import { ceu, foraDoCampo, gramaDePerto, matoAoLonge, tufos, type Bicho } from './campinho.js';
 import { LUZ_DO_CLIMA, PiscaPisca, gorroDaTorcida, pintarPocas } from './clima.js';
 import { MARCA_DO_PENALTI } from './disputa.js';
-import { LUGAR_DA_MARCA, marcaDoEstadio } from './marcaDoEstadio.js';
+import { LUGAR_DA_MARCA, marcaAosPoucos, marcaDoEstadio } from './marcaDoEstadio.js';
 import { FOLGA_DO_CAMPO as K, FUNDO, LARGURA, MEIO_GOL, TRAVESSAO } from './medidas.js';
 
 /** Onde a grama acabou, na régua do 2D: [meio x, meio y, raio x, raio y, quantas manchas]. */
@@ -354,13 +354,15 @@ export interface Estadio {
   pisca: PiscaPisca | null;
   /** O que fica no caminho da câmera quando ela está atrás daquele gol: [de cima, de baixo]. */
   pontas: [THREE.Group, THREE.Group];
+  /** Para de montar a Marca, se ela ainda não ficou pronta. */
+  parar: () => void;
 }
 
 /** Largura da arquibancada atrás de cada gol e quantos cabem numa fila. */
 const ARQUIBANCADA = 41;
 const NA_FILA = 33;
 
-export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, visualDoTorcedor: (time: TimeId, nome: string) => Visual, o: { clima: Clima; natal: boolean; estadio: TimeId | null }): Estadio {
+export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, visualDoTorcedor: (time: TimeId, nome: string) => Visual, o: { clima: Clima; natal: boolean; estadio: TimeId | null; marcaNaHora?: boolean }): Estadio {
   const tex = new THREE.CanvasTexture(gramado(o.clima));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -375,9 +377,9 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
   const pontas: [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
   cena.add(...pontas);
   // O Estádio do mandante (ADR-0231): placa com o nome, madeira pintada e a Marca num palanque atrás da torcida.
-  const casa = o.estadio && ESTADIOS[o.estadio] ? { ...IDENTIDADE[o.estadio], ...ESTADIOS[o.estadio]!, marca: marcaDoEstadio(o.estadio) } : null;
+  const casa = o.estadio && ESTADIOS[o.estadio] ? { ...IDENTIDADE[o.estadio], ...ESTADIOS[o.estadio]! } : null;
   const [madeira, beirada] = casa ? [misturar(casa.primaria, COR.madeiraEscura, 0.35), misturar(casa.secundaria, COR.madeiraLuz, 0.25)] : [COR.madeiraEscura, COR.madeiraLuz];
-  const naMarca = (x: number) => !!casa?.marca && Math.abs(x) < LUGAR_DA_MARCA.livre;
+  const naMarca = (x: number) => !!casa && Math.abs(x) < LUGAR_DA_MARCA.livre;
   const placas = casa ? [placa(casa.nome.toUpperCase(), casa.primaria, contraste(casa.primaria)), placa(casa.nome.toUpperCase(), casa.secundaria, contraste(casa.secundaria))] : [placa('VARZEÃO DA MATA', '#f2b705', '#2a1a0e'), placa('BAR DO CAMPINHO', '#f4ead2', '#8a2f1f')];
   const tubo = new THREE.CylinderGeometry(1, 1, 1, 10);
   const copa = new THREE.IcosahedronGeometry(1, 1);
@@ -434,13 +436,9 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
         });
       }
     }
-    if (casa?.marca) {
-      const m = n ? casa.marca.clone() : casa.marca;
-      m.position.set(0, LUGAR_DA_MARCA.alto, z(LUGAR_DA_MARCA.atras));
-      m.rotation.y = s > 0 ? Math.PI : 0;
+    if (casa) {
       atras.caixa(7.4, LUGAR_DA_MARCA.alto, 4.4, madeira, 0, LUGAR_DA_MARCA.alto / 2, z(LUGAR_DA_MARCA.atras));
       atras.caixa(7.5, 0.16, 4.5, beirada, 0, LUGAR_DA_MARCA.alto, z(LUGAR_DA_MARCA.atras));
-      pontas[n]!.add(m);
     }
     // Placas na frente da cerca.
     [-15, -7.6, 0, 7.6, 15].forEach((x, i) => {
@@ -535,5 +533,18 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
     cena.add(postes.fechar());
     pisca = new PiscaPisca(cena, varais);
   }
-  return { redes, torcida, pontas, bandeiras, pisca, bichos };
+  // A Marca nas duas pontas, com a mesma malha.
+  const porMarca = (marca: THREE.Group) =>
+    [-1, 1].forEach((lado, n) => {
+      const m = n ? marca.clone() : marca;
+      m.position.set(0, LUGAR_DA_MARCA.alto, lado * (FUNDO + LUGAR_DA_MARCA.atras));
+      m.rotation.y = lado > 0 ? Math.PI : 0;
+      pontas[n]!.add(m);
+    });
+  let parar = () => {};
+  if (o.estadio && casa) {
+    if (o.marcaNaHora) porMarca(marcaDoEstadio(o.estadio)!);
+    else parar = marcaAosPoucos(o.estadio, porMarca);
+  }
+  return { redes, torcida, pontas, parar, bandeiras, pisca, bichos };
 }

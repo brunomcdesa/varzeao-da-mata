@@ -459,6 +459,14 @@ function marca(time: TimeId): HTMLCanvasElement | OffscreenCanvas | null {
   return c;
 }
 
+/** A Marca 2D sozinha, para a página do Time. */
+export function desenharMarcaDoEstadio(ctx: CanvasRenderingContext2D, time: TimeId): void {
+  const img = marca(time);
+  if (!img) return;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height);
+}
+
 /** Atrás de cada gol: de um lado a Marca, do outro a placa com o nome. */
 export function desenharEstadio(pin: Pincel, time: TimeId): void {
   const estadio = ESTADIOS[time];

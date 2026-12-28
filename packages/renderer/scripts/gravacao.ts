@@ -36,7 +36,7 @@ import { DESTAQUES, pastaDoDestaque, type CampeaoNoDestaque } from '../src/desta
 /** Acima disso o Instagram para de recomendar o Reels para quem não segue (3 min), com folga. */
 const LIMITE_DO_INSTAGRAM = 178;
 export { dadosDasNovidades } from './partidasDasNovidades.js';
-export { dadosDasNovidadesT5 } from './exemplosDaT5.js';
+export { dadosDasNovidadesT5, dadosDosEstadios } from './exemplosDaT5.js';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -130,7 +130,7 @@ export async function montarPagina(dir: string): Promise<string> {
  */
 async function montarAudio(partida: PartidaParaVideo, dir: string): Promise<{ arquivo: string; roteiro: OpcoesRoteiro }> {
   const timeline = new Timeline(partida.resultado, partida.escalacoes, partida.torcida ? { torcida: partida.torcida } : {});
-  const opcoesNarracao = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, femininas: partida.femininas ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
+  const opcoesNarracao = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, femininas: partida.femininas ?? null, ...(partida.amistoso ? { amistoso: true } : {}), ...(partida.estadio ? { estadio: partida.estadio } : {}) };
   const narrador = narradorDa(partida.resultado.seed);
   console.log(`  Narrador: ${narrador.nome}`);
   // Teto pelo vídeo final (ADR-0073): entram lances até o Reels, já com a narração, chegar a
@@ -391,6 +391,7 @@ export const gravarRebalanceamentoT2 = gravadorDe('REBALANCEAMENTO_T2');
 export const gravarPerfilDoTime = gravadorDe('PERFIL_DO_TIME');
 export const gravarMudancaDeEndereco = gravadorFixo('MUDANCA_DE_ENDERECO');
 export const gravarAmistosos = gravadorFixo('AMISTOSOS');
+export const gravarEstadios = gravadorDe('ESTADIOS');
 export const gravarExplicacaoDoMundial = gravadorDe('MUNDIAL');
 export const gravarNovidades = gravadorDe('NOVIDADES');
 export const gravarNovidadesT5 = gravadorDe('NOVIDADES_T5');
@@ -447,7 +448,7 @@ export async function gravarReels(partidaOriginal: PartidaParaVideo, o: OpcoesGr
 export async function gravarNarracaoAoVivo(partida: PartidaParaVideo, saida: string): Promise<{ duracao: number; falas: number }> {
   const inicio = performance.now();
   const timeline = new Timeline(partida.resultado, partida.escalacoes, partida.torcida ? { torcida: partida.torcida } : {});
-  const opcoes = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, femininas: partida.femininas ?? null, ...(partida.amistoso ? { amistoso: true } : {}) };
+  const opcoes = { mataMata: partida.mataMata ?? null, briga: partida.briga ?? null, tecnicos: partida.tecnicos ?? null, marcacoes: partida.marcacoes ?? null, suspensao: partida.suspensao ?? null, femininas: partida.femininas ?? null, ...(partida.amistoso ? { amistoso: true } : {}), ...(partida.estadio ? { estadio: partida.estadio } : {}) };
   const narrador = narradorDa(partida.resultado.seed);
   // Pedidos de até 20 falas novas: um pedido só com o jogo inteiro ficaria longo demais para
   // recortar. Só as que não estão no cache vão (ADR-0059). Sem cota, falha em vez de gravar

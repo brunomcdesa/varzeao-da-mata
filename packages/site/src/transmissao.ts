@@ -102,7 +102,7 @@ export function transmitir(
     if (botao) botao.textContent = tocando ? 'Pausar' : t >= FIM ? 'Ver de novo' : 'Tocar';
   };
 
-  const opcoesDoQuadro = () => ({ times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, natal, visao, seguindo, ...(formacoes ? { formacoes } : {}), ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
+  const opcoesDoQuadro = () => ({ times: timeline.resultado.times, nomes, apelidos, numeros, itens, semMovimento: reduzido, suspensao, natal, estadio: p.estadio ?? null, visao, seguindo, ...(formacoes ? { formacoes } : {}), ...(p.briga ? { briga: p.briga } : {}), ...(p.gritos ? { gritos: p.gritos } : {}), ...(p.tecnicos ? { tecnicos: p.tecnicos, capitaes } : {}), ...(p.uniformes ? { uniformes: p.uniformes } : {}) });
   let avisar3d: ((r: Recado) => void) | null = null;
   const tela3d = new Tela3D(canvas, timeline, opcoesDoQuadro, (r) => avisar3d?.(r));
 

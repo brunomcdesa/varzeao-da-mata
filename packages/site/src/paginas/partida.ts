@@ -1,5 +1,5 @@
 /** Partida: escalações a partir do Corte, transmissão ao vivo ou replay, lances e Notas. */
-import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, ehFormacao, ehFormacaoT4, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, temPacoteDoReplay, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
+import { ESTADIOS, IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, ehFormacao, ehFormacaoT4, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, temPacoteDoReplay, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Desempenho, Lado, ResultadoPartida } from '@liga/sim';
 import { contagem, diaLongo, hora, jogadores, liga, partida, situacaoAgora } from '../dados.js';
 import { narradorDa, resultadoDaCobranca, todosDaEscalacao } from '@liga/renderer';
@@ -171,6 +171,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
             ${s === 'AO_VIVO' ? html`<span class="ao-vivo-selo">Ao vivo <span data-minuto>0'</span></span> <span class="publico-selo" data-publico hidden></span>` : ''}
             ${s === 'AGENDADA' ? html`<span class="falta">Apito ${contagem(p.apito)}</span>` : ''}
             ${classico ? html`<span class="classico-nome">${classico}</span>` : ''}
+            ${p.estadio ? html`<span class="estadio-nome">${ESTADIOS[p.estadio]!.nome}</span>` : ''}
           </div>
           <a class="tabua-time" href="#/time/${p.visitante}">${escudoImg(p.visitante, 3)}<span>${curto(p.visitante)}</span></a>
         </div>
