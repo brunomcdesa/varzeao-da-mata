@@ -812,7 +812,7 @@ Item épico que só compra quem já tem uma Conquista: Chuteira do Artilheiro (A
 _Avoid_: item bloqueado, recompensa
 
 **Rastro de fogo**:
-Item épico: o chute que vira gol de quem tem o Item deixa fogo atrás da bola, no Reels, no Ao Vivo e no Replay. Nos outros chutes, o rastro de sempre (ADR-0155).
+Item épico, do Encaixe Rastro do chute: todo chute a gol (ou cabeceio) de quem tem o Item deixa fogo atrás da bola, no Reels, no Ao Vivo e no Replay, com ou sem gol. No gol, o fogo é maior (ADR-0224).
 _Avoid_: chute de fogo, efeito
 
 **Imitar o bicho**:

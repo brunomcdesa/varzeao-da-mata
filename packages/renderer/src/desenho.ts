@@ -141,9 +141,10 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
   if (estado.t5) for (const j of ordem) desenharPoeiraT5(pin, j, estado.t);
   else if (cam) for (const j of ordem) if (j.acao === 'CARRINHO') desenharPoeira(pin, j, estado.t);
   if (o.rastro) {
-    // Rastro de fogo (ADR-0155): só no chute que vira gol, de quem tem o Item.
-    const autor = estado.golDe ? estado.jogadores.find((j) => j.slot.lado === estado.golDe!.lado && j.slot.indice === estado.golDe!.indice) : undefined;
-    desenharRastro(pin, o.rastro, !!autor && !!visualDe(autor, o, estado).rastroDeFogo);
+    // Rastro de fogo (ADR-0224): em todo chute de quem tem o Item; no gol, maior.
+    const { chute } = estado;
+    const autor = chute && estado.jogadores.find((j) => !j.saindo && j.slot.lado === chute.de.lado && j.slot.indice === chute.de.indice);
+    desenharRastro(pin, o.rastro, autor && visualDe(autor, o, estado).rastroDeFogo ? (chute.gol ? 'GOL' : 'CHUTE') : null);
   }
 
   const naCabeca = estado.bolaNaCabeca ?? 0;
@@ -440,7 +441,7 @@ function desenharCartoesNoPlacar(pin: Pincel, e: EstadoQuadro): void {
 /** Reels (ADR-0072): rastro curto da bola quando ela anda rápido (passe longo, chute). */
 /** Do mais velho (rabo, vermelho-escuro) ao mais novo (perto da bola, amarelo-claro). */
 const FOGO = ['#7A1F2B', '#D8322A', '#F08A1C', '#F7C531', '#FFF2A8'];
-function desenharRastro(pin: Pincel, rastro: { pos: Ponto; altura: number; cabeca?: number }[], fogo = false): void {
+function desenharRastro(pin: Pincel, rastro: { pos: Ponto; altura: number; cabeca?: number }[], fogo: 'CHUTE' | 'GOL' | null = null): void {
   for (let k = 1; k < rastro.length; k++) {
     const a = noCampo(rastro[k - 1]!.pos);
     const b = noCampo(rastro[k]!.pos);
@@ -448,9 +449,10 @@ function desenharRastro(pin: Pincel, rastro: { pos: Ponto; altura: number; cabec
     const h = rastro[k]!.altura * 34 + (rastro[k]!.cabeca ?? 0) * ALTURA_DO_CABECEIO * escalaAtual;
     if (fogo) {
       // Rastro de fogo: maior e cheio, com uma brasa no meio do caminho.
+      const [chama, brasa] = fogo === 'GOL' ? [7, 5] : [5, 3];
       const cor = FOGO[Math.min(FOGO.length - 1, Math.floor((k * FOGO.length) / rastro.length))]!;
-      pin.r(b.x - 2.5, b.y - 5.5 - h, 5, 5, cor);
-      pin.r((a.x + b.x) / 2 - 1.5, (a.y + b.y) / 2 - 4.5 - h, 3, 3, FOGO[Math.max(0, Math.floor((k * FOGO.length) / rastro.length) - 1)]!);
+      pin.r(b.x - chama / 2, b.y - 3 - chama / 2 - h, chama, chama, cor);
+      pin.r((a.x + b.x) / 2 - brasa / 2, (a.y + b.y) / 2 - 3 - brasa / 2 - h, brasa, brasa, FOGO[Math.max(0, Math.floor((k * FOGO.length) / rastro.length) - 1)]!);
       continue;
     }
     const alpha = 0.12 + (0.3 * k) / rastro.length;

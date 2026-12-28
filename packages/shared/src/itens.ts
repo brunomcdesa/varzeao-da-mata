@@ -27,7 +27,7 @@ export const NOME_DO_ENCAIXE: Record<Encaixe, string> = {
   MEIAO: 'Meião',
   CORDAO: 'Cordão',
   CALCA: 'Calça do goleiro',
-  RASTRO: 'Rastro do gol',
+  RASTRO: 'Rastro do chute',
   ROSTO: 'Rosto',
   BONE: 'Boné',
   OCULOS: 'Óculos',
@@ -309,7 +309,7 @@ export interface EstilosDosItens {
   meiao?: 'ARRIADO';
   cordao?: 'OURO';
   calca?: 'COMPRIDA';
-  /** T4 (ADR-0155): Rastro de fogo, só nos gols. */
+  /** Rastro de fogo (ADR-0224): em todo chute a gol. */
   rastro?: 'FOGO';
   /** T5: óculos escuros ou protetor no nariz. */
   rosto?: RostoDaLoja;
