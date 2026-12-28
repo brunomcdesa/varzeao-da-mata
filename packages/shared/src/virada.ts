@@ -79,7 +79,7 @@ export interface NovidadeDaTemporada {
  */
 export const NOVIDADES_DA_TEMPORADA: Readonly<Record<number, readonly NovidadeDaTemporada[]>> = {
   5: [
-    { titulo: 'Novo torneio', apoio: 'para abrir a Temporada' },
+    { titulo: 'Mundial da Mata', apoio: 'o novo torneio abre a Temporada' },
     { titulo: 'Novo formato de Liga', apoio: 'muda o jeito de ser campeão' },
     { titulo: 'Novidades em campo', apoio: 'e mais escolhas para o Técnico' },
     { titulo: 'Novo jeito de assistir', apoio: 'no Ao Vivo e no Replay' },

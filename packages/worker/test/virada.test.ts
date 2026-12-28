@@ -116,7 +116,7 @@ describe('Virada da Temporada, de ponta a ponta (ADR-0225)', () => {
     expect(abertura.copaEm! > abertura.supercopaEm! && abertura.ligaEm > abertura.copaEm!).toBe(true);
     const l = legendaDaAberturaAutomatica(abertura);
     expect(legendas[1]).toBe(l);
-    for (const t of ['Temporada 5', 'Mundial da Mata: sexta, 01/01', 'Novo torneio', 'Novo formato de Liga', 'ENTRO + TIME + POSIÇÃO']) expect(l).toContain(t);
+    for (const t of ['Temporada 5', 'Mundial da Mata: sexta, 01/01', '👉 Mundial da Mata, o novo torneio', 'Novo formato de Liga', 'ENTRO + TIME + POSIÇÃO']) expect(l).toContain(t);
     for (const x of legendas) {
       expect(x.length).toBeLessThan(2200);
       expect(x).not.toMatch(/undefined|NaN|null|@/);

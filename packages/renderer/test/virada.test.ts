@@ -56,7 +56,7 @@ describe('Abertura automática (ADR-0225)', () => {
     const r = new RoteiroDaAberturaAutomatica(abertura);
     expect(r.segmentos.map((s) => s.cartela)).toEqual(['ABERTURA', 'NOVIDADES', 'SERIES', 'AGENDA', 'CHAMADA']);
     const falas = narracaoDaAberturaAutomatica(r).map((f) => f.texto).join(' ');
-    for (const x of ['temporada cinco', 'novo torneio', 'novo formato de Liga', 'próximos Reels', 'O Mundial da Mata, sexta, dia primeiro', 'Subiu para a Série A', 'Caíram para a Série B', 'Comenta ENTRO']) expect(falas).toContain(x);
+    for (const x of ['temporada cinco', 'chegando: Mundial da Mata', 'novo formato de Liga', 'próximos Reels', 'O Mundial da Mata, sexta, dia primeiro', 'Subiu para a Série A', 'Caíram para a Série B', 'Comenta ENTRO']) expect(falas).toContain(x);
     expect(falas).not.toMatch(/pontos corridos|Formaç|Pressão|3D/);
   });
 

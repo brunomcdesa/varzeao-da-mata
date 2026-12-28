@@ -84,7 +84,7 @@ export function narracaoDaAberturaAutomatica(roteiro: RoteiroDaAberturaAutomatic
           ...(d.cairam.length ? [`${d.cairam.length > 1 ? 'Caíram' : 'Caiu'} para a Série B: ${lista(d.cairam.map(curto))}.`] : []),
         ].join(' ');
       case 'NOVIDADES':
-        return `Tem novidade chegando: ${lista(d.novidades.map((x) => minuscula(x.titulo)))}! Os detalhes você vê nos próximos Reels.`;
+        return `Tem novidade chegando: ${lista(d.novidades.map((x) => (x.titulo.startsWith('Nov') ? minuscula(x.titulo) : x.titulo)))}! Os detalhes você vê nos próximos Reels.`;
       case 'AGENDA':
         return `Anota aí! ${agenda(d).map(({ nome, artigo, dia }) => `${artigo} ${nome}, ${diaFalado(dia)}`).join('. ')}.`;
       case 'CHAMADA':
