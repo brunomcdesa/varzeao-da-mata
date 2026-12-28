@@ -25,7 +25,7 @@ export interface Virada {
 export const DURACAO_DA_VIRADA = 2.25;
 /** Depois do gol, a câmera fica na comemoração antes de virar (s de Ao Vivo). */
 const FICA_NO_GOL = 3.6;
-/** Na T5 a festa é mais longa (ADR-0226). */
+/** Na T5 a festa é mais longa (ADR-0227). */
 const FICA_NO_GOL_T5 = 4.1;
 
 /** Metade da largura que cabe na tela a 1 unidade de distância (lente de 46°, 9:16). */

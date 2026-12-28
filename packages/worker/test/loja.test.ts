@@ -183,7 +183,7 @@ describe('Loja da T5 (ADR-0194)', () => {
     expect((await comprarItem(banco, id, 'ROSTO_OCULOS', virada)).ok).toBe(false);
     const janeiro = new Date('2027-01-02T12:00:00Z');
     for (const c of ['ROSTO_OCULOS', 'ROSTO_PROTETOR', 'CHAPEU_PESCADOR']) expect((await comprarItem(banco, id, c, janeiro)).ok, c).toBe(true);
-    // Gestos reais (ADR-0227): Boxe e Peixinho na abertura; Trovão e Robô só na Rodada 4.
+    // Gestos reais (ADR-0228): Boxe e Peixinho na abertura; Trovão e Robô só na Rodada 4.
     for (const c of ['COMEMORACAO_BOXE', 'COMEMORACAO_PEIXINHO']) expect((await comprarItem(banco, id, c, janeiro)).ok, c).toBe(true);
     for (const c of ['COMEMORACAO_FRIO', 'COMEMORACAO_TROVAO', 'COMEMORACAO_ROBO']) expect((await comprarItem(banco, id, c, janeiro)).mensagem).toBe('Esse Item não está na Loja.');
     expect((await comprarItem(banco, id, 'BEIRA_COOLER', janeiro)).mensagem).toBe('Esse Item é do boneco do Técnico.');
