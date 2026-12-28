@@ -95,7 +95,7 @@ const ITENS_DE_COR: readonly Item[] = (['CHUTEIRA', 'MUNHEQUEIRA', 'FAIXA', 'LUV
 /** Segunda fase (ADR-0101): cortes e barbas básicos, comemorações raras. */
 export type CorteDaLoja = 'LONGO' | 'RASPADO' | 'TRANCAS' | 'TOPETE' | CorteDaT4;
 export type BarbaDaLoja = 'BIGODE' | 'CAVANHAQUE' | 'CHEIA' | BarbaDaT4;
-export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO' | 'SURFE' | 'SELFIE' | 'FRIO' | 'MEDITACAO';
+export type ComemoracaoDaLoja = 'AVIAOZINHO' | 'MORTAL' | 'JOELHADA' | 'DANCINHA' | 'CORACAO' | 'SILENCIO' | 'CONTINENCIA' | 'ARQUEIRO' | 'PRESENTE' | 'BICHO' | 'SURFE' | 'SELFIE' | 'FRIO' | 'MEDITACAO' | 'TROVAO' | 'ROBO' | 'BOXE' | 'PEIXINHO';
 const deDesenho = (encaixe: Encaixe, estilo: string, nome: string, raridade: Raridade): Item => ({
   codigo: `${encaixe}_${estilo}`,
   encaixe,
@@ -228,8 +228,8 @@ export const ITENS_DA_T4_2: readonly Item[] = [
 
 /**
  * Abertura da T5 (ADR-0194, fase 5): Itens de verão, só à venda em janeiro, Faixa da T5 e o que o Técnico
- * põe na beira do campo. Segunda fase (6, Rodada 4): duas comemorações raras, duas épicas (as que
- * existem no futebol de verdade) e a Coroa, que é Item de Conquista.
+ * põe na beira do campo, mais duas comemorações raras (ADR-0212). Segunda fase (6, Rodada 4): duas
+ * comemorações raras, quatro épicas e a Coroa, que é Item de Conquista.
  */
 export type RostoDaLoja = 'OCULOS' | 'PROTETOR';
 export type BeiraDaLoja = 'GUARDA_SOL' | 'COOLER';
@@ -241,10 +241,14 @@ export const ITENS_DA_T5: readonly Item[] = [
   daT5(5, 'FAIXA', 'T5', 'Faixa da T5', '#0F8B8D', 'BASICO', { detalhe: '#F2C705', ateFase: 6 }),
   daT5(5, 'BEIRA', 'GUARDA_SOL', 'Guarda-sol', '#D8322A', 'RARO', { tecnico: true }),
   daT5(5, 'BEIRA', 'COOLER', 'Cooler', '#2F6FE0', 'BASICO', { tecnico: true }),
+  daT5(5, 'COMEMORACAO', 'BOXE', 'Boxe na bandeirinha', DOURADO, 'RARO'),
+  daT5(5, 'COMEMORACAO', 'PEIXINHO', 'Peixinho', DOURADO, 'RARO'),
   daT5(6, 'COMEMORACAO', 'SURFE', 'Surfe', DOURADO, 'RARO'),
   daT5(6, 'COMEMORACAO', 'SELFIE', 'Selfie', DOURADO, 'RARO'),
   daT5(6, 'COMEMORACAO', 'FRIO', 'Que frio!', DOURADO, 'EPICO'),
   daT5(6, 'COMEMORACAO', 'MEDITACAO', 'Meditação', DOURADO, 'EPICO'),
+  daT5(6, 'COMEMORACAO', 'TROVAO', 'Pulo do trovão', DOURADO, 'EPICO'),
+  daT5(6, 'COMEMORACAO', 'ROBO', 'Robô', DOURADO, 'EPICO'),
   daT5(6, 'CHAPEU', 'COROA', 'Coroa do Colecionador', DOURADO, 'EPICO', { conquista: 'TRES_TITULOS' }),
 ];
 

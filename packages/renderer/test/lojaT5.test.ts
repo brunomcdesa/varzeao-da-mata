@@ -12,8 +12,8 @@ describe('Loja da T5 (ADR-0194)', () => {
   it('preços: verão, Faixa e cooler básicos; guarda-sol, surfe e selfie raros; frio, meditação e Coroa épicos', () => {
     const de = (p: number) => ITENS_DA_T5.filter((i) => PRECO_DO_ITEM[i.raridade] === p).map((i) => i.codigo);
     expect(de(20)).toEqual(['ROSTO_OCULOS', 'ROSTO_PROTETOR', 'CHAPEU_PESCADOR', 'FAIXA_T5', 'BEIRA_COOLER']);
-    expect(de(100)).toEqual(['BEIRA_GUARDA_SOL', 'COMEMORACAO_SURFE', 'COMEMORACAO_SELFIE']);
-    expect(de(200)).toEqual(['COMEMORACAO_FRIO', 'COMEMORACAO_MEDITACAO', 'CHAPEU_COROA']);
+    expect(de(100)).toEqual(['BEIRA_GUARDA_SOL', 'COMEMORACAO_BOXE', 'COMEMORACAO_PEIXINHO', 'COMEMORACAO_SURFE', 'COMEMORACAO_SELFIE']);
+    expect(de(200)).toEqual(['COMEMORACAO_FRIO', 'COMEMORACAO_MEDITACAO', 'COMEMORACAO_TROVAO', 'COMEMORACAO_ROBO', 'CHAPEU_COROA']);
   });
 
   it('cada comemoração anda por 6 quadros e o último segura', () => {
@@ -31,7 +31,8 @@ describe('Loja da T5 (ADR-0194)', () => {
           const g = gradeDoBoneco(`T4_${c}_${i}`, { ...base, boneco });
           expect(g, `${c} ${i}`).toHaveLength(16);
           expect(g.every((l) => l.length === 12), `${c} ${i}: ${g.join('/')}`).toBe(true);
-          expect(g.join('')).toContain('C');
+          // No Peixinho, o 4º quadro é só a água: o boneco está no fundo.
+          if (`${c}_${i}` !== 'PEIXINHO_3') expect(g.join('')).toContain('C');
         }
         for (const [x, y, cor] of [...q.atras, ...q.frente]) {
           expect(COR_DO_EFEITO[cor], cor).toBeDefined();
@@ -40,6 +41,19 @@ describe('Loja da T5 (ADR-0194)', () => {
         }
       });
     }
+  });
+
+  it('gestos reais (ADR-0212): cabelo, barba e chapéu acompanham a cabeça e somem na lata e na água', () => {
+    const vestido = { ...base, corte: 'BLACK_POWER', barba: 'CHEIA', chapeu: 'PESCADOR', rosto: 'OCULOS', itens: { FAIXA: '#777777' } } as Visual;
+    const semNada = (pose: Pose) => gradeDoBoneco(pose, base).join('/');
+    for (const pose of ['T4_ROBO_2', 'T4_ROBO_5', 'T4_PEIXINHO_1', 'T4_PEIXINHO_2', 'T4_PEIXINHO_3'] as const) expect(gradeDoBoneco(pose, vestido).join('/'), pose).toBe(semNada(pose));
+    // Agachado (2), sentado (5) e na água (4): o chapéu desce junto.
+    for (const [pose, desce] of [['T4_TROVAO_0', 2], ['T4_BOXE_5', 5], ['T4_PEIXINHO_4', 4]] as const) {
+      const g = gradeDoBoneco(pose, vestido);
+      expect(g.slice(0, desce).every((l) => l === '............'), pose).toBe(true);
+      expect(g.slice(desce, desce + 3).join(''), pose).toContain('xxxx');
+    }
+    expect(gradeDoBoneco('T4_TROVAO_2', vestido).join('')).not.toContain('j');
   });
 
   it('óculos, protetor, chapéu de pescador e Coroa aparecem de frente e de lado; de costas, só os da cabeça', () => {
