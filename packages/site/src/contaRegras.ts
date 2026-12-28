@@ -27,3 +27,10 @@ export function jogadorEmUso(jogadores: JogadorDaConta[], atual: string | null, 
   if (atual && jogadores.some((j) => j.jogadorId === atual)) return atual;
   return jogadores[0]?.jogadorId ?? null;
 }
+
+/** Onde o Vínculo mora: na Conta da Liga (da T5 em diante, ADR-0190) ou no navegador (antes dela). */
+export const lugarDoVinculo = (comConta: boolean): string => (comConta ? 'à sua Conta da Liga' : 'a este navegador');
+
+/** O convite para vincular, na página do Jogador. */
+export const conviteParaVincular = (username: string, comConta: boolean): string =>
+  `Vincule o @${username} ${lugarDoVinculo(comConta)} para pedir a transferência ou trocar de posição por aqui. É rápido: você manda um código na DM da Liga${comConta ? ', uma vez só' : ''}.`;

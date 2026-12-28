@@ -17,6 +17,7 @@ import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, unif
 import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
 import { boasVindasAdiadas, faltamBoasVindas, irParaBoasVindas } from './boasVindas.js';
 import { CHAVE_VINCULO, atualizarConta, contaAtiva, contaGuardada, desenharEntrada, usarJogador } from './conta.js';
+import { conviteParaVincular, lugarDoVinculo } from './contaRegras.js';
 import { curto, html, NOME_DA_POSICAO, posicoesDaTemporada } from './ui.js';
 import type { MercadoDoJogador, PainelDoTime } from './painelDoTime.js';
 import type { Pagina } from './paginas/tipos.js';
@@ -255,7 +256,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       }
     }
     mostrar(html`<h2 class="secao">Este personagem é seu?</h2>
-      <p>Vincule o @${j.username} a este navegador para pedir a transferência ou trocar de posição por aqui. É rápido: você manda um código na DM da Liga.</p>
+      <p>${conviteParaVincular(j.username, contaAtiva())}</p>
       ${erro ? html`<p class="erro">${erro}</p>` : ''}
       <p><button type="button" class="botao" data-acao="vincular">Vincular pela DM</button></p>`);
     caixa.querySelector('[data-acao="vincular"]')!.addEventListener('click', async (e) => {
@@ -352,7 +353,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     const abrirPosicao = abertas.has('posicao') || (so && comNovidade) || Boolean(mensagem && lugar === 'posicao');
     const abrirTransferencia = abertas.has('transferencia') || (!so && comNovidade) || Boolean(mensagem && lugar === 'transferencia');
     mostrar(html`<h2 class="secao">Seu personagem</h2>
-      ${recemVinculado ? html`<p class="sucesso">Pronto! Este navegador agora está vinculado ao seu Jogador.</p>` : ''}
+      ${recemVinculado ? html`<p class="sucesso">Pronto! O seu Jogador está vinculado ${lugarDoVinculo(contaAtiva())}.</p>` : ''}
       ${contaAtiva() && contaGuardada()
         ? html`<p class="legenda">Na sua Conta da Liga como @${g.username}. <a href="#/conta">Trocar de Jogador</a></p>
           ${boasVindasAdiadas(g.jogadorId) ? html`<p class="aviso-boas-vindas"><a class="botao secundario" href="#/boas-vindas">Terminar as boas-vindas</a></p>` : ''}`

@@ -215,7 +215,7 @@ const cenasDaConta = (d: DadosDasNovidadesT5): Cena[] => [
   cartela(d, 'criar', 10, 'Pra criar a sua, abre o site ou o app, vai em mais, e entrar na Liga. Escolhe o Google, ou põe o seu e-mail. Nesse caso, chega um link: é só tocar. Não tem senha!',
     noCelular('1. Crie a sua conta', 'Mais → Entrar na Liga', [{ tela: 'entrar', de: 0, toque: { x: 145, y: 366, em: 6.4 } }, { tela: 'email', de: 7 }])),
   cartela(d, 'vincular', 10, 'Agora, liga o seu jogador à conta. Na página dele, toca em vincular pela DM. Manda o código na DM da Liga, pelo Instagram do jogador, e toca em já mandei. Pronto! É uma vez só.',
-    noCelular('2. Ligue o seu Jogador', 'Só uma vez para cada @', [{ tela: 'vincular', de: 0, toque: { x: 99, y: 277, em: 4.4 } }, { tela: 'codigo', de: 5, toque: { x: 75, y: 385, em: 9 } }])),
+    noCelular('2. Ligue o seu Jogador', 'Só uma vez para cada @', [{ tela: 'vincular', de: 0, toque: { x: 99, y: 301, em: 4.4 } }, { tela: 'codigo', de: 5, toque: { x: 75, y: 385, em: 9 } }])),
   cartela(d, 'migrar', 8, 'Já tinha vínculo? Melhor ainda. Entra pelo mesmo navegador, e o seu jogador vem junto, sem mandar DM de novo.',
     noCelular('Já tinha Vínculo?', 'Entre pelo mesmo navegador', [{ tela: 'migrar', de: 0 }])),
   cartela(d, 'jogadores', 7, 'Tem mais de um jogador? Põe todos na mesma conta, e troca com um toque.',

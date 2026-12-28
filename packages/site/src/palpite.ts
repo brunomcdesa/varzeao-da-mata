@@ -4,6 +4,7 @@
  */
 import type { PartidaNoCalendario, PartidaPublica } from '@liga/shared';
 import { contaAtiva } from './conta.js';
+import { lugarDoVinculo } from './contaRegras.js';
 import { enviarEscolhaDoVinculo } from './meuPersonagem.js';
 import { curto, html, type Html } from './ui.js';
 
@@ -64,7 +65,7 @@ export function blocoDoPalpite(p: PartidaPublica, vinculado: boolean): Html | ''
           </form>
           ${regra}
           <p class="estado-escolha" role="status" aria-live="polite"></p>`
-        : html`<p>Para palpitar, vincule o seu Jogador a este navegador.</p>
+        : html`<p>Para palpitar, vincule o seu Jogador ${lugarDoVinculo(contaAtiva())}.</p>
           <p><a class="botao" href="${contaAtiva() ? '#/entrar' : '#/jogadores'}">${contaAtiva() ? 'Entrar na Liga' : 'Achar o meu Jogador'}</a></p>
           ${regra}`}
   </section>`;

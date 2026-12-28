@@ -16,8 +16,9 @@ const entrada = caminho('../.telas-da-conta.ts');
 await mkdir(saida, { recursive: true });
 await writeFile(entrada, `import './src/estilo.css';
 import { definirContaNoSite, paginaConta, paginaEntrar } from './src/conta.js';
+import { conviteParaVincular } from './src/contaRegras.js';
 definirContaNoSite(true);
-Object.assign(window, { paginaConta, paginaEntrar });`);
+Object.assign(window, { paginaConta, paginaEntrar, conviteParaVincular });`);
 const out = await build({ entryPoints: [entrada], bundle: true, write: false, outdir: '/', format: 'iife', platform: 'browser', loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.png': 'dataurl' } });
 await rm(entrada);
 const arquivo = (fim) => out.outputFiles.find((f) => f.path.endsWith(fim)).text;
@@ -34,7 +35,7 @@ const caixa = (dentro) => `document.querySelector('main').innerHTML = ${JSON.str
 const TELAS = {
   entrar: 'paginaEntrar(document.querySelector("main"), [])',
   email: `paginaEntrar(document.querySelector("main"), []).then(() => { document.querySelector('[name=email]').value = 'voce@email.com'; document.querySelector('.form-entrar').requestSubmit(); })`,
-  vincular: caixa('<h2 class="secao">Este personagem é seu?</h2><p>Vincule o @seu_jogador a este navegador para pedir a transferência ou trocar de posição por aqui. É rápido: você manda um código na DM da Liga.</p><p><button type="button" class="botao">Vincular pela DM</button></p>'),
+  vincular: caixa('<h2 class="secao">Este personagem é seu?</h2><p class="convite"></p><p><button type="button" class="botao">Vincular pela DM</button></p>') + `; document.querySelector('.convite').textContent = conviteParaVincular('seu_jogador', true)`,
   codigo: caixa('<h2 class="secao">Mande este código na DM</h2><p class="codigo-vinculo">VZ-4821</p><ol class="passos-vinculo"><li>Abra a <a href="#">DM do @varzeao_da_mata</a> pela conta <strong>@seu_jogador</strong>.</li><li>Mande só o código acima. Ele vale por 15 min.</li><li>Volte aqui e toque em <strong>Já mandei</strong>.</li></ol><p><button type="button" class="botao">Já mandei</button> <button type="button" class="botao secundario">Cancelar</button></p>'),
   migrar: `localStorage.setItem('varzeao:vinculo', ${JSON.stringify(VINCULO)}); paginaEntrar(document.querySelector("main"), [])`,
   jogadores: `localStorage.setItem('varzeao:vinculo', ${JSON.stringify(VINCULO)}); localStorage.setItem('varzeao:conta', ${JSON.stringify(CONTA)}); paginaConta(document.querySelector("main"), [])`,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jogadorEmUso, linkParaONavegador, noInstagram, voltaSegura } from '../src/contaRegras.js';
+import { conviteParaVincular, jogadorEmUso, linkParaONavegador, noInstagram, voltaSegura } from '../src/contaRegras.js';
 import { contaDaLiga } from '@liga/shared';
 
 /** Conta da Liga no site (ADR-0190). */
@@ -41,5 +41,11 @@ describe('Conta da Liga no site (ADR-0190)', () => {
     expect(jogadorEmUso(js, '8')).toBe('8');
     expect(jogadorEmUso(js, '99')).toBe('7');
     expect(jogadorEmUso([], null)).toBeNull();
+  });
+
+  it('o convite fala da Conta da T5 em diante e do navegador antes dela', () => {
+    expect(conviteParaVincular('ana', true)).toContain('Vincule o @ana à sua Conta da Liga para');
+    expect(conviteParaVincular('ana', true)).not.toContain('navegador');
+    expect(conviteParaVincular('ana', false)).toContain('Vincule o @ana a este navegador para');
   });
 });
