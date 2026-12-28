@@ -85,7 +85,7 @@ const NOVIDADES_T2 = { ...T2, ...novidades((c) => legendaDasNovidades(c.id, c.es
 const NOVIDADES_T3 = { ...T3, ...novidades((c) => legendaDasNovidadesT3(c.id, c.estreia, c.publicarEm)) };
 const NOVIDADES_T4 = { ...T4, ...novidades((c) => legendaDasNovidadesT4(c.id)) };
 
-/** Novidades da T5 (ADR-0227): as datas vêm do calendário já criado. */
+/** Novidades da T5 (ADR-0230): as datas vêm do calendário já criado. */
 const NOVIDADES_T5: EntradaDoCatalogo = {
   temporada: 5,
   estreiaPrevista: '2027-01-01',

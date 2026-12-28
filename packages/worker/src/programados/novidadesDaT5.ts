@@ -1,4 +1,4 @@
-/** Novidades da T5 (ADR-0227): as datas do calendário e a legenda de cada um dos quatro Reels. */
+/** Novidades da T5 (ADR-0230): as datas do calendário e a legenda de cada um dos quatro Reels. */
 import { FORMACOES_NOVAS_T5, HORA_DA_SUPERCOPA, MOEDAS, nomeDaFormacaoT4 } from '@liga/shared';
 import { REELS_DA_T5, type ReelsDaT5 } from '@liga/renderer';
 import type { Banco } from '../banco.js';
@@ -67,9 +67,10 @@ const CORPO: Record<ReelsDaT5, (d: DatasDasNovidadesT5) => string[]> = {
     '☀️ Chegou o verão na Loja!',
     '',
     '🕶️ Só em janeiro: Óculos escuros, Protetor no nariz e Chapéu de pescador.',
+    '🥊 Comemorações novas: Boxe na bandeirinha e Peixinho.',
     '⛱️ Para o Técnico: Guarda-sol e Cooler, na beira do campo.',
     '🎽 Faixa da T5, só nesta Temporada.',
-    '🏄 Na Rodada 4 da Liga: Surfe, Selfie, Que frio! e Meditação, mais a Coroa do Colecionador para quem tem 3 Títulos.',
+    '⚡ Na Rodada 4 da Liga: Pulo do trovão, Robô, Surfe, Selfie, Que frio! e Meditação, mais a Coroa do Colecionador para quem tem 3 Títulos.',
     '',
     `Dá para comprar com as Moedas do jogo (${MOEDAS.SALARIO_NOS_PONTOS_CORRIDOS} por Rodada da Liga). É só visual: não muda nada em campo.`,
     '🛍️ A Loja é a sacola no topo do site e do App.',

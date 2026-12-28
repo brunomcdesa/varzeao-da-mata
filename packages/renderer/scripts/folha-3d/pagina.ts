@@ -1,4 +1,4 @@
-/** Página da folha de quadros da Visão 3D (ADR-0227): um gol, do lance até "o gol de novo". */
+/** Página da folha de quadros da Visão 3D (ADR-0230): um gol, do lance até "o gol de novo". */
 import jersey from '@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2';
 import pixelify from '@fontsource/pixelify-sans/files/pixelify-sans-latin-600-normal.woff2';
 import { Timeline, VELOCIDADE_AO_VIVO, coresPara3D, visualDoJogador, type OpcoesDesenho, type PartidaParaVideo } from '../../src/index.js';

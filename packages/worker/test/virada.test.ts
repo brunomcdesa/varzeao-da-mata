@@ -124,7 +124,7 @@ describe('Virada da Temporada, de ponta a ponta (ADR-0226)', () => {
 
     expect(gravados).toEqual(['fim-da-temporada-4', 'abertura-da-temporada-5']);
 
-    // Novidades da T5 (ADR-0227): as datas saem do calendário que acabou de nascer.
+    // Novidades da T5 (ADR-0230): as datas saem do calendário que acabou de nascer.
     // Aqui a chave tem poucos Times: o primeiro jogo do Mundial é às 16h.
     const datas = await datasDasNovidadesT5(banco);
     expect(datas).toEqual({ ligaEm: abertura.ligaEm, mundialAs: 16 });

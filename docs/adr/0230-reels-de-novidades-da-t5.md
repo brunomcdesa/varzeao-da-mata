@@ -1,4 +1,4 @@
-# 0227 — Reels de novidades da T5, antes do Mundial
+# 0230 — Reels de novidades da T5, antes do Mundial
 
 - Status: proposto (prévia enviada em 2026-12-28)
 - Data: 2026-12-28
@@ -16,3 +16,4 @@ A Abertura automática (ADR-0226) só cita as novidades. O Bruno pediu Reels pr�
 - Os números pequenos usam a Jersey 10: na Pixelify Sans, o 5 e o 2 pequenos se confundem com S e 8.
 - Tudo em um módulo por parte: cenas e desenho em `renderer/src/novidadesT5.ts`; datas e legendas em `worker/src/programados/novidadesDaT5.ts`.
 - A Pressão (ADR-0208) aparece no segundo Reels como escolha do Técnico na Liga.
+- A Loja de verão dá a tela grande às comemorações de gestos reais (ADR-0229): Boxe na bandeirinha e Peixinho, já à venda, e Pulo do trovão e Robô, na Rodada 4. As outras quatro da Rodada 4 dividem uma cartela.

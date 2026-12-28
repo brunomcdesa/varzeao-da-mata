@@ -1,5 +1,5 @@
 /**
- * Prévia (ou gravação, com a voz) dos Reels de novidades da T5 (ADR-0227):
+ * Prévia (ou gravação, com a voz) dos Reels de novidades da T5 (ADR-0230):
  *   pnpm --filter @liga/renderer exec tsx scripts/novidadesT5.ts <LIGA|CAMPO|ASSISTIR|LOJA> <saida.mp4> [--com-voz]
  * Sem --com-voz sai um vídeo mudo, com a duração mínima de cada cena, e nenhum gasto do Gemini.
  */

@@ -1,5 +1,5 @@
 /**
- * Grava a folha de quadros da Visão 3D que o Reels "Novo jeito de assistir" mostra (ADR-0227). Só
+ * Grava a folha de quadros da Visão 3D que o Reels "Novo jeito de assistir" mostra (ADR-0230). Só
  * precisa rodar de novo se o 3D mudar de cara:
  *   pnpm --filter @liga/renderer exec tsx scripts/folha-3d.ts [semente]
  */

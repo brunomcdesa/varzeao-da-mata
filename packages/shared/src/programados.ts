@@ -76,7 +76,7 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   // Mundial da Mata (ADR-0211): segunda 28/12, 19h30 de Brasília, depois do Resumo da Rodada 9 (19h), a
   // última da Fase de Liga da T4: as Transferências já fecharam; a Inscrição vale até a Final.
   { id: 'mundial-da-mata', ref: 2029, publicarEm: '2026-12-28T22:30:00Z' },
-  // Novidades da T5 (ADR-0227): sexta 01/01, das 10h às 13h de Brasília, depois da Abertura (31/12, 21h) e
+  // Novidades da T5 (ADR-0230): sexta 01/01, das 10h às 13h de Brasília, depois da Abertura (31/12, 21h) e
   // antes do primeiro jogo do Mundial (15h), quando as Formações novas e as câmeras passam a valer.
   { id: 'novidades-t5-liga', ref: 2030, publicarEm: '2027-01-01T13:00:00Z' },
   { id: 'novidades-t5-campo', ref: 2031, publicarEm: '2027-01-01T14:00:00Z' },

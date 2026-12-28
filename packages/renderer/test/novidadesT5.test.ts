@@ -7,7 +7,7 @@ const QUANDO = { ligaEm: '2027-01-11', mundialAs: 15 };
 /** Limite da aba Reels e a fala mais lenta que a voz já entregou, em letras por segundo. */
 const [MAXIMO, LETRAS_POR_S] = [90, 13];
 
-describe('Reels de novidades da T5 (ADR-0227)', () => {
+describe('Reels de novidades da T5 (ADR-0230)', () => {
   it.each(REELS_DA_T5)('%s cabe em 90 s mesmo com a fala lenta, e cada fala tem voz própria', (reels) => {
     const dados = dadosDasNovidadesT5(reels, QUANDO);
     const falas = narracaoDasNovidadesT5(new RoteiroNovidadesT5(dados));

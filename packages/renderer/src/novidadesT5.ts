@@ -1,5 +1,5 @@
 /**
- * Os quatro Reels de novidades da T5 (ADR-0227): o formato da Liga, o que muda em campo, o jeito de
+ * Os quatro Reels de novidades da T5 (ADR-0230): o formato da Liga, o que muda em campo, o jeito de
  * assistir e a Loja de verão. Cada Reels é uma lista de cenas, e cada cena traz a fala e o desenho.
  */
 import {
@@ -246,7 +246,7 @@ const ANTES_DO_DESFECHO = 5;
 /** Cena com o lance de verdade, no ritmo do Ao Vivo, e o nome da Jogada embaixo. */
 function cenaDoLance({ jogada, partida, chave }: LanceDeExemplo, fala: string): Cena {
   return {
-    id: jogada.toLowerCase(), base: 7.5, fala,
+    id: jogada.toLowerCase(), base: 8.5, fala,
     desenhar: ({ ctx, t }) => {
       const tl = timelineDe(partida);
       const instante = Math.max(0, chave + (t - ANTES_DO_DESFECHO) * VELOCIDADE_AO_VIVO);
@@ -396,32 +396,43 @@ function beiraDoCampo(tela: TelaDeCartela): void {
   tela.surge(4, () => tela.texto('Aparecem do lado dele, na beira do campo', 432, 14, { cor: VERDE }));
 }
 
-const QUEM_COMEMORA: readonly (readonly [ComemoracaoDaT5, TimeId])[] = [['SURFE', 'JAC'], ['SELFIE', 'ONC'], ['FRIO', 'ARA'], ['MEDITACAO', 'PRE']];
-function comemoracoes(tela: TelaDeCartela): void {
-  tela.titulo('Na Rodada 4 da Liga');
-  QUEM_COMEMORA.forEach(([qual, time], k) => {
-    const x = 12 + (k % 2) * 126;
-    const y = 76 + Math.floor(k / 2) * 178;
-    tela.surge(0.3 + k * 0.7, () => {
-      const { pin } = tela;
-      pin.tabua(x, y, 120, 170);
-      pin.r(x + 6, y + 6, 108, 116, COR.contorno);
-      pin.r(x + 7, y + 7, 106, 114, COR.grama);
-      const caixa = CAIXA_DA_T5[qual];
-      const e = Math.max(1, Math.floor(Math.min(104 / caixa.w, 112 / caixa.h)));
-      const q = quadroDaComemoracao(qual, Math.min(0.999, (tela.t % 1.6) / 1.3), time);
-      const x0 = Math.round(x + 60 - (caixa.x + caixa.w / 2) * e);
-      const y0 = Math.round(y + 64 - (caixa.y + caixa.h / 2) * e);
-      const efeito = (pontos: readonly (readonly [number, number, string])[] = []) => pontos.forEach(([px, py, cor]) => pin.r(x0 + px * e, y0 + (py - q.pulo) * e, e, e, COR_DO_EFEITO[cor]!));
-      efeito(q.efeito?.atras);
-      boneco(pin, q.pose, uniforme(time, 'ATA', `comemora-${qual}`), x0, y0 - q.pulo * e, e);
-      efeito(q.efeito?.frente);
-      const codigo = `COMEMORACAO_${qual}`;
-      tela.display(itemDaLoja(codigo).nome, y + 138, 19, { x: x + 60, largura: 106, cor: COR.amarelo });
-      apoio(tela, preco(codigo), y + 156, 12, { x: x + 60, largura: 106 });
-    }, { dy: 12 });
-  });
+type QuemComemora = readonly (readonly [ComemoracaoDaT5, TimeId])[];
+/** Um ciclo da comemoração (s): o tempo da festa do gol no jogo (ADR-0228). */
+const CICLO_DA_FESTA = 3.1;
+
+/** Uma placa com a comemoração acontecendo, o nome e o preço. */
+function comemoracao(tela: TelaDeCartela, qual: ComemoracaoDaT5, time: TimeId, x: number, y: number, w: number, h: number): void {
+  const { pin } = tela;
+  const meio = x + w / 2;
+  const alto = h - 54;
+  pin.tabua(x, y, w, h);
+  pin.r(x + 6, y + 6, w - 12, alto + 2, COR.contorno);
+  pin.r(x + 7, y + 7, w - 14, alto, COR.grama);
+  const caixa = CAIXA_DA_T5[qual];
+  const e = Math.max(1, Math.floor(Math.min((w - 16) / caixa.w, (alto - 2) / caixa.h)));
+  const q = quadroDaComemoracao(qual, Math.min(0.999, ((tela.t % CICLO_DA_FESTA) / CICLO_DA_FESTA) * 1.2), time);
+  const x0 = Math.round(meio - (caixa.x + caixa.w / 2) * e);
+  const y0 = Math.round(y + 7 + alto / 2 - (caixa.y + caixa.h / 2) * e);
+  const efeito = (pontos: readonly (readonly [number, number, string])[] = []) => pontos.forEach(([px, py, cor]) => pin.r(x0 + px * e, y0 + (py - q.pulo) * e, e, e, COR_DO_EFEITO[cor]!));
+  efeito(q.efeito?.atras);
+  boneco(pin, q.pose, uniforme(time, 'ATA', `comemora-${qual}`), x0, y0 - q.pulo * e, e);
+  efeito(q.efeito?.frente);
+  const codigo = `COMEMORACAO_${qual}`;
+  tela.display(itemDaLoja(codigo).nome, y + h - 32, w > 150 ? 24 : 19, { x: meio, largura: w - 14, cor: COR.amarelo });
+  apoio(tela, preco(codigo), y + h - 13, w > 150 ? 14 : 12, { x: meio, largura: w - 14 });
 }
+
+/** Duas grandes, uma embaixo da outra. */
+const duasComemoracoes = (titulo: string, quem: QuemComemora) => (tela: TelaDeCartela): void => {
+  tela.titulo(titulo);
+  quem.forEach(([qual, time], k) => tela.surge(0.3 + k * 0.6, () => comemoracao(tela, qual, time, 14, 72 + k * 196, 242, 188), { dy: 12 }));
+};
+
+/** Quatro em grade. */
+const quatroComemoracoes = (titulo: string, quem: QuemComemora) => (tela: TelaDeCartela): void => {
+  tela.titulo(titulo);
+  quem.forEach(([qual, time], k) => tela.surge(0.3 + k * 0.4, () => comemoracao(tela, qual, time, 12 + (k % 2) * 126, 76 + Math.floor(k / 2) * 178, 120, 170), { dy: 12 }));
+};
 
 const cenasDaLoja = (d: DadosDasNovidadesT5): Cena[] => [
   abertura(d, 'Novidades da temporada cinco: chegou o verão na loja!'),
@@ -429,8 +440,10 @@ const cenasDaLoja = (d: DadosDasNovidadesT5): Cena[] => [
     tela.titulo('Só em janeiro');
     vitrine(tela, [['ROSTO_OCULOS', 'ONC', 'só em janeiro'], ['ROSTO_PROTETOR', 'ARA', 'só em janeiro'], ['CHAPEU_PESCADOR', 'JAC', 'só em janeiro']]);
   }),
+  cartela(d, 'comemoracoes-ja', 11, 'E tem comemoração nova! O boxe na bandeirinha: ele bate, mas ela revida. E o peixinho, que volta com um peixe na cabeça. Cem moedas cada.', duasComemoracoes('Já na Loja', [['BOXE', 'TUC'], ['PEIXINHO', 'JAC']])),
   cartela(d, 'tecnico', 8, 'O técnico também entrou no clima: guarda-sol e cooler, na beira do campo. Todo mundo vê durante o jogo.', beiraDoCampo),
-  cartela(d, 'comemoracoes', 10, 'E na rodada quatro da Liga, chegam quatro comemorações: o surfe, a selfie, o que frio, e a meditação.', comemoracoes),
+  cartela(d, 'comemoracoes-epicas', 11, 'Na rodada quatro da Liga, chegam as épicas: o pulo do trovão, que racha o chão. E o robô, que entra em curto-circuito. Duzentas moedas cada.', duasComemoracoes('Na Rodada 4 da Liga', [['TROVAO', 'LEA'], ['ROBO', 'CAP']])),
+  cartela(d, 'comemoracoes-mais', 7, 'E no mesmo dia: o surfe, a selfie, o que frio, e a meditação.', quatroComemoracoes('E mais quatro', [['SURFE', 'JAC'], ['SELFIE', 'ONC'], ['FRIO', 'ARA'], ['MEDITACAO', 'PRE']])),
   cartela(d, 'exclusivos', 8, 'Tem também a faixa da temporada cinco, que só sai nesta temporada. E, na rodada quatro, a coroa do colecionador, só pra quem tem três títulos.', (tela) => {
     tela.titulo('Pra poucos');
     vitrine(tela, [['FAIXA_T5', 'CAP', 'só na Temporada 5'], ['CHAPEU_COROA', 'BOT', 'Rodada 4, com 3 Títulos']]);
