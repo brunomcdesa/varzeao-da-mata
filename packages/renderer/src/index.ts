@@ -36,3 +36,4 @@ export { desenharPorCimaDo3D, coresPara3D, nomesNaTela, type Projetar } from './
 export { Ritmo, type Qualidade } from './visao3d/ritmo.js';
 export { RoteiroDoFimDaTemporada, narracaoDoFimDaTemporada, campeoesPorEscrito, type DadosDoFimDaTemporada, type JogadorEmDestaque, type NumerosDaLiga, type TemporadaNoReels } from './fimDaTemporada.js';
 export { RoteiroDaAberturaAutomatica, narracaoDaAberturaAutomatica, type DadosDaAberturaAutomatica } from './aberturaDaTemporada.js';
+export { REELS_DA_T5, type ReelsDaT5 } from './novidadesT5.js';

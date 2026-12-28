@@ -84,7 +84,7 @@ describe('Reels Programados (ADR-0051)', () => {
   });
 
   it('Novidades da T2 (ADR-0063): quatro Reels na quarta, cada um com a sua legenda', () => {
-    const novidades = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-') && !p.id.startsWith('novidades-t3-') && !p.id.startsWith('novidades-t4-'));
+    const novidades = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-') && !/^novidades-t[3-9]-/.test(p.id));
     expect(novidades.map((p) => p.id)).toEqual(['novidades-campo', 'novidades-capitao', 'novidades-jogador', 'novidades-site']);
     expect(new Set(REELS_PROGRAMADOS.map((p) => p.ref)).size).toBe(REELS_PROGRAMADOS.length);
     for (const p of novidades) {

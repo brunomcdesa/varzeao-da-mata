@@ -36,6 +36,7 @@ import { DESTAQUES, pastaDoDestaque, type CampeaoNoDestaque } from '../src/desta
 /** Acima disso o Instagram para de recomendar o Reels para quem não segue (3 min), com folga. */
 const LIMITE_DO_INSTAGRAM = 178;
 export { dadosDasNovidades } from './partidasDasNovidades.js';
+export { dadosDasNovidadesT5 } from './exemplosDaT5.js';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -108,7 +109,7 @@ export function partidaDeTeste(seed: number, mandante: TimeId, visitante: TimeId
   };
 }
 
-async function montarPagina(dir: string): Promise<string> {
+export async function montarPagina(dir: string): Promise<string> {
   await build({
     entryPoints: [join(raiz, 'video/main.ts')],
     outfile: join(dir, 'main.js'),
@@ -392,6 +393,7 @@ export const gravarMudancaDeEndereco = gravadorFixo('MUDANCA_DE_ENDERECO');
 export const gravarAmistosos = gravadorFixo('AMISTOSOS');
 export const gravarExplicacaoDoMundial = gravadorDe('MUNDIAL');
 export const gravarNovidades = gravadorDe('NOVIDADES');
+export const gravarNovidadesT5 = gravadorDe('NOVIDADES_T5');
 export const gravarFimDaTemporada = gravadorDe('FIM_DA_TEMPORADA');
 export const gravarAberturaAutomatica = gravadorDe('ABERTURA_AUTOMATICA');
 

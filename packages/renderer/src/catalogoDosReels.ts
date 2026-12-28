@@ -18,6 +18,7 @@ import { NARRADOR_DO_FIM_DA_TEMPORADA, RoteiroDoFimDaTemporada, desenharQuadroDo
 import { NARRADOR_DA_MUDANCA_DE_ENDERECO, RoteiroMudancaDeEndereco, desenharQuadroMudancaDeEndereco, narracaoDaMudancaDeEndereco } from './mudancaDeEndereco.js';
 import type { EventoSonoro, Fala } from './narracao.js';
 import { RoteiroNovidades, desenharQuadroNovidades, narracaoDasNovidades, type DadosDasNovidades } from './novidades.js';
+import { RoteiroNovidadesT5, desenharQuadroNovidadesT5, narracaoDasNovidadesT5, prepararNovidadesT5, type DadosDasNovidadesT5 } from './novidadesT5.js';
 import { NARRADOR_DO_PERFIL_DO_TIME, RoteiroPerfilDoTime, desenharQuadroPerfilDoTime, narracaoDoPerfilDoTime, type DadosDoPerfilDoTime } from './perfilDoTime.js';
 import { NARRADOR_DO_REBALANCEAMENTO, RoteiroRebalanceamentoT2, desenharQuadroRebalanceamentoT2, narracaoDoRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from './rebalanceamentoT2.js';
 import { RoteiroResumo, desenharQuadroResumo, narracaoDoResumo, type DadosDoResumo } from './resumo.js';
@@ -42,6 +43,7 @@ export interface DadosDosReels {
   AMISTOSOS: null;
   MUNDIAL: DadosDaExplicacaoDoMundial;
   NOVIDADES: DadosDasNovidades;
+  NOVIDADES_T5: DadosDasNovidadesT5;
   FIM_DA_TEMPORADA: DadosDoFimDaTemporada;
   ABERTURA_AUTOMATICA: DadosDaAberturaAutomatica;
 }
@@ -67,8 +69,8 @@ export interface ReelsDeCartelas<D, R extends RoteiroEmSequencia<Segmento> = Rot
   narrar(roteiro: R): FalaDoReels[];
   /** Sons do Reels; sem isto, um apito no começo e outro no fim. */
   eventos?(roteiro: R): EventoSonoro[];
-  /** Ajustes da página antes do primeiro quadro (estrelas nos escudos, visual dos bonecos). */
-  aoPreparar?(dados: D): void;
+  /** Ajustes da página antes do primeiro quadro (estrelas nos escudos, visual dos bonecos, imagens próprias). */
+  aoPreparar?(dados: D): void | Promise<void>;
   desenhar(ctx: CanvasRenderingContext2D, roteiro: R, t: number, recursos: RecursosDosReels): void;
 }
 
@@ -188,6 +190,13 @@ export const CATALOGO_DOS_REELS: { readonly [K in TipoDeReels]: ReelsDeCartelas<
     narrar: narracaoDasNovidades,
     eventos: (r) => r.eventos(),
     desenhar: desenharQuadroNovidades,
+  }),
+  NOVIDADES_T5: reels({
+    nome: (d: DadosDasNovidadesT5) => `Novidades da T5 (${d.reels})`,
+    roteiro: (d, m) => new RoteiroNovidadesT5(d, m),
+    narrar: narracaoDasNovidadesT5,
+    aoPreparar: prepararNovidadesT5,
+    desenhar: desenharQuadroNovidadesT5,
   }),
   FIM_DA_TEMPORADA: reels({
     nome: (d: DadosDoFimDaTemporada) => `${d.retrospectiva ? `Retrospectiva ${d.retrospectiva.ano} e fim` : 'Fim'} da Temporada ${d.temporada.numero}`,

@@ -154,7 +154,7 @@ const recursos: RecursosDosReels = { escudo, telas, emojis, imagem3d };
 async function prepararReels<K extends TipoDeReels>(tipo: K, dados: DadosDosReels[K], minimos: MinimosDaNarracao = {}, quadrosPorSegundo = 30): Promise<{ duracao: number; totalQuadros: number }> {
   await Promise.all([fontesProntas, escudoPronto, telasProntas, emojisProntos, imagem3d.decode()]);
   const reels = CATALOGO_DOS_REELS[tipo];
-  reels.aoPreparar?.(dados);
+  await reels.aoPreparar?.(dados);
   const roteiro = reels.roteiro(dados, minimos);
   return montarCena(
     {

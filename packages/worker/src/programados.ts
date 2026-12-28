@@ -6,3 +6,4 @@ export * from './programados/numeros.js';
 export * from './programados/legendasDaT2.js';
 export * from './programados/legendasDaT3.js';
 export * from './programados/legendasDaT4.js';
+export * from './programados/novidadesDaT5.js';

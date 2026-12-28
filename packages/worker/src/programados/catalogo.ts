@@ -4,7 +4,7 @@
  * Temporada (ADR-0226) não têm entrada por Temporada: o id já diz tudo.
  */
 import { DIAS_DA_COPA, viradaDoId, type TimeId } from '@liga/shared';
-import { DADOS_DA_ABERTURA_T2, dadosDaAberturaT3 } from '@liga/renderer';
+import { DADOS_DA_ABERTURA_T2, REELS_DA_T5, dadosDaAberturaT3 } from '@liga/renderer';
 import type { Banco } from '../banco.js';
 import { somarDias } from '../calendario.js';
 import { estrelasNoBanco } from '../mataMata.js';
@@ -25,6 +25,7 @@ import {
 } from './legendasDaT2.js';
 import { legendaDaAberturaT3, legendaDasNovidadesT3, legendaDosAmistosos } from './legendasDaT3.js';
 import { legendaDaExplicacaoDoMundial, legendaDasNovidadesT4 } from './legendasDaT4.js';
+import { datasDasNovidadesT5, idDaT5, legendaDasNovidadesT5, reelsDaT5 } from './novidadesDaT5.js';
 import { dadosDaAbertura, dadosDoFimDaTemporada, legendaDaAberturaAutomatica, legendaDoReelsDeFim } from './virada.js';
 
 type Gravacao = typeof import('@liga/renderer/gravacao');
@@ -84,6 +85,14 @@ const NOVIDADES_T2 = { ...T2, ...novidades((c) => legendaDasNovidades(c.id, c.es
 const NOVIDADES_T3 = { ...T3, ...novidades((c) => legendaDasNovidadesT3(c.id, c.estreia, c.publicarEm)) };
 const NOVIDADES_T4 = { ...T4, ...novidades((c) => legendaDasNovidadesT4(c.id)) };
 
+/** Novidades da T5 (ADR-0227): as datas vêm do calendário já criado. */
+const NOVIDADES_T5: EntradaDoCatalogo = {
+  temporada: 5,
+  estreiaPrevista: '2027-01-01',
+  legenda: async (c) => legendaDasNovidadesT5(reelsDaT5(c.id), await datasDasNovidadesT5(c.banco)),
+  gravar: async (g, c, saida) => g.gravarNovidadesT5(g.dadosDasNovidadesT5(reelsDaT5(c.id), await datasDasNovidadesT5(c.banco)), opcoes(saida)),
+};
+
 const CATALOGO: Readonly<Record<string, EntradaDoCatalogo>> = {
   'agradecimento-t1': { ...T2, ...comDados((c) => dadosDoAgradecimentoT1(c.banco, { publicarEm: c.publicarEm }), legendaDoAgradecimentoT1, (g, d, o) => g.gravarAgradecimentoT1(d, o)) },
   'abertura-t2': {
@@ -131,6 +140,7 @@ const CATALOGO: Readonly<Record<string, EntradaDoCatalogo>> = {
   'novidades-t4-apoie': NOVIDADES_T4,
   'novidades-t4-ideias': NOVIDADES_T4,
   'mundial-da-mata': { ...T4, ...comDados((c) => dadosDaExplicacaoDoMundial(c.banco, 5), legendaDaExplicacaoDoMundial, (g, d, o) => g.gravarExplicacaoDoMundial(d, o)) },
+  ...Object.fromEntries(REELS_DA_T5.map((r) => [idDaT5(r), NOVIDADES_T5])),
 };
 
 /** Os dois Reels da virada, para qualquer Temporada. */

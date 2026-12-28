@@ -12,7 +12,7 @@ import { jobCraqueDaTemporada, type ContextoDoJob } from '../src/jobs.js';
 import { avancarMataMata } from '../src/mataMata.js';
 import { AgendaNaMemoria, PastaLocal, type ItemDaAgenda } from '../src/nuvem.js';
 import { rodarPartida } from '../src/partida.js';
-import { dadosDaAbertura, dadosDoFimDaTemporada, jobProgramados, legendaDaAberturaAutomatica, legendaDoReelsDeFim } from '../src/programados.js';
+import { dadosDaAbertura, dadosDoFimDaTemporada, datasDasNovidadesT5, idDaT5, jobProgramados, legendaDaAberturaAutomatica, legendaDasNovidadesT5, legendaDoReelsDeFim, programadoDoCatalogo } from '../src/programados.js';
 import { fecharSupercopaPendente } from '../src/supercopa.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -123,6 +123,17 @@ describe('Virada da Temporada, de ponta a ponta (ADR-0226)', () => {
     }
 
     expect(gravados).toEqual(['fim-da-temporada-4', 'abertura-da-temporada-5']);
+
+    // Novidades da T5 (ADR-0227): as datas saem do calendário que acabou de nascer.
+    const datas = await datasDasNovidadesT5(banco);
+    expect(datas).toEqual({ ligaEm: abertura.ligaEm, mundialAs: 15 });
+    for (const r of ['LIGA', 'CAMPO', 'ASSISTIR', 'LOJA'] as const) {
+      const x = legendaDasNovidadesT5(r, datas);
+      expect(programadoDoCatalogo(idDaT5(r)).temporada).toBe(5);
+      expect(x.length).toBeLessThan(2200);
+      expect(x).not.toMatch(/undefined|NaN|null|@/);
+    }
+    expect(legendaDasNovidadesT5('ASSISTIR', datas)).toContain('Libera hoje, às 15h');
     const itens = await Promise.all((await agenda.listar('agenda/')).map((k) => agenda.ler<ItemDaAgenda>(k)));
     expect(itens.map((i) => i!.publicarEm).sort()).toEqual(['2026-12-30T23:00:00.000Z', '2027-01-01T00:00:00.000Z']);
   }, 120_000);
