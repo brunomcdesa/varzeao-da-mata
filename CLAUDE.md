@@ -19,12 +19,15 @@ Mapa curto para não precisar explorar o repositório a cada sessão. Leia só o
   `parametros.ts`). Mudou a simulação → sobe `VERSAO_SIM`; vale só para o próximo jogo escalado.
 - `packages/renderer/src`: desenho do Reels/Ao Vivo/Replay e Narração (`narracao.ts`,
   `narradores.ts`, `roteiro.ts`) e os Reels de anúncio.
+  Reels novo de cartelas = roteiro em `roteiroDeCartelas.ts` + uma entrada em `catalogoDosReels.ts`.
 - `packages/worker/src`: a Liga em si (banco PostgreSQL).
   - `coletar.ts`: leitura dos comentários, Inscrição, Transferência, `moverJogador`.
   - `comandos.ts`: frases que o leitor entende (comentário ignorado → ensinar aqui, com teste).
   - `escalacao.ts`, `partida.ts`, `resumo.ts`, `site.ts` (exporta dados do site), `calendario.ts`.
   - Ferramentas do dono: `aMao.ts` (Capitão/OVR à mão), `trocaDeConta.ts`, `apoiador.ts`,
     `tecnico.ts`, `rebalanceamento.ts`, `linkDeVinculo.ts`.
+  - `programados/`: Reels Programados (`catalogo.ts`: uma entrada por Reels; `virada.ts`: Fim e
+    Abertura automáticos). Novidades de cada Temporada: `NOVIDADES_DA_TEMPORADA` em `shared/src/virada.ts`.
   - `migracoes/NNN_*.sql`: rodam em ordem; nova migração = próximo número.
   - `scripts/liga.ts`: um `case` por comando `pnpm liga X` (lista no topo do arquivo).
   - `test/`: Vitest com PGlite em memória (`bancoDeTeste()`); inscrever via `processarComentario`.

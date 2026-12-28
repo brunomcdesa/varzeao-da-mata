@@ -8,6 +8,7 @@
 import {
   chaveDoMundial,
   cicloDoMundial,
+  diasAteADecisao,
   diasDoMundial,
   edicaoDoMundial,
   duracaoAoVivoMs,
@@ -34,7 +35,7 @@ import type { ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { apitoInicial, somarDias } from './calendario.js';
 import { lancar } from './carteira.js';
-import { ehDePontosCorridos, SQL_RODADA_DA_FINAL } from './series.js';
+import { SQL_RODADA_DA_FINAL } from './series.js';
 import { tabela } from './tabela.js';
 
 /** Semente do sorteio do desempate do ranking: fixa por edição. */
@@ -126,7 +127,7 @@ export async function dadosDaExplicacaoDoMundial(b: Banco, numero: number): Prom
     titulos: campeoes.filter((c) => c.time === l.time).map((c) => c.tipo),
   }));
   const emAberto = (['A', 'B'] as const).filter((s) => !(s === 'A' ? t.a : t.b));
-  const decisao = (await ehDePontosCorridos(b, t.id)) ? t.fim : somarDias(t.fim, 2);
+  const decisao = somarDias(t.fim, diasAteADecisao(numero - 1));
   return {
     edicao: edicaoDoMundial(numero),
     temporada: numero - 1,

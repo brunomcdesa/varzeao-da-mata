@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
 import { IDENTIDADE, TIMES, habilidadesDoPerfil, type Escalacao, type PerfilDoJuiz, type Posicao, type TimeId } from '@liga/shared';
 import { criarRng, simularPartida } from '@liga/sim';
 import type { PartidaParaVideo } from '../src/video.js';
@@ -26,25 +26,12 @@ import { DURACAO_DO_STORY, TAXA, agendarFalas, codificarWav, lerWavMono, mixar, 
 import { NARRADORES, narradorDa } from '../src/narradores.js';
 import { agendarAoVivo, ancorasAoVivo, duracaoAoVivo, eventosAoVivo, roteiroAoVivo, type FalaAoVivo } from '../src/aoVivo.js';
 import { criarLocutor } from './locutor.js';
+import { APITOS_DO_REELS, CATALOGO_DOS_REELS, type DadosDosReels, type FalaDoReels, type TipoDeReels } from '../src/catalogoDosReels.js';
+import type { MinimosDaNarracao } from '../src/roteiroDeCartelas.js';
 import type { VarzeaApi } from '../video/api.js';
-import { RoteiroResumo, narracaoDoResumo, type DadosDoResumo } from '../src/resumo.js';
-import { RoteiroApresentacao, narracaoDaApresentacao, type DadosDaApresentacao } from '../src/apresentacao.js';
-import { RoteiroAnuncio, narracaoDoAnuncio } from '../src/anuncio.js';
-import { RoteiroAberturaDaTemporada, narracaoDaAbertura, type DadosDaAberturaDaTemporada } from '../src/aberturaTemporada.js';
-import { RoteiroExplicacao, narracaoDaExplicacao, type DadosDaExplicacao } from '../src/explicacaoEscalacao.js';
-import { RoteiroExplicacaoOvr, narracaoDaExplicacaoOvr, type DadosDaExplicacaoOvr } from '../src/explicacaoOvr.js';
-import { NARRADOR_DO_AGRADECIMENTO, RoteiroAgradecimentoT1, narracaoDoAgradecimentoT1, type DadosDoAgradecimentoT1 } from '../src/agradecimentoT1.js';
-import { RoteiroAgradecimentoT2, narracaoDoAgradecimentoT2, type DadosDoAgradecimentoT2 } from '../src/agradecimentoT2.js';
-import { NARRADOR_DO_AGRADECIMENTO as NARRADOR_DO_AGRADECIMENTO_T3, RoteiroAgradecimentoT3, narracaoDoAgradecimentoT3, type DadosDoAgradecimentoT3 } from '../src/agradecimentoT3.js';
-import { NARRADOR_DO_PERFIL_DO_TIME, RoteiroPerfilDoTime, narracaoDoPerfilDoTime, type DadosDoPerfilDoTime } from '../src/perfilDoTime.js';
-import { NARRADOR_DA_MUDANCA_DE_ENDERECO, RoteiroMudancaDeEndereco, narracaoDaMudancaDeEndereco } from '../src/mudancaDeEndereco.js';
-import { NARRADOR_DOS_AMISTOSOS, RoteiroAmistosos, narracaoDosAmistosos } from '../src/anuncioDosAmistosos.js';
-import { NARRADOR_DA_EXPLICACAO_DO_MUNDIAL, RoteiroExplicacaoDoMundial, narracaoDaExplicacaoDoMundial, type DadosDaExplicacaoDoMundial } from '../src/explicacaoDoMundial.js';
 import type { StoryDoDia } from '../src/storiesDoDia.js';
-import { NARRADOR_DO_REBALANCEAMENTO, RoteiroRebalanceamentoT2, narracaoDoRebalanceamentoT2, type DadosDoRebalanceamentoT2 } from '../src/rebalanceamentoT2.js';
 import type { Fala } from '../src/narracao.js';
 import { DESTAQUES, pastaDoDestaque, type CampeaoNoDestaque } from '../src/destaquesDoPerfil.js';
-import { RoteiroNovidades, narracaoDasNovidades, type DadosDasNovidades } from '../src/novidades.js';
 
 /** Acima disso o Instagram para de recomendar o Reels para quem não segue (3 min), com folga. */
 const LIMITE_DO_INSTAGRAM = 178;
@@ -230,7 +217,7 @@ const escrever = (s: NodeJS.WritableStream, buf: Buffer) =>
   new Promise<void>((ok) => (s.write(buf) ? ok() : s.once('drain', () => ok())));
 
 /** Captura os quadros da página e monta o MP4 com o áudio. */
-async function codificar(pagina: import('playwright').Page, totalQuadros: number, audio: string, saida: string, fps: number, crf: number): Promise<void> {
+async function codificar(pagina: Page, totalQuadros: number, audio: string, saida: string, fps: number, crf: number): Promise<void> {
   const ff = abrirFfmpeg(audio, saida, fps, crf);
   const LOTE = 15;
   for (let n = 0; n < totalQuadros; n += LOTE) {
@@ -308,729 +295,105 @@ export async function ritmar(amostras: Float32Array, texto: string): Promise<{ a
   }
 }
 
-/**
- * Grava o Reels do Resumo da Rodada: cartelas de placares, tabela, Novos Contratados,
- * Candidatos a Craque e a chamada. Cada cartela estica até a fala do Locutor caber.
- */
-export async function gravarResumo(dados: DadosDoResumo, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-resumo-'));
+/** Abre a página de gravação num navegador com uma pasta temporária e limpa tudo no fim. */
+async function comPagina<T>(prefixo: string, usar: (pagina: Page, dir: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), `varzea-${prefixo}-`));
   const navegador = await chromium.launch();
   try {
     const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
     pagina.on('pageerror', (e) => console.error('[página]', e.message));
     await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      console.log('Locução:');
-      const base = new RoteiroResumo(dados);
-      const falasBase = narracaoDoResumo(base);
-      const vozes = await sintetizar(falasBase);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroResumo(dados, minimos);
-      const falas = narracaoDoResumo(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararResumo(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Resumo da Rodada ${dados.rodada} · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
+    return await usar(pagina, dir);
   } finally {
     await navegador.close();
     await rm(dir, { recursive: true, force: true });
   }
 }
 
-/** Grava o Reels de apresentação da Liga (o primeiro post do perfil). */
-export async function gravarApresentacao(dados: DadosDaApresentacao, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-apresentacao-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      console.log('Locução:');
-      const base = new RoteiroApresentacao(dados);
-      const falasBase = narracaoDaApresentacao(base);
-      const vozes = await sintetizar(falasBase);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroApresentacao(dados, minimos);
-      const falas = narracaoDaApresentacao(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararApresentacao(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Apresentação da Liga · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
+/** Sintetiza cada fala na voz do seu Narrador: o da fala, o do Reels ou a voz padrão. */
+async function sintetizarPorNarrador(falas: readonly FalaDoReels[], doReels?: string): Promise<Map<string, Float32Array>> {
+  const vozes = new Map<string, Float32Array>();
+  const quem = (f: FalaDoReels) => f.narrador ?? doReels;
+  for (const id of new Set(falas.map(quem))) {
+    const minhas = falas.filter((f) => quem(f) === id);
+    const narrador = id ? NARRADORES.find((n) => n.id === id)! : undefined;
+    console.log(narrador ? `Locução (${narrador.nome}, ${minhas.length} fala(s)):` : 'Locução:');
+    for (const [k, v] of await sintetizar(minhas, narrador?.voz, narrador?.jeito)) vozes.set(k, v);
   }
-}
-
-/** Reels de Abertura de uma Temporada nova (Séries, Acesso, novidades e Inscrição). */
-export async function gravarAberturaDaTemporada(dados: DadosDaAberturaDaTemporada, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-abertura-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      console.log('Locução:');
-      const base = new RoteiroAberturaDaTemporada(dados);
-      const falasBase = narracaoDaAbertura(base);
-      const vozes = await sintetizar(falasBase);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroAberturaDaTemporada(dados, minimos);
-      const falas = narracaoDaAbertura(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararAberturaDaTemporada(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Abertura da Temporada ${dados.temporada} · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels de anúncio do vínculo pela DM (ADR-0013), com as telas reais do site. */
-export async function gravarAnuncio(o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-anuncio-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      console.log('Locução:');
-      const base = new RoteiroAnuncio();
-      const falasBase = narracaoDoAnuncio(base);
-      const vozes = await sintetizar(falasBase);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroAnuncio(minimos);
-      const falas = narracaoDoAnuncio(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([m, f]) => window.varzea.prepararAnuncio(m, f), [minimos, fps] as const);
-    console.log(`Anúncio: vínculo pela DM · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels que explica a Escalação (rodízio por Posição), com os Elencos do momento. */
-export async function gravarExplicacao(dados: DadosDaExplicacao, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-explicacao-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      console.log('Locução:');
-      const base = new RoteiroExplicacao(dados);
-      const falasBase = narracaoDaExplicacao(base);
-      const vozes = await sintetizar(falasBase);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroExplicacao(dados, minimos);
-      const falas = narracaoDaExplicacao(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararExplicacao(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Explicação da Escalação · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels que explica o OVR: de onde vem, o que faz subir e o que o Jogador pode fazer. */
-export async function gravarExplicacaoOvr(dados: DadosDaExplicacaoOvr, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-explicacao-ovr-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      console.log('Locução:');
-      const base = new RoteiroExplicacaoOvr(dados);
-      const falasBase = narracaoDaExplicacaoOvr(base);
-      const vozes = await sintetizar(falasBase);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroExplicacaoOvr(dados, minimos);
-      const falas = narracaoDaExplicacaoOvr(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararExplicacaoOvr(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Explicação do OVR · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels de agradecimento da Temporada 1 (ADR-0047), narrado pelo Seu Dito. */
-export async function gravarAgradecimentoT1(dados: DadosDoAgradecimentoT1, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-agradecimento-t1-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DO_AGRADECIMENTO)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroAgradecimentoT1(dados);
-      const falasBase = narracaoDoAgradecimentoT1(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroAgradecimentoT1(dados, minimos);
-      const falas = narracaoDoAgradecimentoT1(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararAgradecimentoT1(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Agradecimento da Temporada 1 · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels de Fim da Temporada 2 (ADR-0126), narrado pelo Seu Dito. */
-export async function gravarAgradecimentoT2(dados: DadosDoAgradecimentoT2, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-agradecimento-t2-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DO_AGRADECIMENTO)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroAgradecimentoT2(dados);
-      const falasBase = narracaoDoAgradecimentoT2(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroAgradecimentoT2(dados, minimos);
-      const falas = narracaoDoAgradecimentoT2(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararAgradecimentoT2(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Fim da Temporada 2 · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels de Fim da Temporada 3 (ADR-0163), narrado pelo Seu Dito. */
-export async function gravarAgradecimentoT3(dados: DadosDoAgradecimentoT3, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-agradecimento-t3-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DO_AGRADECIMENTO_T3)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroAgradecimentoT3(dados);
-      const falasBase = narracaoDoAgradecimentoT3(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroAgradecimentoT3(dados, minimos);
-      const falas = narracaoDoAgradecimentoT3(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararAgradecimentoT3(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Fim da Temporada 3 · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels do Rebalanceamento da T2 (ADR-0067), narrado pelo Seu Dito. */
-export async function gravarRebalanceamentoT2(dados: DadosDoRebalanceamentoT2, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-rebalanceamento-t2-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DO_REBALANCEAMENTO)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroRebalanceamentoT2(dados);
-      const falasBase = narracaoDoRebalanceamentoT2(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroRebalanceamentoT2(dados, minimos);
-      const falas = narracaoDoRebalanceamentoT2(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararRebalanceamentoT2(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Rebalanceamento da Temporada 2 · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels do Perfil do Time (ADR-0100), narrado pelo Seu Dito. */
-export async function gravarPerfilDoTime(dados: DadosDoPerfilDoTime, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-perfil-do-time-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DO_PERFIL_DO_TIME)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroPerfilDoTime(dados);
-      const falasBase = narracaoDoPerfilDoTime(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroPerfilDoTime(dados, minimos);
-      const falas = narracaoDoPerfilDoTime(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararPerfilDoTime(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Perfil do Time · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels da Mudança de Endereço (ADR-0104), narrado pelo Seu Dito. */
-export async function gravarMudancaDeEndereco(o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-mudanca-de-endereco-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DA_MUDANCA_DE_ENDERECO)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroMudancaDeEndereco();
-      const falasBase = narracaoDaMudancaDeEndereco(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroMudancaDeEndereco(minimos);
-      const falas = narracaoDaMudancaDeEndereco(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([m, f]) => window.varzea.prepararMudancaDeEndereco(m, f), [minimos, fps] as const);
-    console.log(`Mudança de Endereço · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels dos Amistosos (ADR-0129), narrado pelo Seu Dito. */
-export async function gravarAmistosos(o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-amistosos-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DOS_AMISTOSOS)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroAmistosos();
-      const falasBase = narracaoDosAmistosos(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroAmistosos(minimos);
-      const falas = narracaoDosAmistosos(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([m, f]) => window.varzea.prepararAmistosos(m, f), [minimos, fps] as const);
-    console.log(`Amistosos · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** Reels que explica o Mundial da Mata (ADR-0211), narrado pelo Seu Dito. */
-export async function gravarExplicacaoDoMundial(dados: DadosDaExplicacaoDoMundial, o: OpcoesGravacao): Promise<{ duracao: number }> {
-  const inicio = performance.now();
-  const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
-  await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-explicacao-do-mundial-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const narrador = NARRADORES.find((n) => n.id === NARRADOR_DA_EXPLICACAO_DO_MUNDIAL)!;
-      console.log(`Locução (${narrador.nome}):`);
-      const base = new RoteiroExplicacaoDoMundial(dados);
-      const falasBase = narracaoDaExplicacaoDoMundial(base);
-      const vozes = await sintetizar(falasBase, narrador.voz, narrador.jeito);
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroExplicacaoDoMundial(dados, minimos);
-      const falas = narracaoDaExplicacaoDoMundial(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: [{ tipo: 'APITO_FINAL', t: 0.1 }, { tipo: 'APITO_FINAL', t: roteiro.duracao - 1.2 }], vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
-    }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararExplicacaoDoMundial(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Mundial da Mata · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
-    return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
+  return vozes;
 }
 
 /**
- * Grava um Reels de Novidades da T2 (ADR-0063). Cada fala sai na voz do seu Narrador: a do
- * Reels e, na apresentação dos Narradores, a de cada um.
+ * Narração e trilha de um Reels de cartelas. Primeiro mede cada fala; depois estica as cartelas
+ * para todas caberem. Devolve o WAV e o quanto cada cartela esticou, que a página também usa.
  */
-export async function gravarNovidades(dados: DadosDasNovidades, o: OpcoesGravacao): Promise<{ duracao: number }> {
+async function montarAudioDasCartelas<K extends TipoDeReels>(tipo: K, dados: DadosDosReels[K], dir: string): Promise<{ arquivo: string; minimos: MinimosDaNarracao }> {
+  const reels = CATALOGO_DOS_REELS[tipo];
+  const base = reels.roteiro(dados);
+  const falasBase = reels.narrar(base);
+  const vozes = await sintetizarPorNarrador(falasBase, reels.narrador);
+  const duracao = (id: string) => vozes.get(id)!.length / TAXA;
+  const minimos = exigenciasDaNarracao(base, falasBase, duracao);
+  const roteiro = reels.roteiro(dados, minimos);
+  const falas = reels.narrar(roteiro);
+  const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
+    console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
+    return { inicio: a.inicio, amostras: vozes.get(a.id)! };
+  });
+  const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: (reels.eventos ?? APITOS_DO_REELS)(roteiro), vozes: naMixagem });
+  const arquivo = join(dir, 'audio.wav');
+  await writeFile(arquivo, codificarWav(esq, direita));
+  return { arquivo, minimos };
+}
+
+/** Grava qualquer Reels do catálogo. Cada cartela estica até a fala do Locutor caber. */
+export async function gravarReelsDeCartelas<K extends TipoDeReels>(tipo: K, dados: DadosDosReels[K], o: OpcoesGravacao): Promise<{ duracao: number }> {
   const inicio = performance.now();
   const fps = o.fps ?? 30;
-  const crf = o.crf ?? 20;
   await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-novidades-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
-    let minimos: Record<number, { antes?: number }> = {};
-    let audio: string | null = null;
-    if (!o.previa) {
-      const base = new RoteiroNovidades(dados);
-      const falasBase = narracaoDasNovidades(base);
-      const vozes = new Map<string, Float32Array>();
-      for (const id of [...new Set(falasBase.map((f) => f.narrador))]) {
-        const narrador = NARRADORES.find((n) => n.id === id)!;
-        const minhas = falasBase.filter((f) => f.narrador === id);
-        console.log(`Locução (${narrador.nome}, ${minhas.length} fala(s)):`);
-        for (const [k, v] of await sintetizar(minhas, narrador.voz, narrador.jeito)) vozes.set(k, v);
-      }
-      const duracao = (id: string) => vozes.get(id)!.length / TAXA;
-      minimos = exigenciasDaNarracao(base, falasBase, duracao);
-      const roteiro = new RoteiroNovidades(dados, minimos);
-      const falas = narracaoDasNovidades(roteiro);
-      const naMixagem: VozNaMixagem[] = agendarFalas(falas, duracao).map((a) => {
-        console.log(`  ${a.inicio.toFixed(1).padStart(5)} s  ${falas.find((x) => x.id === a.id)!.texto}`);
-        return { inicio: a.inicio, amostras: vozes.get(a.id)! };
-      });
-      const { esq, dir: direita } = mixar({ duracao: roteiro.duracao, segmentos: roteiro.segmentos, eventos: roteiro.eventos(), vozes: naMixagem });
-      audio = join(dir, 'audio.wav');
-      await writeFile(audio, codificarWav(esq, direita));
+  return comPagina(tipo.toLowerCase().replaceAll('_', '-'), async (pagina, dir) => {
+    const audio = o.previa ? null : await montarAudioDasCartelas(tipo, dados, dir);
+    const { duracao, totalQuadros } = await pagina.evaluate(
+      ([t, d, m, f]) => window.varzea.prepararReels(t as TipoDeReels, d as never, m as MinimosDaNarracao, f as number),
+      [tipo, dados, audio?.minimos ?? {}, fps] as [string, unknown, unknown, number],
+    );
+    console.log(`${CATALOGO_DOS_REELS[tipo].nome(dados)} · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
+    if (o.previa) await gravarPrevia(pagina, o.previa, fps, o.instantes);
+    if (audio) {
+      await codificar(pagina, totalQuadros, audio.arquivo, o.saida, fps, o.crf ?? 20);
+      console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
     }
-    const { duracao, totalQuadros } = await pagina.evaluate(([d, m, f]) => window.varzea.prepararNovidades(d, m, f), [dados, minimos, fps] as const);
-    console.log(`Novidades (${dados.reels}) · ${duracao.toFixed(1)} s · ${totalQuadros} quadros a ${fps} fps`);
-    if (o.previa) {
-      await gravarPrevia(pagina, o.previa, fps, o.instantes);
-      return { duracao };
-    }
-    await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
-    console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
     return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
+  });
 }
+
+/** Atalhos do catálogo, com o nome de cada Reels. */
+const gravadorDe =
+  <K extends TipoDeReels>(tipo: K) =>
+  (dados: DadosDosReels[K], o: OpcoesGravacao) =>
+    gravarReelsDeCartelas(tipo, dados, o);
+const gravadorFixo =
+  (tipo: 'ANUNCIO' | 'MUDANCA_DE_ENDERECO' | 'AMISTOSOS') =>
+  (o: OpcoesGravacao) =>
+    gravarReelsDeCartelas(tipo, null, o);
+
+export const gravarResumo = gravadorDe('RESUMO');
+export const gravarApresentacao = gravadorDe('APRESENTACAO');
+export const gravarAberturaDaTemporada = gravadorDe('ABERTURA');
+export const gravarAnuncio = gravadorFixo('ANUNCIO');
+export const gravarExplicacao = gravadorDe('EXPLICACAO');
+export const gravarExplicacaoOvr = gravadorDe('EXPLICACAO_OVR');
+export const gravarAgradecimentoT1 = gravadorDe('AGRADECIMENTO_T1');
+export const gravarAgradecimentoT2 = gravadorDe('AGRADECIMENTO_T2');
+export const gravarAgradecimentoT3 = gravadorDe('AGRADECIMENTO_T3');
+export const gravarRebalanceamentoT2 = gravadorDe('REBALANCEAMENTO_T2');
+export const gravarPerfilDoTime = gravadorDe('PERFIL_DO_TIME');
+export const gravarMudancaDeEndereco = gravadorFixo('MUDANCA_DE_ENDERECO');
+export const gravarAmistosos = gravadorFixo('AMISTOSOS');
+export const gravarExplicacaoDoMundial = gravadorDe('MUNDIAL');
+export const gravarNovidades = gravadorDe('NOVIDADES');
+export const gravarFimDaTemporada = gravadorDe('FIM_DA_TEMPORADA');
+export const gravarAberturaAutomatica = gravadorDe('ABERTURA_AUTOMATICA');
 
 /**
  * Grava o Reels da Partida. Devolve a duração do vídeo (s). Não altera `partida`.
@@ -1043,13 +406,7 @@ export async function gravarReels(partidaOriginal: PartidaParaVideo, o: OpcoesGr
   // Estatísticas da Partida (ADR-0158, T4): a cartela NUMEROS entra no Roteiro antes do FIM.
   if (partida.estatisticas) partida.roteiro = { ...partida.roteiro, numeros: true };
   await mkdir(dirname(o.saida), { recursive: true });
-  const dir = await mkdtemp(join(tmpdir(), 'varzea-video-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(dir));
-
+  return comPagina('video', async (pagina, dir) => {
     // O áudio vem primeiro: a duração das falas define quanto cada trecho do vídeo dura.
     let audio: string | null = null;
     if (!o.previa) {
@@ -1078,10 +435,7 @@ export async function gravarReels(partidaOriginal: PartidaParaVideo, o: OpcoesGr
     await codificar(pagina, totalQuadros, audio!, o.saida, fps, crf);
     console.log(`Pronto: ${o.saida} (${((performance.now() - inicio) / 1000).toFixed(1)} s)`);
     return { duracao };
-  } finally {
-    await navegador.close();
-    await rm(dir, { recursive: true, force: true });
-  }
+  });
 }
 
 /**
@@ -1129,21 +483,14 @@ export async function gravarNarracaoAoVivo(partida: PartidaParaVideo, saida: str
 
 export async function exportarEscudos(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true });
-  const tmp = await mkdtemp(join(tmpdir(), 'varzea-escudos-'));
-  const navegador = await chromium.launch();
-  try {
-    const pagina = await navegador.newPage();
-    await pagina.goto(await montarPagina(tmp));
+  return comPagina('escudos', async (pagina) => {
     const times = await pagina.evaluate(() => window.varzea.times());
     for (const t of times) {
       const png = await pagina.evaluate(([time]) => window.varzea.escudoPng(time, 40), [t] as const);
       await writeFile(join(dir, `${t.toLowerCase()}.png`), Buffer.from(png, 'base64'));
     }
     console.log(`Escudos: ${times.length} PNGs (800×960) em ${dir}`);
-  } finally {
-    await navegador.close();
-    await rm(tmp, { recursive: true, force: true });
-  }
+  });
 }
 
 /**
@@ -1152,13 +499,8 @@ export async function exportarEscudos(dir: string): Promise<void> {
  */
 export async function exportarDestaques(dir: string, campeao?: CampeaoNoDestaque, comVideo = false): Promise<string[]> {
   await mkdir(dir, { recursive: true });
-  const tmp = await mkdtemp(join(tmpdir(), 'varzea-destaques-'));
-  const navegador = await chromium.launch();
   const feitos: string[] = [];
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(tmp));
+  return comPagina('destaques', async (pagina, tmp) => {
     for (const [i, d] of DESTAQUES.entries()) {
       const pasta = join(dir, `${i + 1}-${pastaDoDestaque(d.nome)}`);
       await mkdir(pasta, { recursive: true });
@@ -1183,17 +525,14 @@ export async function exportarDestaques(dir: string, campeao?: CampeaoNoDestaque
     }
     console.log(`Destaques: ${feitos.length} arquivos em ${dir}`);
     return feitos;
-  } finally {
-    await navegador.close();
-    await rm(tmp, { recursive: true, force: true });
-  }
+  });
 }
 
 /** Um quadro de cada momento: abertura, cada lance (logo depois da resolução) e fim. */
 /** A página de gravação expõe `window.varzea` (contrato em video/api.ts). */
 export type { VarzeaApi };
 
-async function gravarPrevia(pagina: import('playwright').Page, dir: string, fps: number, instantes: number[] = []): Promise<void> {
+async function gravarPrevia(pagina: Page, dir: string, fps: number, instantes: number[] = []): Promise<void> {
   await mkdir(dir, { recursive: true });
   const segs = await pagina.evaluate(() => window.varzea.segmentos());
   if (process.env.SEGMENTOS) for (const s of segs) console.log(JSON.stringify(s));
@@ -1225,13 +564,8 @@ async function gravarPrevia(pagina: import('playwright').Page, dir: string, fps:
  */
 export async function exportarStoriesDoDia(dir: string, stories: readonly (StoryDoDia & { arquivo: string })[], comVideo = false): Promise<string[]> {
   await mkdir(dir, { recursive: true });
-  const tmp = await mkdtemp(join(tmpdir(), 'varzea-stories-'));
-  const navegador = await chromium.launch();
   const feitos: string[] = [];
-  try {
-    const pagina = await navegador.newPage({ viewport: { width: 1080, height: 1920 } });
-    pagina.on('pageerror', (e) => console.error('[página]', e.message));
-    await pagina.goto(await montarPagina(tmp));
+  return comPagina('stories', async (pagina, tmp) => {
     for (const { arquivo, ...s } of stories) {
       const jpg = await pagina.evaluate((story) => window.varzea.storyDoDia(story), s as StoryDoDia);
       const saida = join(dir, arquivo);
@@ -1250,8 +584,5 @@ export async function exportarStoriesDoDia(dir: string, stories: readonly (Story
     }
     console.log(`Stories do dia: ${feitos.length} arquivos em ${dir}`);
     return feitos;
-  } finally {
-    await navegador.close();
-    await rm(tmp, { recursive: true, force: true });
-  }
+  });
 }

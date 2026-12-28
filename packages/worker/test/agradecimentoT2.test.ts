@@ -4,7 +4,7 @@ import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
 import { rodarPartida } from '../src/partida.js';
-import { dadosDoAgradecimentoT2, legendaDasNovidadesT3, legendaDoAgradecimentoT2, numerosDaTemporada2 } from '../src/programados.js';
+import { dadosDoAgradecimentoT2, legendaDasNovidadesT3, legendaDoAgradecimentoT2, numerosDaTemporada } from '../src/programados.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -34,15 +34,15 @@ describe('Reels de Fim da Temporada 2 (ADR-0117)', () => {
     const veterano = await inscrever('ONC', 'ATA', 'veterano');
     await inscrever('CAP', 'MEI', 'so-inscrito'); // inscrito, mas nunca entrou em campo
     const ps = (await banco.query<{ id: number; onca: boolean }>(`SELECT p.id, 'ONC' IN (p.mandante_id, p.visitante_id) AS onca FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 ORDER BY p.apito_inicial`, [t2])).rows;
-    await expect(numerosDaTemporada2(banco)).rejects.toThrow('ainda não tem jogos');
+    await expect(numerosDaTemporada(banco, 2)).rejects.toThrow('ainda não tem jogos');
 
     const daOnca = ps.find((p) => p.onca)!;
     const r = (await rodarPartida(banco, daOnca.id, { seed: 3 })).resultado;
     expect(r.desempenhos.some((d) => d.jogadorId === veterano)).toBe(true);
-    await expect(numerosDaTemporada2(banco)).rejects.toThrow(`${ps.length - 1} jogo(s) sem resultado`);
+    await expect(numerosDaTemporada(banco, 2)).rejects.toThrow(`${ps.length - 1} jogo(s) sem resultado`);
 
     await banco.query(`UPDATE partida SET gols_mandante = 1, gols_visitante = 0 WHERE id = ANY($1)`, [ps.filter((p) => p.id !== daOnca.id).map((p) => p.id)]);
-    expect(await numerosDaTemporada2(banco)).toEqual({ jogadores: 1, jogos: ps.length, gols: ps.length - 1 + r.gols.mandante + r.gols.visitante });
+    expect(await numerosDaTemporada(banco, 2)).toEqual({ jogadores: 1, jogos: ps.length, gols: ps.length - 1 + r.gols.mandante + r.gols.visitante });
 
     // Antes de a T3 nascer (o Bônus de largada sai junto), não grava: a legenda diz "já estão na sua sacola".
     await expect(dadosDoAgradecimentoT2(banco, { copaEm: '2026-11-30' })).rejects.toThrow('ainda não nasceu');

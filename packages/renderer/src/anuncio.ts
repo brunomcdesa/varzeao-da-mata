@@ -9,48 +9,23 @@ import { cenario } from './cenario.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo } from './desenho.js';
 import type { Fala } from './narracao.js';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import type { Segmento } from './roteiro.js';
 import type { Pose } from './sprites.js';
 import { desenharEscudoDaLiga, veu } from './video.js';
 import ALVOS from '../video/telas/alvos.json';
+import { RoteiroDeCartelas, escurecerTela, type MinimosDaNarracao, type SegmentoDeCartela } from './roteiroDeCartelas.js';
 
 export type CartelaAnuncio = 'NOVIDADE' | 'RECURSOS' | 'SITE' | 'CODIGO' | 'DM' | 'PRONTO' | 'PEDIR' | 'VISUAL' | 'COMENTARIO' | 'COMPARTILHE';
-export type SegmentoAnuncio = Segmento & { cartela: CartelaAnuncio };
+export type SegmentoAnuncio = SegmentoDeCartela<CartelaAnuncio>;
 
 const ORDEM: CartelaAnuncio[] = ['NOVIDADE', 'RECURSOS', 'SITE', 'CODIGO', 'DM', 'PRONTO', 'PEDIR', 'VISUAL', 'COMENTARIO', 'COMPARTILHE'];
 const DURACAO_BASE: Record<CartelaAnuncio, number> = { NOVIDADE: 4.5, RECURSOS: 7, SITE: 5.5, CODIGO: 6, DM: 5.5, PRONTO: 5, PEDIR: 7, VISUAL: 8, COMENTARIO: 7.5, COMPARTILHE: 6.5 };
-const CORTE = 0.3;
 
 /** O exemplo do vídeo: um atacante da Onça que vai para a Preguiça como zagueiro. */
 const EX = { de: 'ONC' as TimeId, para: 'PRE' as TimeId, posicao: 'ATA' as Posicao, nova: 'ZAG' as Posicao, username: 'voce', codigo: 'VZ-1234' };
 
-export class RoteiroAnuncio {
-  readonly segmentos: SegmentoAnuncio[];
-  readonly duracao: number;
-
-  constructor(minimos: Record<number, { antes?: number }> = {}) {
-    let cursor = 0;
-    this.segmentos = ORDEM.map((cartela, i) => {
-      const inicio = cursor;
-      cursor += Math.max(DURACAO_BASE[cartela], (minimos[i]?.antes ?? 0) + 0.6);
-      return { tipo: 'ABERTURA', cartela, inicio, fim: cursor };
-    });
-    this.duracao = cursor;
-  }
-
-  totalQuadros(fps: number): number {
-    return Math.ceil(this.duracao * fps);
-  }
-
-  em(tBruto: number): { segmento: SegmentoAnuncio; indice: number; tempo: number; escurecer: number } {
-    const t = Math.min(Math.max(tBruto, 0), this.duracao - 1e-9);
-    const indice = Math.max(0, this.segmentos.findIndex((s) => t < s.fim));
-    const segmento = this.segmentos[indice]!;
-    const tempo = t - segmento.inicio;
-    const meio = CORTE / 2;
-    const entrada = indice === 0 ? 1 : Math.min(1, tempo / meio);
-    const saida = indice === this.segmentos.length - 1 ? 1 : Math.min(1, (segmento.fim - t) / meio);
-    return { segmento, indice, tempo, escurecer: 1 - Math.min(entrada, saida) };
+export class RoteiroAnuncio extends RoteiroDeCartelas<CartelaAnuncio> {
+  constructor(minimos: MinimosDaNarracao = {}) {
+    super(ORDEM, DURACAO_BASE, minimos);
   }
 }
 
@@ -345,13 +320,7 @@ export function desenharQuadroAnuncio(ctx: CanvasRenderingContext2D, roteiro: Ro
     }
   }
 
-  if (q.escurecer > 0) {
-    ctx.save();
-    ctx.globalAlpha = q.escurecer;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.restore();
-  }
+  escurecerTela(ctx, q.escurecer);
 }
 
 /**
