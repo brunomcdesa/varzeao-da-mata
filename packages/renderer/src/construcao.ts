@@ -38,9 +38,51 @@ const passosDaConstrucao = (lance: Lance): readonly PassoT5[] => {
 
 /** Segundos de jogo que o lance quer na Timeline: a construção e a jogada (ou o final do corte). */
 export function duracaoDesejada(lance: Lance, duracaoDaJogada: number): number {
+  if (lance.rebote) return DURACAO_DO_REBOTE;
   const n = passosDaConstrucao(lance).length;
   if (!n) return duracaoDaJogada;
   return n * DURACAO_PASSO + (terminaNoCorte(lance) ? DURACAO_DO_CORTE : duracaoDaJogada);
+}
+
+/** Rebote no onze (ADR-0225): a sobra se resolve em menos de 3 s de Ao Vivo (s de jogo). */
+const DURACAO_DO_REBOTE = 60;
+
+/** Onde cada um da disputa está quando a sobra começa: a caminho da bola, o atacante vindo de fora da área. */
+function aCaminhoDaSobra(rebote: Lance, bola: Ponto): { slot: SlotRef; ponto: Ponto }[] {
+  const s = sentido(rebote.ataque);
+  const lado = bola.x < 0.5 ? 1 : -1;
+  const zagueiro = rebote.marcador ?? rebote.defensor;
+  return [
+    { slot: rebote.finalizador!, ponto: { x: bola.x + lado * 0.03, y: bola.y - s * 0.07 } },
+    { slot: zagueiro, ponto: { x: bola.x - lado * 0.06, y: bola.y - s * 0.03 } },
+  ];
+}
+
+/** A defesa que solta a bola (ADR-0225): os dois da disputa já correm para a sobra antes de o lance acabar. */
+export function comCorridaParaASobra(plano: Plano, rebote: Lance, bola: Ponto, resolucao: number): Plano {
+  const atores = [...plano.atores];
+  for (const { slot, ponto } of aCaminhoDaSobra(rebote, bola)) {
+    const i = atores.findIndex((a) => mesmo(a.slot, slot));
+    const antes = i < 0 ? [] : atores[i]!.quadros.filter(([f]) => f <= resolucao);
+    const novo = { slot, quadros: [...(antes.length ? antes : [[0, null] as QuadroAtor]), ...(antes.at(-1)?.[0] === resolucao ? [] : [[resolucao, antes.at(-1)?.[1] ?? null] as QuadroAtor]), [1, ponto] as QuadroAtor] };
+    if (i < 0) atores.push(novo);
+    else atores[i] = novo;
+  }
+  return { ...plano, atores };
+}
+
+/** O Rebote continua essa corrida, em vez de sair do lugar de cada um na Formação. */
+export function continuaACorrida(plano: Plano, rebote: Lance, bola: Ponto): Plano {
+  const vindo = aCaminhoDaSobra(rebote, bola);
+  return {
+    ...plano,
+    atores: plano.atores.map((a) => {
+      const de = vindo.find((x) => mesmo(x.slot, a.slot));
+      if (!de) return a;
+      const chega = a.quadros.findIndex(([f, p]) => p && f >= 0.4);
+      return chega < 0 ? a : { slot: a.slot, quadros: [[0, de.ponto], ...a.quadros.slice(chega)] };
+    }),
+  };
 }
 
 /** Abaixo desta parte do tempo que o lance quer, os primeiros passos da construção não são desenhados. */

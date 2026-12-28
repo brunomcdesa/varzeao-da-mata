@@ -26,3 +26,14 @@ describe('Lance a lance com Substituição', () => {
       expect(textoDoLance(r, nomes, 1)).toBe('V-reserva desarma m4');
     });
 });
+
+describe('Lance a lance do Rebote (ADR-0225)', () => {
+  it('gol de rebote não tem passe, e a zaga afasta', () => {
+    const { r, nomes } = partida(11);
+    const rebote = (tipo: string) => ({ ...r, lances: [{ ...r.lances[0]!, tipo, rebote: true, finalizador: { lado: 'mandante', indice: 9 } }] }) as unknown as ResultadoPartida;
+    expect(textoDoLance(rebote('GOL'), nomes, 0)).toBe('Gol de m9 no rebote');
+    expect(textoDoLance(rebote('DEFESA'), nomes, 0)).toBe('Rebote: v2 defende o chute de m9');
+    expect(textoDoLance(rebote('FORA'), nomes, 0)).toBe('Rebote: m9 manda para fora');
+    expect(textoDoLance(rebote('DESARME'), nomes, 0)).toBe('V2 afasta o rebote');
+  });
+});

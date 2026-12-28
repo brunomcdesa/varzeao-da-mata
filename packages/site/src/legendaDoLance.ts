@@ -42,7 +42,7 @@ export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDo
     if (passo) return { lado: j.lance.ataque, texto: textoDoPasso(passo, quem), tipo: 'JOGADA' };
     // O passe já chegou (a bola está no pé de quem finaliza, como na tela).
     const f = j.lance.finalizador;
-    if (f && !j.lance.bolaParada && j.lance.criador && f.indice !== j.lance.criador.indice) {
+    if (f && !j.lance.bolaParada && !j.lance.rebote && j.lance.criador && f.indice !== j.lance.criador.indice) {
       // Depois de receber, continua valendo até o lance se resolver (a bola sai do pé no chute).
       for (let q = t; q > j.inicio; q -= 4) {
         const [b, p] = [tl.bolaNoInstante(q).pos, tl.posicaoNoInstante(f, q)];
@@ -96,6 +96,7 @@ function emAndamento(l: Lance, quem: (s: SlotRef | undefined) => string): string
     case 'LATERAL':
       return `Lateral cobrado, ${criador} recebe`;
   }
+  if (l.rebote) return `Rebote! ${quem(l.finalizador)} vai na sobra`;
   if (l.contraAtaque) return `Contra-ataque com ${criador}!`;
   const x = l as Lance & { rota?: 'MEIO' | 'LADO' | 'LANCAMENTO'; flanco?: 'ESQUERDA' | 'DIREITA' };
   if (x.rota === 'LADO') return `${criador} dispara pela ${x.flanco === 'DIREITA' ? 'direita' : 'esquerda'}`;
@@ -121,7 +122,7 @@ export function situacaoDoSeguido(tl: Timeline, t: number, s: { lado: Lado; ocup
     if (l.tipo === 'FALTA') continue;
     if (ele(l.finalizador) && l.tipo !== 'DESARME') x.finalizacoes++;
     if (l.tipo === 'GOL' && ele(l.finalizador)) x.gols++;
-    if (l.tipo === 'GOL' && ele(l.criador) && !ele(l.finalizador)) x.assistencias++;
+    if (l.tipo === 'GOL' && !l.rebote && ele(l.criador) && !ele(l.finalizador)) x.assistencias++;
     if (l.tipo === 'DEFESA' && ele(l.defensor)) x.defesas++;
     if ((l.tipo === 'DESARME' || l.tipo === 'BLOQUEIO') && ele(l.defensor)) x.desarmes++;
   }

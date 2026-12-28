@@ -129,6 +129,7 @@ export function posturaPeloPlacar(doCorte: Postura, saldo: number): Postura {
 export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 {
   const rng = criarRng(entrada.seed >>> 0);
   const rngBP = criarRng(((entrada.seed >>> 0) ^ 0x5bd1e995) >>> 0);
+  const rngRebote = criarRng(((entrada.seed >>> 0) ^ 0x3c6ef372) >>> 0);
   const rngTroca = criarRng(((entrada.seed >>> 0) ^ 0x2c1b3c6d) >>> 0);
   const times = { mandante: entrada.mandante.time, visitante: entrada.visitante.time };
   const classico = ehClassico(times.mandante, times.visitante) && !entrada.amistoso;
@@ -284,13 +285,16 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     const defesa = outro(ataque);
     const g = goleiro(defesa);
     c(finalizador).lances++;
-    if (!duelo(rng, hab(finalizador, 'FIN'), hab(g, 'GOL'), chance + aj(ataque) + mod(finalizador, 'finalizacao'))) {
+    // Rebote (ADR-0225): só com a bola rolando, e um Rebote não solta outro.
+    const podeSoltar = t5 && !base.bolaParada && !base.rebote;
+    if (!duelo(rng, hab(finalizador, 'FIN'), hab(g, 'GOL'), chance - (podeSoltar ? P.rebote.desconto : 0) + aj(ataque) + mod(finalizador, 'finalizacao'))) {
       acao(finalizador, 'chuteDefendido');
       acao(g, 'defesa');
       c(g).defesas++;
       fechar({ ...base, tipo: 'DEFESA', defensor: g });
       defendeu(defesa);
-      talvezEscanteio(base.minuto, ataque);
+      if (podeSoltar && rngRebote.chance(P.rebote.chance)) rebote(base.minuto, finalizador);
+      else talvezEscanteio(base.minuto, ataque);
       return;
     }
     if (rng.chance(chanceDeFora(hab(finalizador, 'FIN')))) {
@@ -317,6 +321,32 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     fechar({ ...base, tipo: 'GOL', defensor: g });
     recuperou = null;
   };
+
+  /**
+   * Rebote (ADR-0225, como na T3): o goleiro soltou a bola. Um atacante (Finalização) disputa a sobra
+   * com um zagueiro (Defesa); se ganha, chuta de novo, sem assistência; se perde, a zaga afasta.
+   */
+  function rebote(minuto: number, chutou: SlotRef): void {
+    const ataque = chutou.lado;
+    const defesa = outro(ataque);
+    const W = P.rebote.quemChega;
+    const atacante =
+      escolherPeso(rngRebote, [
+        [daPos(ataque, 'ATA'), W.ATA],
+        [daPos(ataque, 'PON'), W.PON],
+        [daPos(ataque, 'MEI'), W.MEI],
+      ]) ?? um(rngRebote, linha(ataque), () => linha(ataque));
+    const z = um(rngRebote, daPos(defesa, 'ZAG', 'LAT', 'VOL'), () => linha(defesa));
+    const base = { numero: lances.length + 1, minuto, ataque, criador: chutou, finalizador: atacante, marcador: z, rebote: true as const };
+    if (!duelo(rngRebote, hab(atacante, 'FIN'), hab(z, 'DEF'), P.rebote.disputa)) {
+      acao(z, 'desarme');
+      c(z).desarmes++;
+      fechar({ ...base, tipo: 'DESARME', defensor: z });
+      defendeu(defesa);
+      return;
+    }
+    chutarNoGol(base, atacante, P.rebote.chute + mod(goleiro(defesa), 'contraChuteApertado'), null, false);
+  }
 
   /** Escanteio (depois de defesa ou bloqueio): cobrador com o melhor Cruzamento, cabeceio. */
   function talvezEscanteio(minuto: number, ataque: Lado): void {

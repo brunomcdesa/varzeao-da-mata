@@ -8,7 +8,7 @@
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
 import { CABE, FICA, PLANTA, REGUA, bolaDoDrible, desvioDoDono, desvioDoMarcador, escolherDrible, soltaABola, temTempo, viagem, type Drible, type Encontro, type TipoDeDrible } from './dribles.js';
-import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, noTempoQueTem, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
+import { comBolaBuscada, comConstrucao, comCorridaParaASobra, continuaACorrida, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, noTempoQueTem, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
 import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
@@ -550,7 +550,7 @@ export class Timeline {
     const t3 = ehT3(resultado);
     this.planos = lances.map((l, i) => {
       const proximo = seguinte(i);
-      const plano = montarPlano(l, this.bases, escalacoes, resultado.seed, {
+      const base = montarPlano(l, this.bases, escalacoes, resultado.seed, {
         duracao: this.janelas[i]!.fim - this.janelas[i]!.inicio,
         entrada: i === 0 || ultimosDoTempo.has(i - 1) ? MEIO : saida(i - 1),
         saida: saida(i),
@@ -565,6 +565,14 @@ export class Timeline {
         ...(t3 ? { t3: true } : {}),
         ...(proximo?.rebote && l.tipo === 'DEFESA' ? { rebote: pontoDoRebote(proximo) } : {}),
       });
+      // Rebote no onze (ADR-0225): a disputa começa quando o goleiro solta a bola.
+      const plano = !this.visualT5
+        ? base
+        : l.rebote
+          ? continuaACorrida(base, l, pontoDoRebote(l))
+          : proximo?.rebote
+            ? comCorridaParaASobra(base, proximo, pontoDoRebote(proximo), F_RESOLUCAO_CHUTE)
+            : base;
       // T5 (ADR-0214): a construção (os passos da sim) vem antes da jogada.
       const comPassos = this.visualT5 ? comConstrucao(l, plano, this.bases, i === 0 || ultimosDoTempo.has(i - 1) ? MEIO : saida(i - 1), saida(i), DURACAO_JOGADA) : plano;
       // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador (ou de quem começa a construção).
