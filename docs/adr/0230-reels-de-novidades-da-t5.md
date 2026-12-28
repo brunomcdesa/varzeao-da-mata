@@ -1,6 +1,6 @@
 # 0230 — Reels de novidades da T5, antes do Mundial
 
-- Status: proposto (prévia enviada em 2026-12-28)
+- Status: aceito (prévia aprovada pelo Bruno em 2026-12-28)
 - Data: 2026-12-28
 
 ## Contexto
