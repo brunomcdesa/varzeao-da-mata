@@ -10,6 +10,7 @@ import { FALA_DO_TIME, IDENTIDADE, NOME_DA_JOGADA_T5, NOME_DO_GRUPO, NOME_DO_PER
 import type { Lado } from '@liga/sim';
 import { desenharTecnicos, type TecnicoNoJogo } from './tecnico.js';
 import { CAMPO, cenario } from './cenario.js';
+import { desenharEstadio } from './estadios.js';
 import { COLUNAS, COR, LINHAS, Pincel, contraste, ruido } from './pixel.js';
 import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, LARGURA_ESCUDO, escudo, estrelasDoEscudo } from './escudos.js';
 import { ALTURA_SPRITE, LARGURA_SPRITE, MAO_DO_APITO, aparencia, escolherPose, escolherPoseT5, espelharNoSprite, passosPorSegundo, SALTO_DO_CABECEIO, itensDe, quadroDaComemoracao, sprite, vestir, type Pose, type Visual } from './sprites.js';
@@ -57,6 +58,8 @@ export interface OpcoesDesenho {
   suspensao?: SuspensaoNaPartida | null;
   /** Arquibancada natalina: gorros e pisca-pisca (ADR-0177, jogos de 18 a 25/12). */
   natal?: boolean;
+  /** De quem é o Estádio (ADR-0231): o mandante, nos jogos com mando. Sem ele, o Campo do Varzeão. */
+  estadio?: TimeId | null;
   /** Seguir um Jogador: quem a câmera acompanha (ocupante), com a marca no chão e a seta em cima. */
   seguindo?: { lado: Lado; ocupante: number } | null;
 }
@@ -131,10 +134,11 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
     ctx.scale(cam.zoom, cam.zoom);
   }
   ctx.drawImage(cenario(), 0, 0, COLUNAS * pin.px, LINHAS * pin.px);
+  if (o.estadio) desenharEstadio(pin, o.estadio);
   if (cam) desenharRedeBalancando(pin, estado);
   // Temporada 2 (ADR-0019): Arquibancada nas laterais e lama ou poças no gramado.
   if (estado.t2) {
-    desenharArquibancada(pin, estado, o.times, o.natal);
+    desenharArquibancada(pin, estado, o.times, o.natal, o.estadio);
     desenharTecnicos(pin, estado, o.times, o.tecnicos, escalaAtual);
     desenharClimaNoChao(pin, estado);
   }

@@ -1,9 +1,10 @@
 /** O campo da Visão 3D: gramado, gols, torcida, mata e a várzea em volta. Tudo parado vira poucas malhas. */
 import * as THREE from 'three';
-import type { TimeId } from '@liga/shared';
+import { ESTADIOS, IDENTIDADE, type TimeId } from '@liga/shared';
 import type { Lado } from '@liga/sim';
+import { misturar } from '../arquibancada.js';
 import { escudo } from '../escudos.js';
-import { COLUNAS, COR, LINHAS, ruido } from '../pixel.js';
+import { COLUNAS, COR, LINHAS, contraste, ruido } from '../pixel.js';
 import type { Visual } from '../sprites.js';
 import type { Clima } from '../clima.js';
 import { Bloco } from './bloco.js';
@@ -11,6 +12,7 @@ import { DEGRAUS } from './boneco.js';
 import { ceu, foraDoCampo, gramaDePerto, matoAoLonge, tufos, type Bicho } from './campinho.js';
 import { LUZ_DO_CLIMA, PiscaPisca, gorroDaTorcida, pintarPocas } from './clima.js';
 import { MARCA_DO_PENALTI } from './disputa.js';
+import { LUGAR_DA_MARCA, marcaDoEstadio } from './marcaDoEstadio.js';
 import { FOLGA_DO_CAMPO as K, FUNDO, LARGURA, MEIO_GOL, TRAVESSAO } from './medidas.js';
 
 /** Onde a grama acabou, na régua do 2D: [meio x, meio y, raio x, raio y, quantas manchas]. */
@@ -358,7 +360,7 @@ export interface Estadio {
 const ARQUIBANCADA = 41;
 const NA_FILA = 33;
 
-export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, visualDoTorcedor: (time: TimeId, nome: string) => Visual, o: { clima: Clima; natal: boolean }): Estadio {
+export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, visualDoTorcedor: (time: TimeId, nome: string) => Visual, o: { clima: Clima; natal: boolean; estadio: TimeId | null }): Estadio {
   const tex = new THREE.CanvasTexture(gramado(o.clima));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -372,7 +374,11 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
 
   const pontas: [THREE.Group, THREE.Group] = [new THREE.Group(), new THREE.Group()];
   cena.add(...pontas);
-  const placas = [placa('VARZEÃO DA MATA', '#f2b705', '#2a1a0e'), placa('BAR DO CAMPINHO', '#f4ead2', '#8a2f1f')];
+  // O Estádio do mandante (ADR-0231): placa com o nome, madeira pintada e a Marca num palanque atrás da torcida.
+  const casa = o.estadio && ESTADIOS[o.estadio] ? { ...IDENTIDADE[o.estadio], ...ESTADIOS[o.estadio]!, marca: marcaDoEstadio(o.estadio) } : null;
+  const [madeira, beirada] = casa ? [misturar(casa.primaria, COR.madeiraEscura, 0.35), misturar(casa.secundaria, COR.madeiraLuz, 0.25)] : [COR.madeiraEscura, COR.madeiraLuz];
+  const naMarca = (x: number) => !!casa?.marca && Math.abs(x) < LUGAR_DA_MARCA.livre;
+  const placas = casa ? [placa(casa.nome.toUpperCase(), casa.primaria, contraste(casa.primaria)), placa(casa.nome.toUpperCase(), casa.secundaria, contraste(casa.secundaria))] : [placa('VARZEÃO DA MATA', '#f2b705', '#2a1a0e'), placa('BAR DO CAMPINHO', '#f4ead2', '#8a2f1f')];
   const tubo = new THREE.CylinderGeometry(1, 1, 1, 10);
   const copa = new THREE.IcosahedronGeometry(1, 1);
   // Menos faces, com a luz lisa de uma bola.
@@ -411,8 +417,8 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
     b.caixa(ARQUIBANCADA, 0.18, 0.12, COR.madeiraLuz, 0, 1, z(2.6));
     for (let fila = 0; fila < 3; fila++) {
       const alto = 0.5 + fila * 0.7;
-      b.caixa(ARQUIBANCADA, alto, 1.3, COR.madeiraEscura, 0, alto / 2, z(3.8 + fila * 1.3));
-      b.caixa(ARQUIBANCADA, 0.08, 0.1, COR.madeiraLuz, 0, alto, z(3.2 + fila * 1.3));
+      b.caixa(ARQUIBANCADA, alto, 1.3, madeira, 0, alto / 2, z(3.8 + fila * 1.3));
+      b.caixa(ARQUIBANCADA, 0.08, 0.1, beirada, 0, alto, z(3.2 + fila * 1.3));
       for (let i = 0; i < NA_FILA; i++) {
         const k = gente.length;
         gente.push({
@@ -428,6 +434,14 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
         });
       }
     }
+    if (casa?.marca) {
+      const m = n ? casa.marca.clone() : casa.marca;
+      m.position.set(0, LUGAR_DA_MARCA.alto, z(LUGAR_DA_MARCA.atras));
+      m.rotation.y = s > 0 ? Math.PI : 0;
+      atras.caixa(7.4, LUGAR_DA_MARCA.alto, 4.4, madeira, 0, LUGAR_DA_MARCA.alto / 2, z(LUGAR_DA_MARCA.atras));
+      atras.caixa(7.5, 0.16, 4.5, beirada, 0, LUGAR_DA_MARCA.alto, z(LUGAR_DA_MARCA.atras));
+      pontas[n]!.add(m);
+    }
     // Placas na frente da cerca.
     [-15, -7.6, 0, 7.6, 15].forEach((x, i) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.95), placas[(i + n) % 2]);
@@ -436,8 +450,9 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
       cena.add(m);
     });
     // Varal de bandeirinhas e árvores: somem quando a câmera está atrás deste gol.
-    for (const x of [-19.2, -9.6, 0, 9.6, 19.2]) atras.por(tubo, '#5a3a24', x, 2.8, z(7.6), { escala: [0.1, 5.6, 0.1] });
+    for (const x of [-19.2, -9.6, 0, 9.6, 19.2]) if (!naMarca(x)) atras.por(tubo, '#5a3a24', x, 2.8, z(7.6), { escala: [0.1, 5.6, 0.1] });
     for (const de of [-19.2, -9.6, 0, 9.6]) {
+      if (naMarca(de + 4.8)) continue;
       const curva = new THREE.QuadraticBezierCurve3(new THREE.Vector3(de, 5.5, z(7.6)), new THREE.Vector3(de + 4.8, 4.5, z(7.6)), new THREE.Vector3(de + 9.6, 5.5, z(7.6)));
       atras.por(new THREE.TubeGeometry(curva, 16, 0.02, 3), '#2a1a0e', 0, 0, 0);
       for (let i = 1; i < 17; i++) {
@@ -447,7 +462,8 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
     }
     for (let i = 0; i < 40; i++) {
       const d = ruido(i, 4, 3 + n);
-      arvore(atras, i, (ruido(i, 2, 3 + n) - 0.5) * 66, z(9.4 + d * 11), d > 0.25);
+      const x = (ruido(i, 2, 3 + n) - 0.5) * 66;
+      if (d > 0.5 || !naMarca(x)) arvore(atras, i, x, z(9.4 + d * 11), d > 0.25);
     }
     pontas[n]!.add(atras.fechar());
     // Laterais desta metade do campo.
@@ -488,7 +504,7 @@ export function montarEstadio(cena: THREE.Scene, times: Record<Lado, TimeId>, vi
   const torcida = partes.map((p) => new Torcida(cena, p, (t, i) => visualDoTorcedor(times[t.lado], `torcida-${i}`), o.natal));
   const bandeiras = montarBandeiras(
     cena,
-    [-1, 1].flatMap((s) => ([[-17, 'mandante'], [-10.5, 'mandante'], [-4.5, 'mandante'], [2, 'visitante'], [8, 'visitante'], [14.5, 'visitante']] as const).map(([x, lado]) => ({ x, z: s * (FUNDO + 7.1), lado }))),
+    [-1, 1].flatMap((s) => ([[-17, 'mandante'], [-10.5, 'mandante'], [-4.5, 'mandante'], [2, 'visitante'], [8, 'visitante'], [14.5, 'visitante']] as const).map(([x, lado]) => ({ x, z: s * (FUNDO + 7.1), lado })).filter((b) => !naMarca(b.x))),
     times,
     visualDoTorcedor,
   );

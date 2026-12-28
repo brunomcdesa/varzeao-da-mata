@@ -565,3 +565,4 @@ export * from './uniforme.js';
 export * from './pix.js';
 export * from './horasDeJogo.js';
 export * from './mundial.js';
+export * from './estadios.js';

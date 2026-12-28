@@ -154,6 +154,26 @@ _Avoid_: narração escrita, closed caption
 O campo inteiro visto de cima, com uma ficha numerada por Jogador. A visão de sempre se chama TV (ADR-0179).
 _Avoid_: mapa, radar
 
+**Estádio**:
+A casa de um Time a partir da T5: nome, placas, madeira nas cores dele e a Marca do Estádio. Só visual; vale nos jogos dos pontos corridos em que o Time é o mandante (ADR-0231).
+_Avoid_: arena, campo do time
+
+**Marca do Estádio**:
+O que só existe no Estádio daquele Time, atrás dos gols: a pedreira da Onça, a teia da Aranha (ADR-0231).
+_Avoid_: mascote, estátua
+
+**Campo do Varzeão**:
+O campo neutro da Copa, do Mundial, da Supercopa e dos Amistosos, sem Marca do Estádio (ADR-0231).
+_Avoid_: estádio neutro
+
+**Caixa do Clube**:
+As Moedas do Time para as Obras, a partir da T6: um fixo por Rodada, um extra pelo resultado e doações dos Jogadores. O extrato é público (ADR-0231).
+_Avoid_: cofre, saldo do time
+
+**Obra**:
+Melhoria visual do Estádio que o Presidente paga com a Caixa do Clube, uma por vez, a partir da T6. Fica pronta na Rodada seguinte e é para sempre (ADR-0231).
+_Avoid_: upgrade, reforma
+
 **Visão 3D**:
 O Ao Vivo ou o Replay desenhado com bonecos e campo em três dimensões, por escolha de quem assiste. A Partida é a mesma; o padrão continua sendo o 2D em pixel (ADR-0219).
 _Avoid_: modo realista, versão 3D do jogo
@@ -431,6 +451,10 @@ _Avoid_: aposentar, parar
 **Titular fixado**:
 Um dos até 3 Jogadores que o Técnico garante no próximo jogo, mesmo sem Presença; as outras vagas seguem o rodízio. O mesmo Jogador só pode ser fixado uma vez a cada 2 jogos do Time (ADR-0111).
 _Avoid_: titular absoluto, intocável
+
+**Presidente**:
+O Jogador do Elenco que cuida do Estádio, da Caixa do Clube e do Uniforme do Time a partir da T6. Eleito pelo Elenco no site para uma Temporada, com reeleição; não pode ser o Capitão (ADR-0231).
+_Avoid_: dono do time, diretor, cartola
 
 **Sugestão do Capitão**:
 (Fim na T4, ADR-0158.) A Postura, a Formação e até 3 titulares que o Capitão sugeria ao Técnico. Não vale mais: Técnico que não decide deixa o Time no padrão.

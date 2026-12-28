@@ -26,8 +26,10 @@ function humorDe(e: EstadoQuadro, lado: Lado): Humor {
 }
 
 /** Desenha as duas arquibancadas (esquerda: mandante; direita: visitante). */
-export function desenharArquibancada(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>, natal = false): void {
+export function desenharArquibancada(pin: Pincel, e: EstadoQuadro, times: Record<Lado, TimeId>, natal = false, estadio: TimeId | null = null): void {
   if (!e.t2) return;
+  // No Estádio de um Time (ADR-0231) a madeira é pintada na cor dele, dos dois lados.
+  const [tabua, vao] = estadio ? [misturar(IDENTIDADE[estadio].primaria, COR.madeira, 0.45), misturar(IDENTIDADE[estadio].primaria, COR.madeiraEscura, 0.7)] : [COR.madeira, COR.madeiraEscura];
   for (const lado of ['mandante', 'visitante'] as const) {
     const x0 = lado === 'mandante' ? 0 : COLUNAS - LARGURA;
     const espelho = lado === 'visitante';
@@ -36,7 +38,7 @@ export function desenharArquibancada(pin: Pincel, e: EstadoQuadro, times: Record
     // Madeira: três degraus, o de fora mais alto (mais escuro).
     for (let k = 0; k < DEGRAUS; k++) {
       const x = espelho ? x0 + k * 6 : x0 + LARGURA - (k + 1) * 6;
-      pin.r(x, CAMPO.y - 4, 6, CAMPO.h + 8, k % 2 ? COR.madeira : COR.madeiraEscura);
+      pin.r(x, CAMPO.y - 4, 6, CAMPO.h + 8, k % 2 ? tabua : vao);
       pin.r(espelho ? x : x + 5, CAMPO.y - 4, 1, CAMPO.h + 8, COR.contorno);
     }
     // Torcedores: lugares preenchidos conforme o tamanho da torcida.
@@ -205,4 +207,11 @@ function escurecer(hex: string): string {
   const v = parseInt(hex.slice(1), 16);
   const f = (s: number) => Math.round(((v >> s) & 255) * 0.62);
   return `rgb(${f(16)},${f(8)},${f(0)})`;
+}
+
+/** Tinta gasta: a cor com `f` de madeira por baixo. */
+export function misturar(cor: string, madeira: string, f: number): string {
+  const [a, b] = [parseInt(cor.slice(1), 16), parseInt(madeira.slice(1), 16)];
+  const canal = (d: number) => Math.round(((a >> d) & 255) * (1 - f) + ((b >> d) & 255) * f);
+  return `#${((1 << 24) | (canal(16) << 16) | (canal(8) << 8) | canal(0)).toString(16).slice(1)}`;
 }
