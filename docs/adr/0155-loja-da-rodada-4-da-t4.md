@@ -21,7 +21,7 @@ saída aprovada foi gesto + efeito do bicho em volta do boneco.
   Lobo-guará: uiva pra lua; Boto: salta do rio; Tartaruga: entra no casco; Besouro: zumbe).
   Vale o Time de quem marcou naquela Partida. Time ainda sem gesto (os guardados para a
   Expansão) comemora de braços para cima até ganhar o seu.
-- **Rastro de fogo (épico, Encaixe novo "Rastro do gol"):** só no chute que vira gol, de quem
+- **Rastro de fogo (épico, Encaixe novo "Rastro do gol"; mudou na ADR-0224):** só no chute que vira gol, de quem
   tem o Item, no Reels, no Ao Vivo e no Replay. Nos outros chutes, o rastro branco de sempre.
 - **Itens de Conquista (épicos):** só compra quem já tem a Conquista (ADR-0090):
   Chuteira do Artilheiro (Artilheiro de raiz, 20 gols), Faixa do Campeão (Campeão, 1 Título) e

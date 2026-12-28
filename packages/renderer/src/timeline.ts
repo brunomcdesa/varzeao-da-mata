@@ -110,6 +110,14 @@ export const DURACAO_PLACA_DO_JUIZ = 60;
 /** Velocidade do Ao Vivo: 90 minutos de jogo em 4 min 30 s (ADR-0005; era 15×, 6 min). */
 export const VELOCIDADE_AO_VIVO = 20;
 
+/** O chute (ou cabeceio) a gol que está na tela. */
+export interface ChuteNoAr {
+  de: SlotRef;
+  gol: boolean;
+}
+/** Quanto o rastro ainda aparece depois que o chute chega (s de jogo): o rabo dele tem 0,2 s de Ao Vivo. */
+const RABO_DO_CHUTE = 0.2 * VELOCIDADE_AO_VIVO;
+
 /**
  * Ritmo novo (ADR-0045, VERSAO_SIM 12+): a jogada tem duração fixa, no ritmo do Reels, e o resto
  * do tempo entre os lances (e até o apito) é toque de bola. Partidas antigas ficam como eram.
@@ -237,8 +245,8 @@ export interface EstadoQuadro {
   destaque: Destaque | null;
   /** Lance em andamento (índice em `lances`), ou -1. */
   lanceAtual: number;
-  /** T4 (ADR-0155): o lance em andamento é um gol; quem chutou (para o Rastro de fogo). */
-  golDe?: SlotRef;
+  /** O chute que está no ar (ou acabou de chegar): quem chutou e se vira gol (para o Rastro de fogo, ADR-0224). */
+  chute?: ChuteNoAr;
   /** Estilo da jogada em andamento, se houver. */
   estilo: EstiloJogada | null;
   encerrada: boolean;
@@ -725,6 +733,18 @@ export class Timeline {
     return { ...b, pos: this.naTela(b.pos, tt) };
   }
 
+  /** O chute a gol que está no ar em t, qualquer que seja o fim dele (gol, defesa, trave, fora ou bloqueio). */
+  chuteEm(t: number): ChuteNoAr | null {
+    const { lance, plano, inicio, fim } = this.faixas[this.faixaEm(t)] ?? {};
+    if (!lance || !plano) return null;
+    const em = (f: number) => inicio! + f * (fim! - inicio!);
+    const voo = plano.bola.find((b) => b.tipo === 'VOO' && b.chute && t >= em(b.de) && t < em(b.ate) + RABO_DO_CHUTE);
+    if (voo?.tipo !== 'VOO') return null;
+    // Na cobrança a bola sai do ponto, e não do pé de alguém.
+    const de = 'ator' in voo.origem ? voo.origem.ator : (lance.finalizador ?? lance.criador);
+    return { de, gol: lance.tipo === 'GOL' };
+  }
+
   /** O lugar ainda tem Jogador em campo em t? (o expulso não volta) */
   emCampo(slot: SlotRef, t: number): boolean {
     return t < (this.saidas.get(chave(slot)) ?? Infinity);
@@ -1186,6 +1206,7 @@ export class Timeline {
     const relogio = this.relogioEm(t, indice);
     const juiz = this.juizNoQuadro(t, bola, destaque, jogadores);
     const pausa = this.pausaEm(t);
+    const chute = this.chuteEm(t);
     // T6: com os lados trocados, tudo o que está em campo sai girado meia volta.
     const trocado = this.trocadoEm(t);
     const girar = (p: Ponto): Ponto => (trocado ? { x: 1 - p.x, y: 1 - p.y } : p);
@@ -1205,7 +1226,7 @@ export class Timeline {
         const jogada = indice >= 0 ? (this.resultado.lances[indice] as Lance & { jogada?: { tipo: JogadaT5; lado: Lado } }).jogada : undefined;
         return jogada ? { jogada } : {};
       })(),
-      ...(indice >= 0 && this.resultado.lances[indice]?.tipo === 'GOL' && this.resultado.lances[indice]!.finalizador ? { golDe: this.resultado.lances[indice]!.finalizador! } : {}),
+      ...(chute ? { chute } : {}),
       estilo: indice >= 0 ? this.planos[indice]!.estilo : null,
       encerrada: t >= this.duracaoDoJogo && !this.disputa,
       penaltis: null,

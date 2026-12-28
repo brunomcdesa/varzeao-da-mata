@@ -688,7 +688,7 @@ export class Visao3D {
     const p = new THREE.Vector3();
     const q = new THREE.Vector3();
     const lado = new THREE.Vector3();
-    const fogo = this.fogoNoChute(e, t);
+    const fogo = this.fogoNoChute(e);
     if (this.rastro.userData.fogo !== fogo) {
       this.rastro.userData.fogo = fogo;
       const cor = this.rastro.geometry.getAttribute('color') as THREE.BufferAttribute;
@@ -698,11 +698,13 @@ export class Visao3D {
       }
       cor.needsUpdate = true;
     }
+    // O fogo é mais comprido que o rastro branco.
+    const cada = fogo ? 0.045 : 0.03;
     let comprido = 0;
     const fora = new THREE.Vector3();
     p.copy(this.bola.position);
     for (let k = 0; k < RASTRO; k++) {
-      const b = bolaEm(tl, t - emJogo(k * 0.03));
+      const b = bolaEm(tl, t - emJogo(k * cada));
       q.set(mundoX(b.pos), alturaDaBola(b.altura, b.cabeca) + b.sobe, mundoZ(b.pos));
       // A bola pode estar fora do lugar da Timeline (contorno de um rival, mão do goleiro): a fita vai junto.
       if (k === 0) fora.subVectors(this.bola.position, q);
@@ -710,24 +712,25 @@ export class Visao3D {
       const d = q.distanceTo(p);
       comprido += d;
       if (d > 1e-4) lado.subVectors(p, q).cross(this.o.position.subVectors(para, q)).normalize();
-      const w = (fogo ? 0.42 : 0.2) * (1 - k / RASTRO);
+      const w = (fogo === 'GOL' ? 0.6 : fogo ? 0.42 : 0.2) * (1 - k / RASTRO);
       pos.setXYZ(k * 2, q.x + lado.x * w, q.y + lado.y * w, q.z + lado.z * w);
       pos.setXYZ(k * 2 + 1, q.x - lado.x * w, q.y - lado.y * w, q.z - lado.z * w);
       p.copy(q);
     }
     pos.needsUpdate = true;
-    // Só quando a bola anda rápido: passe longo e chute (mais de 15 unidades por s).
-    const veloz = comprido / (RASTRO * 0.03);
-    this.rastro.visible = !e.pausa && !(gol && gol.s > 0.2) && veloz > 15 && veloz < 170;
-    (this.rastro.material as THREE.MeshBasicMaterial).opacity = limitar((veloz - 15) / 10);
+    // O branco, só quando a bola anda rápido: passe longo e chute (mais de 15 unidades por s). O fogo, em
+    // todo chute do dono, mesmo o fraco.
+    const minima = fogo ? 2 : 15;
+    const veloz = comprido / (RASTRO * cada);
+    this.rastro.visible = !e.pausa && !(gol && gol.s > 0.2) && veloz > minima && veloz < 170;
+    (this.rastro.material as THREE.MeshBasicMaterial).opacity = limitar((veloz - minima) / (fogo ? 4 : 10));
   }
 
-  /** Rastro de fogo da Loja (ADR-0155): só no chute que vira gol, de quem tem o Item. */
-  private fogoNoChute(e: EstadoQuadro, t: number): boolean {
-    const j = this.op.timeline.janelas.find((x) => x.lance.tipo === 'GOL' && t > x.resolucao - emJogo(1.6) && t < x.resolucao + emJogo(0.4));
-    const quem = j?.lance.finalizador;
-    const autor = quem && e.jogadores.find((x) => !x.saindo && x.slot.lado === quem.lado && x.slot.indice === quem.indice);
-    return !!autor && this.op.visualDoJogador(autor, e).rastroDeFogo === true;
+  /** Rastro de fogo da Loja (ADR-0224): em todo chute de quem tem o Item; no gol, maior. */
+  private fogoNoChute(e: EstadoQuadro): 'CHUTE' | 'GOL' | null {
+    const { chute } = e;
+    const autor = chute && e.jogadores.find((x) => !x.saindo && x.slot.lado === chute.de.lado && x.slot.indice === chute.de.indice);
+    return autor && this.op.visualDoJogador(autor, e).rastroDeFogo ? (chute.gol ? 'GOL' : 'CHUTE') : null;
   }
 
   /** Os Técnicos à beira do campo, com os objetos da Loja deles. */
@@ -826,5 +829,5 @@ export class Visao3D {
   }
 }
 
-/** Pontos da fita do rastro (um a cada 0,03 s). */
+/** Pontos da fita do rastro (um a cada 0,03 s; no fogo, 0,045 s). */
 const RASTRO = 9;

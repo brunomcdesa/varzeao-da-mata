@@ -438,7 +438,7 @@ export interface Visual {
   meiaoArriado?: boolean;
   cordao?: boolean;
   calca?: boolean;
-  /** T4 (ADR-0155): o chute que vira gol deixa rastro de fogo. */
+  /** Rastro de fogo (ADR-0224): todo chute a gol dele deixa fogo atrás da bola. */
   rastroDeFogo?: boolean;
   /** T5: óculos escuros ou protetor no nariz. */
   rosto?: RostoDaLoja;
