@@ -32,7 +32,7 @@ describe('Reels de novidades da T5 (ADR-0230)', () => {
     for (const l of lances!) expect(novas).toContain(l.jogada);
   });
 
-  it('os quatro saem depois da Abertura e antes do primeiro jogo do Mundial', () => {
+  it('os cinco saem depois da Abertura e antes do primeiro jogo do Mundial', () => {
     const datas = REELS_PROGRAMADOS.filter((p) => p.id.startsWith('novidades-t5-'));
     expect(datas.map((p) => p.id)).toEqual(REELS_DA_T5.map((r) => `novidades-t5-${r.toLowerCase()}`));
     for (const p of datas) {

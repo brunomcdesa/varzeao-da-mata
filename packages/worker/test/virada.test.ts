@@ -128,7 +128,7 @@ describe('Virada da Temporada, de ponta a ponta (ADR-0226)', () => {
     // Aqui a chave tem poucos Times: o primeiro jogo do Mundial é às 16h.
     const datas = await datasDasNovidadesT5(banco);
     expect(datas).toEqual({ ligaEm: abertura.ligaEm, mundialAs: 16 });
-    for (const r of ['LIGA', 'CAMPO', 'ASSISTIR', 'LOJA'] as const) {
+    for (const r of ['CONTA', 'LIGA', 'CAMPO', 'ASSISTIR', 'LOJA'] as const) {
       const x = legendaDasNovidadesT5(r, datas);
       expect(programadoDoCatalogo(idDaT5(r)).temporada).toBe(5);
       expect(x.length).toBeLessThan(2200);

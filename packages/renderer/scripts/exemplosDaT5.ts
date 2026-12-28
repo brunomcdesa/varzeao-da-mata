@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { JOGADA_DA_FORMACAO_T5, QUATRO_QUATRO_DOIS_T5, habilidadesDoPerfilT4, posicoesDaFormacaoT4, type FormacaoT4, type TimeId } from '@liga/shared';
 import { simularPartidaT4, type EscalacaoT4, type LanceT4 } from '@liga/sim';
-import type { DadosDasNovidadesT5, LanceDeExemplo, ReelsDaT5 } from '../src/novidadesT5.js';
+import { TELAS_DA_CONTA, type DadosDasNovidadesT5, type LanceDeExemplo, type ReelsDaT5, type TelaDaConta } from '../src/novidadesT5.js';
 import { Timeline } from '../src/timeline.js';
 import type { PartidaParaVideo } from '../src/video.js';
 
@@ -43,12 +43,17 @@ function lanceDaFormacao(f: FormacaoT4, time: TimeId, rival: TimeId): LanceDeExe
   throw new Error(`Nenhum lance de exemplo com ${jogada}`);
 }
 
+const dataUrl = (arquivo: string, tipo: 'png' | 'jpeg') => `data:image/${tipo};base64,${readFileSync(arquivo).toString('base64')}`;
+const telasDaConta = () =>
+  Object.fromEntries(TELAS_DA_CONTA.map((t) => [t, dataUrl(fileURLToPath(new URL(`../video/telas-da-conta/${t}.png`, import.meta.url)), 'png')])) as Record<TelaDaConta, string>;
+
 export function dadosDasNovidadesT5(reels: ReelsDaT5, quando: Pick<DadosDasNovidadesT5, 'ligaEm' | 'mundialAs'>): DadosDasNovidadesT5 {
   const { arquivo, ...folha } = FOLHA_3D;
   return {
     reels,
     ...quando,
+    ...(reels === 'CONTA' ? { telas: telasDaConta() } : {}),
     ...(reels === 'CAMPO' ? { lances: [lanceDaFormacao('3-4-3', 'TUC', 'ONC'), lanceDaFormacao('4-3-3 (2)', 'CAP', 'JAC'), lanceDaFormacao('4-2-4', 'ARA', 'LEA')] } : {}),
-    ...(reels === 'ASSISTIR' ? { gol3d: { ...folha, imagem: `data:image/jpeg;base64,${readFileSync(arquivo).toString('base64')}` } } : {}),
+    ...(reels === 'ASSISTIR' ? { gol3d: { ...folha, imagem: dataUrl(arquivo, 'jpeg') } } : {}),
   };
 }

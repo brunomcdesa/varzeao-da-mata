@@ -1,5 +1,5 @@
-/** Novidades da T5 (ADR-0230): as datas do calendário e a legenda de cada um dos quatro Reels. */
-import { FORMACOES_NOVAS_T5, HORA_DA_SUPERCOPA, MOEDAS, nomeDaFormacaoT4 } from '@liga/shared';
+/** Novidades da T5 (ADR-0230): as datas do calendário e a legenda de cada um dos cinco Reels. */
+import { FOLGA_DO_TETO, FORMACOES_NOVAS_T5, HORA_DA_SUPERCOPA, MOEDAS, nomeDaFormacaoT4 } from '@liga/shared';
 import { REELS_DA_T5, type ReelsDaT5 } from '@liga/renderer';
 import type { Banco } from '../banco.js';
 import { diaEscrito, emBrasilia } from './datas.js';
@@ -32,6 +32,18 @@ export async function datasDasNovidadesT5(b: Banco): Promise<DatasDasNovidadesT5
 }
 
 const CORPO: Record<ReelsDaT5, (d: DatasDasNovidadesT5) => string[]> = {
+  CONTA: () => [
+    '🔑 Chegou a Conta da Liga! O seu Jogador fica com você em qualquer celular, no site e no App.',
+    '',
+    '1️⃣ Crie a conta: Mais → Entrar na Liga. Use o Google ou um link no e-mail, sem senha.',
+    '2️⃣ Ligue o seu Jogador: na página dele, toque em Vincular pela DM e mande o código na nossa DM pelo Instagram do Jogador. É uma vez só.',
+    '',
+    '♻️ Já tinha Vínculo? Entre pelo mesmo navegador e ele vem junto, sem nova DM.',
+    '👥 Dá para ter mais de um Jogador na mesma conta.',
+    '📱 Abriu pelo Instagram? Use o e-mail: lá dentro o Google não funciona.',
+    '',
+    'A conta é de graça, e nunca pedimos senha.',
+  ],
   LIGA: (d) => [
     '🏆 A Liga da Temporada 5 é em pontos corridos!',
     '',
@@ -41,6 +53,7 @@ const CORPO: Record<ReelsDaT5, (d: DatasDasNovidadesT5) => string[]> = {
     '⚖️ Desempate: vitórias, saldo de gols, gols marcados e confronto direto.',
     `⏰ Na última Rodada, o líder da Série A joga por último, às ${HORA_DA_SUPERCOPA}h.`,
     '🔄 Uma Transferência por turno: até a Rodada 9 e da 10 em diante. Não acumula.',
+    `👥 Teto do Elenco: a média de Jogadores por Time mais ${FOLGA_DO_TETO}. Com o Time cheio, o novato vai para quem precisa.`,
     '',
     `🗓️ A Liga começa ${diaEscrito(d.ligaEm).texto}.`,
   ],

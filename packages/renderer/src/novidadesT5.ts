@@ -1,12 +1,12 @@
 /**
- * Os quatro Reels de novidades da T5 (ADR-0230): o formato da Liga, o que muda em campo, o jeito de
+ * Os cinco Reels de novidades da T5 (ADR-0230): a Conta da Liga, o formato da Liga, o que muda em campo, o jeito de
  * assistir e a Loja de verão. Cada Reels é uma lista de cenas, e cada cena traz a fala e o desenho.
  */
 import {
-  DESCRICAO_DA_JOGADA_T5, FORMACOES_T5, HORA_DA_SUPERCOPA, ITEM_POR_CODIGO, JOGADA_DA_FORMACAO_T5, LINHAS_DA_FORMACAO_T4, NOME_DA_JOGADA_T5, PRECO_DO_ITEM,
+  DESCRICAO_DA_JOGADA_T5, FOLGA_DO_TETO, FORMACOES_T5, HORA_DA_SUPERCOPA, ITEM_POR_CODIGO, JOGADA_DA_FORMACAO_T5, LINHAS_DA_FORMACAO_T4, NOME_DA_JOGADA_T5, PRECO_DO_ITEM,
   nomeDaFormacaoT4, type BeiraDaLoja, type Item, type ItensEquipados, type JogadaT5, type TimeId,
 } from '@liga/shared';
-import { boneco, dataDa, horaFalada, uniforme } from './apresentacao.js';
+import { boneco, dataDa, entre, horaFalada, uniforme } from './apresentacao.js';
 import { COR_DO_EFEITO } from './comemoracoesT4.js';
 import { CAIXA_DA_T5, type ComemoracaoDaT5 } from './comemoracoesT5.js';
 import { desenharQuadroDoSite } from './efeitosDoSite.js';
@@ -21,7 +21,7 @@ import { Timeline, VELOCIDADE_AO_VIVO } from './timeline.js';
 import type { PartidaParaVideo } from './video.js';
 
 /** Na ordem em que saem. */
-export const REELS_DA_T5 = ['LIGA', 'CAMPO', 'ASSISTIR', 'LOJA'] as const;
+export const REELS_DA_T5 = ['CONTA', 'LIGA', 'CAMPO', 'ASSISTIR', 'LOJA'] as const;
 export type ReelsDaT5 = (typeof REELS_DA_T5)[number];
 
 /** Um lance de uma Partida de exemplo com a Jogada pedida. */
@@ -41,12 +41,19 @@ export interface FolhaDeQuadros {
   fps: number;
 }
 
+/** Fotos das telas do site (`packages/site/scripts/telas-da-conta.mjs`), 290 × 500 pontos. */
+export const TELAS_DA_CONTA = ['entrar', 'email', 'vincular', 'codigo', 'migrar', 'jogadores'] as const;
+export type TelaDaConta = (typeof TELAS_DA_CONTA)[number];
+const [LARGURA_DA_TELA, ALTURA_DA_TELA] = [290, 500];
+
 export interface DadosDasNovidadesT5 {
   reels: ReelsDaT5;
   /** Primeiro dia da Liga, AAAA-MM-DD. */
   ligaEm: string;
   /** Hora (Brasília) do primeiro jogo do Mundial, no dia destes Reels. */
   mundialAs: number;
+  /** Só no CONTA: data: URL de cada tela. */
+  telas?: Record<TelaDaConta, string>;
   /** Só no CAMPO. */
   lances?: readonly LanceDeExemplo[];
   /** Só no ASSISTIR. */
@@ -71,8 +78,8 @@ interface Cena {
   desenhar(q: Quadro): void;
 }
 
-const NARRADOR: Record<ReelsDaT5, string> = { LIGA: 'BETO', CAMPO: 'TURBO', ASSISTIR: 'RITA', LOJA: 'ZE' };
-const TITULO: Record<ReelsDaT5, string> = { LIGA: 'Novo formato de Liga', CAMPO: 'Novidades em campo', ASSISTIR: 'Novo jeito de assistir', LOJA: 'Loja de verão' };
+const NARRADOR: Record<ReelsDaT5, string> = { CONTA: 'RITA', LIGA: 'BETO', CAMPO: 'TURBO', ASSISTIR: 'RITA', LOJA: 'ZE' };
+const TITULO: Record<ReelsDaT5, string> = { CONTA: 'Conta da Liga', LIGA: 'Novo formato de Liga', CAMPO: 'Novidades em campo', ASSISTIR: 'Novo jeito de assistir', LOJA: 'Loja de verão' };
 
 // ---------------------------------------------------------------- peças
 
@@ -139,7 +146,88 @@ const diaDaLiga = (d: DadosDasNovidadesT5) => {
   return { falado: `${semana}, dia ${dia === 1 ? 'primeiro' : dia}`, escrito: `${maiuscula(semana)}, ${dd}/${m}` };
 };
 
-// ---------------------------------------------------------------- 1. formato da Liga
+/** As imagens dos dados, prontas para desenhar. */
+const imagens = new Map<string, HTMLImageElement>();
+/** Carrega as imagens antes do primeiro desenho. */
+export async function prepararNovidadesT5(d: DadosDasNovidadesT5): Promise<void> {
+  const urls: Record<string, string> = { ...d.telas, ...(d.gol3d ? { gol3d: d.gol3d.imagem } : {}) };
+  await Promise.all(Object.entries(urls).map(async ([nome, url]) => {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    imagens.set(nome, img);
+  }));
+}
+
+// ---------------------------------------------------------------- 1. Conta da Liga
+
+/** Uma tela do site no celular, a partir de `de` (s), com um toque em `toque` (em pontos da tela). */
+interface PassoNoCelular {
+  tela: TelaDaConta;
+  de: number;
+  toque?: { x: number; y: number; em: number };
+}
+
+const CELULAR = { x: 38, y: 68, w: 194 };
+/** O celular com as telas de verdade; uma troca pela outra com um esmaecer rápido. */
+const noCelular = (titulo: string, legenda: string, passos: readonly PassoNoCelular[]) => (tela: TelaDeCartela): void => {
+  tela.titulo(titulo);
+  const { pin, t } = tela;
+  const { ctx, px } = pin;
+  const { x, y, w } = CELULAR;
+  const escala = (w - 10) / LARGURA_DA_TELA;
+  const h = Math.round(ALTURA_DA_TELA * escala);
+  tela.surge(0.2, () => {
+    pin.placa(x, y, w, h + 22, { fundo: '#1E1E1E', luz: '#3A3A3A', sombra: '#000000' });
+    pin.r(MEIO - 10, y + 5, 20, 3, '#3A3A3A');
+    for (const p of passos) {
+      const img = imagens.get(p.tela);
+      if (!img || t < p.de) continue;
+      ctx.save();
+      ctx.globalAlpha *= p === passos[0] ? 1 : entre(t, p.de, p.de + 0.25);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, (x + 5) * px, (y + 12) * px, (w - 10) * px, h * px);
+      ctx.restore();
+      if (p.toque) dedo(tela, x + 5 + p.toque.x * escala, y + 12 + p.toque.y * escala, p.toque.em);
+    }
+  });
+  tela.surge(0.8, () => apoio(tela, legenda, y + h + 34, 13, { cor: VERDE }));
+};
+
+/** O toque: o quadradinho chega, aperta (fica amarelo) e some. */
+function dedo(tela: TelaDeCartela, x: number, y: number, em: number): void {
+  const { pin, t } = tela;
+  const chega = entre(t, em - 0.5, em);
+  const sai = entre(t, em + 0.35, em + 0.7);
+  if (chega <= 0 || sai >= 1) return;
+  const lado = t > em ? 10 : 12;
+  const [px, py] = [Math.round(x - lado / 2), Math.round(y + (1 - chega) * 30 - lado / 2)];
+  pin.ctx.save();
+  pin.ctx.globalAlpha *= chega * (1 - sai);
+  pin.r(px - 1, py - 1, lado + 2, lado + 2, COR.contorno);
+  pin.r(px, py, lado, lado, t > em ? COR.amarelo : '#FFFFFF');
+  pin.ctx.restore();
+}
+
+const cenasDaConta = (d: DadosDasNovidadesT5): Cena[] => [
+  abertura(d, 'Novidades da temporada cinco: chegou a Conta da Liga! Com ela, o seu jogador fica com você em qualquer celular.'),
+  cartela(d, 'criar', 10, 'Pra criar a sua, abre o site ou o app, vai em mais, e entrar na Liga. Escolhe o Google, ou põe o seu e-mail. Nesse caso, chega um link: é só tocar. Não tem senha!',
+    noCelular('1. Crie a sua conta', 'Mais → Entrar na Liga', [{ tela: 'entrar', de: 0, toque: { x: 145, y: 366, em: 6.4 } }, { tela: 'email', de: 7 }])),
+  cartela(d, 'vincular', 10, 'Agora, liga o seu jogador à conta. Na página dele, toca em vincular pela DM. Manda o código na DM da Liga, pelo Instagram do jogador, e toca em já mandei. Pronto! É uma vez só.',
+    noCelular('2. Ligue o seu Jogador', 'Só uma vez para cada @', [{ tela: 'vincular', de: 0, toque: { x: 99, y: 277, em: 4.4 } }, { tela: 'codigo', de: 5, toque: { x: 75, y: 385, em: 9 } }])),
+  cartela(d, 'migrar', 8, 'Já tinha vínculo? Melhor ainda. Entra pelo mesmo navegador, e o seu jogador vem junto, sem mandar DM de novo.',
+    noCelular('Já tinha Vínculo?', 'Entre pelo mesmo navegador', [{ tela: 'migrar', de: 0 }])),
+  cartela(d, 'jogadores', 7, 'Tem mais de um jogador? Põe todos na mesma conta, e troca com um toque.',
+    noCelular('Mais de um Jogador', 'Troque em Minha conta', [{ tela: 'jogadores', de: 0, toque: { x: 241, y: 264, em: 4.5 } }])),
+  cartela(d, 'instagram', 7, 'Uma dica: se você abrir o site por dentro do Instagram, o Google não funciona. Usa o e-mail, ou abre no navegador do celular.', (tela) => {
+    tela.titulo('Abriu pelo Instagram?');
+    tabuas(tela, [['O Google não abre lá', 'é regra do próprio Google'], ['Use o e-mail', 'o link abre em qualquer navegador'], ['Ou abra no navegador', 'nos três pontinhos da tela']], 1.8);
+  }),
+  chamada(d, 'Já está valendo! Cria a sua conta e leva o seu jogador com você.', 'Já está valendo', 'Mais → Entrar na Liga'),
+];
+
+// ---------------------------------------------------------------- 2. formato da Liga
 
 /** As dez colocações de cada Série: quem é campeão, quem sobe e quem cai. */
 function colocacoes(tela: TelaDeCartela): void {
@@ -201,10 +289,14 @@ const cenasDaLiga = (d: DadosDasNovidadesT5): Cena[] => [
     tela.titulo('E tem mais');
     tabuas(tela, [['Última Rodada', `o líder da Série A joga às ${HORA_DA_SUPERCOPA}h`], ['Uma Transferência por turno', 'até a Rodada 9 e da 10 em diante'], ['5 Moedas por Rodada', 'no fim, as mesmas 90 da Liga']], 2);
   }),
+  cartela(d, 'teto', 9, 'E os elencos ficam mais parelhos. Cada time tem um teto: a média da Liga, mais quatro jogadores. Time cheio? Quem se inscreve vai pra um time que precisa daquela posição.', (tela) => {
+    tela.titulo('Teto do Elenco');
+    tabuas(tela, [[`Média da Liga + ${FOLGA_DO_TETO}`, 'é o máximo de cada Time'], ['Time cheio?', 'o novato vai para quem precisa'], ['Ninguém sai', 'quem já está no Time fica']], 2.4);
+  }),
   chamada(d, `A Liga começa ${diaDaLiga(d).falado}! Escolhe o seu time e vem somar pontos.`, 'A Liga começa', diaDaLiga(d).escrito),
 ];
 
-// ---------------------------------------------------------------- 2. em campo
+// ---------------------------------------------------------------- 3. em campo
 
 const COR_DA_LINHA: Readonly<Record<string, string>> = { GOL: '#2B2B2B', ZAG: '#5B8FD9', LAT: '#5B8FD9', VOL: '#A5CF8E', MEI: '#A5CF8E', PON: '#D9534F', ATA: '#D9534F' };
 
@@ -306,16 +398,8 @@ const cenasDoCampo = (d: DadosDasNovidadesT5): Cena[] => [
   chamada(d, `Técnico, já vai pensando no plano! Começa hoje, no Mundial, às ${horaFalada(d.mundialAs, true)}.`, 'Começa hoje', `no Mundial da Mata, às ${d.mundialAs}h`),
 ];
 
-// ---------------------------------------------------------------- 3. assistir
+// ---------------------------------------------------------------- 4. assistir
 
-let folha: HTMLImageElement | null = null;
-/** Carrega a folha de quadros antes do primeiro desenho. */
-export async function prepararNovidadesT5(d: DadosDasNovidadesT5): Promise<void> {
-  if (!d.gol3d) return;
-  folha = new Image();
-  folha.src = d.gol3d.imagem;
-  await folha.decode();
-}
 
 const MOLDURA = { x: 25, y: 70, w: 220, h: 330 };
 function golEm3d(d: DadosDasNovidadesT5): (tela: TelaDeCartela) => void {
@@ -325,6 +409,7 @@ function golEm3d(d: DadosDasNovidadesT5): (tela: TelaDeCartela) => void {
     tela.pin.r(x - 3, y - 3, w + 6, h + 6, COR.contorno);
     tela.pin.r(x - 2, y - 2, w + 4, h + 4, COR.madeiraLuz);
     const g = d.gol3d;
+    const folha = imagens.get('gol3d');
     if (g && folha) {
       const k = Math.floor(tela.t * g.fps) % g.quadros;
       const lw = folha.width / g.colunas;
@@ -352,7 +437,7 @@ const cenasDeAssistir = (d: DadosDasNovidadesT5): Cena[] => [
   chamada(d, `Libera hoje, no apito do primeiro jogo do Mundial, às ${horaFalada(d.mundialAs, true)}. Vem ver!`, 'Libera hoje', `às ${d.mundialAs}h, na estreia do Mundial`),
 ];
 
-// ---------------------------------------------------------------- 4. Loja
+// ---------------------------------------------------------------- 5. Loja
 
 const itemDaLoja = (codigo: string): Item => ITEM_POR_CODIGO.get(codigo)!;
 const preco = (codigo: string) => `${PRECO_DO_ITEM[itemDaLoja(codigo).raridade]} Moedas`;
@@ -453,7 +538,7 @@ const cenasDaLoja = (d: DadosDasNovidadesT5): Cena[] => [
 
 // ---------------------------------------------------------------- roteiro
 
-const CENAS: Record<ReelsDaT5, (d: DadosDasNovidadesT5) => Cena[]> = { LIGA: cenasDaLiga, CAMPO: cenasDoCampo, ASSISTIR: cenasDeAssistir, LOJA: cenasDaLoja };
+const CENAS: Record<ReelsDaT5, (d: DadosDasNovidadesT5) => Cena[]> = { CONTA: cenasDaConta, LIGA: cenasDaLiga, CAMPO: cenasDoCampo, ASSISTIR: cenasDeAssistir, LOJA: cenasDaLoja };
 
 type SegmentoDaT5 = Segmento & { cena: Cena };
 

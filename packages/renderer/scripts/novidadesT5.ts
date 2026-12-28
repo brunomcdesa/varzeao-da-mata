@@ -1,6 +1,6 @@
 /**
  * Prévia (ou gravação, com a voz) dos Reels de novidades da T5 (ADR-0230):
- *   pnpm --filter @liga/renderer exec tsx scripts/novidadesT5.ts <LIGA|CAMPO|ASSISTIR|LOJA> <saida.mp4> [--com-voz]
+ *   pnpm --filter @liga/renderer exec tsx scripts/novidadesT5.ts <CONTA|LIGA|CAMPO|ASSISTIR|LOJA> <saida.mp4> [--com-voz]
  * Sem --com-voz sai um vídeo mudo, com a duração mínima de cada cena, e nenhum gasto do Gemini.
  */
 import { execFileSync } from 'node:child_process';
@@ -16,7 +16,7 @@ import { dadosDasNovidadesT5 } from './exemplosDaT5.js';
 import { gravarNovidadesT5, montarPagina } from './gravacao.js';
 
 const [reels, para] = process.argv.slice(2) as [ReelsDaT5, string];
-if (!REELS_DA_T5.includes(reels) || !para) throw new Error('Uso: novidadesT5.ts <LIGA|CAMPO|ASSISTIR|LOJA> <saida.mp4> [--com-voz]');
+if (!REELS_DA_T5.includes(reels) || !para) throw new Error('Uso: novidadesT5.ts <CONTA|LIGA|CAMPO|ASSISTIR|LOJA> <saida.mp4> [--com-voz]');
 const saida = resolve(process.cwd(), para);
 const dados = dadosDasNovidadesT5(reels, { ligaEm: '2027-01-11', mundialAs: 15 });
 if (process.argv.includes('--com-voz')) {
