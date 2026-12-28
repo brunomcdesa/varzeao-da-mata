@@ -375,14 +375,22 @@ async function agendar(c: ContextoDoJob, o: { tipo: ItemDaAgenda['tipo']; ref: n
   }
   if (!container) {
     const base = { videoUrl: o.videoUrl, legenda: o.legenda, ...(o.capaUrl ? { capaUrl: o.capaUrl } : {}), ...(o.capaEmMs !== undefined ? { capaEmMs: o.capaEmMs } : {}) };
-    if (o.colaboradores?.length) {
-      // Perfil do Time como colaborador (ADR-0100). Se o Instagram recusar o convite (@ trocado,
-      // perfil privado), o Reels sai só na conta da Liga: o jogo não pode ficar sem Reels.
-      container = await c.ig.criarReels({ ...base, colaboradores: o.colaboradores }).catch((e: Error) => {
-        logDe(c)(`${o.tipo} ${o.ref}: colaboradores (${o.colaboradores!.map((u) => `@${u}`).join(', ')}) recusados: ${e.message}. Vai sem.`);
+    // Perfil do Time como colaborador (ADR-0100). O Instagram recusa a lista inteira por causa de um
+    // @ ruim (trocado, perfil privado): aí tenta cada um sozinho, para o outro Time não perder o
+    // convite. Se nenhum passar, o Reels sai só na conta da Liga: o jogo não pode ficar sem Reels.
+    const todos = o.colaboradores ?? [];
+    const listas = todos.length > 1 ? [todos, ...todos.map((u) => [u])] : todos.length ? [todos] : [];
+    for (const colaboradores of listas) {
+      container = await c.ig.criarReels({ ...base, colaboradores }).catch((e: Error) => {
+        logDe(c)(`${o.tipo} ${o.ref}: colaboradores (${colaboradores.map((u) => `@${u}`).join(', ')}) recusados: ${e.message}.`);
         return null;
       });
+      if (container) {
+        if (colaboradores !== todos) logDe(c)(`${o.tipo} ${o.ref}: vai só com @${colaboradores[0]} de colaborador.`);
+        break;
+      }
     }
+    if (!container && todos.length) logDe(c)(`${o.tipo} ${o.ref}: vai sem colaborador.`);
     container ??= await c.ig.criarReels(base);
     await o.salvarContainer(container);
   }

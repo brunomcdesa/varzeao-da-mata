@@ -18,6 +18,8 @@ class InstagramFalso {
   containers: { id: string; videoUrl: string; legenda: string; capaEmMs?: number; capaUrl?: string; colaboradores?: string[] }[] = [];
   /** Simula o Instagram recusando o convite de colaboração (ADR-0100). */
   recusarColaboradores = false;
+  /** Um @ que o Instagram não aceita: derruba a lista inteira em que ele estiver. */
+  colaboradorRuim: string | null = null;
   token = 'T0';
   renovacoes = 0;
   /** Posts antigos: existem, mas já não aparecem em midiasDesde. */
@@ -30,6 +32,7 @@ class InstagramFalso {
   }
   async criarReels(o: { videoUrl: string; legenda: string; capaEmMs?: number; capaUrl?: string; colaboradores?: string[] }) {
     if (this.recusarColaboradores && o.colaboradores?.length) throw new Error('Invalid collaborator');
+    if (this.colaboradorRuim && o.colaboradores?.includes(this.colaboradorRuim)) throw new Error('Invalid user id');
     const id = `C${this.containers.length + 1}`;
     this.containers.push({ id, ...o });
     return id;
@@ -142,6 +145,19 @@ describe('jobs', () => {
     expect(await status(id!)).toBe('AGENDADA');
     expect(ig.containers).toHaveLength(1);
     expect(ig.containers[0]!.colaboradores).toBeUndefined();
+  });
+
+  it.each(['mandante_id', 'visitante_id'] as const)('partida: se só o @ do %s é recusado, o outro Time continua de colaborador (ADR-0100)', async (ruim) => {
+    await jobColetar(ctx);
+    for (const t of TIMES) await definirPerfilDoTime(banco, t, `perfil_${t.toLowerCase()}`, { gravar: true });
+    const lados = (await banco.query<{ mandante_id: string; visitante_id: string }>(`SELECT mandante_id, visitante_id FROM partida ORDER BY apito_inicial, id LIMIT 1`)).rows[0]!;
+    const bom = ruim === 'mandante_id' ? 'visitante_id' : 'mandante_id';
+    ig.colaboradorRuim = `perfil_${lados[ruim].toLowerCase()}`;
+    agora = new Date('2026-11-07T14:25:00Z');
+    const [id] = await jobPartida(ctx);
+    expect(await status(id!)).toBe('AGENDADA');
+    expect(ig.containers).toHaveLength(1);
+    expect(ig.containers[0]!.colaboradores).toEqual([`perfil_${lados[bom].toLowerCase()}`]);
   });
 
   it('partida: grava a narração do Ao Vivo antes do Reels (ADR-0199)', async () => {
