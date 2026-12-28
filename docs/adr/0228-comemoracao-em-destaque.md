@@ -1,4 +1,4 @@
-# 0227 — A comemoração do gol em destaque
+# 0228 — A comemoração do gol em destaque
 
 - Status: aceito (prévia em vídeo aprovada pelo Bruno em 28/12/2026)
 - Data: 2026-12-28

@@ -43,7 +43,7 @@ describe('Loja da T5 (ADR-0194)', () => {
     }
   });
 
-  it('gestos reais (ADR-0228): cabelo, barba e chapéu acompanham a cabeça e somem na lata e na água', () => {
+  it('gestos reais (ADR-0229): cabelo, barba e chapéu acompanham a cabeça e somem na lata e na água', () => {
     const vestido = { ...base, corte: 'BLACK_POWER', barba: 'CHEIA', chapeu: 'PESCADOR', rosto: 'OCULOS', itens: { FAIXA: '#777777' } } as Visual;
     const semNada = (pose: Pose) => gradeDoBoneco(pose, base).join('/');
     for (const pose of ['T4_ROBO_2', 'T4_ROBO_5', 'T4_PEIXINHO_1', 'T4_PEIXINHO_2', 'T4_PEIXINHO_3'] as const) expect(gradeDoBoneco(pose, vestido).join('/'), pose).toBe(semNada(pose));

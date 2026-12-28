@@ -242,11 +242,11 @@ export const definirCampoDoOnze = (z: number): void => {
 export const cameraDoOnze = (tl: Timeline, jogoEm: (d: number) => number): Camera => ({ ...cameraQueSegue(tl, jogoEm, ZOOM_DO_ONZE), escalaBoneco: ESCALA_BONECO / ZOOM_DO_ONZE });
 export const ehOnze = (tl: Timeline): boolean => tl.escalacoes.mandante.jogadores.length === 11;
 
-/** Zoom da câmera na comemoração do gol (ADR-0227). */
+/** Zoom da câmera na comemoração do gol (ADR-0228). */
 export const ZOOM_DA_FESTA = 2.6;
 
 /**
- * T5 (ADR-0227): na comemoração a câmera chega perto de quem marcou e o põe na metade da tela que o
+ * T5 (ADR-0228): na comemoração a câmera chega perto de quem marcou e o põe na metade da tela que o
  * letreiro do gol deixa livre; depois volta para a bola.
  */
 export function comFestaDoGol(tl: Timeline, t: number, c: Camera): Camera {

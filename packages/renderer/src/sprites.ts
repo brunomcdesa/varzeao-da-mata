@@ -925,7 +925,7 @@ export function quadroDaComemoracao(c: ComemoracaoDaLoja, f: number, time?: Time
     case 'ROBO':
     case 'BOXE':
     case 'PEIXINHO': {
-      // T5 (ADR-0194 e ADR-0228): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
+      // T5 (ADR-0194 e ADR-0229): 6 quadros; o surfe e a meditação sobem, e o frio treme (gradeDoBoneco).
       const i = Math.min(5, Math.floor(x * 6));
       const q = QUADROS_DA_T5[c][i]!;
       return { pose: `T4_${c}_${i}`, angulo: 0, pulo: q.pulo ?? 0, espelhar: false, efeito: q };
@@ -1063,7 +1063,7 @@ export function gradeDoBoneco(pose: Pose, v: Visual, comNumero = false): string[
     if (!v.rosto) grade = grade.map((l, y) => (y === 4 ? [...l].map((c, x) => (c === 'K' && (x === 4 || x === 7) ? 'h' : c)).join('') : l));
     grade = [...Array.from({ length: 3 }, () => '............'), ...grade.slice(0, 10), ...PERNAS_DA_MEDITACAO];
   }
-  // Gestos reais (T5, ADR-0228): depois de vestido, a cabeça vai para trás ou o boneco desce.
+  // Gestos reais (T5, ADR-0229): depois de vestido, a cabeça vai para trás ou o boneco desce.
   if (t5?.inclina) grade = grade.map((l, y) => (y < 7 ? l.slice(t5.inclina) + '.'.repeat(t5.inclina!) : l));
   if (t5?.desce) grade = [...Array.from({ length: t5.desce }, () => '............'), ...grade.slice(0, 16 - t5.desce)];
   // Que frio! (T5): o corpo inteiro treme um pixel para cada lado.
