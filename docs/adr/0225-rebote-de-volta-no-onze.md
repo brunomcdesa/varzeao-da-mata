@@ -33,5 +33,5 @@ A Nota média do goleiro sobe 0,1 (mais defesas); as outras Posições mudam at�
 ## Consequências
 
 - Vale para o próximo jogo escalado; Replays antigos não mudam.
-- A Narração é a da T3. No desenho, a sobra ficou mais curta (menos de 4,5 s de Ao Vivo entre as duas finalizações; seriam 5 a 6,5) e os dois da disputa já saem correndo quando o goleiro solta a bola.
+- A Narração é a da T3. O desenho é novo (pedido do Bruno na prévia): o goleiro **nunca segura** a bola do Rebote. Ele espalma, a bola voa para longe dele e cai na área, no caminho do atacante, que já vem correndo junto com o zagueiro. O chute (ou o chutão da zaga) sai na hora, e tudo se resolve em cerca de 3 s de Ao Vivo depois da defesa.
 - No site, gol de rebote não aparece com passe nem conta assistência para quem chutou antes.
