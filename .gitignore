@@ -11,6 +11,7 @@ packages/site/.antes-src
 packages/renderer/.antes-src
 packages/site/.previa-telas.*
 packages/site/.previa-conta.*
+packages/site/.telas-da-conta.*
 packages/site/.previa-apagar-conta.*
 packages/site/.previa-boas-vindas.*
 packages/site/.previa-pressao.*
