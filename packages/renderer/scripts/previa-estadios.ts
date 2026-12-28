@@ -26,5 +26,6 @@ for (const time of times) {
   const neutro = time === 'NEUTRO';
   const url = (await pagina.evaluate(`desenhar(${JSON.stringify(neutro ? 'ONC' : time)}, ${neutro}); document.getElementById('c').toDataURL('image/jpeg', 0.92)`)) as string;
   await writeFile(join(pasta, `${time}.jpg`), Buffer.from(url.split(',')[1]!, 'base64'));
+  if (!neutro) await writeFile(join(pasta, `${time}-perto.jpg`), Buffer.from(((await pagina.evaluate('perto')) as string).split(',')[1]!, 'base64'));
 }
 await navegador.close();

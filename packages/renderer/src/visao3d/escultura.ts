@@ -20,7 +20,26 @@ interface Forma {
   hex: string;
 }
 
+/** De que é feita a peça: força e escala (x, y, z) do risco pintado por pixel, e o brilho. */
+const MATERIA = {
+  liso: [0, 1, 1, 1, 0],
+  /** Pelo que cai para baixo, e pelo deitado ao longo do corpo. */
+  pelo: [0.3, 19, 4.5, 19, 0],
+  peloDeitado: [0.3, 4.5, 17, 17, 0],
+  pena: [0.24, 13, 6, 13, 0.05],
+  couro: [0.16, 11, 11, 11, 0.12],
+  molhado: [0.08, 8, 8, 8, 0.75],
+  casca: [0.12, 9, 9, 9, 0.55],
+  metal: [0.05, 12, 12, 12, 0.9],
+  pedra: [0.22, 7, 9, 7, 0],
+  terra: [0.2, 6, 9, 6, 0],
+  madeira: [0.32, 15, 2.2, 15, 0],
+  folha: [0.24, 8, 8, 8, 0.06],
+} as const;
+export type Materia = keyof typeof MATERIA;
+
 export interface OpcoesDaPeca {
+  feito?: Materia;
   /** Quanto as formas se fundem. */
   funde?: number;
   /** Tamanho da célula da malha: menor = mais detalhe. */
@@ -36,6 +55,9 @@ const girar = (giro: V3) => {
   // A inversa (transposta): do mundo para a forma.
   return (x: number, y: number, z: number): V3 => [e[0]! * x + e[1]! * y + e[2]! * z, e[4]! * x + e[5]! * y + e[6]! * z, e[8]! * x + e[9]! * y + e[10]! * z];
 };
+
+/** Bem mais rápido que Math.hypot, e aqui se chama milhões de vezes. */
+const norma = (x: number, y: number, z = 0): number => Math.sqrt(x * x + y * y + z * z);
 
 export class Peca {
   readonly formas: Forma[] = [];
@@ -61,9 +83,9 @@ export class Peca {
       (x, y, z) => {
         let [u, v, w] = [x - c[0], y - c[1], z - c[2]];
         if (g) [u, v, w] = g(u, v, w);
-        const k = Math.hypot(u / a, v / b, w / e);
+        const k = norma(u / a, v / b, w / e);
         if (k < 1e-4) return -Math.min(a, b, e);
-        return (k * (k - 1)) / Math.hypot(u / (a * a), v / (b * b), w / (e * e));
+        return (k * (k - 1)) / norma(u / (a * a), v / (b * b), w / (e * e));
       },
       c,
       Math.max(a, b, e),
@@ -78,7 +100,7 @@ export class Peca {
       (x, y, z) => {
         const [u, v, w] = [x - a[0], y - a[1], z - a[2]];
         const t = Math.min(1, Math.max(0, (u * dx + v * dy + w * dz) / q));
-        return Math.hypot(u - dx * t, v - dy * t, w - dz * t) - (ra + (rb - ra) * t);
+        return norma(u - dx * t, v - dy * t, w - dz * t) - (ra + (rb - ra) * t);
       },
       [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
       Math.sqrt(q) / 2 + Math.max(ra, rb),
@@ -105,7 +127,7 @@ export class Peca {
         let [u, v, w] = [x - c[0], y - c[1], z - c[2]];
         if (g) [u, v, w] = g(u, v, w);
         const [a, b, e] = [Math.abs(u) - m[0] + quina, Math.abs(v) - m[1] + quina, Math.abs(w) - m[2] + quina];
-        return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(e, 0)) + Math.min(Math.max(a, b, e), 0) - quina;
+        return norma(Math.max(a, 0), Math.max(b, 0), Math.max(e, 0)) + Math.min(Math.max(a, b, e), 0) - quina;
       },
       c,
       Math.hypot(...m),
@@ -119,11 +141,11 @@ export class Peca {
       (x, y, z) => {
         let [u, v, w] = [x - c[0], y - c[1], z - c[2]];
         if (g) [u, v, w] = g(u, v, w);
-        const [a, b] = [Math.hypot(u, w) - raio + quina, Math.abs(v) - meia + quina];
-        return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - quina;
+        const [a, b] = [norma(u, w) - raio + quina, Math.abs(v) - meia + quina];
+        return norma(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - quina;
       },
       c,
-      Math.hypot(raio, meia),
+      norma(raio, meia),
       cor,
     );
   }
@@ -137,6 +159,12 @@ export class Peca {
       m = Math.min(m, d) - (k ? (h * h) / (4 * k) : 0);
     }
     return m;
+  }
+  /** Distância só até `alcance`: pula as formas longe, pela esfera de cada uma. */
+  deRaspao(x: number, y: number, z: number, alcance: number): number {
+    const folga = alcance + (this.o.funde ?? 0.2) + 0.1;
+    const perto = this.formas.filter((f) => (x - f.c[0]) ** 2 + (y - f.c[1]) ** 2 + (z - f.c[2]) ** 2 < (f.r + folga) ** 2);
+    return perto.length ? this.distancia(x, y, z, perto) : alcance;
   }
   distancia(x: number, y: number, z: number, formas: readonly Forma[] = this.formas): number {
     let d = this.junto(formas, x, y, z);
@@ -218,13 +246,16 @@ export class Peca {
     const cor: number[] = [];
     const vert = new Int32Array(v.length).fill(-1);
     const CANTOS = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => [q & 1, (q >> 1) & 1, q >> 2] as const);
+    const PULO = CANTOS.map(([x, y, z]) => id(x, y, z));
+    const w = new Float32Array(8);
     const ARESTAS = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const;
     const [c, e] = [new THREE.Color(), new THREE.Color()];
     for (let k = 0; k < n[2] - 1; k++)
       for (let j = 0; j < n[1] - 1; j++)
         for (let i = 0; i < n[0] - 1; i++) {
-          const w = CANTOS.map(([x, y, z]) => v[id(i + x, j + y, k + z)]!);
-          const dentro = w.filter((x) => x < 0).length;
+          const q0 = id(i, j, k);
+          let dentro = 0;
+          for (let q = 0; q < 8; q++) if ((w[q] = v[q0 + PULO[q]!]!) < 0) dentro++;
           if (dentro === 0 || dentro === 8) continue;
           let [x, y, z, m] = [0, 0, 0, 0];
           for (const [p, q] of ARESTAS) {
@@ -248,8 +279,16 @@ export class Peca {
           pos.push(x, y, z);
           nor.push(nx, ny, nz);
           const [base, hex] = this.corEm(x, y, z, formas);
-          const outra = this.o.pinta?.([x, y, z], [nx, ny, nz], hex);
-          c.copy(outra ? e.set(outra) : base);
+          c.copy(base);
+          if (this.o.pinta) {
+            // Média de 4 pontos em volta: a beirada da pintura não serrilha na malha.
+            c.setRGB(0, 0, 0);
+            for (const [u, w, q] of [[1, 1, 1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1]] as const) {
+              const outra = this.o.pinta([x + u * cel * 0.3, y + w * cel * 0.3, z + q * cel * 0.3], [nx, ny, nz], hex);
+              c.add(outra ? e.set(outra) : base);
+            }
+            c.multiplyScalar(0.25);
+          }
           sombrear(c, escuro([x, y, z], [nx, ny, nz]), ny);
           cor.push(c.r, c.g, c.b);
         }
@@ -272,9 +311,72 @@ export class Peca {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
     g.setAttribute('contorno', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3).fill(this.o.semContorno ? 0 : 1), 1));
+    materia(g, this.o.feito ?? 'liso');
     g.setIndex(idx);
     return g;
   }
+}
+
+function materia(g: THREE.BufferGeometry, qual: Materia): void {
+  const [f, x, y, z, brilho] = MATERIA[qual];
+  const n = g.getAttribute('position').count;
+  const [a, b] = [new Float32Array(n * 4), new Float32Array(n).fill(brilho)];
+  for (let i = 0; i < n; i++) a.set([x, y, z, f], i * 4);
+  g.setAttribute('risco', new THREE.BufferAttribute(a, 4));
+  g.setAttribute('brilho', new THREE.BufferAttribute(b, 1));
+}
+
+/** Toon com o risco da matéria, brilho e um fio de luz na beirada, tudo por pixel. */
+function materialDaEscultura(): THREE.MeshToonMaterial {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: DEGRAUS });
+  m.customProgramCacheKey = () => 'escultura';
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = `attribute vec4 risco;\nattribute float brilho;\nvarying vec4 vRisco;\nvarying float vBrilho;\n${s.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvRisco = vec4(position * risco.xyz, risco.w);\nvBrilho = brilho;',
+    );
+    s.fragmentShader = `varying vec4 vRisco;
+varying float vBrilho;
+float acaso3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float ruido3(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(acaso3(i), acaso3(i + vec3(1,0,0)), f.x), mix(acaso3(i + vec3(0,1,0)), acaso3(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(acaso3(i + vec3(0,0,1)), acaso3(i + vec3(1,0,1)), f.x), mix(acaso3(i + vec3(0,1,1)), acaso3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+${s.fragmentShader}`
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+if (vRisco.w > 0.0) {
+  float r = ruido3(vRisco.xyz) * 0.65 + ruido3(vRisco.xyz * 2.3 + 7.0) * 0.35;
+  float escuro = smoothstep(0.47, 0.36, r), claro = smoothstep(0.57, 0.68, r);
+  diffuseColor.rgb *= 1.0 - vRisco.w * escuro * vec3(1.0, 1.05, 0.85) + vRisco.w * 0.7 * claro * vec3(1.1, 1.0, 0.75);
+}`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+  vec3 olhar = normalize(vViewPosition);
+  float beira = smoothstep(0.6, 0.85, 1.0 - max(0.0, dot(normal, olhar))) * smoothstep(-0.1, 0.6, normal.y - normal.x * 0.4);
+  outgoingLight += diffuseColor.rgb * beira * 0.4;
+  float lustro = pow(max(0.0, dot(normal, normalize(olhar + normalize(vec3(-0.5, 0.95, 0.55))))), 42.0);
+  outgoingLight += vec3(1.0, 0.97, 0.88) * smoothstep(0.25, 0.4, lustro) * vBrilho * 0.6;
+}
+#include <opaque_fragment>`,
+      );
+  };
+  return m;
+}
+
+/** Tira o que ninguém vê: as costas da Marca e o que está dentro de outra peça. */
+function enxugar(g: THREE.BufferGeometry, dentro: (p: V3) => boolean): void {
+  const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
+  const fora = new Uint8Array(p.count);
+  for (let i = 0; i < p.count; i++) if (n.getZ(i) < -0.8 || dentro([p.getX(i), p.getY(i), p.getZ(i)])) fora[i] = 1;
+  const idx = g.index!.array;
+  const fica: number[] = [];
+  for (let i = 0; i < idx.length; i += 3) if (!(fora[idx[i]!] && fora[idx[i + 1]!] && fora[idx[i + 2]!])) fica.push(idx[i]!, idx[i + 1]!, idx[i + 2]!);
+  g.setIndex(fica);
 }
 
 /** Dobra escura puxa para o roxo; de cima vem uma luz quente. */
@@ -324,6 +426,7 @@ export class Escultura {
     }
     g.setAttribute('color', new THREE.BufferAttribute(cores, 3));
     g.setAttribute('contorno', new THREE.BufferAttribute(new Float32Array(total), 1));
+    materia(g, 'liso');
     this.soltas.push(g);
   }
 
@@ -335,7 +438,7 @@ export class Escultura {
       for (const q of this.pecas) {
         const [a, b] = this.caixas.get(q)!;
         if (x < a[0] || y < a[1] || z < a[2] || x > b[0] || y > b[1] || z > b[2]) continue;
-        d = Math.min(d, q.distancia(x, y, z));
+        d = Math.min(d, q.deRaspao(x, y, z, h));
       }
       s += ((h - Math.max(0, d)) / h) * peso;
     }
@@ -343,17 +446,27 @@ export class Escultura {
   };
   private readonly caixas = new Map<Peca, [V3, V3]>();
 
+  private semSobra(peca: Peca): THREE.BufferGeometry {
+    const g = peca.malha(this.escuro);
+    enxugar(g, (p) => this.pecas.some((q) => {
+      if (q === peca) return false;
+      const [a, b] = this.caixas.get(q)!;
+      return p[0] > a[0] && p[1] > a[1] && p[2] > a[2] && p[0] < b[0] && p[1] < b[1] && p[2] < b[2] && q.deRaspao(p[0], p[1], p[2], 0.1) < -0.09;
+    }));
+    return g;
+  }
+
   /** A escultura pronta: a malha e o contorno. */
   fechar(): THREE.Group {
     for (const p of this.pecas) this.caixas.set(p, p.caixaEnvolvente(0.1));
-    const g = mergeGeometries([...this.pecas.map((p) => p.malha(this.escuro)), ...this.soltas])!;
+    const g = mergeGeometries([...this.pecas.map((p) => this.semSobra(p)), ...this.soltas])!;
     const grupo = new THREE.Group();
     const borda = new THREE.MeshBasicMaterial({ color: '#17100a', side: THREE.BackSide });
     borda.customProgramCacheKey = () => 'contorno-escultura';
     borda.onBeforeCompile = (s) => {
       s.vertexShader = `attribute float contorno;\n${s.vertexShader}`.replace('#include <project_vertex>', `transformed += normal * ${GROSSURA} * contorno;\n#include <project_vertex>`);
     };
-    grupo.add(new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: DEGRAUS })), new THREE.Mesh(g, borda));
+    grupo.add(new THREE.Mesh(g, materialDaEscultura()), new THREE.Mesh(g, borda));
     return grupo;
   }
 }
@@ -384,7 +497,7 @@ export function celulas(x: number, y: number, z: number): [number, number, numbe
     for (let v = -1; v < 2; v++)
       for (let w = -1; w < 2; w++) {
         const [p, q, r] = [i + u, j + v, k + w];
-        const d = Math.hypot(p + 0.2 + acaso(p, q, r) * 0.6 - x, q + 0.2 + acaso(q, r, p + 7) * 0.6 - y, r + 0.2 + acaso(r, p, q + 13) * 0.6 - z);
+        const d = norma(p + 0.2 + acaso(p, q, r) * 0.6 - x, q + 0.2 + acaso(q, r, p + 7) * 0.6 - y, r + 0.2 + acaso(r, p, q + 13) * 0.6 - z);
         if (d < a) [b, a, qual] = [a, d, acaso(p + 3, q, r)];
         else if (d < b) b = d;
       }

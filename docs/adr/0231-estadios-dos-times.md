@@ -30,11 +30,11 @@ Estádio próprio foi a ideia mais curtida do mural, de @aranha_futebol_clube. O
 **O desenho**
 
 - 2D em `renderer/src/estadios.ts`: a Marca numa faixa atrás dos gols, na grade de sempre.
-- 3D em `visao3d/marcaDoEstadio.ts`: a Marca num palanque atrás da torcida, no meio, onde a câmera olha. É esculpida por `visao3d/escultura.ts`: volumes que se fundem, relevo, pintura por ponto, sombra nas dobras e contorno. A primeira versão, de formas simples encostadas, foi recusada.
-- A cena com a Marca fica entre 208 e 242 mil triângulos (168 mil no campo neutro), dentro do limite do ADR-0223.
+- 3D em `visao3d/marcaDoEstadio.ts`: a Marca num palanque atrás da torcida, no meio, onde a câmera olha. É esculpida por `visao3d/escultura.ts`: volumes que se fundem, relevo, pintura por ponto, sombra nas dobras e contorno. O risco do pelo, da pena, da casca e da pedra, o brilho e a luz na beirada são pintados por pixel. Duas versões foram recusadas: a de formas simples encostadas e a lisa, em que o lobo parecia um burro.
+- A cena com a Marca fica entre 210 e 247 mil triângulos (168 mil no campo neutro), dentro do limite do ADR-0223.
 
 ## Consequências
 
-- Montar a Marca leva de 0,2 a 0,6 s no servidor de testes, uma vez, ao abrir a Visão 3D. Falta medir num celular.
+- Montar a Marca leva de 0,3 a 0,7 s no servidor de testes, uma vez, ao abrir a Visão 3D. Falta medir num celular.
 - Time guardado que entrar na Liga precisa de nome, Marca 2D e Marca 3D; um teste cobra.
 - Enquanto a prévia não é aprovada, nenhuma Partida usa o Estádio: a opção `estadio` vem vazia.

@@ -63,7 +63,7 @@ g.desenhar = (time: TimeId, padrao = false) => {
     ctx.drawImage(perto, 167 * 6, 44 * 6, 84 * 6, 18 * 6, 1098, 130, 504, 108);
     ctx.drawImage(perto, 19 * 6, 44 * 6, 84 * 6, 18 * 6, 1098, 260, 504, 108);
     const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    r.setSize(540, 620, false);
+    r.setSize(1080, 1240, false);
     const cena = new THREE.Scene();
     cena.background = new THREE.Color('#7f9f6a');
     const { sol, ambiente } = LUZ_DO_CLIMA.SOL;
@@ -77,7 +77,10 @@ g.desenhar = (time: TimeId, padrao = false) => {
     cam.position.set(-2.4, 4.6, 13.6);
     cam.lookAt(0, 2.5, 0);
     r.render(cena, cam);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(r.domElement, 1080, 420, 540, 620);
+    g.perto = r.domElement.toDataURL('image/jpeg', 0.92);
     r.dispose();
     r.forceContextLoss();
   }
