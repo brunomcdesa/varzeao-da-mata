@@ -5,7 +5,7 @@
 import { IDENTIDADE, type ItensEquipados } from '@liga/shared';
 import type { Lado } from '@liga/sim';
 import { COLUNAS, COR, LINHAS, Pincel } from './pixel.js';
-import { FONTE_TEXTO, desenharNome, desenharPlacarELetreiros, desenharSetaDaBola, desenharSetaDoSeguido, rotulo, visualDe, type OpcoesDesenho } from './desenho.js';
+import { FONTE_TEXTO, desenharHolofote, desenharNome, desenharPlacarELetreiros, desenharSetaDaBola, desenharSetaDoSeguido, rotulo, visualDe, type OpcoesDesenho } from './desenho.js';
 import { efeitosDoSite, lugarDoSeguido } from './efeitosDoSite.js';
 import { visualDoJuiz } from './juiz.js';
 import { cartelaDaPausaEm, desenharCartelaDaPausa } from './pausa.js';
@@ -50,12 +50,19 @@ export function desenharPorCimaDo3D(ctx: CanvasRenderingContext2D, tl: Timeline,
   const texto = o.fonteTexto ?? FONTE_TEXTO;
   const slot = o.seguindo ? lugarDoSeguido(tl, t, o.seguindo) : null;
   const seguido = slot ? e.jogadores.find((j) => !j.saindo && j.slot.lado === slot.lado && j.slot.indice === slot.indice) : undefined;
+  // Comemoração em destaque (ADR-0228): a luz fica em quem marcou.
+  const festa = !seguido && e.festa && e.festa.peso > 0 ? e.festa : null;
+  const autor = festa ? e.jogadores.find((j) => !j.saindo && j.slot.lado === festa.slot.lado && j.slot.indice === festa.slot.indice) : undefined;
+  if (festa && autor) {
+    const p = projetar(autor, 1.1);
+    if (p.visivel) desenharHolofote(pin, { x: p.x * COLUNAS, y: p.y * LINHAS }, 98, 0.34 * festa.peso);
+  }
   if (!e.pausa) {
     // Larguras medidas em corpo 10, para valer em qualquer tamanho.
     ctx.font = `600 10px ${texto}`;
     const largura = (j: JogadorNoQuadro) => ctx.measureText(rotulo(o, j.slot.lado, j.ocupante ?? j.slot.indice) ?? 'Base').width / 10;
     // Na disputa de pênaltis, só o nome de quem cobra e o do goleiro, como no 2D.
-    const comNome = e.penaltis ? { ...e, jogadores: e.jogadores.filter((j) => j.pos.y < 0.2) } : e;
+    const comNome = e.penaltis ? { ...e, jogadores: e.jogadores.filter((j) => j.pos.y < 0.2) } : festa && festa.peso > 0.4 && autor ? { ...e, jogadores: [autor] } : e;
     const nomes = nomesNaTela(comNome, projetar, largura, seguido);
     for (const n of nomes.reverse()) desenharNome(pin, n.j, o, texto, n.p, 0, e.cartoes, n.tamanho);
   }

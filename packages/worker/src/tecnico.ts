@@ -15,7 +15,7 @@ const doTimeCurto = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t]
 import { avisarPessoas, avisoDaTransferencia } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { tecnicoObrigatorioNaPartida } from './planoDoTime.js';
-import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NO_FIM_DA_LIGA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
+import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NO_FIM_DA_LIGA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, noTetoDoElenco, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
@@ -1006,6 +1006,8 @@ async function chamarFila(b: Banco, agora: Date): Promise<AvisoDoPedido[]> {
   const copa = grupos.length > 0 && (await trocasFechadasAgora(b, agora)) !== null;
   for (const g of grupos) {
     if (await posicaoCheia(b, g.time_id, g.posicao)) continue;
+    // Time no teto do Elenco (ADR-0227): a Fila dele espera, com o lugar guardado.
+    if (await noTetoDoElenco(b, g.time_id, g.posicao)) continue;
     // Já existe um pedido da Fila esperando o Técnico nessa vaga: espera ele.
     const esperando = (await b.query(`SELECT 1 FROM pedido_transferencia WHERE para_time = $1 AND posicao = $2 AND origem = 'FILA' AND status = 'ABERTO'`, [g.time_id, g.posicao])).rows.length;
     if (esperando) continue;

@@ -347,10 +347,10 @@ function poeira(l: Lista, f: number, x: number, z: number, cor = '#d9b48c'): voi
 }
 
 /** Tudo que aparece em volta de quem marcou, `s` segundos de Ao Vivo depois do gol. */
-export function pecasDaComemoracao(c: ComemoracaoEm3D | undefined, s0: number, time: TimeId): Peca[] {
-  const f = (s0 - COMEMORA.de) / (COMEMORA.ate - COMEMORA.de);
+export function pecasDaComemoracao(c: ComemoracaoEm3D | undefined, s0: number, time: TimeId, quando = COMEMORA): Peca[] {
+  const f = (s0 - quando.de) / (quando.ate - quando.de);
   if (!c || f <= 0.02 || f >= 1) return [];
-  const s = s0 - COMEMORA.de;
+  const s = s0 - quando.de;
   const l = new Lista();
   // Aparece com um saltinho e some encolhendo.
   const e = rampa(f, 0.02, 0.14) * (1 + 0.14 * sin(limitar((f - 0.02) / 0.2) * PI)) * (1 - rampa(f, 0.93, 1));
@@ -530,8 +530,9 @@ export function pecasDaComemoracao(c: ComemoracaoEm3D | undefined, s0: number, t
       }
       poeira(l, g * 2.2, 0, 0);
       for (const x of lados) {
-        const h = g - (x > 0 ? 0.22 : 0.08);
-        if (h > 0 && (h < 0.5 ? sin(h * 90) > -0.6 : false)) l.por('RAIO', '#ffe14a', [x * 1.25, 1.75, -0.7], [0.62 * x, 1.75, 0.7]);
+        // Os dois caem quase juntos e ficam até o fim, um espelho do outro (girado: tamanho negativo sumiria com a face).
+        const h = g - (x > 0 ? 0.1 : 0.04);
+        if (h > 0 && (h > 0.3 || sin(h * 70) > -0.5)) l.por('RAIO', '#ffe14a', [x * 1.12, 1.75, -0.35], [0.62, 1.75, 0.7], [0, x > 0 ? 0 : PI, 0]);
       }
       break;
     }
@@ -570,6 +571,13 @@ export function pecasDaComemoracao(c: ComemoracaoEm3D | undefined, s0: number, t
       break;
     }
     case 'BOXE': {
+      // As luvas dele, nas duas mãos.
+      for (const m of ['MAO_E', 'MAO_D'] as const) {
+        l.em = m;
+        l.por('ESFERA', '#d8322f', [0, -0.05, 0.02], [0.17, 0.18, 0.18]);
+        l.por('CILINDRO', '#ffffff', [0, 0.1, 0], [0.12, 0.07, 0.12]);
+      }
+      l.em = 'CHAO';
       // A bandeirinha balança a cada soco; no fim volta com uma luva e derruba.
       const devolve = rampa(f, BANDEIRA_DEVOLVE - 0.09, BANDEIRA_DEVOLVE + 0.02) * (1 - rampa(f, BANDEIRA_DEVOLVE + 0.08, BANDEIRA_DEVOLVE + 0.3));
       const soco = f < BANDEIRA_DEVOLVE - 0.09 ? 0.32 * abs(sin(s * 2.1 * PI * 2)) : 0;

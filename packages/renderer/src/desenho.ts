@@ -87,6 +87,27 @@ let escalaAtual = ESCALA_BONECO;
 export const FONTE_DISPLAY = '"Jersey 10", sans-serif';
 export const FONTE_TEXTO = '"Pixelify Sans", sans-serif';
 
+/** Escurece tudo menos um círculo de luz, em degraus de pixel (a comemoração do gol, ADR-0228). */
+export function desenharHolofote(pin: Pincel, c: Ponto, raio: number, forca: number): void {
+  if (forca <= 0.01) return;
+  const { ctx, px } = pin;
+  const passo = 3;
+  ctx.save();
+  ctx.fillStyle = `rgba(12,14,30,${(forca / 2).toFixed(3)})`;
+  for (const r of [raio, raio * 1.35]) {
+    ctx.beginPath();
+    for (let y = 0; y < LINHAS; y += passo) {
+      const dy = y + passo / 2 - c.y;
+      const meia = Math.abs(dy) < r ? Math.round(Math.sqrt(r * r - dy * dy) / passo) * passo : 0;
+      const [a, b] = [Math.max(0, Math.min(COLUNAS, Math.round(c.x) - meia)), Math.max(0, Math.min(COLUNAS, Math.round(c.x) + meia))];
+      if (a > 0) ctx.rect(0, y * px, a * px, passo * px);
+      if (b < COLUNAS) ctx.rect(b * px, y * px, (COLUNAS - b) * px, passo * px);
+    }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** Ponto do campo (0–1) na grade lógica. */
 export const noCampo = (p: Ponto): Ponto => ({ x: CAMPO.x + p.x * CAMPO.w, y: CAMPO.y + p.y * CAMPO.h });
 
@@ -159,9 +180,17 @@ export function desenharQuadro(ctx: CanvasRenderingContext2D, estado: EstadoQuad
     desenharJogador(pin, j, o, fase, estado);
   }
   if (!juizDesenhado) desenharJuiz(pin, juiz!, o, fase, estado);
+  // Comemoração em destaque (ADR-0228): o resto do campo escurece e quem marcou fica por cima de todos.
+  const festa = estado.festa && estado.festa.peso > 0 ? estado.festa : undefined;
+  const autor = festa && ordem.find((j) => !j.saindo && j.slot.lado === festa.slot.lado && j.slot.indice === festa.slot.indice);
+  if (festa && autor) {
+    const p = noCampo(autor.pos);
+    desenharHolofote(pin, { x: p.x, y: p.y - 9 * k }, 36 * k, 0.34 * festa.peso);
+    desenharJogador(pin, autor, o, fase, estado);
+  }
   // Sem câmera, os @ vão junto com o campo. Com câmera (Reels), saem depois, no tamanho de sempre.
   // Na disputa de pênaltis, só o nome de quem está na área (cobrador e goleiro): a roda fica limpa.
-  const comNome = ordem.filter((j) => !estado.penaltis || j.pos.y < 0.3);
+  const comNome = ordem.filter((j) => (festa && festa.peso > 0.4 ? j === autor : !estado.penaltis || j.pos.y < 0.3));
   if (!cam) for (const j of comNome) desenharNome(pin, j, o, texto, noCampo(j.pos), 6, estado.cartoes);
   if (bolaAlta) desenharBola(pin, { x: bolaChao.x, y: bolaChao.y - naCabeca * (estado.t5 ? ALTURA_DO_CABECEIO_T5 : ALTURA_DO_CABECEIO) * escalaAtual }, estado.bolaAltura, giro);
   if (juiz) desenharCartaoDoJuiz(pin, juiz);
@@ -285,7 +314,10 @@ function desenharJogador(pin: Pincel, j: JogadorNoQuadro, o: OpcoesDesenho, fase
   // Comemoração de gol da Loja (ADR-0101): só quem marcou, no começo do destaque do gol.
   const gol = e?.destaque?.tipo === 'GOL' && !e.destaque.penalti ? e.destaque : null;
   const comemora = visual.comemoracao && gol && j.acao === 'COMEMORANDO' && gol.protagonista.lado === j.slot.lado && gol.protagonista.indice === j.slot.indice && gol.progresso < FIM_DA_COMEMORACAO;
-  if (comemora) return desenharComemoracao(pin, j, visual, gol.progresso / FIM_DA_COMEMORACAO, o.times[j.slot.lado]);
+  // T5 (ADR-0228): a comemoração dura mais, e o jogo espera.
+  const festa = e?.festa?.slot.lado === j.slot.lado && e.festa.slot.indice === j.slot.indice && !j.saindo ? e.festa : null;
+  if (festa && visual.comemoracao && festa.f >= 0) return desenharComemoracao(pin, j, visual, Math.min(1, festa.f * 1.2), o.times[j.slot.lado]);
+  if (comemora && !e?.t5) return desenharComemoracao(pin, j, visual, gol.progresso / FIM_DA_COMEMORACAO, o.times[j.slot.lado]);
   const escolha = e?.t5 ? poseT5(j, e.t) : escolherPose(j.acao, j.vel, olhar, fase + j.slot.indice);
   const { pose, pulo } = escolha;
   // De costas, com número, o sprite já vem virado: espelhar o canvas inverteria o número.

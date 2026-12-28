@@ -20,7 +20,7 @@ import { Duelos } from './duelos.js';
 import { bolaEm, cenaDaDisputa, naDisputa } from './disputa.js';
 import { foraDaArea, semEncostar } from './separar.js';
 import { pecasDoTecnico, poseDoTecnico } from './tecnico.js';
-import { COMEMORA, comemorarOGol } from './comemoracoes.js';
+import { comemoraEm, comemorarOGol } from './comemoracoes.js';
 import { montarEstadio, naTerra, type Estadio } from './estadio.js';
 import { BRACO_LEVANTADO, Gestos, abracado, comemorar, correr, naMarcacao, olhaABola, parado, pernasLivres, poseDoGesto, type Gesto, type Pose } from './gestos.js';
 import { COMPRIMENTO, FUNDO, LARGURA, MEIO_GOL, alturaDaBola, emJogo, emVivo, limitar, mundoX, mundoZ, suave, velocidade } from './medidas.js';
@@ -305,7 +305,9 @@ export class Visao3D {
       this.animar(b, j, e, t, dt, pulou || novo, bruto, golHa, dono && dono.slot.lado !== j.slot.lado && j.posicao !== 'GOL' ? 1 - suave((perto2(j) - 1.6) / 2.2) : 0);
       const cx = b.raiz.position.x + b.atual.dx * Math.cos(b.rumo) + b.atual.dz * Math.sin(b.rumo);
       const cz = b.raiz.position.z - b.atual.dx * Math.sin(b.rumo) + b.atual.dz * Math.cos(b.rumo);
-      if (tapa(b.raiz.position)) b.raiz.visible = false;
+      // Quem comemora nunca some: é para ele que a câmera chega perto.
+      const comemorando = !!golHa?.palco && noPalco(golHa.palco, golHa.s) > 0.3 && golHa.autor?.lado === j.slot.lado && golHa.autor.indice === j.slot.indice;
+      if (!comemorando && tapa(b.raiz.position)) b.raiz.visible = false;
       // De longe o contorno não aparece, e é metade do peso do boneco.
       const longe = Math.hypot(b.raiz.position.x - cam.pos[0], cam.pos[1], b.raiz.position.z - cam.pos[2]);
       b.comContorno(this.qualidade !== 'BAIXA' && longe < CONTORNO_ATE);
@@ -510,9 +512,9 @@ export class Visao3D {
     for (const j of this.op.timeline.janelas) {
       if (j.lance.tipo !== 'GOL') continue;
       const s = emVivo(t - j.resolucao);
-      if (s < 0 || s > 4.5) continue;
+      if (s < 0 || s > (this.op.timeline.visualT5 ? 5.2 : 4.5)) continue;
       const bola = this.op.timeline.bolaNoInstante(j.resolucao).pos;
-      return { s, lado: j.lance.ataque, autor: j.lance.finalizador ?? null, z: bola.y < 0.5 ? -1 : 1, palco: palcoDoGol(this.op.timeline, j), rede: true, dura: 2.8, confete: (bola.y < 0.5 ? -1 : 1) * (FUNDO - 3) };
+      return { s, lado: j.lance.ataque, autor: j.lance.finalizador ?? null, z: bola.y < 0.5 ? -1 : 1, palco: palcoDoGol(this.op.timeline, j), rede: true, dura: this.op.timeline.visualT5 ? 3.7 : 2.8, confete: (bola.y < 0.5 ? -1 : 1) * (FUNDO - 3) };
     }
     return null;
   }
@@ -593,12 +595,12 @@ export class Visao3D {
     let pose: Pose;
     let firme = true;
     const disputa = e.penaltis ? cenaDaDisputa(this.op.timeline) : null;
-    if (ehAutor) pose = comemorarOGol(b.comemoracao, gol!.s, this.op.times[j.slot.lado], v);
+    if (ehAutor) pose = comemorarOGol(b.comemoracao, gol!.s, this.op.times[j.slot.lado], v, comemoraEm(this.op.timeline.visualT5));
     else if (festeja && v <= 2) pose = comemorar(s, semente);
     else if (anda > 0.5 && !naBase) pose = { ...correr(naHora ? b.fase : passos.bracos(1 / SEGUE_A_CORRIDA), anda, Math.cos(indo), -Math.sin(indo), b.jeito), y: passos.sobe() };
     else if (disputa?.naFila(j, t)) pose = abracado(s, semente);
     else pose = parado(s, naBase, semente, cansado);
-    if (ehAutor ? gol!.s >= COMEMORA.de || anda < 0.6 : festeja && v <= 2) firme = false;
+    if (ehAutor ? gol!.s >= comemoraEm(this.op.timeline.visualT5).de || anda < 0.6 : festeja && v <= 2) firme = false;
     // Arranca caindo para a frente e freia jogando o corpo para trás.
     else {
       const [s0, c0] = [Math.sin(b.rumo), Math.cos(b.rumo)];
@@ -787,7 +789,7 @@ export class Visao3D {
   private efeito(gol: ReturnType<Visao3D['haGol']>, e: EstadoQuadro, enfeites: Enfeitado[]): void {
     const j = gol?.autor && gol.palco && gol.s < gol.palco.segura + 0.2 ? e.jogadores.find((x) => !x.saindo && x.slot.lado === gol.autor!.lado && x.slot.indice === gol.autor!.indice) : undefined;
     const b = j && this.bonecos.get(`${j.slot.lado}${j.ocupante ?? j.slot.indice}`);
-    const grupos = b ? [{ b, pecas: pecasDaComemoracao(b.comemoracao, gol!.s, this.op.times[j!.slot.lado]) }, ...enfeites] : enfeites;
+    const grupos = b ? [{ b, pecas: pecasDaComemoracao(b.comemoracao, gol!.s, this.op.times[j!.slot.lado], comemoraEm(this.op.timeline.visualT5)) }, ...enfeites] : enfeites;
     this.aderecos.desenhar(grupos, this.qualidade !== 'BAIXA');
   }
 

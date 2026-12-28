@@ -53,7 +53,7 @@ function tecnico(c: CanvasRenderingContext2D) {
   });
 }
 /** Quem mostra cada comemoração. */
-const DE_QUEM: Record<ComemoracaoDaT5, number> = { SURFE: 0, SELFIE: 1, FRIO: 3, MEDITACAO: 2 };
+const DE_QUEM: Partial<Record<ComemoracaoDaT5, number>> = { SURFE: 0, SELFIE: 1, FRIO: 3, MEDITACAO: 2 };
 const COMEMORA: ComemoracaoDaT5[] = ['SURFE', 'SELFIE', 'FRIO', 'MEDITACAO'];
 function comemoracao(c: CanvasRenderingContext2D, qual: ComemoracaoDaT5, f: number, v: Visual, x: number, y: number, s: number) {
   const q = quadroDaComemoracao(qual, f);
@@ -74,7 +74,7 @@ function comemoracoes(c: CanvasRenderingContext2D) {
       const x = 40 + n * 302;
       placa(c, x, y + 50, 292, 270);
       c.save(); c.beginPath(); c.rect(x + 5, y + 55, 282, 260); c.clip();
-      comemoracao(c, k, (n + 0.5) / 6, JOGADORES[DE_QUEM[k]]!, x + 146 - Math.round((b.x + b.w / 2) * 8), y + 188 - Math.round((b.y + b.h / 2) * 8), 8);
+      comemoracao(c, k, (n + 0.5) / 6, JOGADORES[DE_QUEM[k]!]!, x + 146 - Math.round((b.x + b.w / 2) * 8), y + 188 - Math.round((b.y + b.h / 2) * 8), 8);
       c.restore();
     }
   });
@@ -91,7 +91,7 @@ function animacao(c: CanvasRenderingContext2D, t: number) {
     const b = CAIXA_DA_T5[k];
     const s = 14;
     c.save(); c.beginPath(); c.rect(x + 5, y + 5, 505, 505); c.clip();
-    comemoracao(c, k, Math.min(0.999, (t % 1.5) / 1.2), JOGADORES[DE_QUEM[k]]!, x + 257 - Math.round((b.x + b.w / 2) * s), y + 300 - Math.round((b.y + b.h / 2) * s), s);
+    comemoracao(c, k, Math.min(0.999, (t % 1.5) / 1.2), JOGADORES[DE_QUEM[k]!]!, x + 257 - Math.round((b.x + b.w / 2) * s), y + 300 - Math.round((b.y + b.h / 2) * s), s);
     c.restore();
     texto(c, ITEM_POR_CODIGO.get(`COMEMORACAO_${k}`)!.nome, x + 257, y + 56, 46, '#ffffff');
     texto(c, preco(k), x + 257, y + 92, 30, '#f2d35a');
