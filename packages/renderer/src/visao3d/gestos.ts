@@ -252,7 +252,9 @@ export class Gestos {
       const [bola, dele] = [(t: number) => tl.bolaNoInstante(t).pos, (t: number) => tl.posicaoNoInstante(a.slot, t)];
       // Bola para fora: ele vai, e ela passa.
       const chute = c ? { ...c, pega: !c.gol } : { sai: a.inicio - emJogo(0.15), chega: Math.max(a.inicio + emJogo(0.2), a.fim - 6), alto: limitar(alturaDaBola(tl.bolaNoInstante(a.fim - 6).altura), 0.3, 2.4), pega: false, fora: true };
-      const solta = c && !c.gol ? this.quandoSolta(a.slot, c.chega) : null;
+      // Defesa que vira Rebote (ADR-0225) é sempre espalmada: ele nunca segura a bola.
+      const espalma = c && tl.janelas.some((j, i) => j.resolucao === c.chega && tl.janelas[i + 1]?.lance.rebote);
+      const solta = c && !c.gol && !espalma ? this.quandoSolta(a.slot, c.chega) : null;
       const { defesa, contato } = montarDefesa(chute, { bola, goleiro: dele }, solta);
       return { ...base, tipo: 'DEFESA', contato, defesa };
     }

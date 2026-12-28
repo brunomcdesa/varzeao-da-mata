@@ -7,7 +7,7 @@
  * Não muda nada do resultado: só desenha os `passos` que a sim já decidiu.
  */
 import type { Lado, Lance, LanceT4, PassoT5, SlotRef } from '@liga/sim';
-import { FISICA_DE_GENTE, golAlvo, sentido, type Plano, type Ponto, type QuadroAtor, type TrechoBola } from './jogada.js';
+import { FISICA_DE_GENTE, F_RESOLUCAO_CHUTE, F_RESOLUCAO_DESARME, golAlvo, sentido, type Plano, type Ponto, type QuadroAtor, type TrechoBola } from './jogada.js';
 
 /** Segundos de jogo de cada passo da construção. */
 export const DURACAO_PASSO = 45;
@@ -38,9 +38,77 @@ const passosDaConstrucao = (lance: Lance): readonly PassoT5[] => {
 
 /** Segundos de jogo que o lance quer na Timeline: a construção e a jogada (ou o final do corte). */
 export function duracaoDesejada(lance: Lance, duracaoDaJogada: number): number {
+  if (lance.rebote) return DURACAO_DO_REBOTE;
   const n = passosDaConstrucao(lance).length;
   if (!n) return duracaoDaJogada;
   return n * DURACAO_PASSO + (terminaNoCorte(lance) ? DURACAO_DO_CORTE : duracaoDaJogada);
+}
+
+/**
+ * Rebote no onze (ADR-0225): o goleiro espalma, a bola voa para longe dele e cai no caminho do atacante, que já vem
+ * chegando. Tempos do Rebote em frações da janela dele: a bola chega ao pé, o chute sai e o lance se resolve.
+ */
+const DURACAO_DO_REBOTE = 62;
+const RES_DO_REBOTE = { chute: 0.45, afasta: 0.4 };
+/** Na defesa: até quando a bola espalmada voa (o goleiro toca nela em F_RESOLUCAO_CHUTE). */
+const CAI_A_SOBRA = 0.93;
+
+/** Onde a bola espalmada cai: na área, longe do goleiro, do lado de onde o atacante vem. */
+export function pontoDaSobra(rebote: Lance, bases: Record<Lado, readonly Ponto[]>): Ponto {
+  const { lado, indice } = rebote.finalizador!;
+  const x = bases[lado][indice]!.x;
+  const vem = Math.abs(x - 0.5) > 0.05 ? Math.sign(x - 0.5) : rebote.numero % 2 ? 1 : -1;
+  return { x: 0.5 + vem * (0.09 + (rebote.numero % 3) * 0.02), y: golAlvo(lado) - sentido(lado) * 0.15 };
+}
+
+/** A defesa que vira Rebote: a bola espalmada e os dois da disputa correndo para onde ela cai. */
+export function comEspalmada(plano: Plano, rebote: Lance, sobra: Ponto): Plano {
+  const s = sentido(rebote.ataque);
+  const lado = Math.sign(sobra.x - 0.5);
+  const afasta = rebote.tipo === 'DESARME';
+  const [atacante, zagueiro] = [rebote.finalizador!, rebote.marcador ?? rebote.defensor];
+  // Quem perde a corrida chega um passo depois.
+  const atras = { x: sobra.x + lado * 0.02, y: sobra.y - s * (afasta ? 0.045 : 0.012) };
+  const marca = afasta ? { x: sobra.x - lado * 0.02, y: sobra.y + s * 0.02 } : { x: sobra.x - lado * 0.06, y: sobra.y + s * 0.035 };
+  const atores = [...plano.atores];
+  for (const [slot, chega] of [[atacante, atras], [zagueiro, marca]] as const) {
+    const i = atores.findIndex((a) => mesmo(a.slot, slot));
+    // Quem estava na jogada faz a parte dele antes; o outro entra na área junto com o chute.
+    const antes: QuadroAtor[] = i < 0 ? [[0, null], [0.3, null], [0.7, { x: chega.x, y: chega.y - s * 0.06 }]] : atores[i]!.quadros.filter(([f]) => f <= F_RESOLUCAO_CHUTE);
+    const novo = { slot, quadros: [...antes, [CAI_A_SOBRA, chega] as QuadroAtor, [1, chega] as QuadroAtor] };
+    if (i < 0) atores.push(novo);
+    else atores[i] = novo;
+  }
+  const bola: TrechoBola[] = plano.bola.filter((b) => b.de < F_RESOLUCAO_CHUTE);
+  const fim = bola.at(-1);
+  const luva = fim?.tipo === 'VOO' && 'ponto' in fim.destino ? fim.destino.ponto : { x: 0.5, y: golAlvo(rebote.ataque) - s * 0.035 };
+  bola.push({ de: F_RESOLUCAO_CHUTE, ate: CAI_A_SOBRA, tipo: 'VOO', origem: { ponto: luva }, destino: { ponto: sobra }, altura: 0.3 });
+  bola.push({ de: CAI_A_SOBRA, ate: 1, tipo: 'PARADA', ponto: sobra });
+  return { ...plano, atores, bola };
+}
+
+/** O Rebote no ritmo do onze: começa com os dois já na bola, e o chute (ou o chutão da zaga) sai na hora. */
+export function reboteRapido(plano: Plano, rebote: Lance): Plano {
+  const afasta = rebote.tipo === 'DESARME';
+  // [fração do plano da T3, fração nova]: chega na bola, chuta (ou dá o bote) e resolve.
+  const marcos = afasta ? [[0, 0], [F_RESOLUCAO_DESARME - 0.04, 0.12], [F_RESOLUCAO_DESARME, RES_DO_REBOTE.afasta], [1, 1]] : [[0, 0], [0.42, 0.04], [0.5, 0.2], [F_RESOLUCAO_CHUTE, RES_DO_REBOTE.chute], [1, 1]];
+  const em = (f: number): number => {
+    const k = Math.max(1, marcos.findIndex(([de]) => f <= de!));
+    const [[a, x], [b, y]] = [marcos[k - 1]!, marcos[k]!] as [[number, number], [number, number]];
+    return lerp(x, y, Math.min(1, Math.max(0, (f - a) / (b - a))));
+  };
+  const chegaNaBola = afasta ? F_RESOLUCAO_DESARME - 0.04 : 0.42;
+  return {
+    ...plano,
+    // Eles já vêm correndo da defesa: a parte em que ainda estavam no lugar da Formação sai.
+    atores: plano.atores.map((a) =>
+      mesmo(a.slot, rebote.finalizador!) || mesmo(a.slot, rebote.marcador ?? rebote.defensor)
+        ? { slot: a.slot, quadros: a.quadros.filter(([f, p]) => p && f >= chegaNaBola).map(([f, p], k) => [k ? em(f) : Math.min(0.08, em(f)), p] as QuadroAtor).concat(a.quadros.filter(([f, p]) => !p && f === 1)) }
+        : { slot: a.slot, quadros: a.quadros.map(([f, p]) => [em(f), p] as QuadroAtor) },
+    ),
+    bola: plano.bola.map((b) => ({ ...b, de: em(b.de), ate: em(b.ate) })),
+    acoes: plano.acoes.map((a) => ({ ...a, de: em(a.de), ate: em(a.ate) })),
+  };
 }
 
 /** Abaixo desta parte do tempo que o lance quer, os primeiros passos da construção não são desenhados. */
@@ -66,6 +134,7 @@ export function fracaoDaConstrucao(lance: Lance, duracaoDaJogada: number): numbe
 
 /** Fração da janela em que o lance se resolve: o corte do passe, ou a resolução da jogada comprimida. */
 export function fracaoDaResolucao(lance: Lance, duracaoDaJogada: number, fDaJogada: number): number {
+  if (lance.rebote) return lance.tipo === 'DESARME' ? RES_DO_REBOTE.afasta : RES_DO_REBOTE.chute;
   const n = passosDaConstrucao(lance).length;
   if (!n) return fDaJogada;
   if (terminaNoCorte(lance)) return ((n - 1) * DURACAO_PASSO + 14 + 7) / duracaoDesejada(lance, duracaoDaJogada);

@@ -8,7 +8,7 @@
  * A coreografia de cada lance (quem passa para quem, de onde sai o chute) fica em jogada.ts.
  */
 import { CABE, FICA, PLANTA, REGUA, bolaDoDrible, desvioDoDono, desvioDoMarcador, escolherDrible, soltaABola, temTempo, viagem, type Drible, type Encontro, type TipoDeDrible } from './dribles.js';
-import { comBolaBuscada, comConstrucao, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, noTempoQueTem, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
+import { comBolaBuscada, comConstrucao, comEspalmada, pontoDaSobra, reboteRapido, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, noTempoQueTem, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
 import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
 import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
@@ -554,7 +554,7 @@ export class Timeline {
       if (proximo.bolaParada === 'LATERAL') return pontoDoLateral(proximo, this.bases);
       if (proximo.bolaParada && COBRANCAS_DE_FALTA.has(proximo.bolaParada)) return pontoDaFalta(proximo, lances[i], this.bases);
       // T3: antes do Rebote, a bola fica solta na frente do gol.
-      if (proximo.rebote) return pontoDoRebote(proximo);
+      if (proximo.rebote) return this.visualT5 ? pontoDaSobra(proximo, this.bases) : pontoDoRebote(proximo);
       // T5: a bola termina com quem começa a construção do próximo lance.
       const quem = this.visualT5 ? primeiroComBola(proximo) : proximo.criador;
       const base = this.bases[quem.lado][quem.indice]!;
@@ -568,7 +568,7 @@ export class Timeline {
     const t3 = ehT3(resultado);
     this.planos = lances.map((l, i) => {
       const proximo = seguinte(i);
-      const plano = montarPlano(l, this.bases, escalacoes, resultado.seed, {
+      const base = montarPlano(l, this.bases, escalacoes, resultado.seed, {
         duracao: this.janelas[i]!.fim - this.janelas[i]!.inicio,
         entrada: i === 0 || ultimosDoTempo.has(i - 1) ? MEIO : saida(i - 1),
         saida: saida(i),
@@ -583,6 +583,14 @@ export class Timeline {
         ...(t3 ? { t3: true } : {}),
         ...(proximo?.rebote && l.tipo === 'DEFESA' ? { rebote: pontoDoRebote(proximo) } : {}),
       });
+      // Rebote no onze (ADR-0225): o goleiro espalma e os dois da disputa já vão na bola.
+      const plano = !this.visualT5
+        ? base
+        : l.rebote
+          ? reboteRapido(base, l)
+          : proximo?.rebote
+            ? comEspalmada(base, proximo, pontoDaSobra(proximo, this.bases))
+            : base;
       // T5 (ADR-0214): a construção (os passos da sim) vem antes da jogada.
       const comPassos = this.visualT5 ? comConstrucao(l, plano, this.bases, i === 0 || ultimosDoTempo.has(i - 1) ? MEIO : saida(i - 1), saida(i), DURACAO_JOGADA) : plano;
       // Ritmo novo: depois do toque de bola, a jogada começa com a bola já no pé do criador (ou de quem começa a construção).

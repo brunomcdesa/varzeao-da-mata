@@ -48,6 +48,13 @@ export function textoDoLance(r: ResultadoPartida, nomes: Record<Lado, (string | 
     if (l.tipo === 'FORA') return inicio(`${jogada}: ${n(l.finalizador)} manda para fora`);
     return inicio(`${jogada}: ${n(l.defensor)} corta`);
   }
+  // Rebote (ADR-0094 e 0225): quem chutou antes não deu passe.
+  if (l.rebote) {
+    if (l.tipo === 'GOL') return `Gol ${de(l.finalizador)} no rebote`;
+    if (l.tipo === 'DEFESA') return inicio(`rebote: ${n(l.defensor)} defende o chute ${de(l.finalizador)}`);
+    if (l.tipo === 'FORA') return inicio(`rebote: ${n(l.finalizador)} manda ${l.trave ? 'na trave' : 'para fora'}`);
+    return inicio(`${n(l.defensor)} afasta o rebote`);
+  }
   const doLateral = l.bolaParada === 'LATERAL' ? ' (começou num lateral)' : l.contraAtaque ? (l.contraAtaque.recomposto ? ' (contra-ataque)' : ' (contra-ataque com a defesa aberta)') : '';
   switch (l.tipo) {
     case 'GOL':
