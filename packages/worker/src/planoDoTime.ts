@@ -39,21 +39,30 @@ export async function tecnicoObrigatorioNaPartida(b: Banco, partidaId: number): 
  * (quando o Time tem Técnico); senão o que foi escolhido antes (Capitão sem Técnico) ou o padrão.
  */
 export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<TimeId, LinhaDoPlano>> {
-  const soTecnico = await tecnicoObrigatorioNaPartida(b, partidaId);
+  return (await planosDasPartidas(b, [partidaId])).get(partidaId) ?? new Map();
+}
+
+/** O Plano de várias Partidas numa consulta só (o site exporta centenas de uma vez). */
+async function planosDasPartidas(b: Banco, ids: readonly number[]): Promise<Map<number, Map<TimeId, LinhaDoPlano>>> {
   const linhas = (
-    await b.query<{ time_id: TimeId; postura: Postura | null; pressao: Pressao | null; formacao: Formacao | null; fixados: string[] | null; escanteio: string[] | null; marcacao: { marcador: string; alvo: string } | null; sugestao: Sugestao | null; do_tecnico: Campo[] | null }>(
-      `SELECT time_id, postura, pressao, formacao, fixados, escanteio, marcacao, sugestao, do_tecnico FROM postura WHERE partida_id = $1`,
-      [partidaId],
+    await b.query<{ partida_id: number; numero: number; time_id: TimeId; postura: Postura | null; pressao: Pressao | null; formacao: Formacao | null; fixados: string[] | null; escanteio: string[] | null; marcacao: { marcador: string; alvo: string } | null; sugestao: Sugestao | null; do_tecnico: Campo[] | null }>(
+      `SELECT po.partida_id, t.numero, po.time_id, po.postura, po.pressao, po.formacao, po.fixados, po.escanteio, po.marcacao, po.sugestao, po.do_tecnico
+       FROM postura po JOIN partida p ON p.id = po.partida_id JOIN rodada ro ON ro.id = p.rodada_id JOIN temporada t ON t.id = ro.temporada_id
+       WHERE po.partida_id = ANY($1::int[])`,
+      [ids],
     )
   ).rows;
-  const r = new Map<TimeId, LinhaDoPlano>();
+  const r = new Map<number, Map<TimeId, LinhaDoPlano>>();
   for (const l of linhas) {
+    const soTecnico = temTecnicoObrigatorio(l.numero);
+    const daPartida = r.get(l.partida_id) ?? new Map<TimeId, LinhaDoPlano>();
+    r.set(l.partida_id, daPartida);
     const doTecnico = new Set(l.do_tecnico ?? []);
     const sug = l.sugestao ?? {};
     // Da T4 em diante (ADR-0158) só vale o que o Técnico decidiu; antes, vale a Sugestão e a escolha do Capitão.
     const vale = <K extends Campo>(c: K, coluna: LinhaDoPlano[K] | null | undefined): LinhaDoPlano[K] | undefined =>
       doTecnico.has(c) ? (coluna ?? undefined) : soTecnico ? undefined : ((sug[c] as LinhaDoPlano[K] | undefined) ?? coluna ?? undefined);
-    r.set(l.time_id, {
+    daPartida.set(l.time_id, {
       postura: vale('postura', l.postura) ?? 'EQUILIBRADA',
       pressao: vale('pressao', l.pressao) ?? PRESSAO_PADRAO,
       formacao: vale('formacao', l.formacao) ?? FORMACAO_PADRAO,
@@ -69,18 +78,18 @@ export async function planosDaPartida(b: Banco, partidaId: number): Promise<Map<
  * Formação e Postura que valem em cada lado (ADR-0203), públicas a partir da Escalação. Iguais às
  * da simulação: sem escolha, Equilibrada e a Formação padrão (4-4-2 com 11 em campo).
  */
-export async function planoPublicoDaPartida(
+export async function planosPublicosDasPartidas(
   b: Banco,
-  p: { id: number; mandante: TimeId; visitante: TimeId; temporada: number },
-): Promise<Record<'mandante' | 'visitante', { formacao: Formacao | FormacaoT4; postura: Postura }>> {
-  const planos = await planosDaPartida(b, p.id);
-  const de = (t: TimeId) => {
-    const pl = planos.get(t);
+  partidas: readonly { id: number; mandante: TimeId; visitante: TimeId; temporada: number }[],
+): Promise<Map<number, Record<'mandante' | 'visitante', { formacao: Formacao | FormacaoT4; postura: Postura }>>> {
+  const planos = await planosDasPartidas(b, partidas.map((p) => p.id));
+  const de = (p: (typeof partidas)[number], t: TimeId) => {
+    const pl = planos.get(p.id)?.get(t);
     const f = pl?.formacao;
     const formacao = onzeEmCampo(p.temporada) ? (ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4) : ehFormacao(f) ? f : FORMACAO_PADRAO;
     return { formacao, postura: pl?.postura ?? 'EQUILIBRADA' };
   };
-  return { mandante: de(p.mandante), visitante: de(p.visitante) };
+  return new Map(partidas.map((p) => [p.id, { mandante: de(p, p.mandante), visitante: de(p, p.visitante) }]));
 }
 
 const iso = (d: Date) => d.toISOString();

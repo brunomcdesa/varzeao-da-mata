@@ -10,6 +10,8 @@ import type { Instagram } from '../src/instagram.js';
 import { CAPA_DO_RESUMO_MS, jobColetar, jobEscalar, jobPartida, jobResumo, refazerNarracoes, regravarPartida, regravarResumo, sincronizarPublicados, type ContextoDoJob } from '../src/jobs.js';
 import { AgendaNaMemoria, CHAVE_TOKEN, PastaLocal, type ItemDaAgenda } from '../src/nuvem.js';
 import { definirPerfilDoTime } from '../src/perfilDoTime.js';
+import { rodarPartida } from '../src/partida.js';
+import { exportarSite } from '../src/site.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 /** Instagram de mentira: posts com comentários, containers que ficam prontos na hora. */
@@ -366,6 +368,41 @@ describe('jobs', () => {
     expect(ig.containers).toHaveLength(1);
     const depois = (await banco.query<{ seed: number; resultado: unknown }>(`SELECT seed, resultado FROM partida WHERE id = $1`, [id])).rows[0]!;
     expect(depois).toEqual(antes);
+  });
+
+  it('escalar: não relê os comentários já vistos e lê o novo (ADR-0231)', async () => {
+    await jobColetar(ctx);
+    ig.comentariosPorMidia.get('post1')!.push({ igCommentId: 'novo', igMediaId: 'post1', igUserId: 'unovo', username: 'novato', texto: 'ENTRO Onça meia', comentadoEm: new Date('2026-11-07T14:20:00Z') });
+    agora = new Date('2026-11-07T14:31:00Z');
+    const lidos: unknown[] = [];
+    const espiao = (b: Banco): Banco => ({
+      query: (sql, params) => {
+        if (sql.includes('INSERT INTO comando')) lidos.push(params?.[0]);
+        return b.query(sql, params);
+      },
+      executar: (sql) => b.executar(sql),
+      transacao: (fn) => b.transacao((t) => fn(espiao(t))),
+      fechar: () => b.fechar(),
+    });
+    expect(await jobEscalar({ ...ctx, banco: espiao(banco) })).toHaveLength(1);
+    expect(lidos).toEqual(['novo']);
+    expect((await banco.query(`SELECT 1 FROM jogador WHERE username = 'novato'`)).rows).toHaveLength(1);
+  });
+
+  it('exportar o site faz o mesmo número de consultas com 1 ou com várias Partidas escaladas (ADR-0231)', async () => {
+    await jobColetar(ctx);
+    const t2 = await criarTemporada(banco, { numero: 2, primeiraRodada: '2026-11-20', seed: 4, series: { A: TIMES, B: TIMES_NOVOS } });
+    const ids = (await banco.query<{ id: number }>(`SELECT p.id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 ORDER BY p.apito_inicial, p.id LIMIT 6`, [t2])).rows.map((p) => p.id);
+    const consultas = async () => {
+      let n = 0;
+      const contador: Banco = { ...banco, query: (sql, params) => (n++, banco.query(sql, params)), transacao: (fn) => banco.transacao(fn) };
+      await exportarSite(contador, new Date('2026-11-19T12:00:00Z'));
+      return n;
+    };
+    await rodarPartida(banco, ids[0]!, { craque: null });
+    const comUma = await consultas();
+    for (const id of ids.slice(1)) await rodarPartida(banco, id, { craque: null });
+    expect(await consultas()).toBe(comUma);
   });
 
   it('escalar: antes do Corte, sem esperar, não escala', async () => {

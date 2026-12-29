@@ -203,8 +203,9 @@ export async function coletarComentarios(c: ContextoDoJob, o: { dias?: number } 
 
 const ENVIOS_DO_SITE_JUNTOS = 8;
 
-export async function publicarSite(c: ContextoDoJob, o: { recarregarVinculos?: boolean } = {}): Promise<number> {
-  const { arquivos } = await exportarSite(c.banco, agoraDe(c), { vinculos: await jogadoresComVinculo(c.agenda, { recarregar: o.recarregarVinculos ?? true }) });
+export async function publicarSite(c: ContextoDoJob, o: { recarregarVinculos?: boolean; vinculos?: ReadonlySet<string> } = {}): Promise<number> {
+  const vinculos = o.vinculos ?? (await jogadoresComVinculo(c.agenda, { recarregar: o.recarregarVinculos ?? true }));
+  const { arquivos } = await exportarSite(c.banco, agoraDe(c), { vinculos });
   const lista = [...arquivos];
   for (let i = 0; i < lista.length; i += ENVIOS_DO_SITE_JUNTOS) {
     await Promise.all(
@@ -421,23 +422,39 @@ async function etapaDoCorte(c: ContextoDoJob, pendentes: LinhaJob[], p: LinhaJob
     log(`Partida ${p.id}: esperando o Corte (${Math.ceil(falta / 60_000)} min).`);
     await dormir(falta + 5_000);
   }
+  // Quanto levou cada passo depois do Corte, para achar atraso pelo log.
+  let desde = Date.now();
+  const passos: string[] = [];
+  const marcar = (passo: string) => {
+    const t = Date.now();
+    passos.push(`${passo} ${Math.round((t - desde) / 1000)} s`);
+    desde = t;
+  };
   const coments = await coletarComentarios(c, { dias: 1 });
   const votacao = { ...(await contextoDaVotacao(c.banco)), responder: responderComentario(c) };
-  for (const com of coments) await processarComentario(c.banco, com, votacao);
+  // Só os que mudam alguma coisa: reler um a um os já vistos atrasava a Escalação em minutos (ADR-0231).
+  const aLer = await comentariosALer(c.banco, coments);
+  for (const com of aLer) await processarComentario(c.banco, com, votacao);
+  marcar(`${coments.length} comentários (${aLer.length} a ler)`);
   // Últimos votos do site antes de a votação fechar (ela fecha quando este jogo é escalado).
   if (votacao.rodadaEmVotacao !== null) await importarVotosDoSite(c.banco, c.agenda, votacao.rodadaEmVotacao);
   // Transferências pedidas pelo site até o Corte entram nesta Escalação.
   await processarPedidosDoSite(c.banco, c.agenda, agoraDe(c));
+  const vinculos = await jogadoresComVinculo(c.agenda);
+  marcar('votos, pedidos e Vínculos');
   // Com duas Séries há duas Partidas no mesmo horário: as duas ficam prontas antes de qualquer
   // Reels ser gravado, para estarem no Ao Vivo no Apito Inicial (ADR-0017).
   for (const q of pendentes) {
     if (q.status !== 'PENDENTE' || new Date(q.apito_inicial).getTime() !== apito.getTime()) continue;
-    await rodarPartida(c.banco, q.id, { craque: (await craqueDaVez(c.banco, q))?.id ?? null, vinculos: await jogadoresComVinculo(c.agenda) });
+    await rodarPartida(c.banco, q.id, { craque: (await craqueDaVez(c.banco, q))?.id ?? null, vinculos });
     await guardarPartidaPrivada(c, q.id, apito);
     q.status = 'SIMULADA';
     log(`Partida ${q.id}: escalada e simulada.`);
   }
-  await publicarSite(c); // as Escalações aparecem no site já no Corte
+  marcar('escalar e simular');
+  await publicarSite(c, { vinculos }); // as Escalações aparecem no site já no Corte
+  marcar('publicar o site');
+  log(`Corte: ${passos.join('; ')}.`);
   return true;
 }
 
