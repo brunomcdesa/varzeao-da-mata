@@ -3,10 +3,10 @@
  * Formação e a Postura que o Capitão escolheu para o próximo jogo. Os outros não veem: o
  * adversário não pode saber antes do Corte.
  */
-import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, formacoesDoOnze, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4, JOGADA_DA_FORMACAO_T4, JOGADA_DA_FORMACAO_T5, NOME_DA_JOGADA_T5, DESCRICAO_DA_JOGADA_T5, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, formacoesDoOnze, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4, JOGADA_DA_FORMACAO_T4, JOGADA_DA_FORMACAO_T5, NOME_DA_JOGADA_T5, DESCRICAO_DA_JOGADA_T5, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, temTecnicoObrigatorio, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { contraO, quandoDoJogo } from './presenca.js';
-import { html } from './ui.js';
+import { curto, html } from './ui.js';
 
 /** Capitania e Presença do próximo jogo do Time (borda, `escolha/estado`). */
 export interface Capitania {
@@ -38,6 +38,9 @@ export const definirOnzeNoSite = (onze: boolean, numero?: number) => {
   temporadaNoSite = numero ?? (onze ? 4 : 0);
 };
 
+/** Da T4 em diante, Postura e Formação são só do Técnico, na página do Time (ADR-0158). */
+export const soOTecnicoDecide = () => temTecnicoObrigatorio(temporadaNoSite);
+
 /** As Formações que o Técnico pode escolher: 10 de 11 da T5, as 6 de 11 na T4, as 4 de 7 até a T3. */
 export const formacoesDaTemporada = (): readonly (Formacao | FormacaoT4)[] => (onzeNoSite ? formacoesDoOnze(temporadaNoSite) : FORMACOES);
 /** O nome na tela: o 4-4-2 da T5 aparece como "4-4-2" (ADR-0212). */
@@ -62,7 +65,7 @@ export function formacaoValendo(f: unknown): Formacao | FormacaoT4 {
 export const NOME_DA_POSTURA: Record<Postura, string> = { OFENSIVA: 'Ofensiva', EQUILIBRADA: 'Equilibrada', DEFENSIVA: 'Defensiva' };
 export const DESCRICAO_DA_POSTURA: Record<Postura, string> = {
   OFENSIVA: 'O Time fica mais com a bola e ataca mais, mas sofre mais contra-ataques.',
-  EQUILIBRADA: 'Sem mudar nada (é a Postura quando o Capitão não escolhe).',
+  EQUILIBRADA: 'Sem mudar nada (é a Postura quando ninguém escolhe).',
   DEFENSIVA: 'O Time se fecha atrás e ataca menos, mas é mais difícil de furar.',
 };
 
@@ -100,6 +103,30 @@ export function formulariosDoCapitao(c: Capitania, time: string) {
       <p class="estado-escolha" role="status" aria-live="polite"></p>
     </form>
     ${formularioDosBatedores(c)}`;
+}
+
+/**
+ * A capitania no painel do Jogador. Da T4 em diante (ADR-0158) o Capitão só escolhe ali os
+ * Batedores; até a T3, também a Postura e a Formação. Os outros só veem.
+ */
+export function capitaniaNoPainel(c: Capitania, time: TimeId) {
+  const soTecnico = soOTecnicoDecide();
+  if (c.eu && !soTecnico) return formulariosDoCapitao(c, curto(time));
+  if (c.eu) {
+    return html`<p><strong>Você é o Capitão do ${curto(time)}</strong> no próximo jogo. Aqui você escolhe os Batedores; escanteio, Marcação, Grito e Chamada ficam na <a href="#/time/${time}">página do Time</a>. Postura e Formação são só do Técnico.</p>
+    ${formularioDosBatedores(c)}`;
+  }
+  const { postura, formacao } = planoDaCapitania(c);
+  const agora = html`${NOME_DA_POSTURA[postura]}, no ${nomeNaTela(formacao)}`;
+  // T3 (ADR-0091): quem é do Time também vê os Batedores.
+  const batedores = c.elenco ? nomesDosBatedores(c) : null;
+  const quem = c.capitao ? html`Capitão do ${curto(time)} no próximo jogo: <strong>@${c.capitao}</strong>. ` : '';
+  const plano = soTecnico
+    ? html`${quem}Postura e Formação: ${agora} (só o Técnico escolhe).`
+    : c.capitao
+      ? html`${quem}Só ele escolhe a Postura e a Formação (agora: ${agora}).`
+      : html`Postura e Formação do ${curto(time)} no próximo jogo: ${agora}.`;
+  return html`<p class="legenda capitania">${plano}${batedores ? html` Batedores: ${batedores.length ? batedores.join(', ') : 'ordem automática'}.` : ''}</p>`;
 }
 
 /** Batedores (ADR-0091): cinco listas em ordem; vazio é a ordem automática dali em diante. */

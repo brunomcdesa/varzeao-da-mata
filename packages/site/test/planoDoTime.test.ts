@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { escalacaoProvavel, habilidadesDoPerfil, ovrDasHabilidades, type Posicao } from '@liga/shared';
-import { blocoDoPlano, capitaniaAindaVale, planoDaCapitania } from '../src/planoDoTime.js';
+import { blocoDoPlano, capitaniaAindaVale, capitaniaNoPainel, definirOnzeNoSite, planoDaCapitania } from '../src/planoDoTime.js';
 import { xDoCampinho } from '../src/ui.js';
 
 const j = (id: string, posicao: Posicao, ovr = 66, jogos = 0) => ({ id, posicao, ovr, jogos, inscritoEm: `2026-11-0${id.length}T00:00:00.000Z`, habilidades: habilidadesDoPerfil(posicao, ovr) });
@@ -161,5 +161,30 @@ describe('seletor de Formação do Capitão na T4 (ADR-0148)', () => {
       expect(v.filter((x) => x.posicao === 'LAT').map((x) => x.x)).toEqual([5, 43]);
       for (const x of v) expect(x.x).toBeGreaterThanOrEqual(5), expect(x.x).toBeLessThanOrEqual(43);
     }
+  });
+});
+
+describe('capitania no painel do Jogador (ADR-0158)', () => {
+  const elenco = [{ id: '1', nome: 'Bruninho', posicao: 'ATA' as const }];
+  const c = { eu: true, capitao: 'eu', postura: 'OFENSIVA', jogo: { apito: '2026-12-30T21:00:00.000Z', adversario: 'ARA' as const }, elenco, batedores: [] };
+  afterEach(() => definirOnzeNoSite(false));
+
+  it('da T4 em diante o Capitão só escolhe os Batedores; Postura e Formação são do Técnico', () => {
+    definirOnzeNoSite(true, 5);
+    const s = capitaniaNoPainel(c, 'ONC').s;
+    expect(s).not.toContain('data-tipo="POSTURA"');
+    expect(s).not.toContain('data-tipo="FORMACAO"');
+    expect(s).toContain('data-tipo="BATEDORES"');
+    expect(s).toContain('href="#/time/ONC"');
+    const outro = capitaniaNoPainel({ ...c, eu: false }, 'ONC').s;
+    expect(outro).toContain('só o Técnico escolhe');
+    expect(outro).not.toContain('Só ele escolhe');
+    expect(outro).not.toContain('<form');
+  });
+
+  it('até a T3 o Capitão escolhe os três', () => {
+    definirOnzeNoSite(false, 3);
+    const s = capitaniaNoPainel(c, 'ONC').s;
+    for (const tipo of ['POSTURA', 'FORMACAO', 'BATEDORES']) expect(s).toContain(`data-tipo="${tipo}"`);
   });
 });

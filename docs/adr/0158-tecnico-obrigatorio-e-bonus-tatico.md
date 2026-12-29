@@ -18,6 +18,7 @@ A partir da T4, o Técnico passa a valer a pena: sem Técnico o Time joga no pad
 - Todo Time quer um Técnico, e quem o tem precisa decidir a Postura até o Corte para ganhar o bônus.
 - Time sem Técnico fica previsível (Equilibrado, Formação padrão), mas não é punido.
 - O Capitão deixa de ter o painel de Plano, Uniforme e Pedidos; no site, o painel de quem não é Técnico vira só leitura (prévia antes de aplicar).
+- No painel do Jogador, da T4 em diante, o Capitão só vê a escolha dos Batedores; os formulários de Postura e Formação ficam só com o Técnico, na página do Time (29/12/2026).
 - Aprovar Técnico continua manual (ADR-0121). Um código de confirmação por comentário no Instagram tira o dono desse passo e fica para uma etapa seguinte.
 - Postura decidida por Técnico que deixou o cargo depois continua valendo naquele jogo.
 

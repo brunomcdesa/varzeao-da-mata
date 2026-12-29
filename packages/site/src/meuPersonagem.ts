@@ -5,11 +5,11 @@
  *
  * A sessão é um segredo que só este navegador guarda (localStorage); a borda guarda o hash.
  */
-import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, FORMACAO_PADRAO, HABILIDADES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, POSTURAS, ehFormacao, type Canto, type Especializacao, type Formacao, type HabilidadeId, type Postura } from '@liga/shared';
+import { CANTOS, DESCRICAO_DA_ESPECIALIZACAO, ESPECIALIZACOES, HABILIDADES, NOME_DA_ESPECIALIZACAO, NOME_DA_HABILIDADE, type Canto, type Especializacao, type HabilidadeId } from '@liga/shared';
 import type { Carteira } from '@liga/shared';
 import { blocoDaCarteira, ligarCarteira } from './carteira.js';
 import { blocoDoTreino, ligarTreino } from './treino.js';
-import { NOME_DA_POSTURA, capitaniaAindaVale, formacaoValendo, nomeNaTela, formulariosDoCapitao, nomesDosBatedores, valorDoFormulario, type Capitania } from './planoDoTime.js';
+import { capitaniaAindaVale, capitaniaNoPainel, soOTecnicoDecide, valorDoFormulario, type Capitania } from './planoDoTime.js';
 import { linhaDaPresenca } from './presenca.js';
 import { pedidoValido, soDePosicao } from './pedidoDoSite.js';
 import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
@@ -514,23 +514,10 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     </details>`;
   }
 
-  /** Só o Capitão vê a escolha de Postura e Formação; os outros veem quem ele é (ADRs 0020 e 0044). */
-  function blocoCapitania(c: Capitania | null) {
-    if (!c) return html``;
-    const atual = (POSTURAS as readonly string[]).includes(c.postura) ? (c.postura as Postura) : 'EQUILIBRADA';
-    const formacao = formacaoValendo(c.formacao);
-    if (!c.eu) {
-      const agora = html`${NOME_DA_POSTURA[atual]}, no ${nomeNaTela(formacao)}`;
-      // T3 (ADR-0091): quem é do Time também vê os Batedores.
-      const batedores = c.elenco ? nomesDosBatedores(c) : null;
-      return html`<p class="legenda capitania">${c.capitao ? html`Capitão do ${curto(j.time)} no próximo jogo: <strong>@${c.capitao}</strong>. Só ele escolhe a Postura e a Formação (agora: ${agora}).` : html`Postura e Formação do ${curto(j.time)} no próximo jogo: ${agora}.`}${batedores ? html` Batedores: ${batedores.length ? batedores.join(', ') : 'ordem automática'}.` : ''}</p>`;
-    }
-    return formulariosDoCapitao(c, curto(j.time));
-  }
-
   /** O próximo jogo do Time (vem com a capitania), para a linha do selo de Presença. */
   let jogo: Capitania['jogo'] = null;
   let souCapitao = false;
+  const escolhasDoCapitao = () => (soOTecnicoDecide() ? 'Batedores' : 'Postura e Formação');
   /** Presença confirmada (pelo site ou com CONFIRMO): o botão dá lugar ao selo. */
   function mostrarPresenca() {
     const bloco = caixa.querySelector<HTMLElement>('.escolha-t2[data-tipo="PRESENCA"]');
@@ -549,7 +536,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     );
     const resumo = caixa.querySelector<HTMLElement>('[data-resumo-jogo]');
     if (resumo) {
-      resumo.textContent = souCapitao ? '✓ presença confirmada, Postura e Formação' : '✓ presença confirmada';
+      resumo.textContent = souCapitao ? `✓ presença confirmada, ${escolhasDoCapitao()}` : '✓ presença confirmada';
       resumo.classList.add('presenca-ok');
     }
   }
@@ -566,10 +553,10 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       {
         const lugar = caixa.querySelector<HTMLElement>('[data-capitania]');
         if (lugar) {
-          lugar.innerHTML = blocoCapitania(r.dados.capitania ?? null).s;
+          lugar.innerHTML = (r.dados.capitania ? capitaniaNoPainel(r.dados.capitania, j.time).s : '');
           for (const form of lugar.querySelectorAll<HTMLFormElement>('form.escolha-t2')) ligarBloco(form);
           const resumo = caixa.querySelector('[data-resumo-jogo]');
-          if (resumo && r.dados.capitania?.eu) resumo.textContent = 'presença, Postura e Formação';
+          if (resumo && r.dados.capitania?.eu) resumo.textContent = `presença, ${escolhasDoCapitao()}`;
           jogo = r.dados.capitania?.jogo ?? null;
           souCapitao = Boolean(r.dados.capitania?.eu);
           if (r.dados.capitania?.presenca) mostrarPresenca();

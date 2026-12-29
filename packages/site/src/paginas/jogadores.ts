@@ -7,6 +7,7 @@ import type { Pagina } from './tipos.js';
 import { abas } from '../abas.js';
 import { blocoDoDono, enviarEscolhaDoVinculo, jogadorVinculado, ligarMeuPersonagem } from '../meuPersonagem.js';
 import { ligarMercado } from '../ligarPainel.js';
+import { definirOnzeNoSite } from '../planoDoTime.js';
 import { pontosDoOvr, variacaoDoOvr, type PontoDoOvr } from '../pontosDoOvr.js';
 
 type Criterio = 'ovr' | 'gols' | 'assistencias' | 'notaMedia' | 'jogos' | 'desarmes' | 'defesas' | 'dribles' | 'bloqueios' | 'titulos' | 'craqueDaRodada' | 'craqueDaTemporada';
@@ -445,6 +446,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
   // T3 (ADR-0111): os Convites e Trocas casadas que chegaram, só para o dono.
   const lugarDoMercado = main.querySelector<HTMLElement>('[data-mercado]');
   if (lugarDoMercado && jogadorVinculado() === j.id && temRegrasT3(temporadaDoApp(l) ?? 0)) ligarMercado(lugarDoMercado, j.id);
+  definirOnzeNoSite(onzeEmCampo(temporadaDoApp(l) ?? 0), temporadaDoApp(l) ?? 0);
   return ligarMeuPersonagem(main, j, todos, timesAtivos(l), temRegrasT2(temporadaDoApp(l) ?? 0), temMoedas(temporadaDoApp(l) ?? 0), l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : l.trocasFechadasNaCopa ? 'COPA' : null, treinoJogavel(temporadaDoApp(l) ?? 0), temBoneco(temporadaDoApp(l) ?? 0), turnoDasTransferencias(l));
 };
 
