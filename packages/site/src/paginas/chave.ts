@@ -7,10 +7,12 @@ import { NOME_DA_ETAPA_DA_COPA, faseDoClassico, OITAVAS_DE_CLASSICO, etapaDa, no
 import { dia, hora, serieDaPartida, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
 import { curto, escudoImg, html, taca, type Html } from '../ui.js';
 
-interface Vaga {
+export interface Vaga {
   time: TimeId | null;
   /** "1º", "2º"… da Fase de Liga. */
   semente: string | null;
+  /** O que a posição quer dizer, quando não é a da Fase de Liga. */
+  dica?: string;
   gols: number | null;
   /** Gols na disputa de pênaltis, quando houve. */
   penaltis: number | null;
@@ -23,12 +25,12 @@ function linhaDaVaga(v: Vaga, perdeu: boolean): Html {
   return html`<div class="vaga ${v.vence ? 'vence' : ''} ${perdeu ? 'perde' : ''} ${v.time ? '' : 'vazia'}">
     ${v.time ? escudoImg(v.time, 1) : html`<span class="escudo-vazio" aria-hidden="true"></span>`}
     <span class="vaga-nome">${v.time ? curto(v.time) : (v.espera ?? 'A definir')}</span>
-    ${v.semente ? html`<span class="semente" title="Posição na Fase de Liga">${v.semente}</span>` : ''}
+    ${v.semente ? html`<span class="semente" title="${v.dica ?? 'Posição na Fase de Liga'}">${v.semente}</span>` : ''}
     <span class="vaga-gols">${v.gols ?? ''}${v.penaltis !== null ? html`<small title="Pênaltis">(${v.penaltis})</small>` : ''}</span>
   </div>`;
 }
 
-function jogo(o: { titulo: string; p?: PartidaNoCalendario; a: Vaga; b: Vaga; nota?: string; projetado?: boolean }): Html {
+export function jogo(o: { titulo: string; p?: PartidaNoCalendario; a: Vaga; b: Vaga; nota?: string; projetado?: boolean }): Html {
   const s = o.p ? situacaoAgora(o.p) : null;
   const acabou = s === 'ENCERRADA' && !!o.p?.placar;
   const pen = acabou && o.p!.placar!.penaltis && o.p!.classificado ? `${curto(o.p!.classificado)} nos pênaltis` : '';

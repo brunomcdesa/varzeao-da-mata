@@ -3294,6 +3294,39 @@ a.jogo:hover {
   color: #8a3b12;
 }
 
+/* Chave do Mundial da Mata (ADR-0231): a da Copa, com a posição no ranking sempre à vista. */
+.chave-mundial .vaga .semente {
+  display: block;
+}
+.chave-mundial .vaga.vazia .vaga-nome {
+  white-space: normal;
+  line-height: 1.15;
+}
+.chave-mundial .copa-etapa h3 small {
+  font: 400 0.8125rem var(--texto);
+  opacity: 0.8;
+}
+.ranking-mundial li {
+  padding: 8px 0;
+}
+.ranking-mundial .em-aberto {
+  opacity: 0.7;
+}
+.ranking-mundial h3 {
+  margin: 20px 0 6px;
+}
+.ranking-mundial .regras-do-mundial {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.ranking-mundial .regras-do-mundial li {
+  display: block;
+  min-height: 0;
+  line-height: 1.45;
+}
+
 /* Moedas (T3, ADR-0087): Carteira no painel do dono, Conquistas e Palpite. */
 .saldo-moedas {
   display: flex;

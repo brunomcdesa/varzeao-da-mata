@@ -1,5 +1,5 @@
 /** Início: a Partida da vez (ao vivo ou a próxima), a Rodada, a votação do Craque e a tabela. */
-import { IDENTIDADE, duracaoAoVivoDaPartidaMs, nomeDaRodada, type LigaPublica, type PartidaNoCalendario, type Posicao, type Serie, type TimeId } from '@liga/shared';
+import { IDENTIDADE, duracaoAoVivoDaPartidaMs, ehRodadaDoMundial, nomeDaRodada, type LigaPublica, type PartidaNoCalendario, type Posicao, type Serie, type TimeId } from '@liga/shared';
 import { contagem, diaLongo, hora, liga, preTemporada, partida, partidasDaRodada, rodadaAtual, diaDaCopa, separaPorSerie, serieDaPartida, seriesDaLiga, situacaoAgora, tabelaDaSerie, temSeries } from '../dados.js';
 import { montarTimeline, transmitir } from '../transmissao.js';
 import { bonecoImg, curto, escudoImg, html, jogadorLink, nota, rotuloClassico, type Html } from '../ui.js';
@@ -193,6 +193,7 @@ export const inicio: Pagina = async (main) => {
   // Amistosos (ADR-0129): bloco próprio, abaixo dos jogos oficiais do dia.
   const amistosos = doDia.filter((p) => p.amistoso);
   const jogos = doDia.filter((p) => !p.amistoso);
+  const doMundial = jogos.some((p) => ehRodadaDoMundial(p.rodada));
   const titulo = jogos.length ? nomeDaRodada(jogos[0]!.fase, n!, copaDeVinte(l)) : `Temporada ${l.temporada?.numero ?? ''}`;
   const novaTemporada = l.proximaTemporada;
   main.innerHTML = html`
@@ -219,7 +220,7 @@ export const inicio: Pagina = async (main) => {
           ${amistosos.length
             ? html`<h3 class="subsecao-serie"><span class="selo-serie selo-amistoso">Amistosos</span> <small>sem valer pontos</small></h3><ul class="placas" aria-label="Amistosos do dia">${amistosos.map((p) => linhaDePartida(p, { destaque: p.id === daVez?.id }))}</ul>`
             : ''}
-          ${jogos.length && jogos[0]!.fase === 'MATA_MATA' ? html`<p class="tabela-link"><a href="#/jogos/${jogos[0]!.copa ? 'copa' : 'liga'}">Ver o chaveamento ${jogos[0]!.copa ? 'da Copa' : 'do Mata-mata'}</a></p>` : ''}
+          ${jogos.length && jogos[0]!.fase === 'MATA_MATA' ? html`<p class="tabela-link"><a href="#/jogos/${doMundial ? 'mundial' : jogos[0]!.copa ? 'copa' : 'liga'}">Ver o chaveamento ${doMundial ? 'do Mundial' : jogos[0]!.copa ? 'da Copa' : 'do Mata-mata'}</a></p>` : ''}
           ${diaDaCopa(jogos)
             ? html`<p class="tabela-link"><a href="#/tabela">Tabela completa e critérios</a></p>`
             : html`<section class="quadro-negro tabela-bloco" aria-labelledby="titulo-tabela">

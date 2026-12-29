@@ -1,5 +1,5 @@
 /** Blocos usados em várias páginas: linha de Partida, tabela, chamadas para comentar. */
-import { IDENTIDADE, TIMES_QUE_TROCAM_DE_SERIE, faixaDoOvrInicialDaLiga, etapaDa, nomeDaEtapa, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
+import { IDENTIDADE, TIMES_QUE_TROCAM_DE_SERIE, faixaDoOvrInicialDaLiga, ehRodadaDoMundial, etapaDa, nomeDaEtapa, RODADA_DA_FINAL_DO_MUNDIAL, vagasDaRodadaDoMundial, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TimeId } from '@liga/shared';
 import { INSTAGRAM, contagem, diaCurto, hora, situacaoAgora, timesAtivos } from '../dados.js';
 import { curto, escudoImg, formaHtml, html, rotuloClassico, taca, type Html } from '../ui.js';
 import type { CorridosDaSerie } from '../corridos.js';
@@ -24,7 +24,7 @@ export function linhaDePartida(p: PartidaNoCalendario, o: { comDia?: boolean; de
       <span class="lado visitante">${escudoImg(p.visitante, 1.5)}<span class="nome">${curto(p.visitante)}</span></span>
       <span class="extra">${p.amistoso ? html`<span class="etapa amistoso">Amistoso</span>` : p.fase === 'MATA_MATA' ? html`<span class="etapa">${nomeDaEtapa(p.fase, p.rodada, p.copa)}</span>` : o.vale && s !== 'ENCERRADA' ? html`<span class="etapa vale">${o.vale}</span>` : ''}${
         p.fase === 'MATA_MATA' && !p.amistoso && s !== 'ENCERRADA' ? html`<span>empate vai para os pênaltis</span>` : ''
-      }${s === 'ENCERRADA' && p.classificado ? html`<span class="avanca">${curto(p.classificado)} ${p.placar?.penaltis ? 'venceu nos pênaltis' : ''}${p.placar?.penaltis ? ', ' : ''}${p.copa ? (p.copa === 'FINAL' ? 'campeão da Copa' : p.copa === 'SEMIFINAL' ? 'na final da Copa' : 'avança') : etapaDa(p.fase, p.rodada) === 'FINAL' ? 'campeão' : 'na final'}</span>` : ''}${classico ? html`<span class="classico-nome">${classico}</span>` : ''}${
+      }${s === 'ENCERRADA' && p.classificado ? html`<span class="avanca">${curto(p.classificado)} ${p.placar?.penaltis ? 'venceu nos pênaltis' : ''}${p.placar?.penaltis ? ', ' : ''}${p.copa ? (p.copa === 'FINAL' ? 'campeão da Copa' : p.copa === 'SEMIFINAL' ? 'na final da Copa' : 'avança') : ehRodadaDoMundial(p.rodada) ? (p.rodada === RODADA_DA_FINAL_DO_MUNDIAL ? 'campeão do Mundial' : vagasDaRodadaDoMundial(p.rodada) === 4 ? 'na final do Mundial' : 'avança') : etapaDa(p.fase, p.rodada) === 'FINAL' ? 'campeão' : 'na final'}</span>` : ''}${classico ? html`<span class="classico-nome">${classico}</span>` : ''}${
         s === 'AGENDADA' ? html`<span class="falta">${p.escalada ? 'Escalação saiu' : contagem(p.apito)}</span>${seloDoPalpite(p)}` : ''
       }</span>
     </a>

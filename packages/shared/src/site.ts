@@ -1,3 +1,4 @@
+import type { TituloDoMundial } from './mundial.js';
 import type { MomentosDoAoVivo } from './avisos.js';
 /**
  * Formato dos dados públicos do site (gerados pelo worker, lidos pelo site).
@@ -100,7 +101,20 @@ export interface RodadaPublica {
   craqueB?: { jogadorId: string; username: string; apelido?: string | null; time: TimeId } | null;
 }
 
+/** A chave do Mundial da Mata (ADR-0211, ADR-0231): quem entra, por que e em que ordem. */
+export interface MundialPublico {
+  edicao: number;
+  /** A Temporada que ele abre; os Títulos são das 4 anteriores. */
+  temporada: number;
+  /** Em ordem de cabeça de chave. `vice`: entrou para completar a chave (menos de 4 campeões). */
+  ranking: { time: TimeId; pontos: number; recente: number; vice?: true; titulos: { tipo: TituloDoMundial; temporada: number }[] }[];
+  /** Títulos do ciclo ainda sem campeão: a chave é parcial enquanto houver algum. */
+  emAberto: { tipo: TituloDoMundial; temporada: number }[];
+}
+
 export interface LigaPublica {
+  /** Mundial da Mata que abre a Temporada atual ou a próxima; sem o campo, não tem. */
+  mundial?: MundialPublico;
   /** Ranking de Palpites da Temporada (ADR-0089): pontos somados, mesmo além do teto do dia. */
   palpites?: { jogadorId: string; username: string; apelido: string | null; pontos: number; acertos: number }[];
   atualizadoEm: string;

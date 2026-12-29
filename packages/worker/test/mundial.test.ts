@@ -82,6 +82,39 @@ describe('Mundial da Mata (ADR-0211)', () => {
     expect(supercopa?.dia).toBe('2027-01-03');
   });
 
+  it('o site recebe o ranking com os Títulos; na última Temporada do ciclo, o que falta sai em aberto (ADR-0231)', async () => {
+    type Mundial = import('@liga/shared').MundialPublico | undefined;
+    const doSite = async (quando: string) => ((await exportarSite(banco, new Date(quando))).arquivos.get('liga.json') as { mundial?: Mundial }).mundial;
+    await temporadaEncerrada(1, { a: 'ONC' });
+    await temporadaEncerrada(2, { a: 'TAT' });
+    await temporadaEncerrada(3, { a: 'ONC', copa: 'JAC' });
+    const t4 = await t4Encerrada({ a: 'CAP', b: 'LOB', copa: 'SAG', supercopa: 'TAT' });
+    // T4 em andamento, com a Final da A (29/12, 18h) por jogar: o campeão gravado não vaza.
+    await banco.query(`UPDATE temporada SET status = 'EM_ANDAMENTO' WHERE id = $1`, [t4]);
+    const antes = await doSite('2026-12-29T12:00:00Z');
+    expect(antes).toMatchObject({ edicao: 1, temporada: 5 });
+    expect(antes!.emAberto).toContainEqual({ tipo: 'A', temporada: 4 });
+    expect(antes!.ranking.map((x) => x.time)).not.toContain('CAP');
+    // A Final da A acaba e a da B não: preenche só a vaga da A, antes do fechamento da Temporada.
+    await banco.query(`UPDATE temporada SET campeao_id = NULL, campeao_b_id = NULL WHERE id = $1`, [t4]);
+    const finalDaA = (await banco.query<{ id: number }>(`SELECT id FROM partida WHERE mandante_id = 'CAP' AND visitante_id = 'LOB' AND apito_inicial = '2026-12-29T21:00:00Z'`)).rows[0]!.id;
+    await rodarPartida(banco, finalDaA, { seed: 3 });
+    const durante = await doSite('2026-12-29T21:01:00Z');
+    expect(durante!.emAberto).toContainEqual({ tipo: 'A', temporada: 4 });
+    const comA = await doSite('2026-12-29T22:00:00Z');
+    expect(comA!.emAberto).not.toContainEqual({ tipo: 'A', temporada: 4 });
+    expect(comA!.emAberto).toContainEqual({ tipo: 'B', temporada: 4 });
+    expect(comA!.ranking.flatMap((x) => x.titulos)).toContainEqual({ tipo: 'A', temporada: 4 });
+    await banco.query(`UPDATE temporada SET status = 'ENCERRADA', campeao_id = 'CAP', campeao_b_id = 'LOB' WHERE id = $1`, [t4]);
+    // As Copas deste banco têm campeão gravado, mas não têm jogo jogado.
+    await banco.query(`DELETE FROM partida WHERE copa_etapa IS NOT NULL`);
+    await t5('2027-01-05');
+    const depois = await doSite('2026-12-30T23:00:00Z');
+    expect(depois!.emAberto).toEqual([]);
+    expect(depois!.ranking.map((x) => x.time)).toEqual(await timesDoMundialNoBanco(banco, 5));
+    expect(depois!.ranking[0]).toMatchObject({ time: 'TAT', pontos: 7, titulos: [{ tipo: 'A', temporada: 2 }, { tipo: 'SUPERCOPA', temporada: 4 }] });
+  });
+
   it('com menos de 4 campeões, os vices completam a chave', async () => {
     await temporadaEncerrada(1, { a: 'ONC' });
     await temporadaEncerrada(2, { a: 'ONC' });
