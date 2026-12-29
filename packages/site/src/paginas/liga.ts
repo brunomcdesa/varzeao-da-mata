@@ -7,6 +7,8 @@ import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorV
 import { blocoDoPlano, definirOnzeNoSite, formacaoValendo, nomeNaTela, planoDaCapitania, valorDoFormulario, type Capitania } from '../planoDoTime.js';
 import { chaveDaCopa, chaveamento } from './chave.js';
 import { chaveDoMundialDaMata } from './mundial.js';
+import { telaDaSupercopa } from './supercopa.js';
+import { temTelaDaSupercopa } from '../supercopa.js';
 import { abaDosJogos } from '../abaDosJogos.js';
 import { linhaDePartida, tabelaDeClassificacao } from './comum.js';
 import { blocoDoTitulo, emJogo } from './corridos.js';
@@ -92,9 +94,10 @@ export const paginaJogos: Pagina = async (main, params) => {
   const aba = abaDosJogos(l, params[0]);
   const amistosos = l.calendario.filter((p) => p.amistoso);
   const competicao = aba
-    ? html`<nav class="sub-abas" aria-label="Competição">
+    ? html`<nav class="sub-abas sub-abas-jogos" aria-label="Competição">
         <a href="#/jogos/liga" ${aba === 'LIGA' ? html`aria-current="page"` : ''}>Liga</a>
         ${l.calendario.some((p) => p.copa) ? html`<a href="#/jogos/copa" ${aba === 'COPA' ? html`aria-current="page"` : ''}>Copa</a>` : ''}
+        ${temTelaDaSupercopa(l) ? html`<a href="#/jogos/supercopa" ${aba === 'SUPERCOPA' ? html`aria-current="page"` : ''}>Supercopa</a>` : ''}
         ${l.mundial ? html`<a href="#/jogos/mundial" ${aba === 'MUNDIAL' ? html`aria-current="page"` : ''}>Mundial</a>` : ''}
         ${amistosos.length ? html`<a href="#/jogos/amistosos" ${aba === 'AMISTOSOS' ? html`aria-current="page"` : ''}>Amistosos</a>` : ''}
       </nav>`
@@ -109,6 +112,12 @@ export const paginaJogos: Pagina = async (main, params) => {
         const doDia = amistosos.filter((p) => p.apito.slice(0, 10) === d);
         return html`<section class="rodada-bloco"><h2 class="secao">Amistosos <small>${diaLongo(doDia[0]!.apito)}</small></h2><ul class="lista-partidas">${doDia.map((p) => linhaDePartida(p))}</ul></section>`;
       })}`.s;
+    return;
+  }
+  if (aba === 'SUPERCOPA') {
+    main.innerHTML = html`<h1 class="titulo-pagina">Jogos da Temporada ${l.temporada?.numero ?? ''}</h1>
+      ${competicao}
+      ${telaDaSupercopa(l)}`.s;
     return;
   }
   if (aba === 'MUNDIAL') {

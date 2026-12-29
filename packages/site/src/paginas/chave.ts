@@ -46,6 +46,35 @@ export function jogo(o: { titulo: string; p?: PartidaNoCalendario; a: Vaga; b: V
     : html`<div class="jogo ${o.projetado ? 'projetado' : ''}">${corpo}</div>`;
 }
 
+/** A taça no fim da chave: apagada enquanto não há campeão. */
+export function tacaDaChave(campeao: TimeId | null, nome: string, classe = 'trofeu'): Html {
+  return html`<div class="trofeu-vaga ${campeao ? 'tem-campeao' : ''}">
+    ${taca(40, classe)}
+    ${campeao ? html`<a href="#/time/${campeao}">${escudoImg(campeao, 2)}<span>${curto(campeao)}</span></a>` : ''}
+    <span class="trofeu-espera">${nome}</span>
+  </div>`;
+}
+
+/**
+ * O desenho único dos mata-matas (ADR-0233): cada fase com metade dos jogos da anterior, até a Final
+ * e a taça. No celular, dois jogos por linha e a Final no meio; no computador, colunas ligadas.
+ */
+export function arvore(fases: Html[][], trofeu: Html, classe = ''): Html {
+  const ligacao = (final = false) => html`<div class="chave-ligacao ${final ? 'chave-ligacao-final' : ''}"><span></span><span></span></div>`;
+  return html`<div class="chave ${classe}">
+    ${fases.map((jogos, k) => {
+      const final = k === fases.length - 1;
+      return html`<div class="chave-coluna ${final ? 'chave-final' : ''}">${jogos}</div>
+      <div class="chave-ligacoes ${final ? 'ate-a-taca' : ''}" aria-hidden="true">${final ? ligacao(true) : fases[k + 1]!.map(() => ligacao())}</div>`;
+    })}
+    <div class="chave-coluna chave-campeao">${trofeu}</div>
+  </div>`;
+}
+
+/** Fases antes das últimas três (Fase do Clássico, Oitavas…): os jogos em grade, com título. */
+export const etapaEmGrade = (titulo: string, jogos: Html[], extra: Html | string = ''): Html =>
+  html`<div class="copa-etapa"><div class="copa-etapa-topo"><h3>${titulo}</h3>${extra}</div><div class="copa-jogos">${jogos}</div></div>`;
+
 /** Chaveamento de uma Série (sem Série B, o da Liga inteira). */
 export function chaveamento(l: LigaPublica, o: { titulo?: boolean; serie?: Serie } = {}): Html {
   const serie = o.serie ?? 'A';
@@ -88,24 +117,17 @@ export function chaveamento(l: LigaPublica, o: { titulo?: boolean; serie?: Serie
 
   return html`<section class="chave-bloco" aria-labelledby="${id}">
     ${o.titulo === false ? '' : html`<h2 id="${id}" class="secao">Mata-mata${comSeries ? ` da Série ${serie}` : ''} ${ligaCorrendo ? html`<small>se a Fase de Liga acabasse hoje</small>` : ''}</h2>`}
-    <div class="chave ${projetado ? 'chave-projetada' : ''}">
-      <div class="chave-coluna chave-semis">
-        ${jogo({ titulo: 'Semifinal 1', ...(s1 ? { p: s1 } : {}), a: a1, b: b1, nota: 'empate vai para os pênaltis', projetado })}
-        ${jogo({ titulo: 'Semifinal 2', ...(s2 ? { p: s2 } : {}), a: a2, b: b2, nota: 'empate vai para os pênaltis', projetado })}
-      </div>
-      <div class="chave-ligacao" aria-hidden="true"><span></span><span></span></div>
-      <div class="chave-coluna chave-final">
-        ${jogo({ titulo: 'Final', ...(final ? { p: final } : {}), a: fa, b: fb, nota: 'empate vai para os pênaltis', projetado })}
-      </div>
-      <div class="chave-ligacao chave-ligacao-final" aria-hidden="true"><span></span></div>
-      <div class="chave-coluna chave-campeao">
-        <div class="trofeu-vaga ${campeao ? 'tem-campeao' : ''}">
-          ${taca(40, 'trofeu')}
-          ${campeao ? html`<a href="#/time/${campeao}">${escudoImg(campeao, 2)}<span>${curto(campeao)}</span></a>` : html`<span class="trofeu-espera">${nomeCampeao}</span>`}
-          ${campeao ? html`<span class="trofeu-espera">${nomeCampeao}</span>` : ''}
-        </div>
-      </div>
-    </div>
+    ${arvore(
+      [
+        [
+          jogo({ titulo: 'Semifinal 1', ...(s1 ? { p: s1 } : {}), a: a1, b: b1, nota: 'empate vai para os pênaltis', projetado }),
+          jogo({ titulo: 'Semifinal 2', ...(s2 ? { p: s2 } : {}), a: a2, b: b2, nota: 'empate vai para os pênaltis', projetado }),
+        ],
+        [jogo({ titulo: 'Final', ...(final ? { p: final } : {}), a: fa, b: fb, nota: 'empate vai para os pênaltis', projetado })],
+      ],
+      tacaDaChave(campeao, nomeCampeao),
+      projetado ? 'chave-projetada' : '',
+    )}
   </section>`;
 }
 
@@ -206,8 +228,8 @@ export function chaveDaCopa(l: LigaPublica): Html {
       const ta = p?.mandante ?? espera(ea);
       const tb = p?.visitante ?? espera(eb);
       const titulo = e === 'FINAL' ? 'Final' : `${NOME_DA_ETAPA_DA_COPA[e].split(' ')[0]} ${k + 1}`;
-      const [ra, rb] = rotulos?.[k] ?? [`Vencedor ${rotuloAnterior} ${2 * k + 1}`, `Vencedor ${rotuloAnterior} ${2 * k + 2}`];
-      return { p, html: jogo({ titulo, ...(p ? { p } : {}), a: vaga(p, ta, 'mandante', ra), b: vaga(p, tb, 'visitante', rb), ...(encerrou(p) ? {} : { nota: 'empate vai para os pênaltis' }) }) };
+      const [ra, rb] = rotulos?.[k] ?? [`${rotuloAnterior} ${2 * k + 1}`, `${rotuloAnterior} ${2 * k + 2}`];
+      return { p, html: jogo({ titulo, ...(p ? { p } : {}), a: vaga(p, ta, 'mandante', ra), b: vaga(p, tb, 'visitante', rb), ...(encerrou(p) || e !== 'FINAL' ? {} : { nota: 'empate vai para os pênaltis' }) }) };
     });
   };
   const vinte = da('CLASSICO').length > 0;
@@ -224,25 +246,19 @@ export function chaveDaCopa(l: LigaPublica): Html {
   const repescagem = vinte ? etapa('REPESCAGEM', 2, [], '', [[doClassico(7), doClassico(10)], [doClassico(8), doClassico(9)]]) : [];
   const quartas = vinte
     ? etapa('QUARTAS', 4, [], '', [[doClassico(1), 'Vencedor Rep. 1'], [doClassico(4), doClassico(5)], [doClassico(2), 'Vencedor Rep. 2'], [doClassico(3), doClassico(6)]])
-    : etapa('QUARTAS', 4, oitavas.map((x) => x.p), 'Oitavas');
-  const semis = etapa('SEMIFINAL', 2, quartas.map((x) => x.p), 'Quartas');
-  const final = etapa('FINAL', 1, semis.map((x) => x.p), 'Semi');
+    : etapa('QUARTAS', 4, oitavas.map((x) => x.p), 'Venc. Oitavas');
+  const semis = etapa('SEMIFINAL', 2, quartas.map((x) => x.p), 'Venc. Quartas');
+  const final = etapa('FINAL', 1, semis.map((x) => x.p), 'Vencedor da Semi');
   const campeao = encerrou(final[0]!.p) ? final[0]!.p!.classificado! : null;
-  const coluna = (titulo: string, jogos: { html: Html }[], extra: Html | string = '') => html`<div class="copa-etapa"><div class="copa-etapa-topo"><h3>${titulo}</h3>${extra}</div><div class="copa-jogos">${jogos.map((j) => j.html)}</div></div>`;
+  const desenhos = (jogos: { html: Html }[]) => jogos.map((j) => j.html);
   // O Ranking (Copa de 20) tem aba própria, para não ficar no meio dos jogos.
   const ranking = vinte ? String(rankingNaCopa(l, da('CLASSICO'))).trim() : '';
   const chave = html`<section class="chave-bloco chave-copa" aria-labelledby="titulo-copa">
     <h2 id="titulo-copa" class="secao">Copa do Varzeão <small>as duas Séries, jogo único</small></h2>
-    ${coluna(vinte ? 'Fase do Clássico' : 'Oitavas de Clássico', oitavas)}
-    ${vinte ? coluna('Repescagem', repescagem, ranking ? html`<button type="button" class="ver-ranking" data-abre-aba="ranking">Ver o Ranking</button>` : '') : ''}
-    ${coluna('Quartas de final', quartas)}
-    ${coluna('Semifinais', semis)}
-    ${coluna('Final', final)}
-    <div class="trofeu-vaga ${campeao ? 'tem-campeao' : ''}">
-      ${taca(40, 'trofeu')}
-      ${campeao ? html`<a href="#/time/${campeao}">${escudoImg(campeao, 2)}<span>${curto(campeao)}</span></a>` : ''}
-      <span class="trofeu-espera">Campeão da Copa</span>
-    </div>
+    ${etapaEmGrade(vinte ? 'Fase do Clássico' : 'Oitavas de Clássico', desenhos(oitavas))}
+    ${vinte ? etapaEmGrade('Repescagem', desenhos(repescagem), ranking ? html`<button type="button" class="ver-ranking" data-abre-aba="ranking">Ver o Ranking</button>` : '') : ''}
+    <h3 class="chave-reta-final">Quartas, Semifinais e Final</h3>
+    ${arvore([desenhos(quartas), desenhos(semis), desenhos(final)], tacaDaChave(campeao, 'Campeão da Copa', 'trofeu trofeu-copa'))}
   </section>`;
   return abas('copa', [{ id: 'chave', rotulo: 'Chave', conteudo: chave }, { id: 'ranking', rotulo: 'Ranking', conteudo: ranking ? rankingNaCopa(l, da('CLASSICO')) : '' }], 'chave');
 }

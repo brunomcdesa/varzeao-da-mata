@@ -75,7 +75,7 @@ describe('Chave do Mundial da Mata no site (ADR-0232)', () => {
   });
 
   it('a sub-aba só existe com Mundial e abre sozinha nos dias dele', () => {
-    expect(abaDosJogos(liga(undefined), 'mundial')).toBeNull();
+    expect(abaDosJogos(liga(undefined), 'mundial')).toBe('LIGA');
     expect(abaDosJogos(liga(parcial), 'mundial')).toBe('MUNDIAL');
     expect(abaDosJogos(liga(parcial), undefined)).toBe('LIGA');
     expect(abaDosJogos(liga(completo, [jogo(1, 93, 'ARA', 'ONC')]), undefined)).toBe('MUNDIAL');

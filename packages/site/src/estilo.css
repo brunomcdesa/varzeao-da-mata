@@ -2166,19 +2166,32 @@ input[type='checkbox'] {
 /* ------------------------------------------------------------ chaveamento do mata-mata */
 
 .chave {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 20px auto;
-  align-items: center;
+  display: flex;
+  align-items: stretch;
   margin-top: 8px;
 }
+/* Linhas iguais: o meio de cada jogo cai na ponta da ligação. */
 .chave-coluna {
+  flex: 1 1 0;
   display: grid;
-  gap: 18px;
+  grid-auto-rows: 1fr;
+  align-items: center;
   min-width: 0;
+  max-width: 320px;
 }
-.chave-semis {
-  align-self: stretch;
-  align-content: space-around;
+.chave-coluna > .jogo {
+  margin-block: 9px;
+}
+.chave-campeao {
+  flex: 0 0 auto;
+}
+.chave-ligacoes {
+  flex: 0 0 28px;
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.chave-ligacoes.ate-a-taca {
+  flex-basis: 20px;
 }
 .jogo {
   display: grid;
@@ -2207,7 +2220,7 @@ a.jogo:hover {
 }
 .vaga {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto 1.5rem;
+  grid-template-columns: 20px minmax(0, 1fr) auto minmax(1.5rem, auto);
   align-items: center;
   gap: 8px;
   min-height: 30px;
@@ -2221,6 +2234,8 @@ a.jogo:hover {
 .vaga.vazia .vaga-nome {
   font-weight: 400;
   font-size: 0.8125rem;
+  line-height: 1.15;
+  white-space: normal;
   opacity: 0.7;
 }
 .escudo-vazio {
@@ -2236,6 +2251,10 @@ a.jogo:hover {
 .vaga-gols {
   font: 400 1.5rem/1 var(--display);
   text-align: right;
+  white-space: nowrap;
+}
+.vaga-gols small {
+  font-size: 0.7rem;
 }
 .vaga.vence .vaga-nome::after {
   content: ' ▸';
@@ -2278,7 +2297,7 @@ a.jogo:hover {
 .chave-ligacao-final {
   grid-template-rows: 1fr;
 }
-.chave-ligacao-final span:nth-child(1) {
+.chave-ligacao-final span {
   display: none;
 }
 .chave-ligacao-final::after {
@@ -2317,31 +2336,36 @@ a.jogo:hover {
 .chave-no-painel .chave {
   margin-top: 0;
 }
-@media (max-width: 640px) {
+@media (max-width: 719px) {
   .chave {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'semis semis' 'final final' 'campeao campeao';
+    flex-direction: column;
+    align-items: center;
     gap: 14px;
   }
-  .chave-semis {
-    grid-area: semis;
+  .chave-coluna {
+    flex: none;
+    width: 100%;
+    max-width: none;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
     gap: 10px;
   }
+  .chave-coluna > .jogo {
+    margin-block: 0;
+  }
   .chave-final {
-    grid-area: final;
+    grid-template-columns: minmax(0, 1fr);
     width: min(100%, 260px);
-    justify-self: center;
   }
   .chave-campeao {
-    grid-area: campeao;
-    justify-self: center;
+    grid-template-columns: auto;
+    width: auto;
   }
-  .chave-ligacao {
+  .chave-ligacoes {
     display: none;
   }
   .vaga {
-    grid-template-columns: 20px minmax(0, 1fr) 1.25rem;
+    grid-template-columns: 20px minmax(0, 1fr) minmax(1.25rem, auto);
     gap: 6px;
   }
   .vaga .semente {
@@ -3174,22 +3198,18 @@ a.jogo:hover {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;
 }
+@media (min-width: 720px) {
+  .chave-copa .copa-jogos {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+}
 .chave-copa .jogo {
   min-width: 0;
 }
-.chave-copa .vaga {
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
-  gap: 6px;
-}
-.chave-copa .vaga-gols {
-  white-space: nowrap;
-}
-.chave-copa .vaga-gols small {
-  font-size: 0.7rem;
-}
-.chave-copa .trofeu-vaga {
-  margin: 16px auto 0;
-  max-width: 220px;
+.chave-copa .chave-reta-final {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+  color: var(--placa);
 }
 
 /* Ranking da Copa (ADR-0180): quem vai direto às Quartas e quem joga a Repescagem. */
@@ -3294,17 +3314,13 @@ a.jogo:hover {
   color: #8a3b12;
 }
 
-/* Chave do Mundial da Mata (ADR-0232): a da Copa, com a posição no ranking sempre à vista. */
+/* Mundial da Mata (ADR-0232): a posição no ranking fica sempre à vista. */
+.chave-mundial .vaga {
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  gap: 6px;
+}
 .chave-mundial .vaga .semente {
   display: block;
-}
-.chave-mundial .vaga.vazia .vaga-nome {
-  white-space: normal;
-  line-height: 1.15;
-}
-.chave-mundial .copa-etapa h3 small {
-  font: 400 0.8125rem var(--texto);
-  opacity: 0.8;
 }
 .ranking-mundial li {
   padding: 8px 0;
@@ -4749,6 +4765,32 @@ a.jogo:hover {
   font: 400 1.375rem/1 var(--display);
   color: var(--placa);
   clip-path: var(--canto);
+}
+/* Jogos tem até cinco competições: três por linha no celular, uma linha só no computador. */
+@media (max-width: 719px) {
+  .sub-abas-jogos:has(> :nth-child(3)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .sub-abas-jogos:has(> :nth-child(3)) > a {
+    grid-column: span 2;
+    padding-inline: 4px;
+    font-size: 1.25rem;
+  }
+  .sub-abas-jogos:has(> :nth-child(5)) > a:nth-child(n + 4),
+  .sub-abas-jogos:has(> :nth-child(4)):not(:has(> :nth-child(5))) > a {
+    grid-column: span 3;
+  }
+}
+@media (min-width: 720px) {
+  .sub-abas-jogos:has(> :nth-child(3)) {
+    max-width: 640px;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .sub-abas-jogos:has(> :nth-child(3)) > a {
+    padding-inline: 4px;
+  }
 }
 .sub-abas a:hover {
   background: rgb(0 0 0 / 0.18);

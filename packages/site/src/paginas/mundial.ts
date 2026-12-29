@@ -1,10 +1,10 @@
 /** Chave do Mundial da Mata em Jogos (ADR-0232): os confrontos e por que ficaram assim. */
 import { PONTOS_DO_TITULO, type LigaPublica, type MundialPublico } from '@liga/shared';
 import { abas } from '../abas.js';
-import { diaLongo } from '../dados.js';
-import { acabou, contaDosPontos, desempate, ehParcial, fasesDoMundial, jogosDoMundial, NOME_DO_TITULO, nomeDoTitulo, type FaseDaChave, type JogoDaChave, type LadoDaChave } from '../mundial.js';
-import { curto, escudoImg, html, taca, type Html } from '../ui.js';
-import { jogo, type Vaga } from './chave.js';
+import { dia } from '../dados.js';
+import { acabou, contaDosPontos, desempate, ehParcial, fasesDoMundial, jogosDoMundial, NOME_DO_TITULO, nomeDoTitulo, type JogoDaChave, type LadoDaChave } from '../mundial.js';
+import { curto, escudoImg, html, type Html } from '../ui.js';
+import { arvore, etapaEmGrade, jogo, tacaDaChave, type Vaga } from './chave.js';
 
 const UM_DIA = 24 * 3600_000;
 
@@ -12,7 +12,7 @@ function vaga(x: LadoDaChave, j: JogoDaChave): Vaga {
   const vazia = { gols: null, penaltis: null, vence: false, dica: 'Posição no ranking do Mundial' };
   if (x.tipo === 'FOLGA') return { ...vazia, time: null, semente: null, espera: 'Folga' };
   if (x.tipo === 'EM_ABERTO') return { ...vazia, time: null, semente: `${x.posicao}º`, espera: 'Vaga em aberto' };
-  if (x.tipo === 'VENCEDOR') return { ...vazia, time: null, semente: null, espera: `Vencedor ${x.de}` };
+  if (x.tipo === 'VENCEDOR') return { ...vazia, time: null, semente: null, espera: x.de.startsWith('Semi') ? `Vencedor da ${x.de}` : `Venc. ${x.de}` };
   const p = acabou(j.partida) ? j.partida! : null;
   const lado = p?.mandante === x.time ? 'mandante' : 'visitante';
   return {
@@ -25,11 +25,9 @@ function vaga(x: LadoDaChave, j: JogoDaChave): Vaga {
   };
 }
 
-function desenharFase(f: FaseDaChave, dia: string | null, seguinte: string | undefined, parcial: boolean): Html {
-  return html`<div class="copa-etapa"><div class="copa-etapa-topo"><h3>${f.nome}${dia ? html` <small>${dia}</small>` : ''}</h3></div><div class="copa-jogos">${f.jogos.map((j) => {
-    const folga = j.b.tipo === 'FOLGA';
-    return jogo({ titulo: j.titulo, ...(j.partida ? { p: j.partida } : {}), a: vaga(j.a, j), b: vaga(j.b, j), ...(folga ? { nota: `Direto para a ${seguinte}` } : {}), projetado: parcial });
-  })}</div></div>`;
+function desenharJogo(j: JogoDaChave, rodape: string | null, seguinte: string | undefined): Html {
+  const nota = j.b.tipo === 'FOLGA' ? `Direto para a ${seguinte}` : rodape;
+  return jogo({ titulo: j.titulo, ...(j.partida ? { p: j.partida } : {}), a: vaga(j.a, j), b: vaga(j.b, j), ...(nota ? { nota } : {}) });
 }
 
 const lista = (xs: string[], fim: string) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', da ')}${fim}${xs.at(-1)}`);
@@ -48,18 +46,15 @@ function chave(l: LigaPublica, m: MundialPublico, id = 'mundial'): Html {
   // Uma fase por dia (ADR-0211): marcada a primeira, já dá para dizer o dia das outras.
   const primeiro = jogosDoMundial(l, m).find((p) => p.rodada === fases[0]!.rodada)?.apito;
   const campeao = fases.at(-1)!.jogos[0]!.vencedor?.time;
-  return html`<section class="chave-bloco chave-copa chave-mundial" aria-labelledby="titulo-${id}">
+  const desenhos = fases.map((f, k) => f.jogos.map((j) => desenharJogo(j, primeiro ? dia(new Date(Date.parse(primeiro) + k * UM_DIA).toISOString()) : null, fases[k + 1]?.nome)));
+  return html`<section class="chave-bloco chave-mundial" aria-labelledby="titulo-${id}">
     <h2 id="titulo-${id}" class="secao">${id === 'proximo' ? 'Próximo Mundial' : 'Mundial da Mata'} <small>${m.edicao}ª edição</small></h2>
     <p class="legenda">Jogo único: empate vai para os pênaltis. O número ao lado do Time é a posição no ranking.</p>
     ${parcial
       ? html`<p class="legenda"><strong>Chave parcial.</strong> ${oQueFalta(m)} Cada campeão entra quando a competição dele acaba, e a ordem ainda pode mudar. O Mundial começa dois dias depois do fim da T${m.temporada - 1}.</p>`
       : ''}
-    ${fases.map((f, k) => desenharFase(f, primeiro ? diaLongo(new Date(Date.parse(primeiro) + k * UM_DIA).toISOString()) : null, fases[k + 1]?.nome, parcial))}
-    <div class="trofeu-vaga ${campeao ? 'tem-campeao' : ''}">
-      ${taca(40, 'trofeu trofeu-mundial')}
-      ${campeao ? html`<a href="#/time/${campeao}">${escudoImg(campeao, 2)}<span>${curto(campeao)}</span></a>` : ''}
-      <span class="trofeu-espera">Campeão do Mundial</span>
-    </div>
+    ${desenhos.slice(0, -3).map((jogos, k) => etapaEmGrade(fases[k]!.nome, jogos))}
+    ${arvore(desenhos.slice(-3), tacaDaChave(campeao ?? null, 'Campeão do Mundial', 'trofeu trofeu-mundial'))}
   </section>`;
 }
 
