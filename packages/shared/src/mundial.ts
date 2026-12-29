@@ -18,6 +18,13 @@ export function temMundial(numero: number): boolean {
   return numero >= PRIMEIRA_TEMPORADA_COM_MUNDIAL && (numero - 1) % TEMPORADAS_POR_CICLO_DO_MUNDIAL === 0;
 }
 
+/** A Temporada que o próximo Mundial abre, contando da `numero` (sem ela): T1–T4 → 5, T5–T8 → 9. */
+export function proximaTemporadaComMundial(numero: number): number {
+  let n = numero + 1;
+  while (!temMundial(n)) n++;
+  return n;
+}
+
 /** As Temporadas cujos Títulos contam para o Mundial que abre a Temporada `numero`. */
 export function cicloDoMundial(numero: number): number[] {
   return Array.from({ length: TEMPORADAS_POR_CICLO_DO_MUNDIAL }, (_, i) => numero - TEMPORADAS_POR_CICLO_DO_MUNDIAL + i).filter((n) => n >= 1);

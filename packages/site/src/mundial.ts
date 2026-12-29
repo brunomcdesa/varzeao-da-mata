@@ -1,6 +1,7 @@
-/** Montagem da chave do Mundial da Mata e o motivo de cada posição (ADR-0231), sem depender da página. */
+/** Montagem da chave do Mundial da Mata e o motivo de cada posição (ADR-0232), sem depender da página. */
 import {
   PONTOS_DO_TITULO,
+  ehRodadaDoMundial,
   nomeDaFaseDoMundial,
   ordemDaChave,
   rodadaDoMundial,
@@ -39,14 +40,22 @@ export const acabou = (p: PartidaNoCalendario | undefined, agora = Date.now()): 
 
 const NOME_DO_JOGO: Record<number, string> = { 2: 'Final', 4: 'Semi', 8: 'Quartas', 16: 'Oitavas' };
 
+/** Falta campeão no ciclo: a chave ainda muda. */
+export const ehParcial = (m: MundialPublico): boolean => m.emAberto.length > 0 || m.porVir.length > 0;
+
+/** Os jogos deste Mundial: só existem na Temporada que ele abre (o próximo não tem nenhum). */
+export const jogosDoMundial = (l: Pick<LigaPublica, 'calendario' | 'temporada'>, m: MundialPublico): PartidaNoCalendario[] =>
+  l.temporada?.numero === m.temporada ? l.calendario.filter((p) => p.fase === 'MATA_MATA' && ehRodadaDoMundial(p.rodada)) : [];
+
 /** Todas as fases, da primeira à Final. O que ainda não tem dono diz de onde ele vem. */
-export function fasesDoMundial(l: Pick<LigaPublica, 'calendario'>, m: MundialPublico, agora = Date.now()): FaseDaChave[] {
+export function fasesDoMundial(l: Pick<LigaPublica, 'calendario' | 'temporada'>, m: MundialPublico, agora = Date.now()): FaseDaChave[] {
   const posicaoDe = (t: TimeId) => m.ranking.findIndex((x) => x.time === t) + 1;
+  const marcados = jogosDoMundial(l, m);
   const vagas = vagasDaChave(m.ranking.length + m.emAberto.length);
   const lado = (posicao: number): LadoDaChave => {
     const x = m.ranking[posicao - 1];
     if (x) return { tipo: 'TIME', time: x.time, posicao };
-    return posicao <= m.ranking.length + m.emAberto.length ? { tipo: 'EM_ABERTO', posicao } : { tipo: 'FOLGA' };
+    return ehParcial(m) && posicao <= Math.max(m.ranking.length + m.emAberto.length, m.porVir.length ? vagas : 0) ? { tipo: 'EM_ABERTO', posicao } : { tipo: 'FOLGA' };
   };
   const ordem = ordemDaChave(vagas);
   let lados = ordem.map(lado);
@@ -54,7 +63,7 @@ export function fasesDoMundial(l: Pick<LigaPublica, 'calendario'>, m: MundialPub
   for (let v = vagas; v >= 2; v /= 2) {
     const rodada = rodadaDoMundial(v);
     const nome = nomeDaFaseDoMundial(rodada);
-    const daFase = l.calendario.filter((p) => p.fase === 'MATA_MATA' && p.rodada === rodada);
+    const daFase = marcados.filter((p) => p.rodada === rodada);
     const jogos = Array.from({ length: v / 2 }, (_, k): JogoDaChave => {
       // Quem está mais alto no ranking vem em cima (e manda o jogo).
       const peso = (x: LadoDaChave) => ('posicao' in x ? x.posicao : 99);
@@ -62,7 +71,7 @@ export function fasesDoMundial(l: Pick<LigaPublica, 'calendario'>, m: MundialPub
       const partida = a.tipo === 'TIME' && b.tipo === 'TIME' ? daFase.find((p) => [p.mandante, p.visitante].includes(a.time) && [p.mandante, p.visitante].includes(b.time)) : undefined;
       // Com Título em aberto a chave ainda muda: ninguém passa de fase por enquanto.
       const vencedor =
-        a.tipo === 'TIME' && b.tipo === 'FOLGA' && !m.emAberto.length
+        a.tipo === 'TIME' && b.tipo === 'FOLGA' && !ehParcial(m)
           ? { time: a.time, posicao: a.posicao }
           : acabou(partida, agora)
             ? { time: partida!.classificado!, posicao: posicaoDe(partida!.classificado!) }

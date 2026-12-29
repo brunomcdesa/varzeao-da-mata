@@ -1,6 +1,6 @@
-# 0231 — Chave do Mundial da Mata no site
+# 0232 — Chave do Mundial da Mata no site
 
-- Status: proposto (prévia da tela aguardando aprovação do Bruno)
+- Status: aceito (prévia da tela aprovada pelo Bruno em 29/12/2026)
 - Data: 2026-12-29
 
 ## Contexto
@@ -10,7 +10,9 @@ O Mundial da Mata (ADR-0211) só aparecia no Reels e na História. Quem segue a 
 ## Decisão
 
 - **Onde:** Jogos ganha a sub-aba Mundial (`#/jogos/mundial`), com duas partes: "Chave" e "Por que está assim?".
-- **Quando:** na última Temporada do ciclo (chave parcial) e na Temporada que o Mundial abre. Nos dias dele, Jogos já abre nessa sub-aba.
+- **Quando:** sempre. Nos dias do Mundial, Jogos já abre nessa sub-aba.
+  - Na Temporada que o Mundial abre (T5, T9…), mostra a chave dele. Com o campeão decidido e o primeiro Título novo conquistado, surge a parte "Próximo", com a corrida para o Mundial seguinte.
+  - Nas outras Temporadas, a tela é a corrida para o próximo Mundial: cada campeão entra quando a competição dele acaba, até o torneio acontecer de novo.
 - **Chave parcial:** Título sem campeão vira "Vaga em aberto". Ninguém avança por folga até a lista fechar, porque o campeão que falta pode mudar a ordem.
 - **Preenchimento:** cada vaga se preenche assim que a competição dela acaba, sem esperar o fechamento da Temporada.
 - **Explicação:** a conta dos pontos de cada Time, o motivo do desempate e as regras do ADR-0211.

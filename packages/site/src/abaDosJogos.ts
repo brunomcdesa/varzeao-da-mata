@@ -3,7 +3,7 @@ import { rodadaAtual } from './calendario.js';
 
 /**
  * Com Copa na Temporada, Jogos tem duas sub-abas: Liga (Rodadas e Mata-mata das Séries) e
- * Copa (a chave). Com Amistosos (ADR-0129), uma terceira; com Mundial da Mata (ADR-0231), a dele. Sem aba na URL, abre a do jogo da vez.
+ * Copa (a chave). Com Amistosos (ADR-0129), uma terceira; com Mundial da Mata (ADR-0232), a dele. Sem aba na URL, abre a do jogo da vez.
  */
 export function abaDosJogos(l: LigaPublica, pedida: string | undefined, agora = Date.now()): 'LIGA' | 'COPA' | 'AMISTOSOS' | 'MUNDIAL' | null {
   const temAmistoso = l.calendario.some((p) => p.amistoso);

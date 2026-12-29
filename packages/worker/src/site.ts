@@ -27,7 +27,7 @@ import { habilidadesDe } from './regras.js';
 import { beirasDasPartidas, bracadeiraDosJogadores } from './beiraDoCampo.js';
 import { uniformesAtuais, uniformesDasPartidas } from './uniforme.js';
 import { mundialParaOSite } from './mundial.js';
-import { edicaoDoMundial, temMundial, type TituloDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, type PremioDoMundial, type TipoTrofeu, CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, temTecnicoObrigatorio, treinoJogavel } from '@liga/shared';
+import { edicaoDoMundial, proximaTemporadaComMundial, temMundial, type TituloDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, type PremioDoMundial, type TipoTrofeu, CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, temTecnicoObrigatorio, treinoJogavel } from '@liga/shared';
 import { resumoDosTreinos, type ResumoDoTreino } from './treino.js';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
@@ -838,10 +838,9 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       pontosCorridos: { rodadas: ultimaDaLiga.get(temporada.id) ?? 0, sobem: n, campeao: garantidoNa('A'), campeaoB: comSeries(temporada.id) ? garantidoNa('B') : null },
     };
   };
-  /** Mundial da Mata (ADR-0231): o que abre a Temporada atual ou, na última do ciclo, a próxima. */
-  const mundialDoSite = async () => {
+  /** O Mundial da Mata que abre a Temporada `numero` (ADR-0232): a chave dele ou a corrida até lá. */
+  const mundialDoSite = async (numero: number) => {
     if (!temporada) return null;
-    const numero = temMundial(temporada.numero) ? temporada.numero : temporada.numero + 1;
     const daTemporada = (n: number) => todas.filter((p) => !p.amistoso && numeroDa.get(p.temporada_id) === n);
     // O Título só aparece depois do Ao Vivo do jogo que decide: nada de estragar a Final.
     const decidido = (n: number, tipo: TituloDoMundial) => {
@@ -854,7 +853,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       );
       return ps.every(encerrada);
     };
-    // Só a última Temporada do ciclo pode ter Título em aberto, e só enquanto o Mundial não nasceu.
+    // Só a Temporada atual pode ter Título em aberto; no Mundial que a abre, o ciclo já fechou.
     const ultima = temporada.numero === numero ? undefined : temporada;
     const disputados: TituloDoMundial[] = ultima
       ? [
@@ -867,12 +866,16 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     // A História já segue o relógio: o campeão está lá assim que o Ao Vivo da Final dele termina.
     const h = ultima && historia.find((x) => x.numero === ultima.numero);
     const campeaoDe: Record<TituloDoMundial, TimeId | null | undefined> = { SUPERCOPA: h?.supercopa?.campeao, A: h?.campeao, COPA: h?.copa?.campeao, B: h?.serieB?.campeao };
-    const confirmados = disputados.flatMap((tipo) => (campeaoDe[tipo] ? [{ time: campeaoDe[tipo]!, tipo, temporada: numero - 1 }] : []));
-    return mundialParaOSite(banco, numero, decidido, disputados, confirmados);
+    const confirmados = disputados.flatMap((tipo) => (campeaoDe[tipo] ? [{ time: campeaoDe[tipo]!, tipo, temporada: temporada.numero }] : []));
+    return mundialParaOSite(banco, numero, decidido, temporada.numero, disputados, confirmados);
   };
-  const mundial = await mundialDoSite();
+  const atualNumero = temporada?.numero ?? 0;
+  const mundial = await mundialDoSite(temMundial(atualNumero) ? atualNumero : proximaTemporadaComMundial(atualNumero));
+  const mundialDecidido = temMundial(atualNumero) && !!historia.find((h) => h.numero === atualNumero)?.mundial?.campeao;
+  const proximoMundial = mundialDecidido ? await mundialDoSite(proximaTemporadaComMundial(atualNumero)) : null;
   const liga: LigaPublica = {
     ...(mundial ? { mundial } : {}),
+    ...(proximoMundial ? { proximoMundial } : {}),
     atualizadoEm: agora.toISOString(),
     temporada: temporada ? { numero: temporada.numero, status: temporada.status } : null,
     times,

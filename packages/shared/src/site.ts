@@ -101,20 +101,24 @@ export interface RodadaPublica {
   craqueB?: { jogadorId: string; username: string; apelido?: string | null; time: TimeId } | null;
 }
 
-/** A chave do Mundial da Mata (ADR-0211, ADR-0231): quem entra, por que e em que ordem. */
+/** A chave do Mundial da Mata (ADR-0211, ADR-0232): quem entra, por que e em que ordem. */
 export interface MundialPublico {
   edicao: number;
   /** A Temporada que ele abre; os Títulos são das 4 anteriores. */
   temporada: number;
   /** Em ordem de cabeça de chave. `vice`: entrou para completar a chave (menos de 4 campeões). */
   ranking: { time: TimeId; pontos: number; recente: number; vice?: true; titulos: { tipo: TituloDoMundial; temporada: number }[] }[];
-  /** Títulos do ciclo ainda sem campeão: a chave é parcial enquanto houver algum. */
+  /** Títulos da Temporada atual ainda sem campeão. */
   emAberto: { tipo: TituloDoMundial; temporada: number }[];
+  /** Temporadas do ciclo que ainda não começaram. Com elas ou com Título em aberto, a chave é parcial. */
+  porVir: number[];
 }
 
 export interface LigaPublica {
-  /** Mundial da Mata que abre a Temporada atual ou a próxima; sem o campo, não tem. */
+  /** Mundial da Mata: o que abre a Temporada atual ou, nas outras, a corrida para o próximo. */
   mundial?: MundialPublico;
+  /** Na Temporada que o Mundial abre, com ele já decidido: a corrida para o seguinte. */
+  proximoMundial?: MundialPublico;
   /** Ranking de Palpites da Temporada (ADR-0089): pontos somados, mesmo além do teto do dia. */
   palpites?: { jogadorId: string; username: string; apelido: string | null; pontos: number; acertos: number }[];
   atualizadoEm: string;

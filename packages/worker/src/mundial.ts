@@ -102,19 +102,20 @@ export async function timesDoMundialNoBanco(b: Banco, numero: number): Promise<T
 }
 
 /**
- * O Mundial para o site (ADR-0231): o ranking com os Títulos de cada Time e o que ainda está em aberto.
+ * O Mundial para o site (ADR-0232): o ranking com os Títulos de cada Time e o que ainda está em aberto.
  * `decidido` diz se o Título já pode aparecer (o Ao Vivo do jogo que decide acabou); o que não pode
  * conta como em aberto. `confirmados` são os campeões da Temporada em andamento, que o banco só grava
- * no fechamento dela: cada vaga se preenche assim que a Final dela acaba. Os vices só completam a chave quando não falta mais nenhum Título.
+ * no fechamento dela (`atual`, com os Títulos em `disputados`): cada vaga se preenche assim que a Final dela acaba. Os vices só completam a chave quando não falta mais nenhum Título.
  */
-export async function mundialParaOSite(b: Banco, numero: number, decidido: (temporada: number, tipo: TituloDoMundial) => boolean, disputados: readonly TituloDoMundial[], confirmados: readonly TituloConquistado[] = []): Promise<MundialPublico | null> {
+export async function mundialParaOSite(b: Banco, numero: number, decidido: (temporada: number, tipo: TituloDoMundial) => boolean, atual: number, disputados: readonly TituloDoMundial[], confirmados: readonly TituloConquistado[] = []): Promise<MundialPublico | null> {
   if (!temMundial(numero)) return null;
   const { campeoes: todos, vices } = await titulosDoCiclo(b, numero);
   const doBanco = todos.filter((t) => decidido(t.temporada, t.tipo));
   const campeoes = [...doBanco, ...confirmados.filter((c) => !doBanco.some((t) => t.temporada === c.temporada && t.tipo === c.tipo))];
-  const emAberto = disputados.filter((tipo) => !campeoes.some((t) => t.temporada === numero - 1 && t.tipo === tipo)).map((tipo) => ({ tipo, temporada: numero - 1 }));
+  const emAberto = disputados.filter((tipo) => !campeoes.some((t) => t.temporada === atual && t.tipo === tipo)).map((tipo) => ({ tipo, temporada: atual }));
+  const porVir = cicloDoMundial(numero).filter((n) => n > atual);
   const dosCampeoes = rankingDoMundial(campeoes, semente(numero));
-  const ordem = emAberto.length ? dosCampeoes.map((l) => l.time) : timesDoMundial(campeoes, vices, semente(numero));
+  const ordem = emAberto.length || porVir.length ? dosCampeoes.map((l) => l.time) : timesDoMundial(campeoes, vices, semente(numero));
   const dosVices = rankingDoMundial(vices, semente(numero) + 1);
   const ranking = ordem.map((time) => {
     const campeao = dosCampeoes.find((l) => l.time === time);
@@ -122,7 +123,7 @@ export async function mundialParaOSite(b: Banco, numero: number, decidido: (temp
     const titulos = (campeao ? campeoes : vices).filter((t) => t.time === time).map(({ tipo, temporada }) => ({ tipo, temporada }));
     return { time, pontos: l.pontos, recente: l.recente, ...(campeao ? {} : { vice: true as const }), titulos };
   });
-  return ranking.length ? { edicao: edicaoDoMundial(numero), temporada: numero, ranking, emAberto } : null;
+  return ranking.length ? { edicao: edicaoDoMundial(numero), temporada: numero, ranking, emAberto, porVir } : null;
 }
 
 /** Quantos dias o Mundial que abre a Temporada `numero` ocupa (0 se não tem). */

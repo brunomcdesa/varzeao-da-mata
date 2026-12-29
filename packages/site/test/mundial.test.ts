@@ -17,14 +17,14 @@ const ranking: MundialPublico['ranking'] = [
   { time: 'ONC', pontos: 3, recente: 13, titulos: [{ tipo: 'A', temporada: 1 }] },
   { time: 'TUC', pontos: 2, recente: 33, titulos: [{ tipo: 'B', temporada: 3 }] },
 ];
-const completo: MundialPublico = { edicao: 1, temporada: 5, ranking, emAberto: [] };
+const completo: MundialPublico = { edicao: 1, temporada: 5, ranking, emAberto: [], porVir: [] };
 const parcial: MundialPublico = { ...completo, emAberto: [{ tipo: 'A', temporada: 4 }, { tipo: 'B', temporada: 4 }] };
 const jogo = (id: number, rodada: number, mandante: TimeId, visitante: TimeId, vence?: TimeId): PartidaNoCalendario =>
   ({ id, rodada, fase: 'MATA_MATA', apito: '2020-01-01T21:00:00Z', mandante, visitante, situacao: vence ? 'ENCERRADA' : 'AGENDADA', ...(vence ? { classificado: vence, placar: { mandante: 1, visitante: 0 } } : {}) }) as PartidaNoCalendario;
 const liga = (mundial: MundialPublico | undefined, calendario: PartidaNoCalendario[] = []) => ({ temporada: { numero: 5 }, rodadas: [], calendario, ...(mundial ? { mundial } : {}) }) as unknown as LigaPublica;
 const lados = (m: MundialPublico, c: PartidaNoCalendario[] = []) => fasesDoMundial(liga(m, c), m).map((f) => f.jogos.map((j) => [j.a, j.b].map((x) => (x.tipo === 'TIME' ? x.time : x.tipo))));
 
-describe('Chave do Mundial da Mata no site (ADR-0231)', () => {
+describe('Chave do Mundial da Mata no site (ADR-0232)', () => {
   it('com 6 Times, os 2 primeiros têm folga e já aparecem na Semifinal', () => {
     expect(lados(completo)).toEqual([
       [['JAC', 'FOLGA'], ['ARA', 'ONC'], ['PRE', 'FOLGA'], ['BOT', 'TUC']],
@@ -36,6 +36,18 @@ describe('Chave do Mundial da Mata no site (ADR-0231)', () => {
   it('com Título em aberto, a vaga aparece no lugar da folga e ninguém avança', () => {
     expect(lados(parcial)[0]).toEqual([['JAC', 'EM_ABERTO'], ['ARA', 'ONC'], ['PRE', 'EM_ABERTO'], ['BOT', 'TUC']]);
     expect(lados(parcial)[1]).toEqual([['VENCEDOR', 'VENCEDOR'], ['VENCEDOR', 'VENCEDOR']]);
+  });
+
+  it('no meio do ciclo, a corrida para o próximo: vaga em aberto em vez de folga, sem jogos do Mundial que passou', () => {
+    const corrida: MundialPublico = { edicao: 2, temporada: 9, ranking: ranking.slice(0, 5), emAberto: [], porVir: [7, 8] };
+    expect(lados(corrida)[0]).toEqual([['JAC', 'EM_ABERTO'], ['ARA', 'ONC'], ['PRE', 'EM_ABERTO'], ['BOT', 'EM_ABERTO']]);
+    expect(lados({ ...corrida, ranking: ranking.slice(0, 1) })[0]).toEqual([['JAC', 'EM_ABERTO'], ['EM_ABERTO', 'EM_ABERTO']]);
+    expect(fasesDoMundial(liga(corrida, [jogo(1, 93, 'ARA', 'ONC', 'ONC')]), corrida)[0]!.jogos[1]!.vencedor).toBeNull();
+    const tela = String(chaveDoMundialDaMata({ ...liga(completo), proximoMundial: corrida } as LigaPublica));
+    expect(tela).toContain('data-aba="proximo"');
+    expect(tela).toContain('Ainda faltam os Títulos da T7 e da T8.');
+    expect(tela).toContain('Campeões da T7 e da T8');
+    expect(String(chaveDoMundialDaMata(liga(completo)))).not.toContain('data-aba="proximo"');
   });
 
   it('os vencedores sobem até o campeão', () => {

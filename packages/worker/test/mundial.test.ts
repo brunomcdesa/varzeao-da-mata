@@ -82,7 +82,7 @@ describe('Mundial da Mata (ADR-0211)', () => {
     expect(supercopa?.dia).toBe('2027-01-03');
   });
 
-  it('o site recebe o ranking com os Títulos; na última Temporada do ciclo, o que falta sai em aberto (ADR-0231)', async () => {
+  it('o site recebe o ranking com os Títulos; na última Temporada do ciclo, o que falta sai em aberto (ADR-0232)', async () => {
     type Mundial = import('@liga/shared').MundialPublico | undefined;
     const doSite = async (quando: string) => ((await exportarSite(banco, new Date(quando))).arquivos.get('liga.json') as { mundial?: Mundial }).mundial;
     await temporadaEncerrada(1, { a: 'ONC' });
@@ -183,6 +183,20 @@ describe('Mundial da Mata (ADR-0211)', () => {
     const site = await exportarSite(banco, new Date('2027-01-03T12:00:00Z'));
     const liga = site.arquivos.get('liga.json') as { estrelas: Record<string, { mundial?: number }>; temporadas: { numero: number; mundial?: { campeao: TimeId | null; edicao: number } }[] };
     expect(liga.estrelas[campeao]?.mundial).toBe(1);
+    // Sem Título novo, a corrida para o Mundial da T9 ainda não aparece; na T6, ela é a tela (ADR-0232).
+    type Corrida = { mundial?: import('@liga/shared').MundialPublico; proximoMundial?: import('@liga/shared').MundialPublico };
+    expect((liga as Corrida).mundial).toMatchObject({ temporada: 5, emAberto: [], porVir: [] });
+    expect((liga as Corrida).proximoMundial).toBeUndefined();
+    await banco.query(`UPDATE temporada SET campeao_supercopa_id = 'JAC' WHERE id = $1`, [id]);
+    await banco.query(`DELETE FROM partida WHERE copa_etapa = 'SUPERCOPA'`);
+    const emT5 = (await exportarSite(banco, new Date('2027-01-04T12:00:00Z'))).arquivos.get('liga.json') as Corrida;
+    expect(emT5.proximoMundial).toMatchObject({ edicao: 2, temporada: 9, porVir: [6, 7, 8], ranking: [{ time: 'JAC', pontos: 4 }] });
+    await banco.query(`UPDATE temporada SET status = 'ENCERRADA' WHERE id = $1`, [id]);
+    await criarTemporada(banco, { numero: 6, primeiraRodada: '2027-02-05', seed: 9, series });
+    const emT6 = (await exportarSite(banco, new Date('2027-02-01T12:00:00Z'))).arquivos.get('liga.json') as Corrida;
+    expect(emT6.mundial).toMatchObject({ edicao: 2, temporada: 9, porVir: [7, 8], ranking: [{ time: 'JAC' }] });
+    expect(emT6.mundial!.emAberto).toContainEqual({ tipo: 'A', temporada: 6 });
+    expect(emT6.proximoMundial).toBeUndefined();
     expect(liga.temporadas.find((t) => t.numero === 5)?.mundial).toMatchObject({ campeao, edicao: 1 });
     const jogadores = site.arquivos.get('jogadores.json') as { trofeus: { tipo: string }[] }[];
     expect(jogadores.some((j) => j.trofeus.some((t) => t.tipo === 'CAMPEAO_MUNDIAL'))).toBe(true);
