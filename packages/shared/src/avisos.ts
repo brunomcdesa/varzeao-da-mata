@@ -3,7 +3,7 @@
  * O job partida grava, no arquivo privado da Partida, em que instante do Ao Vivo cada gol
  * aparece; a borda manda o Aviso no minuto seguinte (nunca antes do que está na tela).
  */
-import type { TimeId } from './index.js';
+import { TIMES, type TimeId } from './index.js';
 
 export type TipoDeAviso = 'ESCALACAO' | 'APITO' | 'GOL' | 'FIM';
 
@@ -34,11 +34,9 @@ export interface AvisoNoCelular {
   url: string;
 }
 
-/** Quantos Times um aparelho pode seguir (são 16 na T2). */
-export const TIMES_POR_APARELHO = 16;
-
+/** Um aparelho pode seguir todos os Times da Liga, quantos forem (ADR-0093). */
 export function timesValidos(times: unknown, existentes: readonly string[]): TimeId[] | null {
-  if (!Array.isArray(times) || times.length === 0 || times.length > TIMES_POR_APARELHO) return null;
+  if (!Array.isArray(times) || times.length === 0 || times.length > TIMES.length) return null;
   const unicos = [...new Set(times)];
   if (!unicos.every((t): t is TimeId => typeof t === 'string' && existentes.includes(t))) return null;
   return unicos;
