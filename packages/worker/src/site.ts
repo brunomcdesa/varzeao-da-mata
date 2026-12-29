@@ -30,7 +30,7 @@ import { edicaoDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, type PremioDoMundial, type
 import { resumoDosTreinos, type ResumoDoTreino } from './treino.js';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
-import { planoPublicoDaPartida } from './planoDoTime.js';
+import { planosPublicosDasPartidas } from './planoDoTime.js';
 
 /** Duração do Ao Vivo de uma Partida (5 min; 7 no Mata-mata, por causa dos pênaltis). */
 export const DURACAO_AO_VIVO_MS = duracaoAoVivoMs('LIGA');
@@ -109,6 +109,8 @@ interface LinhaTemporada {
   craque_b_jogador_id: string | null;
   craque_revelado_em: string | Date | null;
 }
+
+type LinhaCandidato = { rodada_id: number; jogador_id: string; username: string; apelido: string | null; time_id: TimeId; posicao: Posicao; nota: string; numero: number | null; votos: string; serie: Serie };
 
 const diaTexto = (d: string | Date) => (typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10));
 
@@ -308,6 +310,21 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // primeira Partida do dia seguinte começa. Na Final, a votação é a Craque da Temporada.
   const rodadasPorTemporada = new Map<number, RodadaPublica[]>();
   const bases = [...new Map(todas.map((p) => [p.rodada_id, p])).values()];
+  // Os Candidatos de todas as Rodadas numa consulta só: uma por Rodada atrasava a exportação.
+  const candidatosDe = new Map<number, LinhaCandidato[]>();
+  for (const c of (
+    await banco.query<LinhaCandidato>(
+      `SELECT c.rodada_id, c.jogador_id::text AS jogador_id, j.username, j.apelido, j.time_id, j.posicao, c.nota, c.numero, c.serie, count(v.eleitor) AS votos
+       FROM candidato c JOIN jogador_todos j ON j.id = c.jogador_id
+       LEFT JOIN voto_total v ON v.rodada_id = c.rodada_id AND v.jogador_id = c.jogador_id
+       GROUP BY c.rodada_id, c.jogador_id, j.username, j.apelido, j.time_id, j.posicao, c.nota, c.numero, c.serie, j.id
+       ORDER BY c.rodada_id, c.numero NULLS LAST, c.nota DESC, j.id`,
+    )
+  ).rows) {
+    const lista = candidatosDe.get(c.rodada_id);
+    if (lista) lista.push(c);
+    else candidatosDe.set(c.rodada_id, [c]);
+  }
   for (const base of bases) {
     const doDia = todas.filter((p) => p.rodada_id === base.rodada_id);
     const daTemporada = todas.filter((p) => p.temporada_id === base.temporada_id);
@@ -315,18 +332,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     // A Rodada seguinte pela data (a Copa numera 101 a 103 e vem antes da Rodada 1).
     const proximaRodada = daTemporada.find((p) => diaTexto(p.data) > diaTexto(base.data));
     const votacaoFechada = !ehAFinal && (proximaRodada ? apito(proximaRodada).getTime() <= agora.getTime() : false);
-    const candidatos = doDia.every(encerrada)
-      ? (
-          await banco.query<{ jogador_id: string; username: string; apelido: string | null; time_id: TimeId; posicao: Posicao; nota: string; numero: number | null; votos: string; serie: Serie }>(
-            `SELECT c.jogador_id::text AS jogador_id, j.username, j.apelido, j.time_id, j.posicao, c.nota, c.numero, c.serie, count(v.eleitor) AS votos
-             FROM candidato c JOIN jogador_todos j ON j.id = c.jogador_id
-             LEFT JOIN voto_total v ON v.rodada_id = c.rodada_id AND v.jogador_id = c.jogador_id
-             WHERE c.rodada_id = $1 GROUP BY c.jogador_id, j.username, j.apelido, j.time_id, j.posicao, c.nota, c.numero, c.serie, j.id
-             ORDER BY c.numero NULLS LAST, c.nota DESC, j.id`,
-            [base.rodada_id],
-          )
-        ).rows
-      : [];
+    const candidatos = doDia.every(encerrada) ? (candidatosDe.get(base.rodada_id) ?? []) : [];
     // O Craque de cada Série: o Candidato dela mais votado (empate: maior Nota).
     const vencedorDa = (serie: Serie) => {
       const daSerie = candidatos.filter((c) => c.serie === serie);
@@ -939,11 +945,12 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   const beiras = await beirasDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   const uniformesDe = await uniformesDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   // Formação e Postura (ADR-0203): públicas desde a Escalação, a partir da T2.
-  const planosDe = new Map<number, Awaited<ReturnType<typeof planoPublicoDaPartida>>>();
-  for (const p of todas) {
-    const numero = numeroDa.get(p.temporada_id) ?? 0;
-    if (escalacoesDe.has(p.id) && temRegrasT2(numero)) planosDe.set(p.id, await planoPublicoDaPartida(banco, { id: p.id, mandante: p.mandante_id, visitante: p.visitante_id, temporada: numero }));
-  }
+  const planosDe = await planosPublicosDasPartidas(
+    banco,
+    todas
+      .map((p) => ({ id: p.id, mandante: p.mandante_id, visitante: p.visitante_id, temporada: numeroDa.get(p.temporada_id) ?? 0 }))
+      .filter((p) => escalacoesDe.has(p.id) && temRegrasT2(p.temporada)),
+  );
   // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas) e,
   // antes do Corte, por Partida que aceita Palpite (ADR-0215): só o confronto, sem Escalação.
   // Copa de 20 (ADR-0182): para onde vai o vencedor de cada jogo.

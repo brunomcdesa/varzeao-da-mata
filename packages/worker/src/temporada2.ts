@@ -295,10 +295,9 @@ export async function jogadoresComVinculo(agenda: Agenda, o: { recarregar?: bool
     if (copia) return new Set(copia);
   }
   const ids = new Set<string>();
-  for (const chave of await agenda.listar('vinculo/sessao/')) {
-    const s = await agenda.ler<{ jogadorId?: string }>(chave);
-    if (s?.jogadorId) ids.add(s.jogadorId);
-  }
+  // Todas de uma vez (o KV limita quantas saem juntas, ADR-0136): uma a uma atrasava o Corte.
+  const sessoes = await Promise.all((await agenda.listar('vinculo/sessao/')).map((chave) => agenda.ler<{ jogadorId?: string }>(chave)));
+  for (const s of sessoes) if (s?.jogadorId) ids.add(s.jogadorId);
   const lista = [...ids].sort();
   const anterior = await agenda.ler<string[]>(CHAVE_VINCULOS);
   if (!anterior || anterior.join(',') !== lista.join(',')) await agenda.gravar(CHAVE_VINCULOS, lista);
