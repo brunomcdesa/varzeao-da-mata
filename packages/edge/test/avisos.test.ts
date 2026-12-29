@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateVAPIDKeys } from 'web-push-neo';
-import type { MomentosDoAoVivo, PartidaNoCalendario } from '@liga/shared';
+import { TIMES, type MomentosDoAoVivo, type PartidaNoCalendario } from '@liga/shared';
 import {
   CHAVE_FILA,
   ENVIOS_POR_MINUTO,
@@ -113,6 +113,10 @@ describe('ativação dos Avisos', () => {
   const assinatura = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'BPx', auth: 'Ax' } };
   it('aceita um endereço https e Times que existem', () => {
     expect(lerAtivacao({ assinatura, times: ['ONC', 'ONC', 'BES'] })?.times).toEqual(['ONC', 'BES']);
+  });
+  it('dá para seguir todos os Times da Liga, também com 20 (ADR-0093)', () => {
+    expect(TIMES.length).toBeGreaterThan(16);
+    expect(lerAtivacao({ assinatura, times: [...TIMES] })?.times).toEqual([...TIMES]);
   });
   it('"Hora do Treino" (ADR-0159) só liga quando vem true', () => {
     expect(lerAtivacao({ assinatura, times: ['ONC'] })?.treino).toBe(false);

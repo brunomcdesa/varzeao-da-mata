@@ -28,16 +28,6 @@ export function suporteAosAvisos(): SuporteAosAvisos {
   return Notification.permission === 'denied' ? 'bloqueado' : 'ok';
 }
 
-/** Times que este aparelho segue (null: Avisos desligados). */
-export function timesComAviso(): TimeId[] | null {
-  try {
-    const v = localStorage.getItem(CHAVE);
-    return v ? ((JSON.parse(v) as { times: TimeId[] }).times ?? null) : null;
-  } catch {
-    return null;
-  }
-}
-
 /** O Vínculo deste navegador (meuPersonagem.ts), para os Avisos pessoais (ADR-0111). */
 function vinculo(): { sessao: string; jogadorId: string } | null {
   try {
@@ -48,26 +38,33 @@ function vinculo(): { sessao: string; jogadorId: string } | null {
   }
 }
 
-function pessoaLigada(): string | null {
+/** O que este aparelho lembra dos Avisos. `endpoint` e `em`: o último registro aceito pela borda. */
+interface AvisosGuardados {
+  times: TimeId[];
+  pessoa?: string;
+  treino?: boolean;
+  endpoint?: string;
+  em?: number;
+}
+
+function guardados(): AvisosGuardados | null {
   try {
-    return (JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as { pessoa?: string } | null)?.pessoa ?? null;
+    const v = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as AvisosGuardados | null;
+    return v?.times ? v : null;
   } catch {
     return null;
   }
 }
 
-/** "Hora do Treino" (ADR-0159) ligado neste aparelho. */
-export function treinoComAviso(): boolean {
-  try {
-    return (JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as { treino?: boolean } | null)?.treino === true;
-  } catch {
-    return false;
-  }
-}
+/** Times que este aparelho segue (null: Avisos desligados). */
+export const timesComAviso = (): TimeId[] | null => guardados()?.times ?? null;
 
-function guardar(times: TimeId[] | null, pessoa: string | null = null, treino = treinoComAviso()): void {
+/** "Hora do Treino" (ADR-0159) ligado neste aparelho. */
+export const treinoComAviso = (): boolean => guardados()?.treino === true;
+
+function guardar(g: AvisosGuardados | null): void {
   try {
-    if (times) localStorage.setItem(CHAVE, JSON.stringify({ times, ...(pessoa ? { pessoa } : {}), ...(treino ? { treino: true } : {}) }));
+    if (g) localStorage.setItem(CHAVE, JSON.stringify(g));
     else localStorage.removeItem(CHAVE);
   } catch {
     /* sem armazenamento: a borda continua mandando; só a tela não lembra */
@@ -87,29 +84,48 @@ async function postar(caminho: string, corpo: unknown): Promise<void> {
   }
 }
 
+/** O endereço de notificação do aparelho; cria outro se não há ou se foi feito com outra chave da Liga. */
+async function assinaturaDoAparelho(): Promise<PushSubscription> {
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const publica = chave(VAPID_PUBLICA);
+  const atual = await pushManager.getSubscription();
+  if (atual) {
+    const usada = atual.options?.applicationServerKey;
+    const bytes = usada ? new Uint8Array(usada) : null;
+    if (!bytes || (bytes.length === publica.length && bytes.every((b, i) => b === publica[i]))) return atual;
+    await atual.unsubscribe();
+  }
+  return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publica });
+}
+
+async function registrar(assinatura: PushSubscription, times: TimeId[], treino: boolean): Promise<void> {
+  const v = vinculo();
+  await postar('avisos', { assinatura: assinatura.toJSON(), times, ...(v ? { sessao: v.sessao } : {}), ...(treino && v ? { treino: true } : {}) });
+  guardar({ times, ...(v ? { pessoa: v.jogadorId } : {}), ...(treino && v ? { treino: true } : {}), endpoint: assinatura.endpoint, em: Date.now() });
+}
+
 /** Liga (ou troca os Times). Precisa vir de um toque: o navegador pede a permissão aqui. */
 export async function ativarAvisos(times: TimeId[], treino = false): Promise<void> {
   const permissao = await Notification.requestPermission();
   if (permissao !== 'granted') throw new Error('Sem permissão, o celular não mostra os Avisos.');
-  const reg = await navigator.serviceWorker.ready;
-  const assinatura = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave(VAPID_PUBLICA) }));
-  const v = vinculo();
-  await postar('avisos', { assinatura: assinatura.toJSON(), times, ...(v ? { sessao: v.sessao } : {}), ...(treino && v ? { treino: true } : {}) });
-  guardar(times, v?.jogadorId ?? null, treino && !!v);
+  await registrar(await assinaturaDoAparelho(), times, treino);
 }
 
+const UM_DIA_MS = 24 * 3600_000;
+
 /**
- * Avisos pessoais (ADR-0111): quem já tinha os Avisos ligados e fez o Vínculo depois passa a
- * receber os dela (Pedido, Convite, Troca casada, Chamada). Sem toque e sem tela: só liga.
+ * Ao abrir o App, com os Avisos ligados: registra o aparelho de novo na borda se o endereço de
+ * notificação mudou ou sumiu, se o Vínculo é outro (Avisos pessoais, ADR-0111) ou se passou um dia.
+ * O navegador troca o endereço sozinho e a borda esquece o antigo: sem isto, a tela dizia
+ * "ligados" e nada chegava (ADR-0042). Sem toque e sem tela.
  */
-export async function ligarAvisosPessoais(): Promise<void> {
+export async function renovarAvisos(): Promise<void> {
+  const g = guardados();
+  if (!g || suporteAosAvisos() !== 'ok' || Notification.permission !== 'granted') return;
+  const assinatura = await assinaturaDoAparelho();
   const v = vinculo();
-  const times = timesComAviso();
-  if (!v || !times || pessoaLigada() === v.jogadorId || suporteAosAvisos() !== 'ok' || Notification.permission !== 'granted') return;
-  const assinatura = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-  if (!assinatura) return;
-  await postar('avisos/pessoa', { endpoint: assinatura.endpoint, sessao: v.sessao });
-  guardar(times, v.jogadorId);
+  const emDia = g.endpoint === assinatura.endpoint && Date.now() - (g.em ?? 0) < UM_DIA_MS && (!v || g.pessoa === v.jogadorId);
+  if (!emDia) await registrar(assinatura, g.times, g.treino === true);
 }
 
 export async function desativarAvisos(): Promise<void> {

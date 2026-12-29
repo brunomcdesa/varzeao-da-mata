@@ -334,7 +334,11 @@ export async function rotaDosAvisos(
     return resposta({ ok: true }, 200, cors);
   }
   const ativacao = lerAtivacao(corpo);
-  if (!ativacao) return resposta({ erro: 'Escolha pelo menos um Time.' }, 400, cors);
+  if (!ativacao) {
+    const times = (corpo as { times?: unknown } | null)?.times;
+    const semTime = !Array.isArray(times) || times.length === 0;
+    return resposta({ erro: semTime ? 'Escolha pelo menos um Time.' : 'Não deu para salvar os Avisos deste aparelho.' }, 400, cors);
+  }
   await comBanco(async (b) => {
     await guardarAparelho(b, ativacao.aparelho, ativacao.times, ativacao.treino);
     if (pessoa) await ligarAparelhoAPessoa(b, ativacao.aparelho.endpoint, pessoa);

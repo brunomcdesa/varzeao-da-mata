@@ -20,6 +20,8 @@ Todos os Avisos da mesma Partida usam a mesma marca (tag `partida-<id>`): o novo
 3. O job partida grava no arquivo privado da Partida os `momentos` do Ao Vivo: quando cada gol aparece, quando o Ao Vivo acaba e o placar. A conta usa a mesma Timeline do site (`timelineDaPartida`, no renderer), para o instante ser o mesmo da tela.
 4. O cron da borda, só perto dos horários de jogo, lê o calendário, decide o que avisar no minuto que acabou de fechar (`avisosDoMinuto`, regra pura com testes) e manda. A cifra é aes128gcm (RFC 8291) com chaves VAPID, pela biblioteca `web-push-neo`, que roda na borda.
 5. Endereço que o serviço de notificação diz que sumiu (404/410) é apagado.
+6. Ao abrir o App com os Avisos ligados, o aparelho se registra de novo na borda se o endereço mudou ou sumiu, se o Vínculo é outro ou uma vez por dia (`renovarAvisos`). O navegador troca o endereço sozinho; sem isso, a tela dizia "ligados" e nada chegava.
+7. Um aparelho pode seguir todos os Times da Liga. O teto fixo de 16 recusava quem marcava mais, com 20 Times (ADR-0093).
 
 ## Limites
 
