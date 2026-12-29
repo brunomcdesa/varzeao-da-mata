@@ -1,6 +1,6 @@
 # 0233 — Desenho único dos mata-matas e sub-aba da Supercopa
 
-- Status: proposto (prévia aguardando aprovação do Bruno)
+- Status: aceito (prévia aprovada pelo Bruno em 29/12/2026)
 - Data: 2026-12-29
 
 ## Contexto
