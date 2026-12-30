@@ -12,6 +12,7 @@
  *   pnpm liga limite-por-posicao [--gravar]         Move o excedente do Limite por Posição (ADR-0080); sem --gravar só mostra
  *   USUARIO=fulano VALOR=15,00 pnpm liga apoiador [--gravar]   Apoio (ADR-0168): registra aprovado um Pix achado no extrato sem aviso
  *   pnpm liga recuperar-fila [--gravar]             inscreve quem saiu da Fila de espera na virada (ADR-0172); sem --gravar só mostra
+ *   USUARIO=fulano pnpm liga tirar-da-fila [--gravar]   tira alguém da Fila de espera; sem --gravar só mostra
  *   pnpm liga recompensa-t1 [--gravar]              Selo e Piso da Temporada 1 (ADR-0047); sem --gravar só mostra quem sobe
  *   USUARIO=fulano pnpm liga capitao [--gravar]     Capitão à mão do Time do Jogador (ADR-0079)
  *   TIME=onca pnpm liga capitao [--gravar]          tira o Capitão à mão: a faixa volta à regra de mais Partidas
@@ -54,7 +55,7 @@ import { parseArgs } from 'node:util';
 import { FALA_DO_TIME, IDENTIDADE, lerValorEmReais, TIMES, type Posicao, type TimeId } from '@liga/shared';
 import { trocasFechadasAgora } from '../src/coletar.js';
 import { mudarInicioDaLiga } from '../src/calendario.js';
-import { recuperarFila } from '../src/recuperarFila.js';
+import { recuperarFila, tirarDaFila } from '../src/recuperarFila.js';
 import { criarRng } from '@liga/sim';
 import {
   conectar,
@@ -328,6 +329,15 @@ async function main(): Promise<void> {
           console.log(`@${r.username}: pediu ${r.pedido.posicao} do ${r.pedido.time} → ${para}${r.destino && args.gravar ? (r.inscrito ? ' (inscrito)' : ' (NÃO inscrito)') : ''}`);
         }
         console.log(`${plano.length} na lista.${args.gravar ? '' : ' Simulação: nada foi gravado.'}`);
+        break;
+      }
+
+      case 'tirar-da-fila': {
+        const usuario = (process.env.USUARIO ?? '').trim();
+        if (!usuario) throw new Error('Use: USUARIO=fulano pnpm liga tirar-da-fila [--gravar]');
+        const f = await tirarDaFila(banco, usuario, { gravar: args.gravar });
+        if (!f) throw new Error(`@${usuario.replace(/^@/, '')} não está em nenhuma Fila.`);
+        console.log(`@${f.username}: ${args.gravar ? 'saiu' : 'sairia'} da Fila de ${f.posicao} do ${f.time}.${args.gravar ? '' : ' Simulação: nada foi gravado.'}`);
         break;
       }
 

@@ -83,3 +83,19 @@ export async function recuperarFila(b: Banco, o: { agora: Date; gravar: boolean 
   }
   return plano;
 }
+
+/** Tira alguém da Fila de espera a pedido (o site não tem como desistir). Null = não está em nenhuma Fila. */
+export async function tirarDaFila(b: Banco, username: string, o: { gravar: boolean }): Promise<{ username: string; time: TimeId; posicao: Posicao } | null> {
+  const f = (
+    await b.query<{ id: string; username: string; time_id: TimeId; posicao: Posicao }>(
+      `SELECT f.id::text AS id, f.username, f.time_id, f.posicao FROM fila_espera f LEFT JOIN jogador_todos j ON j.id = f.jogador_id
+        WHERE f.status = 'ESPERANDO' AND lower(COALESCE(j.username, f.username)) = lower($1)`,
+      [username.replace(/^@/, '').trim()],
+    )
+  ).rows;
+  if (f.length > 1) throw new Error(`Há ${f.length} pessoas com esse @ na Fila.`);
+  const x = f[0];
+  if (!x) return null;
+  if (o.gravar) await b.query(`UPDATE fila_espera SET status = 'SAIU' WHERE id = $1 AND status = 'ESPERANDO'`, [x.id]);
+  return { username: x.username, time: x.time_id, posicao: x.posicao };
+}

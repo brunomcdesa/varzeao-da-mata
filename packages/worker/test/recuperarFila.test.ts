@@ -3,7 +3,7 @@ import { LIMITE_POR_POSICAO_T4, TIMES_FUNDADORES, TIMES_NOVOS, type TimeId } fro
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { processarComentario } from '../src/coletar.js';
-import { recuperarFila } from '../src/recuperarFila.js';
+import { recuperarFila, tirarDaFila } from '../src/recuperarFila.js';
 import { resolverPrazos } from '../src/tecnico.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -67,5 +67,18 @@ describe('recuperar-fila (ADR-0172)', () => {
     await esperar('duda', 'ONC', 'ZAG', 'ESPERANDO');
     await resolverPrazos(banco, AGORA);
     expect(await jogador('duda')).toEqual({ time_id: 'ONC', posicao: 'ZAG' });
+  });
+});
+
+describe('tirar-da-fila', () => {
+  it('sem gravar só mostra; gravando, sai da Fila sem mexer nos outros', async () => {
+    await esperar('ana', 'ONC', 'ZAG', 'ESPERANDO');
+    await esperar('bia', 'ONC', 'ZAG', 'ESPERANDO');
+    const esperando = async () => (await banco.query<{ username: string }>(`SELECT username FROM fila_espera WHERE status = 'ESPERANDO' ORDER BY username`)).rows.map((x) => x.username);
+    expect(await tirarDaFila(banco, '@Ana', { gravar: false })).toEqual({ username: 'ana', time: 'ONC', posicao: 'ZAG' });
+    expect(await esperando()).toEqual(['ana', 'bia']);
+    await tirarDaFila(banco, 'ana', { gravar: true });
+    expect(await esperando()).toEqual(['bia']);
+    expect(await tirarDaFila(banco, 'ana', { gravar: true })).toBeNull();
   });
 });

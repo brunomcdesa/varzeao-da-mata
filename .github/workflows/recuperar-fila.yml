@@ -1,6 +1,7 @@
 # Quem saiu da Fila de espera na virada da Temporada (ADR-0172). Só à mão: Actions → recuperar-fila → Run workflow.
 # Primeiro rode sem "gravar" (só lista, no log, quem entraria e onde).
 # Com "gravar", inscreve e republica o site. Ninguém é avisado no Instagram.
+# Com "tirar" preenchido, só tira esse @ da Fila (desistência), sem inscrever ninguém.
 name: recuperar-fila
 on:
   workflow_dispatch:
@@ -9,12 +10,16 @@ on:
         description: 'Inscrever de verdade (desmarcado = só simulação)'
         type: boolean
         default: false
+      tirar:
+        description: 'Opcional: @ para tirar da Fila (não inscreve ninguém)'
+        required: false
 jobs:
   recuperar:
     runs-on: ubuntu-latest
     environment: PROD
     timeout-minutes: 10
     env:
+      USUARIO: ${{ inputs.tirar }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       IG_USER_ID: ${{ secrets.IG_USER_ID }}
       IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
@@ -31,9 +36,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/preparar
-      - if: ${{ !inputs.gravar }}
+      - if: ${{ inputs.tirar && !inputs.gravar }}
+        run: pnpm liga tirar-da-fila
+      - if: ${{ inputs.tirar && inputs.gravar }}
+        run: pnpm liga tirar-da-fila --gravar
+      - if: ${{ !inputs.tirar && !inputs.gravar }}
         run: pnpm liga recuperar-fila
-      - if: ${{ inputs.gravar }}
+      - if: ${{ !inputs.tirar && inputs.gravar }}
         run: pnpm liga recuperar-fila --gravar
       - if: ${{ inputs.gravar }}
         run: pnpm job coletar
