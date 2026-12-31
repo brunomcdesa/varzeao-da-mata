@@ -217,7 +217,7 @@ O Candidato a Craque mais votado pelo público em cada Série, revelado no Reels
 _Avoid_: MVP, melhor em campo, destaque (e não confundir com a Seleção da Rodada, que é por Posição e não tem voto)
 
 **Seleção da Rodada**:
-O time ideal da Rodada em cada Série: o Jogador de maior Nota em cada Posição, chamado de Muralha (goleiro), Carrapato (zagueiro), Garçom (meia) e Matador (atacante); a partir da T4 também Motorzinho (lateral), Cão de Guarda (volante) e Liso (ponta) (ADR-0148). Sai automática no Resumo da Rodada, sem voto, e não mexe na Escalação: vira troféu na Carreira. Vale a vaga em que o Jogador jogou (a Nota é por ela): fora de posição, a cartela mostra a vaga e, entre parênteses, a Posição do cadastro (ADR-0134). A Seleção da Temporada usa a maior Nota média (com pelo menos 3 jogos na Posição) e sai no Resumo da Temporada. Desde a Temporada 2. ADR-0041.
+O time ideal da Rodada em cada Série: o Jogador de maior Nota em cada Posição, chamado de Muralha (goleiro), Carrapato (zagueiro), Garçom (meia) e Matador (atacante); a partir da T4 também Motorzinho (lateral), Cão de Guarda (volante) e Liso (ponta) (ADR-0148). Sai automática no Resumo da Rodada, sem voto, e não mexe na Escalação: vira troféu na Carreira. Vale a vaga em que o Jogador jogou (a Nota é por ela): fora de posição, a cartela mostra a vaga e, entre parênteses, a Posição do cadastro (ADR-0134). A Seleção da Temporada usa a maior Nota média (com pelo menos 6 jogos na Posição a partir da T5, ou quem mais jogou nela se ninguém chegar a 6; até a T4, 3 jogos; ADR-0236) e sai no Resumo da Temporada. Desde a Temporada 2. ADR-0041.
 _Avoid_: destaque da rodada, time da rodada, melhores da posição
 
 **Craque da Temporada**:

@@ -8,7 +8,7 @@ O prêmio por desempenho na Escalação já existe e não favorece o ataque: a N
 
 - **Muralha** (goleiro), **Carrapato** (zagueiro), **Garçom** (meia) e **Matador** (atacante). Os nomes não repetem os das Especializações (ADR-0023).
 - **Seleção da Rodada:** a maior Nota da Posição na Rodada. Desempate: o número da Posição (defesas; desarmes + bloqueios; assistências; gols), depois menos gols sofridos por jogo, depois quem se inscreveu antes. O Jogador da Base não concorre. Quem jogou em duas Posições concorre em cada uma.
-- **Seleção da Temporada:** a maior Nota média da Posição, com pelo menos 3 jogos nela.
+- **Seleção da Temporada:** a maior Nota média da Posição, com pelo menos 3 jogos nela (6 a partir da T5, ADR-0236).
 - **Onde aparece:** uma cartela por Série no Resumo da Rodada, antes dos Candidatos a Craque; outra no Resumo da Temporada, depois do artilheiro (com ela, o "melhor goleiro" sai, porque a Muralha da Temporada usa o mesmo critério). Na Carreira e na sala de troféus, como Seleção da Rodada e Seleção da Temporada ("3 vezes na Seleção da Rodada"), depois que o Reels foi ao ar.
 - **Narração:** o Narrador fala pela Posição e pelo Time ("Muralha: o goleiro da Onça"), nunca pelo @.
 

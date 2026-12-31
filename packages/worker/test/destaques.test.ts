@@ -33,12 +33,28 @@ describe('Seleção da Rodada e da Temporada (ADR-0041)', () => {
     expect(r.map((x) => [x.serie, x.jogadorId])).toEqual([['A', '1'], ['B', '2']]);
   });
 
-  it('na Temporada, vale a Nota média com pelo menos 3 jogos na Posição', () => {
+  it('até a T4, na Temporada vale a Nota média com pelo menos 3 jogos na Posição', () => {
     const r = destaquesDaTemporada([
       d('1', 'GOL', 9.8), d('1', 'GOL', 9.8),
       d('2', 'GOL', 7), d('2', 'GOL', 8), d('2', 'GOL', 9, { defesas: 4 }),
-    ]);
+    ], 4);
     expect(r).toEqual([expect.objectContaining({ jogadorId: '2', nota: 8, jogos: 3, numero: { valor: 4, legenda: 'defesas' } })]);
+  });
+
+  const jogos = (id: string, posicao: Posicao, n: number, nota: number, extra: Partial<DesempenhoParaDestaque> = {}) => Array.from({ length: n }, () => d(id, posicao, nota, extra));
+
+  it('da T5 em diante, o mínimo é de 6 jogos na Posição (ADR-0236)', () => {
+    const ds = [...jogos('1', 'ATA', 5, 9), ...jogos('2', 'ATA', 6, 7.5), ...jogos('3', 'ATA', 10, 7)];
+    expect(destaquesDaTemporada(ds, 4)[0]).toMatchObject({ jogadorId: '1', jogos: 5 });
+    expect(destaquesDaTemporada(ds, 5)[0]).toMatchObject({ jogadorId: '2', jogos: 6, nota: 7.5 });
+  });
+
+  it('da T5 em diante, sem ninguém com 6 jogos, concorre quem mais jogou na Posição, em cada Série', () => {
+    const r = destaquesDaTemporada([
+      ...jogos('1', 'VOL', 2, 9, { serie: 'B' }), ...jogos('2', 'VOL', 4, 6, { serie: 'B' }), ...jogos('3', 'VOL', 4, 6.5, { serie: 'B' }),
+      ...jogos('4', 'VOL', 6, 5, { serie: 'A' }), ...jogos('5', 'VOL', 5, 9, { serie: 'A' }),
+    ], 5);
+    expect(r.map((x) => [x.serie, x.jogadorId, x.jogos])).toEqual([['B', '3', 4], ['A', '4', 6]]);
   });
 
   it('quem jogou em duas Posições concorre em cada uma separadamente', () => {

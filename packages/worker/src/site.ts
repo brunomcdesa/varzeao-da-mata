@@ -629,7 +629,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     if (t.craque_revelado_em) {
       // Só jogos da Série: a Copa fica fora da Seleção da Temporada (ADR-0088).
       const ds = desempenhosDasPartidas(ps.filter((p) => !p.copa_etapa).map((p) => ({ resultado: p.resultado!, serie: p.serie })), series);
-      dar('SELECAO_TEMPORADA', destaquesDaTemporada(ds), ds);
+      dar('SELECAO_TEMPORADA', destaquesDaTemporada(ds, t.numero), ds);
     }
   }
 
@@ -758,7 +758,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
         : null;
     // Melhor zagueiro e melhor meia (ADR-0113): a regra do Carrapato e do Garçom (ADR-0041), em todas as
     // Temporadas e já durante a Temporada (como o goleiro). Com duas Séries, os da A.
-    const porPosicao = destaquesDaTemporada(desempenhosDasPartidas(ps.filter((p) => p.resultado && encerrada(p)).map((p) => ({ resultado: p.resultado!, serie: p.serie })), comSeries(t.id)));
+    const porPosicao = destaquesDaTemporada(desempenhosDasPartidas(ps.filter((p) => p.resultado && encerrada(p)).map((p) => ({ resultado: p.resultado!, serie: p.serie })), comSeries(t.id)), t.numero);
     const daPosicao = (posicao: 'ZAG' | 'MEI') => {
       const d = porPosicao.find((x) => x.posicao === posicao && (x.serie ?? 'A') === 'A');
       const r = d ? resumidoNa(d.jogadorId) : null;

@@ -23,8 +23,8 @@ export const ORDEM_DOS_DESTAQUES: readonly Posicao[] = ['GOL', 'ZAG', 'MEI', 'AT
 /** Na T4, com 11 em campo, a Seleção tem as 7 Posições (ADR-0148). */
 export const ORDEM_DOS_DESTAQUES_T4: readonly PosicaoT4[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'];
 
-/** Mínimo de jogos na Posição para concorrer ao Destaque da Temporada. */
-export const MIN_JOGOS_DESTAQUE_DA_TEMPORADA = 3;
+/** Mínimo de jogos na Posição para concorrer ao Destaque da Temporada: 3 até a T4, 6 da T5 em diante (ADR-0236). */
+export const minJogosDoDestaqueDaTemporada = (temporada: number): number => (temporada >= 5 ? 6 : 3);
 
 /** O que interessa de um desempenho para escolher o Destaque. */
 export interface DesempenhoParaDestaque {
@@ -131,14 +131,20 @@ function melhorPrimeiro(a: Acumulado, b: Acumulado): number {
   );
 }
 
-function escolher(desempenhos: readonly DesempenhoParaDestaque[], minJogos: number): Destaque[] {
-  const todos = acumular(desempenhos).filter((a) => a.jogos >= minJogos);
+/**
+ * `comReserva` (ADR-0236): se ninguém da Posição chegou ao mínimo, concorre quem mais jogou nela,
+ * para a vaga não ficar vazia.
+ */
+function escolher(desempenhos: readonly DesempenhoParaDestaque[], minJogos: number, comReserva = false): Destaque[] {
+  const todos = acumular(desempenhos);
   const series = [...new Set(todos.map((a) => a.serie))];
   const destaques: Destaque[] = [];
   for (const serie of series) {
     // As 7 Posições: até a T3 não há desempenho de lateral, volante nem ponta, e nada muda.
     for (const posicao of ORDEM_DOS_DESTAQUES_T4) {
-      const [melhor] = todos.filter((a) => a.serie === serie && a.posicao === posicao).sort(melhorPrimeiro);
+      const daPosicao = todos.filter((a) => a.serie === serie && a.posicao === posicao);
+      const minimo = comReserva ? Math.min(minJogos, Math.max(0, ...daPosicao.map((a) => a.jogos))) : minJogos;
+      const [melhor] = daPosicao.filter((a) => a.jogos >= minimo).sort(melhorPrimeiro);
       if (!melhor) continue;
       destaques.push({
         posicao,
@@ -159,6 +165,6 @@ export function destaquesDaRodada(desempenhos: readonly DesempenhoParaDestaque[]
 }
 
 /** Destaques da Temporada: maior Nota média de cada Posição, com o mínimo de jogos. */
-export function destaquesDaTemporada(desempenhos: readonly DesempenhoParaDestaque[]): Destaque[] {
-  return escolher(desempenhos, MIN_JOGOS_DESTAQUE_DA_TEMPORADA);
+export function destaquesDaTemporada(desempenhos: readonly DesempenhoParaDestaque[], temporada: number): Destaque[] {
+  return escolher(desempenhos, minJogosDoDestaqueDaTemporada(temporada), temporada >= 5);
 }

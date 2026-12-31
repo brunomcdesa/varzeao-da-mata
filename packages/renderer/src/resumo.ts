@@ -97,7 +97,7 @@ export interface DadosDoResumo {
    * Seleção da Rodada (ADR-0041), da T2 em diante: Muralha, Carrapato, Garçom e Matador,
    * um por Posição em cada Série. No Resumo da Temporada (`fimDaTemporada`), é a Seleção da Temporada.
    */
-  destaques?: { posicao: Posicao; posicaoDeOrigem?: Posicao; serie?: Serie; username: string; time: TimeId; nota: number; numero: { valor: number; legenda: string } }[];
+  destaques?: { posicao: Posicao; posicaoDeOrigem?: Posicao; serie?: Serie; username: string; time: TimeId; nota: number; numero: { valor: number; legenda: string }; /** Jogos na Posição: só a Seleção da Temporada mostra (ADR-0236). */ jogos?: number }[];
   /**
    * Chances da reta final (ADR-0099): da metade da Fase de Liga até a penúltima Rodada, a
    * chance de cada Time ir às Semifinais e de cair, um bloco por Grupo (ou por Série), na ordem
@@ -1245,6 +1245,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
       titulo(d.fimDaTemporada ? 'Seleção da Temporada' : 'Seleção da Rodada');
       const fase = Math.floor(tVideo * 3);
       const baixo = (ds.destaques?.length ?? 0) > 4;
+      const jogosDe = (j: { jogos?: number }) => (d.fimDaTemporada && j.jogos ? `, ${j.jogos} ${j.jogos === 1 ? 'jogo' : 'jogos'}` : '');
       const grade = gradeDaSelecao(ds.destaques?.length ?? 0);
       (ds.destaques ?? []).forEach((j, k) => {
         const a = aparece(k, baixo ? 0.35 : 0.5, 0.5);
@@ -1274,7 +1275,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
           pin.texto(DESTAQUE_DA_POSICAO[j.posicao], 100, y + 11, pin.caber(DESTAQUE_DA_POSICAO[j.posicao], 78, 12, display), display, COR.tinta);
           const arroba = `@${j.username}`;
           pin.texto(arroba, 58, y + 27, pin.caber(arroba, 128, 10.5, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-          const linha = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}`;
+          const linha = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}${jogosDe(j)}`;
           pin.texto(linha, 58, y + 39, pin.caber(linha, 128, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
           const valor = j.nota.toFixed(1).replace('.', ',');
           pin.texto(`nota ${valor}${d.fimDaTemporada ? ' média' : ''}`, 148, y + 11, 7.5, texto, COR.placa, { alinhar: 'left', peso: 600 });
@@ -1296,7 +1297,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         desenharEscudo(pin, j.time, 50, y + 14, 0.7);
         const nome = `@${j.username}`;
         pin.texto(nome, 72, y + 31, pin.caber(nome, 112, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
-        const info = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}`;
+        const info = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}${jogosDe(j)}`;
         pin.texto(info, 72, y + 46, pin.caber(info, 112, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         const nota = `nota ${j.nota.toFixed(1).replace('.', ',')}${d.fimDaTemporada ? ' média' : ''}`;
         pin.texto(nota, 72, y + 61, 7.5, texto, COR.placa, { alinhar: 'left', peso: 600 });

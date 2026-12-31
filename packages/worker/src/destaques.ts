@@ -16,6 +16,8 @@ export interface DestaqueDoResumo {
   time: TimeId;
   nota: number;
   numero: { valor: number; legenda: string };
+  /** Jogos na Posição (a cartela da Seleção da Temporada mostra, ADR-0236). */
+  jogos: number;
   /** Posição do cadastro, quando ele jogou fora dela (ADR-0134). */
   posicaoDeOrigem?: Posicao;
 }
@@ -55,7 +57,7 @@ async function comNomes(banco: Banco, destaques: Destaque[], desempenhos: readon
     const { username, posicao: cadastro } = nomes.get(d.jogadorId) ?? {};
     const ultimo = [...desempenhos].reverse().find((x) => x.jogadorId === d.jogadorId && x.posicao === d.posicao);
     if (!username || !ultimo) return [];
-    return [{ posicao: d.posicao, ...(d.serie ? { serie: d.serie } : {}), username, time: ultimo.time, nota: d.nota, numero: d.numero, ...(cadastro && cadastro !== d.posicao ? { posicaoDeOrigem: cadastro } : {}) }];
+    return [{ posicao: d.posicao, ...(d.serie ? { serie: d.serie } : {}), username, time: ultimo.time, nota: d.nota, numero: d.numero, jogos: d.jogos, ...(cadastro && cadastro !== d.posicao ? { posicaoDeOrigem: cadastro } : {}) }];
   });
 }
 
@@ -81,5 +83,5 @@ export async function destaquesDaRodadaNoBanco(banco: Banco, rodadaId: number, t
 export async function destaquesDaTemporadaNoBanco(banco: Banco, temporadaId: number, temporada: number, comSeries: boolean): Promise<DestaqueDoResumo[]> {
   if (temporada < TEMPORADA_DOS_DESTAQUES) return [];
   const ds = desempenhosDasPartidas(await partidasEncerradas(banco, { temporadaId }), comSeries);
-  return comNomes(banco, destaquesDaTemporada(ds), ds);
+  return comNomes(banco, destaquesDaTemporada(ds, temporada), ds);
 }
