@@ -105,6 +105,21 @@ describe('Plano do Time na T4 (ADR-0148)', () => {
     expect(job.dados.escalacoes[lado].jogadores.map((j) => j.posicao)).toEqual(posicoesDaFormacaoT4('4-3-3'));
   });
 
+  it('entre uma Temporada e outra, o painel do Técnico segue com as 7 Posições do onze', async () => {
+    const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    const { aprovarTecnico } = await import('../src/tecnico.js');
+    const agora = new Date('2027-03-31T19:00:00Z');
+    const tec = await aprovarTecnico(banco, { username: 'prof.intervalo', time: 'ONC', agora, naJanela: true });
+    await inscrever('CAP', 'LAT');
+    await banco.query(`INSERT INTO fila_espera (time_id, posicao, ig_user_id, username, ref, entrou_em, temporada_id, status) VALUES ('ONC', 'PON', 'ig-fila', 'da.fila', 'f-1', $1, $2, 'ESPERANDO')`, [agora.toISOString(), t4]);
+    await banco.query(`UPDATE temporada SET status = 'ENCERRADA'`);
+    const { painelDoTime } = await import('../src/painel.js');
+    const p = (await painelDoTime(banco, tec.jogadorId, agora, new Set([tec.jogadorId])))!;
+    expect(Object.keys(p.vagas).sort()).toEqual(['ATA', 'GOL', 'LAT', 'MEI', 'PON', 'VOL', 'ZAG']);
+    expect(p.disponiveis?.map((x) => x.posicao)).toEqual(['LAT']);
+    expect(p.fila?.map((f) => f.posicao)).toEqual(['PON']);
+  });
+
   it('só fixa quem joga: respeita as vagas da Formação e barra quem chegou com a Copa em andamento', async () => {
     const { aplicarEscolha, proximaPartidaDoTime } = await import('../src/temporada2.js');
     const { painelDoTime } = await import('../src/painel.js');
