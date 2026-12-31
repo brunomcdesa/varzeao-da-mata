@@ -310,18 +310,25 @@ describe('Inscrição e voto com duas Séries', () => {
     expect(pre.temporadas.find((t) => t.numero === 1)!.campeao).toBeTruthy();
   }, 120_000);
 
-  it('o campeão da Temporada 1 ganha a estrela no escudo só quando a Temporada 2 é criada (ADR-0060)', async () => {
+  it('o campeão ganha a estrela no escudo assim que o Ao Vivo da decisão acaba (ADR-0234)', async () => {
     const t1 = await criarTemporada(banco, { numero: 1, primeiraRodada: '2026-11-07', seed: 3 });
     await jogarTemporada(t1);
     const vencedor = (await campeao(banco, t1, 'A'))!;
     expect(vencedor).toBeTruthy();
-    expect(await estrelasNoBanco(banco)).toEqual({});
-    const antes = (await exportarSite(banco, new Date('2026-11-17T12:00:00Z'))).arquivos.get('liga.json') as LigaPublica;
-    expect(antes.estrelas).toEqual({});
+    const estrela = { [vencedor]: { ouro: 1, prata: 0 } };
+    expect(await estrelasNoBanco(banco)).toEqual(estrela);
 
+    const final = (await banco.query<{ id: number; apito: Date | string }>(`SELECT p.id, p.apito_inicial AS apito FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 ORDER BY p.apito_inicial DESC LIMIT 1`, [t1])).rows[0]!;
+    const apito = new Date(final.apito).getTime();
+    const noSite = async (ms: number) => ((await exportarSite(banco, new Date(apito + ms))).arquivos.get('liga.json') as LigaPublica).estrelas;
+    // Durante o Ao Vivo da Final, o site não entrega o campeão.
+    expect(await noSite(60_000)).toEqual({});
+    expect(await noSite(60 * 60_000)).toEqual(estrela);
+    // Reels da Final refeito depois: os escudos seguem como estavam no Apito.
+    expect((await rodarPartida(banco, final.id)).dados.estrelas).toEqual({});
+
+    // A Temporada seguinte não muda nada.
     await criarTemporada(banco, { numero: 2, primeiraRodada: '2026-11-19', seed: 8 });
-    expect(await estrelasNoBanco(banco)).toEqual({ [vencedor]: { ouro: 1, prata: 0 } });
-    const depois = (await exportarSite(banco, new Date('2026-11-18T12:00:00Z'))).arquivos.get('liga.json') as LigaPublica;
-    expect(depois.estrelas).toEqual({ [vencedor]: { ouro: 1, prata: 0 } });
+    expect(await estrelasNoBanco(banco)).toEqual(estrela);
   });
 });

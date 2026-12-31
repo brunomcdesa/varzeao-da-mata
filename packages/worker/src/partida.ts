@@ -298,7 +298,7 @@ export async function rodarPartida(banco: Banco, partidaId: number, o: OpcoesDoJ
     itens: { mandante: [...escalada.itens.mandante, ...(escalada.banco?.mandante.map((x) => x.itens ?? null) ?? [])], visitante: [...escalada.itens.visitante, ...(escalada.banco?.visitante.map((x) => x.itens ?? null) ?? [])] },
     subtitulo: p.amistoso ? subtituloDoAmistoso(new Date(p.apito_inicial)) : subtituloDaPartida(p.rodada, p.fase, new Date(p.apito_inicial), briga === null ? false : ehUltimaRodada(briga) || (briga.ultimaRodada ?? true), p.copa_etapa),
     aparencias: await aparenciasEscolhidas(banco),
-    estrelas: await estrelasNoBanco(banco),
+    estrelas: await estrelasNoBanco(banco, p.apito_inicial),
   };
   const mataMata = await mataMataDe(banco, p);
   if (mataMata) dados.mataMata = mataMata;

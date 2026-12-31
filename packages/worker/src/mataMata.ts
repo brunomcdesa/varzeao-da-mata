@@ -51,10 +51,21 @@ export async function estruturaDaTemporada(banco: Banco, temporadaId: number): P
   return estruturaDaLiga(n ?? 0);
 }
 
-/** Estrelas de Título nos escudos (ADR-0060): Títulos das Temporadas anteriores à última criada. */
-export async function estrelasNoBanco(banco: Banco): Promise<Partial<Record<TimeId, Estrelas>>> {
+/**
+ * Estrelas de Título nos escudos (ADR-0060, ADR-0234). Com `apito` (dados de uma Partida), o Título
+ * de Série só conta se a Temporada acabou antes dela: refazer o Reels do jogo decisivo não entrega o campeão.
+ */
+export async function estrelasNoBanco(banco: Banco, apito?: string | Date): Promise<Partial<Record<TimeId, Estrelas>>> {
   const linhas = (
-    await banco.query<{ numero: number; campeao_id: TimeId | null; campeao_b_id: TimeId | null; campeao_copa_id: TimeId | null; campeao_supercopa_id: TimeId | null; campeao_mundial_id: TimeId | null }>(`SELECT numero, campeao_id, campeao_b_id, campeao_copa_id, campeao_supercopa_id, campeao_mundial_id FROM temporada`)
+    await banco.query<{ numero: number; campeao_id: TimeId | null; campeao_b_id: TimeId | null; campeao_copa_id: TimeId | null; campeao_supercopa_id: TimeId | null; campeao_mundial_id: TimeId | null }>(
+      `SELECT t.numero, CASE WHEN f.antes THEN t.campeao_id END AS campeao_id, CASE WHEN f.antes THEN t.campeao_b_id END AS campeao_b_id,
+              t.campeao_copa_id, t.campeao_supercopa_id, t.campeao_mundial_id
+       FROM temporada t CROSS JOIN LATERAL (
+         SELECT $1::timestamptz IS NULL OR coalesce(max(p.apito_inicial) < $1::timestamptz, true) AS antes
+         FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = t.id AND NOT p.amistoso
+       ) f`,
+      [apito ? new Date(apito).toISOString() : null],
+    )
   ).rows;
   return estrelasDosTimes(linhas.map((l) => ({ numero: l.numero, campeao: l.campeao_id, campeaoB: l.campeao_b_id, campeaoCopa: l.campeao_copa_id, campeaoSupercopa: l.campeao_supercopa_id, campeaoMundial: l.campeao_mundial_id })));
 }

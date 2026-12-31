@@ -229,7 +229,7 @@ A conquista da Temporada. Conta para o Time campeão e para cada Jogador dele qu
 _Avoid_: taça, troféu (troféu é o nome genérico de qualquer conquista no Card)
 
 **Estrela de Título**:
-A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) azul para a Supercopa (ADR-0175) e branca para o Mundial da Mata, a primeira da fila (ADR-0211). A da Série aparece quando a Temporada seguinte é criada (ADR-0060).
+A estrela acima do escudo do Time, uma por Título: dourada para a Série A (ou a Liga da T1), prata para a Série B, verde-esmeralda para a Copa (ADR-0088, ADR-0146) azul para a Supercopa (ADR-0175) e branca para o Mundial da Mata, a primeira da fila (ADR-0211). Repetir o Título soma outra estrela, e ela aparece assim que o Título é decidido (ADR-0234).
 _Avoid_: estrelinha, selo (Selo é o da Temporada 1, do Jogador)
 
 **Temporada**:

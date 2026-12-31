@@ -1,6 +1,7 @@
 # Estrela de Título no escudo
 
 Status: decidido em 16/11/2026. Implementado no branch `estrela-de-titulo`.
+O "Quando" foi trocado pelo ADR-0234: a estrela aparece na hora.
 
 O Time que ganha a Temporada passa a ter uma estrela acima do escudo, como os clubes de verdade.
 

@@ -3,8 +3,8 @@ import { MAXIMO_DE_ESTRELAS, estrelasDosTimes } from '@liga/shared';
 import { definirEstrelas, filaDeEstrelas, larguraDasEstrelas } from '../src/escudos.js';
 
 describe('Estrelas de Título (ADR-0060)', () => {
-  it('o campeão só ganha a estrela quando a Temporada seguinte já foi criada', () => {
-    expect(estrelasDosTimes([{ numero: 1, campeao: 'ONC' }])).toEqual({});
+  it('o campeão ganha a estrela na hora, sem esperar a Temporada seguinte (ADR-0234)', () => {
+    expect(estrelasDosTimes([{ numero: 1, campeao: 'ONC' }])).toEqual({ ONC: { ouro: 1, prata: 0 } });
     expect(estrelasDosTimes([{ numero: 1, campeao: 'ONC' }, { numero: 2, campeao: null }])).toEqual({ ONC: { ouro: 1, prata: 0 } });
   });
 
@@ -15,7 +15,7 @@ describe('Estrelas de Título (ADR-0060)', () => {
       { numero: 3, campeao: 'CAP', campeaoB: 'ONC' },
       { numero: 4, campeao: 'TAT', campeaoB: 'JAB' },
     ]);
-    expect(e).toEqual({ ONC: { ouro: 2, prata: 1 }, QUA: { ouro: 0, prata: 1 }, CAP: { ouro: 1, prata: 0 } });
+    expect(e).toEqual({ ONC: { ouro: 2, prata: 1 }, QUA: { ouro: 0, prata: 1 }, CAP: { ouro: 1, prata: 0 }, TAT: { ouro: 1, prata: 0 }, JAB: { ouro: 0, prata: 1 } });
   });
 
   it('Temporada sem campeão (Final não jogada) não dá estrela a ninguém', () => {

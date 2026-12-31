@@ -1,8 +1,7 @@
 /**
  * Estrelas de Título no escudo (ADR-0060): uma dourada por Título da Série A (ou da Liga
- * inteira, antes das Séries) e uma prata por Título da Série B. A estrela só aparece quando a
- * Temporada seguinte já foi criada (abertura da Pré-temporada): até lá, o campeão é festejado
- * no Resumo e o escudo segue como estava.
+ * inteira, antes das Séries) e uma prata por Título da Série B. Toda estrela aparece assim que o
+ * Título é decidido (ADR-0234), sem esperar a Temporada seguinte.
  */
 import type { TimeId } from './index.js';
 
@@ -34,7 +33,6 @@ export interface TituloDaTemporada {
 export const MAXIMO_DE_ESTRELAS = 5;
 
 export function estrelasDosTimes(temporadas: readonly TituloDaTemporada[]): Partial<Record<TimeId, Estrelas>> {
-  const ultima = Math.max(0, ...temporadas.map((t) => t.numero));
   const estrelas: Partial<Record<TimeId, Estrelas>> = {};
   const somar = (time: TimeId | null | undefined, tipo: keyof Estrelas) => {
     if (!time) return;
@@ -42,11 +40,9 @@ export function estrelasDosTimes(temporadas: readonly TituloDaTemporada[]): Part
     e[tipo] = (e[tipo] ?? 0) + 1;
   };
   for (const t of temporadas) {
-    // A Copa acaba antes da Fase de Liga: a estrela da Copa aparece assim que ela termina.
     somar(t.campeaoCopa, 'bronze');
     somar(t.campeaoSupercopa, 'supercopa');
     somar(t.campeaoMundial, 'mundial');
-    if (t.numero >= ultima) continue;
     somar(t.campeao, 'ouro');
     somar(t.campeaoB, 'prata');
   }
