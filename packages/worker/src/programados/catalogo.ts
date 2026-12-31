@@ -141,7 +141,8 @@ const CATALOGO: Readonly<Record<string, EntradaDoCatalogo>> = {
   'novidades-t4-apoie': NOVIDADES_T4,
   'novidades-t4-ideias': NOVIDADES_T4,
   'mundial-da-mata': { ...T4, ...comDados((c) => dadosDaExplicacaoDoMundial(c.banco, 5), legendaDaExplicacaoDoMundial, (g, d, o) => g.gravarExplicacaoDoMundial(d, o)) },
-  'chave-do-mundial': { temporada: 5, ...comDados((c) => dadosDaChaveDoMundial(c.banco, 5), legendaDaChaveDoMundial, (g, d, o) => g.gravarChaveDoMundial(d, o)) },
+  // Da T4 (não da T5, que só nasce à noite): sai com os campeões já decididos.
+  'chave-do-mundial': { ...T4, ...comDados((c) => dadosDaChaveDoMundial(c.banco, 5), legendaDaChaveDoMundial, (g, d, o) => g.gravarChaveDoMundial(d, o)) },
   ...Object.fromEntries(REELS_DA_T5.map((r) => [idDaT5(r), NOVIDADES_T5])),
 };
 

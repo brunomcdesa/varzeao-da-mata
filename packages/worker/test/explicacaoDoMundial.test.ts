@@ -4,6 +4,7 @@ import type { Banco } from '../src/banco.js';
 import { criarTemporada, somarDias } from '../src/calendario.js';
 import { dadosDaChaveDoMundial, dadosDaExplicacaoDoMundial } from '../src/mundial.js';
 import { legendaDaExplicacaoDoMundial } from '../src/programados.js';
+import { programadoDoCatalogo } from '../src/programados/catalogo.js';
 import { legendaDaChaveDoMundial } from '../src/programados/chaveDoMundial.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -68,6 +69,8 @@ describe('Reels do Mundial da Mata (ADR-0211): dados do banco e legenda', () => 
     const t4 = await cicloDaT4();
     await expect(dadosDaChaveDoMundial(banco, 5)).rejects.toThrow('falta campeão');
     await banco.query(`UPDATE temporada SET campeao_id = 'ONC', campeao_b_id = 'ARN' WHERE id = $1`, [t4]);
+    // Sai antes de a T5 nascer: a entrada não pode depender dela.
+    expect(programadoDoCatalogo('chave-do-mundial').temporada).toBe(4);
     const d = await dadosDaChaveDoMundial(banco, 5);
     expect(d.ranking.map((l) => `${l.time} ${l.pontos}`)).toEqual(['JAC 7', 'ONC 6', 'PRE 3', 'BOT 3', 'ARA 3', 'ARN 2', 'TUC 2']);
     expect(d.ranking[1]!.titulos).toEqual([{ tipo: 'A', temporada: 1 }, { tipo: 'A', temporada: 4 }]);
