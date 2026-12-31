@@ -1,6 +1,8 @@
 /**
  * Arte de Ano Novo da Liga, em post (4:5) ou Story (9:16): os 20 Times no campinho vendo os fogos,
  * cada estouro com as cores de um Time, e o juiz com a placa de "+1" (o último minuto do ano).
+ * Sem tempo é a arte parada; com `t` (segundos) é o quadro do Reels de 15 s: "Valeu 2026", o juiz
+ * conta de 5 a 1 na placa e, na volta do tema (7,5 s), o 6 vira 7 e os fogos dos 20 Times sobem.
  */
 import { IDENTIDADE, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, type TimeId } from '@liga/shared';
 import displayUrl from '@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2';
@@ -13,6 +15,17 @@ import type { Visual } from '../../src/sprites.js';
 import { desenharEscudoDaLiga } from '../../src/video.js';
 
 const CX = COLUNAS / 2;
+
+/** Roteiro do vídeo, em cima da batida do tema (128 bpm: duas voltas de 7,5 s). */
+const BATIDA = 60 / 128;
+const PLACA_EM = BATIDA * 2;
+const CONTAGEM_EM = BATIDA * 6;
+const VIRADA_EM = BATIDA * 16;
+/** Tempo do vídeo; null na arte parada. */
+type Tempo = number | null;
+const virou = (t: Tempo) => t === null || t >= VIRADA_EM;
+/** Pulo de 1 batida a cada 2, em pixels inteiros. */
+const pulo = (t: number, fase: number, alto: number) => Math.round(alto * Math.max(0, Math.sin(((t / BATIDA + fase) % 2) * Math.PI)));
 const CEU = ['#090D26', '#0F1433', '#1A1B45', '#2B2456', '#432E63'];
 const TIMES: readonly TimeId[] = [...TIMES_FUNDADORES, ...TIMES_NOVOS, ...TIMES_DA_EXPANSAO];
 
@@ -37,8 +50,8 @@ const MEDIDAS: Record<'post' | 'story', Medidas> = {
     estouros: [[34, 32, 26, 'SAG'], [238, 34, 27, 'ARA'], [36, 153, 27, 'BOT'], [135, 158, 25, 'ONC'], [234, 152, 28, 'TUC']],
   },
   story: {
-    linhas: 480, feliz: 84, ano: 147, horizonte: 296, tras: 336, frente: 369, juiz: 383, rodape: 392,
-    estouros: [[52, 34, 30, 'BOT'], [214, 38, 32, 'SAG'], [22, 98, 20, 'TUC'], [250, 96, 20, 'ONC'], [44, 228, 32, 'ARA'], [135, 233, 28, 'ONC'], [226, 227, 34, 'JAC']],
+    linhas: 480, feliz: 79, ano: 137, horizonte: 280, tras: 320, frente: 353, juiz: 367, rodape: 376,
+    estouros: [[52, 34, 30, 'BOT'], [214, 38, 32, 'SAG'], [22, 88, 20, 'TUC'], [250, 86, 20, 'ONC'], [44, 212, 32, 'ARA'], [135, 217, 28, 'ONC'], [226, 211, 34, 'JAC']],
   },
 };
 
@@ -58,7 +71,7 @@ function acesa(cor: string): string {
 
 function disco(pin: Pincel, cx: number, cy: number, r: number, cor: string, alfa: number): void {
   pin.ctx.save();
-  pin.ctx.globalAlpha = alfa;
+  pin.ctx.globalAlpha *= alfa;
   for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); pin.r(cx - w, cy + y, 2 * w, 1, cor); }
   pin.ctx.restore();
 }
@@ -75,17 +88,24 @@ function ceu(pin: Pincel, m: Medidas): void {
 }
 
 /** Um estouro: raios que saem do miolo, perdem força e pesam na ponta. */
-function estouro(pin: Pincel, [cx, cy, raio, time]: Estouro, s: number): void {
+function estouro(pin: Pincel, [cx, y0, cheio, time]: Estouro, s: number, idade: number | null = null): void {
+  const abre = idade === null ? 1 : 1 - Math.exp(-6 * (idade + 0.03));
+  const raio = cheio * abre;
+  const cy = Math.round(y0 + (idade === null ? 0 : 7 * idade * idade));
+  /** Quanto já apagou: as faíscas somem uma a uma, sem transparência. */
+  const apagou = idade === null ? 0 : (idade - 0.9) / 1.1;
   const a = acesa(IDENTIDADE[time].primaria);
   const b = acesa(IDENTIDADE[time].secundaria);
-  disco(pin, cx, cy, Math.round(raio * 1.15), a, 0.07);
-  disco(pin, cx, cy, Math.round(raio * 0.75), a, 0.09);
+  const brilho = Math.max(0, 1 - Math.max(0, apagou));
+  disco(pin, cx, cy, Math.round(raio * 1.15), a, 0.07 * brilho);
+  disco(pin, cx, cy, Math.round(raio * 0.75), a, 0.09 * brilho);
   const raios = 18;
   for (let k = 0; k < raios; k++) {
+    if (ruido(k, s, 9) < apagou) continue;
     const ang = ((k + ruido(k, s, 3) * 0.35) / raios) * Math.PI * 2;
     const longe = raio * (k % 2 ? 0.72 : 1) * (0.92 + ruido(k, s, 4) * 0.14);
     const cor = k % 2 ? b : a;
-    for (let d = raio * 0.2; d <= longe; d += 1) {
+    for (let d = raio * (0.2 + 0.7 * Math.max(0, apagou)); d <= longe; d += 1) {
       const f = d / longe;
       if (f < 0.5 && Math.floor(d) % 3 === 0) continue;
       pin.r(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d + f * f * raio * 0.12, 1, 1, f > 0.75 ? cor : mistura(cor, CEU[2]!, 0.6 - f * 0.55));
@@ -96,10 +116,46 @@ function estouro(pin: Pincel, [cx, cy, raio, time]: Estouro, s: number): void {
     pin.r(x, y, 1, 1, '#FFFBE6');
   }
   for (let k = 0; k < 14; k++) {
+    if (ruido(k, s, 10) < apagou) continue;
     const [g, d] = [ruido(k, s, 6) * Math.PI * 2, raio * (0.35 + ruido(k, s, 7) * 0.8)];
     pin.r(cx + Math.cos(g) * d, cy + Math.sin(g) * d, 1, 1, k % 2 ? '#FFF2B0' : b);
   }
-  pin.r(cx - 1, cy - 1, 3, 3, '#FFFBE6');
+  if (idade === null || idade < 0.5) pin.r(cx - 1, cy - 1, 3, 3, '#FFFBE6');
+}
+
+/** Onde os estouros do vídeo abrem, fora do "FELIZ 2027". */
+const LUGARES: readonly (readonly [number, number, number])[] = [
+  [135, 214, 34], [44, 206, 36], [226, 206, 36], [60, 32, 30], [212, 34, 32], [92, 222, 28], [180, 216, 30], [136, 26, 26], [30, 210, 30], [240, 212, 30],
+];
+const VIDA = 2;
+const SOBE = 0.45;
+/** Dois estouros por Time: três na virada e depois um a cada meia batida, mais ou menos. */
+function fogos(pin: Pincel, m: Medidas, t: number): void {
+  [...TIMES, ...TIMES].forEach((time, k) => {
+    const batida = k < 3 ? 16 : k < 20 ? 14.5 + k * 0.8 : 17 + (k - 20) * 0.72;
+    const idade = t - batida * BATIDA;
+    const [x, y, raio] = LUGARES[(k < 20 ? k : k * 3 + 4) % LUGARES.length]!;
+    if (idade >= 0 && idade < VIDA) estouro(pin, [x, y, raio, time], k, idade);
+    else if (idade < 0 && idade > -SOBE) {
+      // Rojão subindo, com o rabo de faísca.
+      const f = 1 + idade / SOBE;
+      const yy = Math.round(m.horizonte + (y - m.horizonte) * (1 - (1 - f) * (1 - f)));
+      for (let i = 0; i < 12; i++) if (ruido(i, Math.floor(t * 30), k) > i / 14) pin.r(x + (i > 5 && i % 2 ? 1 : 0), yy + i, 1, 1, i < 3 ? '#FFFBE6' : i < 7 ? '#FFD23F' : '#A8600F');
+    }
+  });
+}
+
+/** Papel picado caindo depois da virada. */
+function papel(pin: Pincel, m: Medidas, t: number): void {
+  const dt = t - VIRADA_EM;
+  if (dt < 0) return;
+  for (let i = 0; i < 30; i++) {
+    const y = -6 - ruido(i, 1, 41) * 260 + dt * (62 + ruido(i, 2, 41) * 30);
+    if (y > m.rodape - 4) continue;
+    const x = ruido(i, 3, 41) * COLUNAS + Math.sin(dt * 2.4 + i) * 4;
+    const deitado = Math.floor(dt * 5 + i) % 2 === 0;
+    pin.r(x, y, deitado ? 3 : 2, deitado ? 2 : 3, acesa(IDENTIDADE[TIMES[i % TIMES.length]!].primaria));
+  }
 }
 
 function mataECampo(pin: Pincel, m: Medidas): void {
@@ -129,7 +185,7 @@ function mataECampo(pin: Pincel, m: Medidas): void {
 }
 
 /** Bola grande no lugar do zero: gomos de verdade (12 pentágonos e 20 hexágonos), em 3 tons. */
-function bolaGrande(pin: Pincel, cx: number, cy: number, r: number): void {
+function bolaGrande(pin: Pincel, cx: number, cy: number, r: number, giro = 0): void {
   const f = (1 + Math.sqrt(5)) / 2;
   type V = readonly [number, number, number];
   const unit = ([x, y, z]: V): V => { const n = Math.hypot(x, y, z); return [x / n, y / n, z / n]; };
@@ -142,7 +198,7 @@ function bolaGrande(pin: Pincel, cx: number, cy: number, r: number): void {
   }
   // Gira para um pentágono ficar de frente, um pouco para a esquerda e para cima.
   const [p0x, p0y, p0z] = unit(pent[2]!);
-  const giraY = -Math.atan2(p0x, p0z) - 0.16;
+  const giraY = -Math.atan2(p0x, p0z) - 0.16 + giro;
   const giraX = Math.asin(p0y) + 0.14;
   const girar = (v: V): V => {
     const [x, y, z] = unit(v);
@@ -166,12 +222,13 @@ function bolaGrande(pin: Pincel, cx: number, cy: number, r: number): void {
 }
 
 /** Números de 8 × 12 blocos, com quina em degrau. */
-const NUMERO: Record<'2' | '7', readonly string[]> = {
+const NUMERO: Record<'2' | '6' | '7', readonly string[]> = {
   '2': ['.XXXXXX.', 'XXXXXXXX', 'XXX..XXX', 'XXX..XXX', '.....XXX', '....XXXX', '...XXXX.', '..XXXX..', '.XXXX...', 'XXXX....', 'XXXXXXXX', 'XXXXXXXX'],
+  '6': ['.XXXXXX.', 'XXXXXXXX', 'XXX..XXX', 'XXX.....', 'XXX.....', 'XXXXXXX.', 'XXXXXXXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXXXXXXX', '.XXXXXX.'],
   '7': ['XXXXXXXX', 'XXXXXXXX', 'XXX..XXX', '.....XXX', '....XXXX', '....XXX.', '...XXXX.', '...XXX..', '..XXXX..', '..XXX...', '..XXX...', '..XXX...'],
 };
 const BLOCO = { w: 6, h: 5 } as const;
-function numero(pin: Pincel, qual: '2' | '7', x0: number, y0: number): void {
+function numero(pin: Pincel, qual: '2' | '6' | '7', x0: number, y0: number): void {
   const l = NUMERO[qual];
   const cheio = (x: number, y: number) => l[Math.floor(y / BLOCO.h)]?.[Math.floor(x / BLOCO.w)] === 'X';
   const [w, h] = [8 * BLOCO.w, 12 * BLOCO.h];
@@ -185,16 +242,21 @@ function numero(pin: Pincel, qual: '2' | '7', x0: number, y0: number): void {
   }
 }
 
-function ano(pin: Pincel, m: Medidas): void {
+function ano(pin: Pincel, m: Medidas, t: Tempo): void {
   const w = 8 * BLOCO.w;
   const vao = 7;
   const bola = 62;
   const x0 = Math.round((COLUNAS - (3 * w + bola + 3 * vao)) / 2);
   const y0 = m.ano - 6 * BLOCO.h;
-  numero(pin, '2', x0, y0);
-  bolaGrande(pin, x0 + w + vao + bola / 2, m.ano + 2, 30);
-  numero(pin, '2', x0 + w + bola + 2 * vao, y0);
-  numero(pin, '7', x0 + 2 * w + bola + 3 * vao, y0);
+  // Na batida, os números dão um pulinho em fila; a bola gira o vídeo todo.
+  const dy = (i: number) => (t === null ? 0 : -pulo(Math.max(0, t - i * 0.06), 0, virou(t) ? 4 : 2));
+  numero(pin, '2', x0, y0 + dy(0));
+  bolaGrande(pin, x0 + w + vao + bola / 2, m.ano + 2 + dy(1), 30, t === null ? 0 : ((t - VIRADA_EM) / 7.5) * Math.PI * 2);
+  numero(pin, '2', x0 + w + bola + 2 * vao, y0 + dy(2));
+  // O 7 cai no lugar do 6: 4 quadros descendo, 1 px de afundada e assenta.
+  const q = t === null ? 99 : Math.floor((t - VIRADA_EM) * 30 + 1e-6);
+  const treme = t !== null && !virou(t) && t > VIRADA_EM - BATIDA * 2 ? Math.floor(t * 15) % 2 : 0;
+  numero(pin, virou(t) ? '7' : '6', x0 + 2 * w + bola + 3 * vao + treme, y0 + ([-40, -24, -10, 2, 2][q] ?? dy(3)));
 }
 
 function sombra(pin: Pincel, cx: number, y: number, w: number): void {
@@ -206,14 +268,17 @@ function sombra(pin: Pincel, cx: number, y: number, w: number): void {
 }
 
 /** Um de cada Time: atrás, de costas para nós, vendo os fogos; na frente, a festa. */
-function turma(pin: Pincel, m: Medidas): void {
+function turma(pin: Pincel, m: Medidas, t: Tempo): void {
   const e = 2;
   const fila = (times: readonly TimeId[], pes: number, passo: number, borda: number, festa: boolean) => times.forEach((time, k) => {
     const lado = k < 5 ? 0 : 1;
     const cx = lado ? COLUNAS - borda - (9 - k) * passo : borda + k * passo;
-    const alto = festa && k % 2 ? 5 : 0;
+    // Antes da virada só balança; na contagem pula junto a cada número; depois, festa.
+    const contando = t !== null && t >= CONTAGEM_EM && !virou(t);
+    const alto = t === null ? (festa && k % 2 ? 5 : 0) : virou(t) ? pulo(t, k % 2, festa ? 7 : 3) : contando ? pulo(t, 0, 3) : pulo(t, k % 2, 1);
+    const pose = !festa ? 'COSTAS_PARADO' : virou(t) ? 'FRENTE_COMEMORA' : 'FRENTE_PARADO';
     sombra(pin, cx, pes, 22 - alto);
-    boneco(pin, festa ? 'FRENTE_COMEMORA' : 'COSTAS_PARADO', { ...uniforme(time, 'ATA', `ano-${time}`), ...(k % 4 === 2 ? { boneco: 'FEMININO' as const, barba: undefined } : {}) } as Visual, cx - 6 * e, pes - 16 * e - alto, e);
+    boneco(pin, pose, { ...uniforme(time, 'ATA', `ano-${time}`), ...(k % 4 === 2 ? { boneco: 'FEMININO' as const, barba: undefined } : {}) } as Visual, cx - 6 * e, pes - 16 * e - alto, e);
   });
   fila(TIMES.slice(10), m.tras, 20, 17, false);
   fila(TIMES.slice(0, 10), m.frente, 21, 14, true);
@@ -221,37 +286,77 @@ function turma(pin: Pincel, m: Medidas): void {
 
 const MAIS = ['.....', '..X..', '.XXX.', '..X..', '.....'];
 const UM = ['.X.', 'XX.', '.X.', '.X.', 'XXX'];
-function juizComPlaca(pin: Pincel, m: Medidas): void {
+/** 5, 4, 3, 2 e 1, na ordem da contagem. */
+const CONTAGEM = [['XXX', 'X..', 'XXX', '..X', 'XXX'], ['X.X', 'X.X', 'XXX', '..X', '..X'], ['XXX', '..X', '.XX', '..X', 'XXX'], ['XXX', '..X', 'XXX', 'X..', 'XXX'], UM];
+function juizComPlaca(pin: Pincel, m: Medidas, t: Tempo): void {
   const e = 3;
-  const topo = m.juiz - 16 * e;
+  const levantada = t === null || t >= PLACA_EM;
+  const topo = m.juiz - 16 * e - (t !== null && virou(t) ? pulo(t, 1, 3) : 0);
   sombra(pin, CX, m.juiz, 34);
-  boneco(pin, 'FRENTE_COMEMORA', { ...uniforme('ONC', 'ATA', 'juiz'), camisa: '#3B3752', detalhe: COR.amarelo, calcao: '#3B3752', meiao: '#3B3752', pele: '#A86B44', cabelo: '#1E1410', boneco: undefined, barba: undefined } as unknown as Visual, CX - 6 * e, topo, e);
+  boneco(pin, levantada ? 'FRENTE_COMEMORA' : 'FRENTE_PARADO', { ...uniforme('ONC', 'ATA', 'juiz'), camisa: '#3B3752', detalhe: COR.amarelo, calcao: '#3B3752', meiao: '#3B3752', pele: '#A86B44', cabelo: '#1E1410', boneco: undefined, barba: undefined } as unknown as Visual, CX - 6 * e, topo, e);
   // Placa eletrônica dos acréscimos, com as mãos aparecendo embaixo.
+  if (!levantada) return;
   const [w, h] = [50, 33];
-  const [x, y] = [CX - w / 2, topo - h + 3];
+  const sobe = t === null ? 0 : [18, 9, 3, -2, -1][Math.floor((t - PLACA_EM) * 30 + 1e-6)] ?? 0;
+  const [x, y] = [CX - w / 2, topo - h + 3 + sobe];
   pin.placa(x, y, w, h, { fundo: '#2B2A36', luz: '#5C5A70', sombra: '#17161F', degrau: 3 });
   pin.r(x + 4, y + 4, w - 8, h - 8, '#0A120D');
   for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) pin.r(x + 6 + i * 4, y + 6 + j * 4, 1, 1, '#16281C');
+  const n = t === null || virou(t) || t < CONTAGEM_EM ? -1 : Math.floor((t - CONTAGEM_EM) / (BATIDA * 2) + 1e-6);
+  // Vermelha na contagem, verde no +1.
+  const [luz, escura] = n >= 0 ? ['#FF6A55', '#9C2A22'] : ['#5CFF7E', '#1F8A3E'];
   const led = (g: readonly string[], x0: number) => g.forEach((l, yy) => [...l].forEach((c, xx) => {
     if (c !== 'X') return;
-    pin.r(x0 + xx * 4, y + 6 + yy * 4 + 1, 4, 4, '#1F8A3E');
-    pin.r(x0 + xx * 4, y + 6 + yy * 4 + 1, 3, 3, '#5CFF7E');
+    pin.r(x0 + xx * 4, y + 6 + yy * 4 + 1, 4, 4, escura!);
+    pin.r(x0 + xx * 4, y + 6 + yy * 4 + 1, 3, 3, luz!);
   }));
-  led(MAIS, x + 6);
-  led(UM, x + 30);
-  for (const dx of [-5 * e, 4 * e]) pin.r(CX + dx, topo + 1, e, 4, '#A86B44');
+  if (n >= 0) led(CONTAGEM[n]!, x + 19);
+  else { led(MAIS, x + 6); led(UM, x + 30); }
+  for (const dx of [-5 * e, 4 * e]) pin.r(CX + dx, y + h - 2, e, 4, '#A86B44');
 }
 
+type Formato = 'post' | 'story';
 let marca: HTMLImageElement;
-function desenhar(c: HTMLCanvasElement, m: Medidas): void {
+const novaTela = (qual: Formato) => Object.assign(document.createElement('canvas'), { width: 1080, height: qual === 'post' ? 1350 : 1920 });
+const parados = new Map<string, HTMLCanvasElement>();
+/** Camada que não se mexe, desenhada uma vez. */
+function camada(nome: string, qual: Formato, pintar: (pin: Pincel, m: Medidas) => void): HTMLCanvasElement {
+  const chave = `${nome}-${qual}`;
+  let c = parados.get(chave);
+  if (!c) {
+    c = novaTela(qual);
+    pintar(new Pincel(c.getContext('2d')!), MEDIDAS[qual]);
+    parados.set(chave, c);
+  }
+  return c;
+}
+
+function desenhar(c: HTMLCanvasElement, qual: Formato, t: Tempo): void {
+  const m = MEDIDAS[qual];
   const pin = new Pincel(c.getContext('2d')!);
-  ceu(pin, m);
-  m.estouros.forEach((q, i) => estouro(pin, q, i));
-  mataECampo(pin, m);
-  pin.texto('FELIZ', CX, m.feliz, 44, FONTE_DISPLAY, COR.placa, { contorno: COR.contorno, espessura: 2 });
-  ano(pin, m);
-  turma(pin, m);
-  juizComPlaca(pin, m);
+  pin.ctx.drawImage(camada('ceu', qual, ceu), 0, 0);
+  if (t === null) m.estouros.forEach((q, i) => estouro(pin, q, i));
+  else fogos(pin, m, t);
+  pin.ctx.drawImage(camada('mata', qual, mataECampo), 0, 0);
+  // Clarão único da virada, atrás das letras.
+  if (t !== null && virou(t) && t < VIRADA_EM + 0.4) {
+    pin.ctx.save();
+    pin.ctx.globalAlpha = 0.45 * (1 - (t - VIRADA_EM) / 0.4);
+    pin.r(0, 0, COLUNAS, m.linhas, '#FFF2B0');
+    pin.ctx.restore();
+  }
+  const q = t === null || !virou(t) ? 99 : Math.floor((t - VIRADA_EM) * 30 + 1e-6);
+  pin.texto(virou(t) ? 'FELIZ' : 'VALEU', CX, m.feliz + ([-14, -7, 1, 1][q] ?? 0), 44, FONTE_DISPLAY, COR.placa, { contorno: COR.contorno, espessura: 2 });
+  ano(pin, m, t);
+  // A contagem grande no céu: entra maior e assenta em 3 quadros.
+  if (t !== null && t >= CONTAGEM_EM - 1e-6 && !virou(t)) {
+    const passo = (t - CONTAGEM_EM) / (BATIDA * 2) + 1e-6;
+    const quadro = Math.floor((passo % 1) * BATIDA * 2 * 30);
+    pin.texto(String(5 - Math.floor(passo)), CX, (m.ano + m.horizonte) / 2 + 8, [104, 92, 84][quadro] ?? 80, FONTE_DISPLAY, quadro < 2 ? '#FFFBE6' : '#FF6A55', { contorno: COR.contorno, espessura: 2 });
+  }
+  if (t !== null) papel(pin, m, t);
+  turma(pin, m, t);
+  juizComPlaca(pin, m, t);
   desenharBola(pin, { x: CX + 30, y: m.juiz + 1 }, 0);
   pin.tabua(CX - 100, m.rodape, 200, 28);
   desenharEscudoDaLiga(pin, marca, CX - 82, m.rodape + 14, 22);
@@ -259,15 +364,27 @@ function desenhar(c: HTMLCanvasElement, m: Medidas): void {
   pin.texto('@varzeao_da_mata', CX + 12, m.rodape + 21, 8, FONTE_TEXTO, COR.placa, { peso: 600 });
 }
 
+async function preparar(): Promise<void> {
+  if (marca) return;
+  for (const f of [new FontFace('Jersey 10', `url(${displayUrl})`), new FontFace('Pixelify Sans', `url(${textoUrl})`, { weight: '600' })]) document.fonts.add(await f.load());
+  marca = new Image();
+  marca.src = escudoUrl;
+  await marca.decode();
+}
+
 Object.assign(globalThis, {
-  arteDeAnoNovo: async (qual: 'post' | 'story') => {
-    for (const f of [new FontFace('Jersey 10', `url(${displayUrl})`), new FontFace('Pixelify Sans', `url(${textoUrl})`, { weight: '600' })]) document.fonts.add(await f.load());
-    marca = new Image();
-    marca.src = escudoUrl;
-    await marca.decode();
-    const m = MEDIDAS[qual];
-    const c = Object.assign(document.createElement('canvas'), { width: 1080, height: qual === 'post' ? 1350 : 1920 });
-    desenhar(c, m);
+  arteDeAnoNovo: async (qual: Formato) => {
+    await preparar();
+    const c = novaTela(qual);
+    desenhar(c, qual, null);
     return c.toDataURL('image/png');
+  },
+  quadrosDeAnoNovo: async (tempos: number[]) => {
+    await preparar();
+    const c = novaTela('story');
+    return tempos.map((t) => {
+      desenhar(c, 'story', t);
+      return c.toDataURL('image/png').split(',')[1]!;
+    });
   },
 });
