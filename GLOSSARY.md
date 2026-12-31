@@ -572,7 +572,7 @@ A função que o Jogador escolhe dentro da sua Posição (por exemplo Artilheiro
 _Avoid_: estilo, classe, perfil, função
 
 **Treino**:
-O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo. Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0159).
+O mini-jogo de timing do site/App em que o Jogador escolhe uma Habilidade e ganha até 1 ponto nela sem precisar jogar, conforme a Nota do Treino. Vale uma sessão por dia (vira à meia-noite de Brasília), para todo Jogador com Vínculo, inclusive entre uma Temporada e outra (ADR-0235). Até a T3, era a Habilidade de foco que fazia os ganhos dela subirem mais rápido nos jogos (ADR-0023); a partir da T4, é o mini-jogo (ADR-0159).
 _Avoid_: foco, upgrade, boost, minigame
 
 **Bônus de Ouro**:

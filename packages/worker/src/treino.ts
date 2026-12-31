@@ -50,9 +50,12 @@ interface LinhaDoJogador {
   banido: boolean;
 }
 
-/** A Temporada aberta mais nova (a Pré-temporada da T4 já conta). */
-async function temporadaAberta(b: Banco): Promise<number | null> {
-  const t = (await b.query<{ numero: number }>(`SELECT max(numero) AS numero FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO')`)).rows[0];
+/**
+ * A Temporada mais nova, mesmo encerrada: entre o fim de uma e a criação da próxima, o Treino
+ * segue aberto (ADR-0235).
+ */
+async function temporadaDoTreino(b: Banco): Promise<number | null> {
+  const t = (await b.query<{ numero: number }>(`SELECT max(numero) AS numero FROM temporada`)).rows[0];
   return t?.numero ?? null;
 }
 
@@ -73,7 +76,7 @@ async function jaValeuHoje(b: Banco, jogadorId: string, dia: string): Promise<bo
 }
 
 export async function comecarTreino(b: Banco, jogadorId: string, habilidade: string, agora: Date, semente = Math.floor(Math.random() * 2 ** 31)): Promise<ComecoDoTreino> {
-  const temporada = await temporadaAberta(b);
+  const temporada = await temporadaDoTreino(b);
   if (temporada === null || !treinoJogavel(temporada)) return { ok: false, mensagem: 'O Treino abre na Pré-temporada da T4.' };
   if (!(HABILIDADES_DO_TREINO as readonly string[]).includes(habilidade)) return { ok: false, mensagem: 'Habilidade desconhecida.' };
   const j = await jogador(b, jogadorId);
@@ -115,7 +118,7 @@ export async function concluirTreino(b: Banco, jogadorId: string, sessaoId: stri
     let bonus = false;
     const hoje = diaDoTreino(agora);
     // Sequência de Ouro contando esta sessão (abaixo de Ouro zera).
-    const ouros = vale && nota === 'OURO' ? sequenciaDeDias([...(await diasComTreino(t, jogadorId, 'OURO')), dia], dia) : 0;
+    const ouros = vale && nota === 'OURO' ? sequenciaDeDias([...(await diasComTreino(t, jogadorId, 'OURO')), dia], dia, await diasComTreino(t, jogadorId)) : 0;
     if (vale) {
       const j = (await t.query<LinhaDoJogador>(`SELECT posicao, ovr, habilidades, banido FROM jogador WHERE id = $1 FOR UPDATE`, [jogadorId])).rows[0];
       if (!j || j.banido) return { ok: false, mensagem: 'Só Jogador da Liga treina.' };
@@ -134,7 +137,7 @@ export async function concluirTreino(b: Banco, jogadorId: string, sessaoId: stri
     const sequencia = sequenciaDeDias(await diasComTreino(t, jogadorId), hoje);
     // Conquista "Treino de ouro" (7 dias seguidos com Ouro): paga uma vez só (ADR-0195).
     if (ouros >= DIAS_DO_TREINO_DE_OURO) {
-      const temporada = (await temporadaAberta(t)) ?? 0;
+      const temporada = (await temporadaDoTreino(t)) ?? 0;
       const nova = await t.query(`INSERT INTO conquista (jogador_id, codigo, partida_id, temporada, pagou, em) VALUES ($1, 'TREINO_DE_OURO', NULL, $2, true, $3) ON CONFLICT DO NOTHING RETURNING codigo`, [jogadorId, temporada, agora.toISOString()]);
       if (nova.rows.length) {
         const q = CONQUISTA_POR_CODIGO.get('TREINO_DE_OURO')!;
@@ -172,7 +175,7 @@ export async function treinosDoJogador(b: Banco, jogadorId: string, agora: Date)
   return {
     sessoes,
     sequencia: sequenciaDeDias(sessoes.map((s) => s.dia), hoje),
-    sequenciaDeOuro: sequenciaDeDias(sessoes.filter((s) => s.nota === 'OURO').map((s) => s.dia), hoje),
+    sequenciaDeOuro: sequenciaDeDias(sessoes.filter((s) => s.nota === 'OURO').map((s) => s.dia), hoje, sessoes.map((s) => s.dia)),
     treinouHoje: sessoes.some((s) => s.dia === hoje),
   };
 }
@@ -214,7 +217,7 @@ export const HORA_DO_AVISO_DO_TREINO = 19;
  * hoje. Um por pessoa e por dia, mesmo que o cron chame de novo.
  */
 export async function avisarHoraDoTreino(b: Banco, agora: Date): Promise<number> {
-  const temporada = await temporadaAberta(b);
+  const temporada = await temporadaDoTreino(b);
   if (temporada === null || !treinoJogavel(temporada)) return 0;
   const hoje = diaDoTreino(agora);
   const ids = (
