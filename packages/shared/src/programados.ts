@@ -79,7 +79,7 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   // última da Fase de Liga da T4: as Transferências já fecharam; a Inscrição vale até a Final.
   { id: 'mundial-da-mata', ref: 2029, publicarEm: '2026-12-28T22:30:00Z' },
   // Ano Novo: quinta 31/12, 23h59 de Brasília, o "+1" do juiz. Pode ser agendado à mão desde a manhã.
-  { id: 'ano-novo-2027', ref: 2035, publicarEm: '2027-01-01T02:59:00Z', gravarDesdeMin: 720 },
+  { id: 'ano-novo-2027', ref: 2036, publicarEm: '2027-01-01T02:59:00Z', gravarDesdeMin: 720 },
   // Novidades da T5 (ADR-0230): sexta 01/01, das 9h às 13h de Brasília, depois da Abertura (31/12, 21h) e
   // antes do primeiro jogo do Mundial (15h), quando as Formações novas e as câmeras passam a valer.
   { id: 'novidades-t5-conta', ref: 2034, publicarEm: '2027-01-01T12:00:00Z' },
@@ -87,6 +87,9 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t5-campo', ref: 2031, publicarEm: '2027-01-01T14:00:00Z' },
   { id: 'novidades-t5-assistir', ref: 2032, publicarEm: '2027-01-01T15:00:00Z' },
   { id: 'novidades-t5-loja', ref: 2033, publicarEm: '2027-01-01T16:00:00Z' },
+  // Chave do Mundial (ADR-0211): quinta 31/12, 16h50 de Brasília, logo depois de aprovado (o dono
+  // pediu para postar já; gravação disparada à mão).
+  { id: 'chave-do-mundial', ref: 2035, publicarEm: '2026-12-31T19:50:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */

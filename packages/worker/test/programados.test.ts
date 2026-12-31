@@ -229,7 +229,7 @@ describe('Reels de Ano Novo', () => {
     expect(await jobProgramados({ ...c, agora: () => new Date('2026-12-31T19:30:00Z') })).toEqual(['ano-novo-2027']);
     expect(await jobProgramados({ ...c, agora: () => new Date('2027-01-01T01:29:00Z') })).toEqual([]);
     const item = (await agenda.ler<ItemDaAgenda>((await agenda.listar('agenda/'))[0]!))!;
-    expect(item).toMatchObject({ ref: 2035, publicarEm: '2027-01-01T02:59:00.000Z' });
+    expect(item).toMatchObject({ ref: 2036, publicarEm: '2027-01-01T02:59:00.000Z' });
     expect(containers).toHaveLength(1);
     expect(containers[0]).toMatchObject({ capaEmMs: 14_000 });
     expect(containers[0]!.legenda).toContain('levantou a placa: +1');

@@ -42,6 +42,8 @@ on:
     # Novidades da T5 (ADR-0230): sexta 01/01, às 9h, 10h, 11h, 12h e 13h. 90 e 60 min antes de cada.
     - cron: '30 10,11,12,13,14 1 1 *'
     - cron: '0 11,12,13,14,15 1 1 *'
+    # Chave do Mundial (ADR-0211): quinta 31/12, às 16h50.
+    - cron: '20,50 18 31 12 *'
     # Virada da Temporada (ADR-0226), toda noite: 18h45 e 19h45 em Brasília. Sem nada a fazer, sai logo.
     - cron: '45 21,22 * * *'
   # A borda (Cloudflare) dispara este workflow na hora certa com origem=borda; o cron acima

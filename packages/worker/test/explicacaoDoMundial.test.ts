@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { REELS_PROGRAMADOS, TIMES_FUNDADORES, TIMES_NOVOS, estruturaDaLiga } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada, somarDias } from '../src/calendario.js';
-import { dadosDaExplicacaoDoMundial } from '../src/mundial.js';
+import { dadosDaChaveDoMundial, dadosDaExplicacaoDoMundial } from '../src/mundial.js';
 import { legendaDaExplicacaoDoMundial } from '../src/programados.js';
+import { programadoDoCatalogo } from '../src/programados/catalogo.js';
+import { legendaDaChaveDoMundial } from '../src/programados/chaveDoMundial.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -59,6 +61,21 @@ describe('Reels do Mundial da Mata (ADR-0211): dados do banco e legenda', () => 
     await cicloDaT4();
     const l = legendaDaExplicacaoDoMundial({ ...(await dadosDaExplicacaoDoMundial(banco, 5)), comeca: '2027-01-01', decisao: '2026-12-30' });
     for (const x of ['1º Mundial da Mata', 'Jacaré, Preguiça, Boto, Arara, Onça, Tucano', 'campeão da Série A e campeão da Série B', 'Começa sexta, 01/01', 'Final domingo, 03/01, às 18h', 'até quarta, 30/12, 30 min antes da Final da Série A', '60 Moedas', '20 Moedas']) expect(l).toContain(x);
+    expect(l.length).toBeLessThan(2200);
+    expect(l).not.toMatch(/undefined|NaN|@/);
+  });
+
+  it('chave do Mundial: só com os campeões definidos; ranking, folga e jogos da 1ª edição', async () => {
+    const t4 = await cicloDaT4();
+    await expect(dadosDaChaveDoMundial(banco, 5)).rejects.toThrow('falta campeão');
+    await banco.query(`UPDATE temporada SET campeao_id = 'ONC', campeao_b_id = 'ARN' WHERE id = $1`, [t4]);
+    // Sai antes de a T5 nascer: a entrada não pode depender dela.
+    expect(programadoDoCatalogo('chave-do-mundial').temporada).toBe(4);
+    const d = await dadosDaChaveDoMundial(banco, 5);
+    expect(d.ranking.map((l) => `${l.time} ${l.pontos}`)).toEqual(['JAC 7', 'ONC 6', 'PRE 3', 'BOT 3', 'ARA 3', 'ARN 2', 'TUC 2']);
+    expect(d.ranking[1]!.titulos).toEqual([{ tipo: 'A', temporada: 1 }, { tipo: 'A', temporada: 4 }]);
+    const l = legendaDaChaveDoMundial({ ...d, comeca: '2027-01-01' });
+    for (const x of ['1º Jacaré: 7', 'Jacaré folga', '16h: Boto × Arara', '17h: Onça × Tucano', '18h: Preguiça × Aranha', 'sexta, 01/01']) expect(l).toContain(x);
     expect(l.length).toBeLessThan(2200);
     expect(l).not.toMatch(/undefined|NaN|@/);
   });

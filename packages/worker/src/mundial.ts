@@ -31,7 +31,7 @@ import {
   type TituloConquistado,
   type TituloDoMundial,
 } from '@liga/shared';
-import type { DadosDaExplicacaoDoMundial } from '@liga/renderer';
+import type { DadosDaChaveDoMundial, DadosDaExplicacaoDoMundial } from '@liga/renderer';
 import type { ResultadoPartida } from '@liga/sim';
 import type { Banco } from './banco.js';
 import { apitoInicial, somarDias } from './calendario.js';
@@ -163,6 +163,19 @@ export async function dadosDaExplicacaoDoMundial(b: Banco, numero: number): Prom
     comeca: somarDias(decisao, 2),
     decisao,
   };
+}
+
+/** Dados do Reels que explica a chave do Mundial que abre a Temporada `numero`: só com a lista de campeões fechada. */
+export async function dadosDaChaveDoMundial(b: Banco, numero: number): Promise<DadosDaChaveDoMundial> {
+  const { edicao, emAberto, comeca } = await dadosDaExplicacaoDoMundial(b, numero);
+  if (emAberto.length) throw new Error(`Mundial: ainda falta campeão da Série ${emAberto.join(' e ')}`);
+  const { campeoes } = await titulosDoCiclo(b, numero);
+  const ranking = rankingDoMundial(campeoes, semente(numero)).map((l) => ({
+    time: l.time,
+    pontos: l.pontos,
+    titulos: campeoes.filter((c) => c.time === l.time).map(({ tipo, temporada }) => ({ tipo, temporada })),
+  }));
+  return { edicao, comeca, ranking };
 }
 
 async function inserirFase(b: Banco, temporadaId: number, vagas: number, dia: string, pares: readonly (readonly [TimeId, TimeId])[], ranking: readonly TimeId[]): Promise<void> {

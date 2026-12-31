@@ -8,7 +8,7 @@ import { DADOS_DA_ABERTURA_T2, REELS_DA_T5, dadosDaAberturaT3 } from '@liga/rend
 import type { Banco } from '../banco.js';
 import { somarDias } from '../calendario.js';
 import { estrelasNoBanco } from '../mataMata.js';
-import { dadosDaExplicacaoDoMundial } from '../mundial.js';
+import { dadosDaChaveDoMundial, dadosDaExplicacaoDoMundial } from '../mundial.js';
 import { seriesDaTemporada } from '../series.js';
 import {
   dadosDoAgradecimentoT1,
@@ -25,6 +25,7 @@ import {
 } from './legendasDaT2.js';
 import { legendaDaAberturaT3, legendaDasNovidadesT3, legendaDosAmistosos } from './legendasDaT3.js';
 import { legendaDaExplicacaoDoMundial, legendaDasNovidadesT4 } from './legendasDaT4.js';
+import { legendaDaChaveDoMundial } from './chaveDoMundial.js';
 import { datasDasNovidadesT5, idDaT5, legendaDasNovidadesT5, reelsDaT5 } from './novidadesDaT5.js';
 import { dadosDaAbertura, dadosDoFimDaTemporada, legendaDaAberturaAutomatica, legendaDoReelsDeFim } from './virada.js';
 
@@ -159,6 +160,8 @@ const CATALOGO: Readonly<Record<string, EntradaDoCatalogo>> = {
   'mundial-da-mata': { ...T4, ...comDados((c) => dadosDaExplicacaoDoMundial(c.banco, 5), legendaDaExplicacaoDoMundial, (g, d, o) => g.gravarExplicacaoDoMundial(d, o)) },
   // Capa: "Feliz 2027" com os 20 escudos no céu.
   'ano-novo-2027': { temporada: 5, estreiaPrevista: '2027-01-01', capaEmMs: 14_000, legenda: () => LEGENDA_DO_ANO_NOVO, gravar: (g, _, saida) => g.gravarAnoNovo(opcoes(saida)) },
+  // Da T4 (não da T5, que só nasce à noite): sai com os campeões já decididos.
+  'chave-do-mundial': { ...T4, ...comDados((c) => dadosDaChaveDoMundial(c.banco, 5), legendaDaChaveDoMundial, (g, d, o) => g.gravarChaveDoMundial(d, o)) },
   ...Object.fromEntries(REELS_DA_T5.map((r) => [idDaT5(r), NOVIDADES_T5])),
 };
 
