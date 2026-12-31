@@ -32,9 +32,9 @@ export interface DadosDaExplicacaoDoMundial {
   decisao: string;
 }
 
-type TipoDeEstrela = Parameters<typeof desenharEstrelaSolta>[1];
-const ESTRELA_DO_TITULO: Record<TituloDoMundial, TipoDeEstrela> = { SUPERCOPA: 'supercopa', A: 'ouro', COPA: 'bronze', B: 'prata' };
-const NOME_DO_TITULO: Record<TituloDoMundial, string> = { SUPERCOPA: 'Supercopa', A: 'Série A', COPA: 'Copa', B: 'Série B' };
+export type TipoDeEstrela = Parameters<typeof desenharEstrelaSolta>[1];
+export const ESTRELA_DO_TITULO: Record<TituloDoMundial, TipoDeEstrela> = { SUPERCOPA: 'supercopa', A: 'ouro', COPA: 'bronze', B: 'prata' };
+export const NOME_DO_TITULO: Record<TituloDoMundial, string> = { SUPERCOPA: 'Supercopa', A: 'Série A', COPA: 'Copa', B: 'Série B' };
 const TITULOS: readonly TituloDoMundial[] = ['SUPERCOPA', 'A', 'COPA', 'B'];
 const PREMIOS: readonly [PremioDoMundial, string][] = [
   ['CHUTEIRA', 'mais gols'],

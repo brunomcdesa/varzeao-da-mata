@@ -392,6 +392,7 @@ export const gravarPerfilDoTime = gravadorDe('PERFIL_DO_TIME');
 export const gravarMudancaDeEndereco = gravadorFixo('MUDANCA_DE_ENDERECO');
 export const gravarAmistosos = gravadorFixo('AMISTOSOS');
 export const gravarExplicacaoDoMundial = gravadorDe('MUNDIAL');
+export const gravarChaveDoMundial = gravadorDe('CHAVE_DO_MUNDIAL');
 export const gravarNovidades = gravadorDe('NOVIDADES');
 export const gravarNovidadesT5 = gravadorDe('NOVIDADES_T5');
 export const gravarFimDaTemporada = gravadorDe('FIM_DA_TEMPORADA');

@@ -10,6 +10,7 @@ import { RoteiroAgradecimentoT3, desenharQuadroAgradecimentoT3, narracaoDoAgrade
 import { RoteiroAnuncio, desenharQuadroAnuncio, narracaoDoAnuncio, type TelaDoSite } from './anuncio.js';
 import { NARRADOR_DOS_AMISTOSOS, RoteiroAmistosos, desenharQuadroAmistosos, narracaoDosAmistosos } from './anuncioDosAmistosos.js';
 import { RoteiroApresentacao, desenharQuadroApresentacao, narracaoDaApresentacao, type DadosDaApresentacao } from './apresentacao.js';
+import { NARRADOR_DA_CHAVE_DO_MUNDIAL, RoteiroChaveDoMundial, desenharQuadroChaveDoMundial, narracaoDaChaveDoMundial, type DadosDaChaveDoMundial } from './chaveDoMundial.js';
 import { definirEstrelas } from './escudos.js';
 import { NARRADOR_DA_EXPLICACAO_DO_MUNDIAL, RoteiroExplicacaoDoMundial, desenharQuadroExplicacaoDoMundial, narracaoDaExplicacaoDoMundial, type DadosDaExplicacaoDoMundial } from './explicacaoDoMundial.js';
 import { RoteiroExplicacao, desenharQuadroExplicacao, narracaoDaExplicacao, type DadosDaExplicacao } from './explicacaoEscalacao.js';
@@ -42,6 +43,7 @@ export interface DadosDosReels {
   MUDANCA_DE_ENDERECO: null;
   AMISTOSOS: null;
   MUNDIAL: DadosDaExplicacaoDoMundial;
+  CHAVE_DO_MUNDIAL: DadosDaChaveDoMundial;
   NOVIDADES: DadosDasNovidades;
   NOVIDADES_T5: DadosDasNovidadesT5;
   FIM_DA_TEMPORADA: DadosDoFimDaTemporada;
@@ -183,6 +185,13 @@ export const CATALOGO_DOS_REELS: { readonly [K in TipoDeReels]: ReelsDeCartelas<
     roteiro: (d: DadosDaExplicacaoDoMundial, m) => new RoteiroExplicacaoDoMundial(d, m),
     narrar: narracaoDaExplicacaoDoMundial,
     desenhar: desenharQuadroExplicacaoDoMundial,
+  }),
+  CHAVE_DO_MUNDIAL: reels({
+    nome: () => 'Chave do Mundial da Mata',
+    narrador: NARRADOR_DA_CHAVE_DO_MUNDIAL,
+    roteiro: (d: DadosDaChaveDoMundial, m) => new RoteiroChaveDoMundial(d, m),
+    narrar: narracaoDaChaveDoMundial,
+    desenhar: desenharQuadroChaveDoMundial,
   }),
   NOVIDADES: reels({
     nome: (d: DadosDasNovidades) => `Novidades (${d.reels})`,

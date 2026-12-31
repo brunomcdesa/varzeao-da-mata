@@ -83,6 +83,9 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   { id: 'novidades-t5-campo', ref: 2031, publicarEm: '2027-01-01T14:00:00Z' },
   { id: 'novidades-t5-assistir', ref: 2032, publicarEm: '2027-01-01T15:00:00Z' },
   { id: 'novidades-t5-loja', ref: 2033, publicarEm: '2027-01-01T16:00:00Z' },
+  // Chave do Mundial (ADR-0211): sexta 01/01, 14h de Brasília, depois das Novidades e antes do primeiro
+  // jogo do Mundial (16h).
+  { id: 'chave-do-mundial', ref: 2035, publicarEm: '2027-01-01T17:00:00Z' },
 ];
 
 /** O job grava a partir de 2 h antes e ainda tenta até 1 h depois do horário. */
