@@ -81,6 +81,13 @@ describe('Vínculo à vista e quem não tem Vínculo (ADRs 0123 e 0124)', () => 
     expect(blocoDisponiveis(p, '', 'COPA').s).not.toContain('data-tipo=');
   });
 
+  it('Posição que falta nas vagas do painel não derruba Meu Time', () => {
+    const p = { ...painel, disponiveis: [pessoa(j('20', 'CAP', 'LAT', 71))] } as PainelDoTime;
+    const s = blocoDisponiveis(p).s;
+    expect(s).toContain('@u20');
+    expect(s).not.toContain('data-tipo=');
+  });
+
   it('a trava: em Contratações, quem decide vê quem querem levar, com Segurar e Liberar', () => {
     const p = { ...painel, saidas: [{ id: 9, jogador: pessoa(onca[1]!, false), para: 'CAP', expira: new Date(Date.now() + 3_600_000).toISOString() }] } as PainelDoTime;
     const s = abaContratacoes(p).s;

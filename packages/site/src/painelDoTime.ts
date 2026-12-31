@@ -404,7 +404,9 @@ export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fec
   const acao = (x: PessoaNoPainel & { time: TimeId }) => {
     if (fechado) return html``;
     if (convidados.has(x.id)) return html`<p class="legenda">Convite enviado.</p>`;
-    const v = p.vagas[x.posicao];
+    // Painel sem as vagas desta Posição: mostra o Jogador sem botão, em vez de derrubar a página.
+    const v = p.vagas[x.posicao] as PainelDoTime['vagas'][Posicao] | undefined;
+    if (!v) return html``;
     if (v.ocupadas < v.limite) {
       return abertos >= 3
         ? html`<p class="legenda">Você já tem 3 Convites abertos.</p>`
