@@ -130,16 +130,27 @@ export function avaliarSessao(s: SessaoDoTreino, tempos: readonly number[]): { t
 /** Dia do Treino: vira à meia-noite de Brasília (UTC−3). */
 export const diaDoTreino = (d: Date): string => new Date(d.getTime() - 3 * 3600_000).toISOString().slice(0, 10);
 
-/** Dias seguidos (até `hoje`) a partir de uma lista de dias com Treino valendo. */
-export function sequenciaDeDias(dias: readonly string[], hoje: string): number {
+/**
+ * Dias em que o Treino ficou fora do ar por falha nossa (ADR-0235): quem não treinou neles não
+ * perde a sequência, mas o dia também não soma.
+ */
+export const DIAS_SEM_TREINO: ReadonlySet<string> = new Set(['2026-12-30']);
+
+/**
+ * Dias seguidos (até `hoje`) a partir de uma lista de dias com Treino valendo. Na sequência de
+ * Ouro, `treinados` traz os dias com qualquer Nota: abaixo de Ouro quebra até num dia de falha.
+ */
+export function sequenciaDeDias(dias: readonly string[], hoje: string, treinados: readonly string[] = dias): number {
   const set = new Set(dias);
+  const comTreino = new Set(treinados);
   let n = 0;
   const d = new Date(`${hoje}T12:00:00Z`);
   // Hoje ainda sem Treino não quebra a sequência de ontem.
   if (!set.has(hoje)) d.setUTCDate(d.getUTCDate() - 1);
-  while (set.has(d.toISOString().slice(0, 10))) {
-    n++;
+  for (;;) {
+    const dia = d.toISOString().slice(0, 10);
+    if (set.has(dia)) n++;
+    else if (!DIAS_SEM_TREINO.has(dia) || comTreino.has(dia)) return n;
     d.setUTCDate(d.getUTCDate() - 1);
   }
-  return n;
 }

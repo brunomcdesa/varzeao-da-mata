@@ -81,6 +81,16 @@ describe('Treino jogável: regras puras (ADR-0159)', () => {
     expect(sequenciaDeDias(['2027-01-08', '2027-01-09'], '2027-01-10')).toBe(2);
     expect(sequenciaDeDias(['2027-01-07', '2027-01-09'], '2027-01-09')).toBe(1);
   });
+
+  it('o dia em que o Treino ficou fora do ar não quebra a sequência nem soma (ADR-0235)', () => {
+    expect(sequenciaDeDias(['2026-12-28', '2026-12-29', '2026-12-31'], '2026-12-31')).toBe(3);
+    expect(sequenciaDeDias(['2026-12-28', '2026-12-29'], '2026-12-31')).toBe(2);
+    expect(sequenciaDeDias(['2026-12-29', '2026-12-30', '2026-12-31'], '2026-12-31')).toBe(3);
+    expect(sequenciaDeDias(['2026-12-28', '2026-12-31'], '2026-12-31')).toBe(1);
+    // Ouro: quem treinou no dia 30 abaixo de Ouro quebrou a sequência normalmente.
+    const todos = ['2026-12-29', '2026-12-30', '2026-12-31'];
+    expect(sequenciaDeDias(['2026-12-29', '2026-12-31'], '2026-12-31', todos)).toBe(1);
+  });
 });
 
 let banco: Banco;
@@ -114,6 +124,15 @@ describe('Treino jogável no banco (ADR-0159)', () => {
     expect(await comecarTreino(banco, id, 'FIN', agora)).toEqual({ ok: false, mensagem: 'O Treino abre na Pré-temporada da T4.' });
     await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (4, '2027-01-15', 'PRE_TEMPORADA')`);
     expect((await comecarTreino(banco, id, 'FIN', agora)).ok).toBe(true);
+  });
+
+  it('segue aberto entre o fim de uma Temporada e a criação da próxima (ADR-0235)', async () => {
+    await banco.query(`INSERT INTO temporada (numero, inicio, status) VALUES (4, '2026-12-15', 'ENCERRADA')`);
+    const id = await jogadorId();
+    const c = await comecarTreino(banco, id, 'FIN', agora, 11);
+    if (!c.ok) throw new Error(c.mensagem);
+    const fim = await concluirTreino(banco, id, c.sessaoId, c.sessao.travessiaMs.map((_, i) => perfeito(c.sessao, i)), depois(20_000));
+    expect(fim).toMatchObject({ ok: true, vale: true, nota: 'OURO' });
   });
 
   it('a primeira sessão concluída do dia sobe a Habilidade; as outras são só prática', async () => {

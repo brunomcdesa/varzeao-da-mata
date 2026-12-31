@@ -265,7 +265,8 @@ export async function posicaoMaisVazia(b: Banco, time: TimeId, onze = false): Pr
 
 /** A Temporada atual (a que está na Pré-temporada ou em andamento) já joga com 11 em campo? */
 export async function onzeAgora(b: Banco): Promise<boolean> {
-  const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY status = 'EM_ANDAMENTO' DESC, numero LIMIT 1`)).rows[0];
+  // Entre uma Temporada e outra não há nenhuma aberta: vale a última encerrada.
+  const t = (await b.query<{ numero: number }>(`SELECT numero FROM temporada ORDER BY status = 'EM_ANDAMENTO' DESC, status = 'PRE_TEMPORADA' DESC, CASE WHEN status = 'PRE_TEMPORADA' THEN numero ELSE -numero END LIMIT 1`)).rows[0];
   return !!t && onzeEmCampo(t.numero);
 }
 
