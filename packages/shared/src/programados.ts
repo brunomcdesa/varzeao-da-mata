@@ -10,6 +10,8 @@ export interface ReelsProgramado {
   ref: number;
   /** Quando publicar, em UTC. */
   publicarEm: string;
+  /** Desde quantos minutos antes o job já grava e agenda (padrão: GRAVAR_DESDE_MIN). */
+  gravarDesdeMin?: number;
   /** Até quantos minutos depois do horário o job ainda tenta (padrão: TENTAR_ATE_MIN). */
   tentarAteMin?: number;
 }
@@ -76,6 +78,8 @@ export const REELS_PROGRAMADOS: readonly ReelsProgramado[] = [
   // Mundial da Mata (ADR-0211): segunda 28/12, 19h30 de Brasília, depois do Resumo da Rodada 9 (19h), a
   // última da Fase de Liga da T4: as Transferências já fecharam; a Inscrição vale até a Final.
   { id: 'mundial-da-mata', ref: 2029, publicarEm: '2026-12-28T22:30:00Z' },
+  // Ano Novo: quinta 31/12, 23h59 de Brasília, o "+1" do juiz. Pode ser agendado à mão desde a manhã.
+  { id: 'ano-novo-2027', ref: 2035, publicarEm: '2027-01-01T02:59:00Z', gravarDesdeMin: 720 },
   // Novidades da T5 (ADR-0230): sexta 01/01, das 9h às 13h de Brasília, depois da Abertura (31/12, 21h) e
   // antes do primeiro jogo do Mundial (15h), quando as Formações novas e as câmeras passam a valer.
   { id: 'novidades-t5-conta', ref: 2034, publicarEm: '2027-01-01T12:00:00Z' },
@@ -96,7 +100,7 @@ export function programadosDaVez(agora: Date, lista: readonly ReelsProgramado[] 
   const t = agora.getTime();
   return lista.filter((p) => {
     const em = Date.parse(p.publicarEm);
-    return t >= em - GRAVAR_DESDE_MIN * 60_000 && t < em + (p.tentarAteMin ?? TENTAR_ATE_MIN) * 60_000;
+    return t >= em - (p.gravarDesdeMin ?? GRAVAR_DESDE_MIN) * 60_000 && t < em + (p.tentarAteMin ?? TENTAR_ATE_MIN) * 60_000;
   });
 }
 

@@ -27,6 +27,8 @@ let log: string[];
 beforeEach(async () => {
   banco = await bancoDeTeste();
   agenda = new AgendaNaMemoria();
+  // O Reels de Ano Novo, do mesmo dia, já estava agendado desde cedo: aqui só interessam os da virada.
+  await agenda.gravar('programados/ano-novo-2027', {});
   [legendas, gravados, log] = [[], [], []];
 });
 afterEach(async () => {

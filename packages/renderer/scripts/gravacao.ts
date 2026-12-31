@@ -390,6 +390,7 @@ export const gravarAgradecimentoT3 = gravadorDe('AGRADECIMENTO_T3');
 export const gravarRebalanceamentoT2 = gravadorDe('REBALANCEAMENTO_T2');
 export const gravarPerfilDoTime = gravadorDe('PERFIL_DO_TIME');
 export const gravarMudancaDeEndereco = gravadorFixo('MUDANCA_DE_ENDERECO');
+export { gravarAnoNovo } from './anoNovo.js';
 export const gravarAmistosos = gravadorFixo('AMISTOSOS');
 export const gravarExplicacaoDoMundial = gravadorDe('MUNDIAL');
 export const gravarNovidades = gravadorDe('NOVIDADES');

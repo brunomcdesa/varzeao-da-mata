@@ -92,7 +92,7 @@ async function agendarProgramado(c: ContextoCompleto, p: ReelsProgramado, agora:
     await c.gravar(p.id, contexto, saida);
     const chave = `videos/${p.id}-${randomUUID()}.mp4`;
     await c.armazenamento.enviar('publico', chave, new Uint8Array(await readFile(saida)), { tipo: 'video/mp4', cache: 'public, max-age=31536000, immutable' });
-    const container = await c.ig.criarReels({ videoUrl: c.armazenamento.urlPublica(chave), legenda: await programadoDoCatalogo(p.id).legenda(contexto), capaEmMs: CAPA_EM_MS });
+    const container = await c.ig.criarReels({ videoUrl: c.armazenamento.urlPublica(chave), legenda: await programadoDoCatalogo(p.id).legenda(contexto), capaEmMs: programadoDoCatalogo(p.id).capaEmMs ?? CAPA_EM_MS });
     await c.ig.esperarContainer(container);
     // Atrasado (a reserva rodou depois do horário): publica no próximo minuto.
     const publicarEm = new Date(Math.max(Date.parse(p.publicarEm), agora.getTime() + 60_000)).toISOString();

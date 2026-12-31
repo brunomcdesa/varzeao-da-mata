@@ -216,6 +216,28 @@ describe('Reels Programados (ADR-0051)', () => {
   });
 });
 
+describe('Reels de Ano Novo', () => {
+  const p = REELS_PROGRAMADOS.find((x) => x.id === 'ano-novo-2027')!;
+
+  it('dá para agendar horas antes e sai às 23h59 de Brasília, com a legenda e a capa dele', async () => {
+    const agenda = new AgendaNaMemoria();
+    const armazenamento = new PastaLocal(await mkdtemp(join(tmpdir(), 'prog-')));
+    const { ig, containers } = igFalso();
+    const gravar = async (_id: string, _o: { estreia: string }, saida: string) => writeFile(saida, 'x');
+    const c = { banco, agenda, armazenamento, ig, gravar, lista: [p], log: () => {} };
+    expect(await jobProgramados({ ...c, agora: () => new Date('2026-12-31T14:58:00Z') })).toEqual([]);
+    expect(await jobProgramados({ ...c, agora: () => new Date('2026-12-31T19:30:00Z') })).toEqual(['ano-novo-2027']);
+    expect(await jobProgramados({ ...c, agora: () => new Date('2027-01-01T01:29:00Z') })).toEqual([]);
+    const item = (await agenda.ler<ItemDaAgenda>((await agenda.listar('agenda/'))[0]!))!;
+    expect(item).toMatchObject({ ref: 2035, publicarEm: '2027-01-01T02:59:00.000Z' });
+    expect(containers).toHaveLength(1);
+    expect(containers[0]).toMatchObject({ capaEmMs: 14_000 });
+    expect(containers[0]!.legenda).toContain('levantou a placa: +1');
+    // Nome de Time na legenda chamaria comentário que a coleta lê como pedido.
+    expect(containers[0]!.legenda).not.toMatch(/comenta/i);
+  });
+});
+
 describe('Reserva no cron do GitHub (ADR-0051)', () => {
   it('todo Reels programado que ainda vai sair tem os disparos de 90 e 60 min antes no cron', async () => {
     const { readFileSync } = await import('node:fs');

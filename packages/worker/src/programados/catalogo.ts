@@ -45,6 +45,8 @@ export interface EntradaDoCatalogo {
   /** A Temporada de que o Reels fala, e o primeiro dia previsto se ela ainda não está no banco. */
   temporada: number;
   estreiaPrevista?: string;
+  /** Quadro do vídeo que vira capa (padrão: 1,5 s). */
+  capaEmMs?: number;
   legenda(c: ContextoDoReels): string | Promise<string>;
   gravar(g: Gravacao, c: ContextoDoReels, saida: string): Promise<unknown>;
 }
@@ -93,6 +95,21 @@ const NOVIDADES_T5: EntradaDoCatalogo = {
   gravar: async (g, c, saida) => g.gravarNovidadesT5(g.dadosDasNovidadesT5(reelsDaT5(c.id), await datasDasNovidadesT5(c.banco)), opcoes(saida)),
 };
 
+// Sem pedir nome de Time nos comentários: a coleta poderia ler como pedido.
+const LEGENDA_DO_ANO_NOVO = [
+  'O juiz olhou pro relógio e levantou a placa: +1. ⏱️',
+  '',
+  'Mais um minuto de 2026. Mais um ano de Varzeão. 🌿⚽',
+  '',
+  '20 Times, 20 escudos no céu e uma mata inteira fazendo barulho. Valeu a cada um que vestiu a camisa, comemorou e sofreu junto. 🎆',
+  '',
+  '🐆🦥🐒🦜🐊🐍🐺🦁🐬🐢🦉🪲🦂🕷️',
+  '',
+  'Feliz 2027! Marca quem vai virar o ano com você. 👇',
+  '',
+  '#VarzeaoDaMata #FelizAnoNovo #Feliz2027 #Futebol #PixelArt',
+].join('\n');
+
 const CATALOGO: Readonly<Record<string, EntradaDoCatalogo>> = {
   'agradecimento-t1': { ...T2, ...comDados((c) => dadosDoAgradecimentoT1(c.banco, { publicarEm: c.publicarEm }), legendaDoAgradecimentoT1, (g, d, o) => g.gravarAgradecimentoT1(d, o)) },
   'abertura-t2': {
@@ -140,6 +157,8 @@ const CATALOGO: Readonly<Record<string, EntradaDoCatalogo>> = {
   'novidades-t4-apoie': NOVIDADES_T4,
   'novidades-t4-ideias': NOVIDADES_T4,
   'mundial-da-mata': { ...T4, ...comDados((c) => dadosDaExplicacaoDoMundial(c.banco, 5), legendaDaExplicacaoDoMundial, (g, d, o) => g.gravarExplicacaoDoMundial(d, o)) },
+  // Capa: "Feliz 2027" com os 20 escudos no céu.
+  'ano-novo-2027': { temporada: 5, estreiaPrevista: '2027-01-01', capaEmMs: 14_000, legenda: () => LEGENDA_DO_ANO_NOVO, gravar: (g, _, saida) => g.gravarAnoNovo(opcoes(saida)) },
   ...Object.fromEntries(REELS_DA_T5.map((r) => [idDaT5(r), NOVIDADES_T5])),
 };
 
