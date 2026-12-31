@@ -2,14 +2,16 @@
  * Arte de Ano Novo da Liga, em post (4:5) ou Story (9:16): os 20 Times no campinho vendo os fogos,
  * cada estouro com as cores de um Time, e o juiz com a placa de "+1" (o último minuto do ano).
  * Sem tempo é a arte parada; com `t` (segundos) é o quadro do Reels de 15 s: "Valeu 2026", o juiz
- * conta de 5 a 1 na placa e, na volta do tema (7,5 s), o 6 vira 7 e os fogos dos 20 Times sobem.
+ * conta de 5 a 1 na placa e, na volta do tema (7,5 s), o 6 vira 7 e o fogo
+ * de cada Time abre no escudo dele, até os 20 ficarem no céu.
  */
 import { IDENTIDADE, TIMES_DA_EXPANSAO, TIMES_FUNDADORES, TIMES_NOVOS, type TimeId } from '@liga/shared';
 import displayUrl from '@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2';
 import textoUrl from '@fontsource/pixelify-sans/files/pixelify-sans-latin-600-normal.woff2';
 import escudoUrl from '../../../../docs/marca/perfil.png';
 import { boneco, uniforme } from '../../src/apresentacao.js';
-import { FONTE_DISPLAY, FONTE_TEXTO, desenharBola } from '../../src/desenho.js';
+import { FONTE_DISPLAY, FONTE_TEXTO, desenharBola, desenharEscudo } from '../../src/desenho.js';
+import { ALTURA_ESCUDO, LARGURA_ESCUDO } from '../../src/escudos.js';
 import { COLUNAS, COR, Pincel, ruido } from '../../src/pixel.js';
 import type { Visual } from '../../src/sprites.js';
 import { desenharEscudoDaLiga } from '../../src/video.js';
@@ -42,15 +44,18 @@ interface Medidas {
   frente: number;
   juiz: number;
   rodape: number;
+  /** Topo da primeira fila de escudos e a escala deles. */
+  escudos: number;
+  escala: number;
   estouros: readonly Estouro[];
 }
 const MEDIDAS: Record<'post' | 'story', Medidas> = {
   post: {
-    linhas: 338, feliz: 30, ano: 88, horizonte: 206, tras: 248, frente: 281, juiz: 295, rodape: 303,
-    estouros: [[34, 32, 26, 'SAG'], [238, 34, 27, 'ARA'], [36, 153, 27, 'BOT'], [135, 158, 25, 'ONC'], [234, 152, 28, 'TUC']],
+    linhas: 338, feliz: 30, ano: 88, horizonte: 206, tras: 248, frente: 281, juiz: 295, rodape: 303, escudos: 128, escala: 1,
+    estouros: [[34, 32, 26, 'SAG'], [238, 34, 27, 'ARA'], [20, 150, 26, 'BOT'], [135, 152, 34, 'ONC'], [250, 150, 26, 'TUC']],
   },
   story: {
-    linhas: 480, feliz: 79, ano: 137, horizonte: 280, tras: 320, frente: 353, juiz: 367, rodape: 376,
+    linhas: 480, feliz: 79, ano: 137, horizonte: 280, tras: 320, frente: 353, juiz: 367, rodape: 376, escudos: 180, escala: 1.25,
     estouros: [[52, 34, 30, 'BOT'], [214, 38, 32, 'SAG'], [22, 88, 20, 'TUC'], [250, 86, 20, 'ONC'], [44, 212, 32, 'ARA'], [135, 217, 28, 'ONC'], [226, 211, 34, 'JAC']],
   },
 };
@@ -123,25 +128,47 @@ function estouro(pin: Pincel, [cx, y0, cheio, time]: Estouro, s: number, idade: 
   if (idade === null || idade < 0.5) pin.r(cx - 1, cy - 1, 3, 3, '#FFFBE6');
 }
 
-/** Onde os estouros do vídeo abrem, fora do "FELIZ 2027". */
-const LUGARES: readonly (readonly [number, number, number])[] = [
-  [135, 214, 34], [44, 206, 36], [226, 206, 36], [60, 32, 30], [212, 34, 32], [92, 222, 28], [180, 216, 30], [136, 26, 26], [30, 210, 30], [240, 212, 30],
-];
+/** Fogos grandes do vídeo, no alto do céu e nos lados do "FELIZ". */
+const LUGARES: readonly (readonly [number, number, number])[] = [[60, 32, 30], [212, 34, 32], [136, 26, 26], [24, 84, 18], [248, 84, 18]];
 const VIDA = 2;
 const SOBE = 0.45;
-/** Dois estouros por Time: três na virada e depois um a cada meia batida, mais ou menos. */
+
+/** Meio do escudo k: duas filas de dez, embaixo do ano. */
+function lugarDoEscudo(m: Medidas, k: number): readonly [number, number] {
+  const alto = ALTURA_ESCUDO * m.escala;
+  return [CX + ((k % 10) - 4.5) * (LARGURA_ESCUDO * m.escala + 1), m.escudos + alto / 2 + (k < 10 ? 0 : alto + 2)];
+}
+/** Quando o fogo do Time k abre: um a cada meia batida, espalhados pelo céu. */
+const abreEm = (k: number) => VIRADA_EM + ((k * 7) % 20) * (BATIDA / 2);
+
 function fogos(pin: Pincel, m: Medidas, t: number): void {
-  [...TIMES, ...TIMES].forEach((time, k) => {
-    const batida = k < 3 ? 16 : k < 20 ? 14.5 + k * 0.8 : 17 + (k - 20) * 0.72;
-    const idade = t - batida * BATIDA;
-    const [x, y, raio] = LUGARES[(k < 20 ? k : k * 3 + 4) % LUGARES.length]!;
-    if (idade >= 0 && idade < VIDA) estouro(pin, [x, y, raio, time], k, idade);
+  const um = (x: number, y: number, raio: number, time: TimeId, em: number, s: number) => {
+    const idade = t - em;
+    if (idade >= 0 && idade < VIDA) estouro(pin, [x, y, raio, time], s, idade);
     else if (idade < 0 && idade > -SOBE) {
       // Rojão subindo, com o rabo de faísca.
       const f = 1 + idade / SOBE;
       const yy = Math.round(m.horizonte + (y - m.horizonte) * (1 - (1 - f) * (1 - f)));
-      for (let i = 0; i < 12; i++) if (ruido(i, Math.floor(t * 30), k) > i / 14) pin.r(x + (i > 5 && i % 2 ? 1 : 0), yy + i, 1, 1, i < 3 ? '#FFFBE6' : i < 7 ? '#FFD23F' : '#A8600F');
+      for (let i = 0; i < 12; i++) if (ruido(i, Math.floor(t * 30), s) > i / 14) pin.r(x + (i > 5 && i % 2 ? 1 : 0), yy + i, 1, 1, i < 3 ? '#FFFBE6' : i < 7 ? '#FFD23F' : '#A8600F');
     }
+  };
+  TIMES.forEach((time, k) => {
+    const [x, y] = lugarDoEscudo(m, k);
+    um(Math.round(x), Math.round(y), 30, time, abreEm(k), k);
+    const [gx, gy, raio] = LUGARES[k % LUGARES.length]!;
+    um(gx, gy, raio, time, VIRADA_EM + BATIDA * (1 + k * 0.7), k + 20);
+  });
+}
+
+/** O escudo de cada Time sai do seu fogo e fica; com os 20 no céu, pulam em onda na batida. */
+function escudos(pin: Pincel, m: Medidas, t: Tempo): void {
+  TIMES.forEach((time, k) => {
+    const q = t === null ? 99 : Math.floor((t - abreEm(k)) * 30 + 1e-6);
+    if (q < 0) return;
+    const escala = m.escala * ([0.4, 0.8, 1.2, 1.2, 1.1][q] ?? 1);
+    const [x, y] = lugarDoEscudo(m, k);
+    const onda = t !== null && t > VIRADA_EM + BATIDA * 10 ? pulo(t - (k % 10) * 0.05, 0, 3) : 0;
+    desenharEscudo(pin, time, x - (LARGURA_ESCUDO * escala) / 2, y - (ALTURA_ESCUDO * escala) / 2 - onda, escala, { estrelas: false });
   });
 }
 
@@ -348,6 +375,7 @@ function desenhar(c: HTMLCanvasElement, qual: Formato, t: Tempo): void {
   const q = t === null || !virou(t) ? 99 : Math.floor((t - VIRADA_EM) * 30 + 1e-6);
   pin.texto(virou(t) ? 'FELIZ' : 'VALEU', CX, m.feliz + ([-14, -7, 1, 1][q] ?? 0), 44, FONTE_DISPLAY, COR.placa, { contorno: COR.contorno, espessura: 2 });
   ano(pin, m, t);
+  escudos(pin, m, t);
   // A contagem grande no céu: entra maior e assenta em 3 quadros.
   if (t !== null && t >= CONTAGEM_EM - 1e-6 && !virou(t)) {
     const passo = (t - CONTAGEM_EM) / (BATIDA * 2) + 1e-6;
