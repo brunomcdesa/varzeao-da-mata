@@ -238,6 +238,13 @@ export interface Capitania {
   elenco?: { id: string; nome: string; posicao: Posicao }[];
 }
 
+/** A última Temporada que acabou (para o intervalo entre duas Temporadas). */
+async function ultimaEncerrada(b: Banco): Promise<{ id: number; numero: number; status: string } | null> {
+  return (await b.query<{ id: number; numero: number; status: string }>(`SELECT id, numero, status FROM temporada WHERE status = 'ENCERRADA' ORDER BY numero DESC LIMIT 1`)).rows[0] ?? null;
+}
+
+const ESCOLHAS_DA_LOJA: ReadonlySet<Escolha['tipo']> = new Set<Escolha['tipo']>(['COMPRA', 'EQUIPAR', 'TIRAR']);
+
 /**
  * Capitania do próximo jogo aberto do Time do Jogador; null fora da T2 ou sem jogo aberto.
  * Mesma regra de `aplicarEscolha`: o primeiro da ordem, não suspenso, com Vínculo.
@@ -362,8 +369,11 @@ export async function aplicarEscolha(b: Banco, jogadorId: string, e: Escolha, ag
 }
 
 async function aplicarEscolhaSemRegistro(b: Banco, jogadorId: string, e: Escolha, agora: Date, comVinculo: () => Promise<ReadonlySet<string>>): Promise<ResultadoDaEscolha> {
-  const t = await temporadaAtual(b);
+  const ativa = await temporadaAtual(b);
+  // Entre uma Temporada e outra a Loja segue aberta, com as regras da última que acabou.
+  const t = ativa ?? (await ultimaEncerrada(b));
   if (!t || !temRegrasT2(t.numero)) return { ok: false, mensagem: 'Isso chega na Temporada 2.' };
+  if (!ativa && !ESCOLHAS_DA_LOJA.has(e.tipo)) return { ok: false, mensagem: `A Temporada ${t.numero} acabou. Isso volta quando a próxima abrir.` };
   // Uniforme montado (ADR-0153): só o Técnico (ADR-0158).
   if (e.tipo === 'UNIFORME') return montarUniforme(b, jogadorId, e.valor, agora, await comVinculo());
   // Técnico e Interesse (ADR-0111) e Capitão em campo (ADR-0112).
