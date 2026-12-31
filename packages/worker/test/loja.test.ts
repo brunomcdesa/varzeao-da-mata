@@ -66,6 +66,20 @@ describe('Loja (ADR-0101)', () => {
     expect((await carteiraDoJogador(banco, id, naRodada4)).loja?.fase).toBe(2);
   });
 
+  it('entre uma Temporada e outra a Loja segue aberta; o resto espera a próxima', async () => {
+    const t = await criarTemporada(banco, { numero: 4, primeiraRodada: '2026-11-30', seed: 4, series });
+    const id = await inscrever('CAP', 'ATA', 'intervalo');
+    await dar(id, 211);
+    await banco.query(`UPDATE temporada SET status = 'ENCERRADA' WHERE id = $1`, [t]);
+    const fim = new Date('2026-12-31T11:00:00Z');
+    const noFim = (tipo: 'COMPRA' | 'EQUIPAR' | 'TIRAR' | 'TREINO', valor: string | null) => aplicarEscolha(banco, id, { tipo, valor } as Parameters<typeof aplicarEscolha>[2], fim, async () => new Set());
+    expect((await noFim('COMPRA', 'RASTRO_FOGO')).ok).toBe(true);
+    expect(await saldo(banco, id, fim)).toBe(11);
+    expect((await noFim('TIRAR', 'RASTRO')).ok).toBe(true);
+    expect((await noFim('EQUIPAR', 'RASTRO_FOGO')).ok).toBe(true);
+    expect((await noFim('TREINO', null)).mensagem).toBe('A Temporada 4 acabou. Isso volta quando a próxima abrir.');
+  });
+
   it('antes da T3 a Loja não abre', async () => {
     await criarTemporada(banco, { numero: 2, primeiraRodada: '2026-11-30', seed: 4, series });
     const id = await inscrever('CAP', 'ATA', 'cedo');
