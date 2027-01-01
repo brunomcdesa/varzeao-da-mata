@@ -27,6 +27,24 @@ describe('Legenda do lance (ADR-0179)', () => {
         }
   });
 
+  it('nos pênaltis mostra o placar da disputa, sem adiantar a cobrança', () => {
+    const e = { mandante: esc('ONC', 70), visitante: esc('CAP', 70) };
+    const r = Array.from({ length: 200 }, (_, seed) =>
+      simularPartidaT4({ ...e, seed, fase: 'MATA_MATA', formacao: { mandante: '4-4-2', visitante: '4-4-2' }, postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' } } as unknown as Parameters<typeof simularPartidaT4>[0]),
+    ).find((x) => x.penaltis)!;
+    const tl = new Timeline(r as unknown as ConstructorParameters<typeof Timeline>[0], e);
+    const em = (t: number) => legendaDoLance(tl, t, nomes);
+    expect(em(tl.duracaoDoJogo + 1)).toEqual({ lado: null, texto: 'Pênaltis: Onça 0 × 0 Capivara', tipo: 'PENALTIS' });
+    const placar = { mandante: 0, visitante: 0 };
+    const frase = () => `Pênaltis: Onça ${placar.mandante} × ${placar.visitante} Capivara`;
+    r.penaltis!.cobrancas.forEach((c, k) => {
+      expect(em(tl.instanteDaCobranca(k) - 1).texto).toBe(frase());
+      if (c.convertida) placar[c.lado]++;
+      expect(em(tl.instanteDaCobranca(k) + 1).texto).toBe(frase());
+    });
+    expect(em(tl.duracao).texto).toBe(`Pênaltis: Onça ${r.penaltis!.placar.mandante} × ${r.penaltis!.placar.visitante} Capivara`);
+  });
+
   it('na resolução diz o que aconteceu, com o escudo de quem fez', () => {
     for (const tl of jogos)
       for (const j of tl.janelas) {
