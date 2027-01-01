@@ -1,6 +1,6 @@
 /** Temporada: o panorama da Temporada atual — líder, últimos jogos, artilharia, assistências, desarmes, goleiros e números dos Times. */
 import { IDENTIDADE, nomeDaRodada, type LigaPublica, type Serie } from '@liga/shared';
-import { formaDosTimes, jogadores, liga, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries } from '../dados.js';
+import { foraDasSeries, formaDosTimes, jogadores, liga, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries } from '../dados.js';
 import { aproveitamento, artilharia, tacasDaTemporada, type TacaDaTemporada, assistencias, ataqueEDefesa, desarmes, encerradas, goleiros, maiorGoleada, panorama, MIN_JOGOS_GOLEIRO, type Lider } from '../temporada.js';
 import { bonecoImg, curto, escudoImg, formaHtml, html, nota, taca, type Html } from '../ui.js';
 import { linhaDePartida } from './comum.js';
@@ -134,6 +134,8 @@ export const paginaTemporada: Pagina = async (main) => {
   const series = seriesDaLiga(l);
   const porSerie = temSeries(l) ? 4 : 6; // ADR-0031
   const ultimos = encerradas(l, agora);
+  // Copa, Supercopa e Mundial cruzam as Séries: bloco próprio, sem selo de Série.
+  const deCopas = temSeries(l) ? ultimos.filter(foraDasSeries).slice(0, porSerie) : [];
   const numero = l.temporada?.numero ?? '';
   const fmt1 = (n: number) => n.toFixed(1).replace('.', ',');
 
@@ -154,9 +156,10 @@ export const paginaTemporada: Pagina = async (main) => {
         <div class="painel-lado">
           <section aria-labelledby="titulo-ultimos">
             <h2 id="titulo-ultimos" class="painel-subtitulo">Últimos jogos</h2>
+            ${deCopas.length ? html`<h3 class="subsecao-serie"><span class="selo-serie selo-amistoso">Copas e Mundial</span></h3><ul class="placas">${deCopas.map((x) => linhaDePartida(x, { comDia: true }))}</ul>` : ''}
             ${ultimos.length
               ? series.map((s) => {
-                  const da = ultimos.filter((x) => serieDaPartida(x) === s).slice(0, porSerie);
+                  const da = ultimos.filter((x) => serieDaPartida(x) === s && !(temSeries(l) && foraDasSeries(x))).slice(0, porSerie);
                   return da.length ? html`${temSeries(l) ? html`<h3 class="subsecao-serie">${selo(s)}</h3>` : ''}<ul class="placas">${da.map((x) => linhaDePartida(x, { comDia: true }))}</ul>` : '';
                 })
               : html`<p class="destaque-nota">Ainda não teve jogo nesta Temporada.</p>`}
