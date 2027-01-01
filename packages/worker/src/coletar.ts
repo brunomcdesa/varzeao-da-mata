@@ -974,7 +974,7 @@ export const FECHADO_NA_COPA = 'durante a Copa ninguém troca de time. As transf
 export const FECHADO_NO_FIM_DA_LIGA = 'a Liga chegou ao fim: não dá mais para trocar de time nesta temporada. ⚽';
 export const FECHADO_NO_MATA_MATA = 'o Mata-mata começou: não dá mais para trocar de time nesta temporada. ⚽';
 /** A mensagem de quando a troca não vale porque a Supercopa ainda não acabou (ADR-0118). */
-export const FECHADO_ATE_A_SUPERCOPA = 'a Janela abre depois da Supercopa (domingo, 18h). Até lá ninguém troca de time. ⚽';
+export const FECHADO_ATE_A_SUPERCOPA = 'a Janela abre depois da Supercopa (segunda, 18h). Até lá ninguém troca de time. ⚽';
 
 /** Voto no Craque: "3" e "A3" são o 3 da Série A; "B3" é o 3 da Série B (ADR-0017). */
 async function votar(b: Banco, c: Comentario, voto: { numero: number; serie?: Serie }, ctx: Contexto): Promise<Resultado> {

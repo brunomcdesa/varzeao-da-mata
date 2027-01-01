@@ -382,7 +382,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         : fechado && !transferido
           ? fechado === 'COPA'
             ? html`<p>Durante a Copa ninguém troca de time. As transferências reabrem depois da Final da Copa, antes da Fase de Liga.</p>`
-            : html`<p>A Janela de Transferências abre depois da Supercopa (domingo, 18h). Até lá ninguém troca de time.</p>`
+            : html`<p>A Janela de Transferências abre depois da Supercopa (segunda, 18h). Até lá ninguém troca de time.</p>`
         : usada
           ? transferido
             ? html`<p class="legenda">A página do Jogador atualiza na próxima publicação do site, em alguns minutos.</p>`
