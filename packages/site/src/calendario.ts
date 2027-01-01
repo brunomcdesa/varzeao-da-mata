@@ -1,4 +1,4 @@
-import { duracaoAoVivoDaPartidaMs, type LigaPublica, type SituacaoPartida, type TimeId } from '@liga/shared';
+import { duracaoAoVivoDaPartidaMs, ehRodadaDaSupercopa, ehRodadaDoMundial, type LigaPublica, type SituacaoPartida, type TimeId } from '@liga/shared';
 
 // Regras do calendário que não dependem da página (testáveis fora do navegador).
 const fmtChave = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -47,12 +47,16 @@ export function formaDosTimes(l: LigaPublica, n = 5, agora = Date.now()): Map<Ti
   return forma;
 }
 
+/** Jogo fora das Séries: Copa, Supercopa e Mundial da Mata, em que os Times das duas Séries se cruzam. */
+export const foraDasSeries = (p: { copa?: unknown; rodada?: number }): boolean =>
+  Boolean(p.copa) || (p.rodada !== undefined && (ehRodadaDaSupercopa(p.rodada) || ehRodadaDoMundial(p.rodada)));
+
 /**
- * Os jogos do dia aparecem separados por Série só fora da Copa (ADR-0128): na Copa os Times
- * das duas Séries se cruzam numa chave só, então a lista é uma, por horário.
+ * Os jogos do dia aparecem separados por Série só fora da Copa (ADR-0128), da Supercopa e do
+ * Mundial da Mata: neles os Times das duas Séries se cruzam, então a lista é uma, por horário.
  */
-export function separaPorSerie(l: Pick<LigaPublica, 'series'>, jogos: { copa?: unknown }[]): boolean {
-  return Boolean(l.series?.B.length) && !ehDiaDaCopa(jogos);
+export function separaPorSerie(l: Pick<LigaPublica, 'series'>, jogos: { copa?: unknown; rodada?: number }[]): boolean {
+  return Boolean(l.series?.B.length) && !jogos.some(foraDasSeries);
 }
 
 /** Os jogos do dia são da Copa? Nesse dia a Rodada não mostra a Tabela, só o link (ADR-0128). */
