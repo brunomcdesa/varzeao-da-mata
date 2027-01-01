@@ -397,12 +397,13 @@ export function abaContratacoes(p: PainelDoTime, agora = Date.now()): Html {
  * troca usada, por OVR. Posição com vaga no Time: Convidar; Posição cheia: Troca casada com alguém
  * do Time na mesma Posição. Quem não tem Vínculo (ADR-0124) vem marcado: não precisa aceitar.
  */
-export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fechado: 'COPA' | 'SUPERCOPA' | null = null): Html {
+export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fechado: 'COPA' | 'SUPERCOPA' | null = null, travados: readonly TimeId[] = []): Html {
   const lista = (p.disponiveis ?? []).filter((x) => !filtro || x.posicao === filtro);
   const convidados = new Set((p.convites ?? []).map((c) => c.jogador.id));
   const abertos = p.convites?.length ?? 0;
   const acao = (x: PessoaNoPainel & { time: TimeId }) => {
     if (fechado) return html``;
+    if (travados.includes(x.time)) return html`<p class="legenda">Time travado até o fim da Supercopa.</p>`;
     if (convidados.has(x.id)) return html`<p class="legenda">Convite enviado.</p>`;
     // Painel sem as vagas desta Posição: mostra o Jogador sem botão, em vez de derrubar a página.
     const v = p.vagas[x.posicao] as PainelDoTime['vagas'][Posicao] | undefined;
@@ -420,7 +421,7 @@ export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fec
   return html`<section class="placa mesa-do-tecnico" aria-labelledby="titulo-disponiveis">
     <h2 id="titulo-disponiveis" class="secao">Jogadores disponíveis <small>${lista.length} · por OVR</small></h2>
     <p class="legenda">De outros Times, com a troca livre: quem dá para trazer agora. Quem não tem Vínculo não responde pelo site: o Convite vale como aceito no fim do prazo (24 horas), a não ser que o Time dele segure; na Troca casada, o aceite dele já conta.</p>
-    ${fechado ? html`<p>${fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: Convites e Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: Convites e Trocas casadas começam quando ela terminar.'}</p>` : ''}
+    ${fechado ? html`<p>${fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: Convites e Trocas casadas voltam depois da Final da Copa.' : 'O seu Time está travado até o fim da Supercopa: Convites e Trocas casadas voltam depois dela.'}</p>` : ''}
     <label class="filtro-disponiveis"><span>Posição</span><select data-filtro-disponiveis><option value="">Todas</option>${ordemDe(p.vagas).map((pos) => html`<option value="${pos}" ${filtro === pos ? 'selected' : ''}>${NOME_DA_POSICAO[pos]}</option>`)}</select></label>
     ${lista.length
       ? html`<ul class="lista-mercado">${lista.map(
@@ -437,7 +438,7 @@ export function blocoDisponiveis(p: PainelDoTime, filtro: Posicao | '' = '', fec
 export function blocoDoOutroTime(time: TimeId, eu: JogadorPublico | null, meuPainel: PainelDoTime | null, elenco: JogadorPublico[], filas: Partial<Record<Posicao, number>>, tecnico: string | null, limite: Record<Posicao, number>, fechado: 'COPA' | 'SUPERCOPA' | null = null, meuElenco: readonly JogadorPublico[] = []): Html {
   // Copa em andamento (ADR-0088): ninguém troca de Time; os pedidos voltam depois da Final da Copa.
   if (fechado && (eu || (meuPainel && meuPainel.pedidos !== undefined))) {
-    const texto = fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: pedidos, Convites e Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: pedidos, Convites e Trocas casadas começam quando ela terminar.';
+    const texto = fechado === 'COPA' ? 'Durante a Copa ninguém troca de time: pedidos, Convites e Trocas casadas voltam depois da Final da Copa.' : 'Um dos dois Times está travado até o fim da Supercopa: pedidos, Convites e Trocas casadas voltam depois dela.';
     return html`<section class="placa jogar-aqui"><h2 class="secao">Trocas de Time</h2><p>${texto}</p></section>`;
   }
   const n = (pos: Posicao) => elenco.filter((x) => x.posicao === pos).length;

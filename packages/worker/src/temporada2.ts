@@ -35,7 +35,6 @@ import {
 import { ESCOLHAS_DE_CAPITAO, marcarEscolhaDoCapitao } from './capitaoAtivo.js';
 import { montarUniforme } from './uniforme.js';
 import type { Banco } from './banco.js';
-import { antesDoFimDaSupercopa } from './supercopa.js';
 import { registrarPalpite } from './carteira.js';
 import { comprarItem, equiparItem, tirarItem } from './loja.js';
 import { CORTE_MINUTOS } from './escalacao.js';
@@ -599,7 +598,7 @@ async function naJanela(b: Banco, agora: Date): Promise<boolean> {
          FROM temporada t WHERE t.status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY t.status = 'EM_ANDAMENTO' DESC, t.numero LIMIT 1`,
     )
   ).rows[0];
-  if (!t || (await antesDoFimDaSupercopa(b, t.id, agora))) return false;
+  if (!t) return false;
   return t.primeiro ? agora.getTime() < new Date(t.primeiro).getTime() - CORTE_MINUTOS * 60_000 : t.status === 'PRE_TEMPORADA';
 }
 

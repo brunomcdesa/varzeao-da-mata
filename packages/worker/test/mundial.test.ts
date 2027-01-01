@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TIMES_FUNDADORES, TIMES_NOVOS, estruturaDaLiga, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada, somarDias } from '../src/calendario.js';
-import { processarComentario } from '../src/coletar.js';
+import { processarComentario, transferirJogador } from '../src/coletar.js';
 import { legendaDoResumo } from '../src/jobs.js';
 import { avancarMundialPendente, diasDoMundialNoBanco, timesDoMundialNoBanco } from '../src/mundial.js';
 import { rodarPartida } from '../src/partida.js';
 import { dadosDoResumo, fecharRodada } from '../src/resumo.js';
 import { exportarSite } from '../src/site.js';
+import { travaDaSupercopa } from '../src/supercopa.js';
 import { suspensos } from '../src/temporada2.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -64,6 +65,20 @@ async function cicloComSeisCampeoes(): Promise<void> {
 }
 
 describe('Mundial da Mata (ADR-0211)', () => {
+  it('trava todos os Times do Mundial até a Supercopa acabar, até os que folgam na 1ª fase (ADR-0237)', async () => {
+    await cicloComSeisCampeoes();
+    const id = await inscrever('livre', 'SUCURI', 'ATA', '2026-12-16T12:00:00Z');
+    const t = await t5('2027-01-05');
+    const noMundial = new Date('2026-12-31T12:00:00Z');
+    // TAT e ONC folgam na 1ª fase.
+    expect((await travaDaSupercopa(banco, t, noMundial))?.times).toEqual(['CAP', 'JAC', 'LOB', 'ONC', 'SAG', 'TAT']);
+    const r = await transferirJogador(banco, id, { times: ['ONC'] }, { quando: noMundial, ref: 'x1' });
+    expect(r.resultado).toBe('TRANSFERENCIA_FECHADA');
+    expect(r.mensagem).toContain('do Mundial ou da Supercopa');
+    expect((await transferirJogador(banco, id, { times: ['PRE'] }, { quando: noMundial, ref: 'x2' })).resultado).toBe('TRANSFERIDO');
+    expect(await travaDaSupercopa(banco, t, new Date('2027-01-04T12:00:00Z'))).toBeNull();
+  });
+
   it('a T5 abre com o Mundial: ranking por pontos, folga aos dois primeiros, uma fase por dia antes da Supercopa', async () => {
     await cicloComSeisCampeoes();
     // CAP 3 (A, T4) > SAG 3 (Copa, T4): o Título da A fecha a Temporada, é o mais recente.

@@ -7,6 +7,7 @@ import { LIMITE_POR_POSICAO_T4, onzeEmCampo, temporadaDoApp, type JogadorPublico
 import { enviarEscolhaDoVinculo, painelDoVinculo, painelGuardado, pedirTransferenciaDoVinculo, type TipoDeEscolha } from './meuPersonagem.js';
 import { abaContratacoes, atualizarPresencas, blocoDoMercado, blocoDoOutroTime, blocoDoPlanoT3, blocoSerTecnico, formacaoDoPainel, valorDoPainel, type MercadoDoJogador, type PainelDoTime } from './painelDoTime.js';
 import { ligarMontador } from './montador.js';
+import { trocasFechadas } from './dados.js';
 import { html } from './ui.js';
 
 // Limite de 7 em campo; com 11 em campo (T4, ADR-0148), o de 30 por Time.
@@ -103,7 +104,7 @@ export function ligarPainelDoTime(main: HTMLElement, o: { time: TimeId; l: LigaP
     if (!doTime) {
       const eu = o.todos.find((x) => x.id === r.jogadorId) ?? null;
       const tecnico = o.l.times.find((x) => x.id === o.time)?.tecnico;
-      const bloco = html`<div class="painel-outro-time">${blocoDoOutroTime(o.time, eu, p, o.elenco, o.l.times.find((x) => x.id === o.time)?.fila ?? {}, tecnico ? (tecnico.apelido ?? `@${tecnico.username}`) : null, onzeEmCampo(temporadaDoApp(o.l) ?? 0) ? LIMITE_POR_POSICAO_T4 : LIMITE, o.l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : o.l.trocasFechadasNaCopa ? 'COPA' : null, p ? o.todos.filter((x) => x.time === p.time) : [])}${
+      const bloco = html`<div class="painel-outro-time">${blocoDoOutroTime(o.time, eu, p, o.elenco, o.l.times.find((x) => x.id === o.time)?.fila ?? {}, tecnico ? (tecnico.apelido ?? `@${tecnico.username}`) : null, onzeEmCampo(temporadaDoApp(o.l) ?? 0) ? LIMITE_POR_POSICAO_T4 : LIMITE, trocasFechadas(o.l, o.time, ...(eu ? [eu.time] : []), ...(p ? [p.time] : [])), p ? o.todos.filter((x) => x.time === p.time) : [])}${
         eu && !tecnico ? blocoSerTecnico(o.time) : ''
       }</div>`;
       main.querySelector('.time-colunas')?.insertAdjacentHTML('beforebegin', bloco.s);

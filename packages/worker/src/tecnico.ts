@@ -15,7 +15,7 @@ const doTimeCurto = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t]
 import { avisarPessoas, avisoDaTransferencia } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { tecnicoObrigatorioNaPartida } from './planoDoTime.js';
-import { FECHADO_ATE_A_SUPERCOPA, FECHADO_NO_FIM_DA_LIGA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, noTetoDoElenco, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
+import { ATE_O_FIM_DA_SUPERCOPA, FECHADO_NO_FIM_DA_LIGA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, noTetoDoElenco, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
@@ -547,9 +547,15 @@ interface PedidoAberto {
   motivo?: string | null;
 }
 
-/** Aceito (ou vencido) com as trocas fechadas: espera a Final da Copa (ADR-0166). */
+/** Aceito (ou vencido) com as trocas fechadas: espera a Final da Copa (ADR-0166) ou o fim da Supercopa (ADR-0237). */
 const AGUARDA_COPA = 'AGUARDA_COPA';
-const AVISO_DEPOIS_DA_COPA = 'o pedido foi aceito: a troca acontece depois da Final da Copa. ⚽';
+const DEPOIS_DA = { COPA: 'depois da Final da Copa', SUPERCOPA: 'depois da Supercopa' } as const;
+const avisoDaEspera = (f: 'COPA' | 'SUPERCOPA') => `o pedido foi aceito: a troca acontece ${DEPOIS_DA[f]}. ⚽`;
+
+/** O Time de um Jogador agora (para saber se ele está travado). */
+async function timeDe(b: Banco, jogadorId: string): Promise<TimeId[]> {
+  return (await b.query<{ time_id: TimeId }>(`SELECT time_id FROM jogador WHERE id = $1`, [jogadorId])).rows.map((x) => x.time_id);
+}
 
 /** Avisos pessoais (no App) das respostas de Pedido, Troca casada e Fila. */
 async function avisarTransferencias(b: Banco, avisos: readonly AvisoDoPedido[]): Promise<void> {
@@ -573,7 +579,7 @@ function motivoDaQueda(r: Resultado, mensagem?: string): string {
   if (mensagem === FECHADO_NA_COPA) return 'a Copa começou: durante a Copa ninguém troca de time, dá para pedir de novo depois da Final da Copa';
   if (mensagem === FECHADO_NO_MATA_MATA) return 'o Mata-mata começou';
   if (mensagem === FECHADO_NO_FIM_DA_LIGA) return 'a Liga chegou ao fim';
-  if (mensagem === FECHADO_ATE_A_SUPERCOPA) return 'a Janela só abre depois da Supercopa';
+  if (mensagem?.includes(ATE_O_FIM_DA_SUPERCOPA)) return 'um dos times está travado até o fim da Supercopa';
   if (r === 'DESTINO_CHEIO') return 'a vaga acabou enquanto esperava';
   if (r === 'TRANSFERENCIA_USADA') return 'você já tinha usado a troca';
   if (r === 'TRANSFERENCIA_FECHADA') return 'as transferências fecharam';
@@ -608,10 +614,11 @@ export async function decidirPedido(
     await avisarTransferencias(b, [recusa]);
     return { ok: true, mensagem: 'Pedido recusado.', aviso: recusa };
   }
-  if ((await trocasFechadasAgora(b, agora)) !== null) {
+  const fechadas = await trocasFechadasAgora(b, agora, [p.para_time, ...(await timeDe(b, p.jogador_id))]);
+  if (fechadas) {
     await b.query(`UPDATE pedido_transferencia SET motivo = $2, prazo = $3 WHERE id = $1`, [p.id, AGUARDA_COPA, iso(agora)]);
-    await avisarTransferencias(b, [{ jogadorId: p.jogador_id, ref: p.ref, mensagem: AVISO_DEPOIS_DA_COPA }]);
-    return { ok: true, mensagem: 'Pedido aceito: a troca acontece depois da Final da Copa.' };
+    await avisarTransferencias(b, [{ jogadorId: p.jogador_id, ref: p.ref, mensagem: avisoDaEspera(fechadas) }]);
+    return { ok: true, mensagem: `Pedido aceito: a troca acontece ${DEPOIS_DA[fechadas]}.` };
   }
   const aviso = await efetivarPedido(b, p, agora, 'ACEITO');
   await avisarTransferencias(b, [aviso]);
@@ -625,8 +632,8 @@ export async function decidirPedido(
  */
 export async function resolverPrazos(b: Banco, agora: Date): Promise<AvisoDoPedido[]> {
   const avisos: AvisoDoPedido[] = [];
-  // Na Copa ninguém troca (ADR-0088): o que venceu fica guardado até ela acabar (ADR-0166).
-  const fechadas = (await trocasFechadasAgora(b, agora)) !== null;
+  // Na Copa ninguém troca (ADR-0088), e os Times do Mundial e da Supercopa esperam ela acabar
+  // (ADR-0237): o que venceu fica guardado até lá (ADR-0166).
   const vencidos = (
     await b.query<PedidoAberto>(
       `SELECT id, jogador_id::text AS jogador_id, para_time, posicao, ref, pedido_em, decisor_id::text AS decisor_id, motivo FROM pedido_transferencia
@@ -635,11 +642,12 @@ export async function resolverPrazos(b: Banco, agora: Date): Promise<AvisoDoPedi
     )
   ).rows;
   for (const p of vencidos) {
+    const fechadas = await trocasFechadasAgora(b, agora, [p.para_time, ...(await timeDe(b, p.jogador_id))]);
     if (!fechadas) {
       avisos.push(await efetivarPedido(b, p, agora, p.motivo === AGUARDA_COPA ? 'ACEITO' : 'PRAZO'));
     } else if (p.motivo !== AGUARDA_COPA) {
       await b.query(`UPDATE pedido_transferencia SET motivo = $2 WHERE id = $1`, [p.id, AGUARDA_COPA]);
-      await avisarTransferencias(b, [{ jogadorId: p.jogador_id, ref: p.ref, mensagem: AVISO_DEPOIS_DA_COPA }]);
+      await avisarTransferencias(b, [{ jogadorId: p.jogador_id, ref: p.ref, mensagem: avisoDaEspera(fechadas) }]);
     }
   }
   const semAceite = (
@@ -652,7 +660,12 @@ export async function resolverPrazos(b: Banco, agora: Date): Promise<AvisoDoPedi
       [iso(agora)],
     )
   ).rows;
-  for (const c of fechadas ? [] : semAceite) {
+  const guardados: number[] = [];
+  for (const c of semAceite) {
+    if (await trocasFechadasAgora(b, agora, [c.time_id, ...(await timeDe(b, c.jogador_id))])) {
+      guardados.push(Number(c.id));
+      continue;
+    }
     // Pode ter caído no meio (outro Convite do mesmo Jogador passou antes).
     const aberto = (await b.query(`SELECT 1 FROM convite WHERE id = $1 AND status = 'ABERTO'`, [c.id])).rows.length;
     if (!aberto) continue;
@@ -660,7 +673,7 @@ export async function resolverPrazos(b: Banco, agora: Date): Promise<AvisoDoPedi
     avisos.push({ jogadorId: c.jogador_id, ref: `convite:${c.id}`, mensagem: r.ok ? `${r.mensagem} (sem resposta até o prazo, o Convite valeu). ⚽` : `o Convite ${doTimeCurto(c.time_id)} caiu: ${r.mensagem}` });
     await avisarPessoas(b, [c.autor_id], { tipo: 'CONVITE', titulo: 'Convite', corpo: r.ok ? 'Sem resposta até o prazo, o Convite valeu: o Jogador já é do Time.' : `O Convite caiu: ${r.mensagem}`, url: '#/meu-time' });
   }
-  await b.query(`UPDATE convite SET status = 'EXPIRADO', decidido_em = $1 WHERE status = 'ABERTO' AND expira_em <= $1 AND NOT (sem_aceite AND $2::boolean)`, [iso(agora), fechadas]);
+  await b.query(`UPDATE convite SET status = 'EXPIRADO', decidido_em = $1 WHERE status = 'ABERTO' AND expira_em <= $1 AND NOT (id = ANY($2::bigint[]))`, [iso(agora), guardados]);
   avisos.push(...(await resolverTrocasVencidas(b, agora)));
   avisos.push(...(await chamarFila(b, agora)));
   await avisarTransferencias(b, avisos);
@@ -683,12 +696,12 @@ export async function convidar(
 ): Promise<{ ok: boolean; mensagem: string }> {
   const alvo = (await b.query<{ time_id: TimeId; posicao: Posicao; banido: boolean }>(`SELECT time_id, posicao, banido FROM jogador WHERE id = $1`, [o.jogadorId])).rows[0];
   if (!alvo || alvo.banido) return { ok: false, mensagem: 'Jogador não encontrado.' };
-  const fechadas = await trocasFechadasAgora(b, o.agora);
-  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: os Convites voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: os Convites começam quando ela terminar.' };
   const cargo = await cargoDe(b, o.autorId);
   const time =
     cargo?.time ?? (await b.query<{ time_id: TimeId }>(`SELECT time_id FROM jogador WHERE id = $1`, [o.autorId])).rows[0]?.time_id;
   if (!time) return { ok: false, mensagem: 'Você não cuida de nenhum Time.' };
+  const fechadas = await trocasFechadasAgora(b, o.agora, [time, alvo.time_id]);
+  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: os Convites voltam depois da Final da Copa.' : 'Um dos dois Times está travado até o fim da Supercopa: o Convite fica para depois dela.' };
   const d = await quemDecide(b, time, o.agora, o.comVinculo);
   if (!d || d.jogadorId !== o.autorId) return { ok: false, mensagem: 'Só o Técnico (ou o Capitão, sem Técnico) convida.' };
   if (alvo.time_id === time) return { ok: false, mensagem: 'Esse Jogador já é do seu Time.' };
@@ -792,9 +805,10 @@ export async function responderConvite(b: Banco, jogadorId: string, conviteId: n
     await b.query(`UPDATE convite SET status = 'RECUSADO', decidido_em = $2 WHERE id = $1`, [c.id, iso(agora)]);
     return { ok: true, mensagem: 'Convite recusado.' };
   }
-  if ((await trocasFechadasAgora(b, agora)) !== null) {
+  const fechadas = await trocasFechadasAgora(b, agora, [c.time_id, ...(await timeDe(b, jogadorId))]);
+  if (fechadas) {
     await b.query(`UPDATE convite SET sem_aceite = true, expira_em = $2 WHERE id = $1`, [c.id, iso(agora)]);
-    return { ok: true, mensagem: 'Convite aceito: a troca acontece depois da Final da Copa.' };
+    return { ok: true, mensagem: `Convite aceito: a troca acontece ${DEPOIS_DA[fechadas]}.` };
   }
   const r = await aceitarConvite(b, { id: c.id, jogador_id: jogadorId, time_id: c.time_id, posicao: c.posicao }, agora);
   return { ok: r.ok, mensagem: r.ok ? `Convite aceito: ${r.mensagem}`.trim() : `Não deu: ${r.mensagem}.` };
@@ -817,8 +831,8 @@ export async function proporTroca(
   if (!a || !bb) return { ok: false, mensagem: 'Jogador não encontrado.' };
   if (a.time_id === bb.time_id) return { ok: false, mensagem: 'Os dois já são do mesmo Time.' };
   if (a.posicao !== bb.posicao) return { ok: false, mensagem: 'A Troca casada é entre Jogadores da mesma Posição.' };
-  const fechadas = await trocasFechadasAgora(b, o.agora);
-  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: as Trocas casadas voltam depois da Final da Copa.' : 'A Janela abre depois da Supercopa: as Trocas casadas começam quando ela terminar.' };
+  const fechadas = await trocasFechadasAgora(b, o.agora, [a.time_id, bb.time_id]);
+  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: as Trocas casadas voltam depois da Final da Copa.' : 'Um dos dois Times está travado até o fim da Supercopa: a Troca casada fica para depois dela.' };
   const ehJogador = o.autorId === a.id || o.autorId === bb.id;
   if (!ehJogador) {
     const [da, db] = await Promise.all([quemDecide(b, a.time_id, o.agora, o.comVinculo), quemDecide(b, bb.time_id, o.agora, o.comVinculo)]);
@@ -907,9 +921,10 @@ export async function responderTroca(
   if (campos.some((c) => c.startsWith('time'))) await marcarDecisao(b, o.pessoaId, o.agora);
   const atual = (await b.query<TrocaAberta>(`${SELECT_TROCA} WHERE id = $1`, [t.id])).rows[0]!;
   if (atual.aceite_a && atual.aceite_b && atual.time_a_ok === true && atual.time_b_ok === true) {
-    if ((await trocasFechadasAgora(b, o.agora)) !== null) {
+    const fechadas = await trocasFechadasAgora(b, o.agora, [atual.time_a, atual.time_b]);
+    if (fechadas) {
       await b.query(`UPDATE troca_casada SET expira_em = $2 WHERE id = $1`, [t.id, iso(o.agora)]);
-      return { ok: true, mensagem: 'Troca casada aceita: acontece depois da Final da Copa.' };
+      return { ok: true, mensagem: `Troca casada aceita: acontece ${DEPOIS_DA[fechadas]}.` };
     }
     const { feita, avisos } = await fazerTroca(b, atual, o.agora);
     await avisarTransferencias(b, avisos);
@@ -961,7 +976,7 @@ async function resolverTrocasVencidas(b: Banco, agora: Date): Promise<AvisoDoPed
   for (const t of vencidas) {
     if (t.aceite_a && t.aceite_b && t.time_a_ok !== false && t.time_b_ok !== false) {
       // Na Copa, fica aberta e é feita quando as trocas reabrem (ADR-0166).
-      if ((await trocasFechadasAgora(b, agora)) === null) avisos.push(...(await fazerTroca(b, t, agora)).avisos);
+      if ((await trocasFechadasAgora(b, agora, [t.time_a, t.time_b])) === null) avisos.push(...(await fazerTroca(b, t, agora)).avisos);
     }
     else await b.query(`UPDATE troca_casada SET status = 'EXPIRADA', decidida_em = $2 WHERE id = $1`, [t.id, iso(agora)]);
   }
@@ -1002,8 +1017,6 @@ async function chamarFila(b: Banco, agora: Date): Promise<AvisoDoPedido[]> {
   if (!(await b.query(`SELECT 1 FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') LIMIT 1`)).rows.length) return [];
   const grupos = (await b.query<{ time_id: TimeId; posicao: Posicao }>(`SELECT DISTINCT time_id, posicao FROM fila_espera WHERE status = 'ESPERANDO'`)).rows;
   const avisos: AvisoDoPedido[] = [];
-  // Durante a Copa (ADR-0088) e antes da Supercopa (ADR-0118) ninguém troca de Time: o veterano da vez espera, com o lugar guardado.
-  const copa = grupos.length > 0 && (await trocasFechadasAgora(b, agora)) !== null;
   for (const g of grupos) {
     if (await posicaoCheia(b, g.time_id, g.posicao)) continue;
     // Time no teto do Elenco (ADR-0227): a Fila dele espera, com o lugar guardado.
@@ -1018,7 +1031,8 @@ async function chamarFila(b: Banco, agora: Date): Promise<AvisoDoPedido[]> {
       )
     ).rows[0];
     if (!prox) continue;
-    if (prox.jogador_id && copa) continue;
+    // Durante a Copa (ADR-0088), ou com um dos Times travado até a Supercopa (ADR-0237), o veterano da vez espera, com o lugar guardado.
+    if (prox.jogador_id && (await trocasFechadasAgora(b, agora, [g.time_id, ...(await timeDe(b, prox.jogador_id))]))) continue;
     await b.query(`UPDATE fila_espera SET status = 'CHAMADO' WHERE id = $1`, [prox.id]);
     if (!prox.jogador_id) {
       const { inscreverDaFila } = await import('./coletar.js');

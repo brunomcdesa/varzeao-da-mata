@@ -269,6 +269,13 @@ export function partidasDaRodada(l: LigaPublica, rodada: number): PartidaNoCalen
   return l.calendario.filter((p) => p.rodada === rodada);
 }
 
+/**
+ * Por que a troca entre esses Times está fechada agora: a Copa (ADR-0088) ou um deles travado até
+ * o fim da Supercopa (ADR-0237). null: dá para trocar.
+ */
+export const trocasFechadas = (l: Pick<LigaPublica, 'travaDaSupercopa' | 'trocasFechadasNaCopa'>, ...times: TimeId[]): 'COPA' | 'SUPERCOPA' | null =>
+  times.some((t) => l.travaDaSupercopa?.times.includes(t)) ? 'SUPERCOPA' : l.trocasFechadasNaCopa ? 'COPA' : null;
+
 const FUSO = 'America/Sao_Paulo';
 const fmtHora = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' });
 const fmtDia = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, weekday: 'short', day: '2-digit', month: '2-digit' });

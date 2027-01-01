@@ -21,6 +21,7 @@ import { destinosNaCopa } from './copa.js';
 import type { Banco } from './banco.js';
 import { viradaDoTurno } from './coletar.js';
 import { gruposDaTemporada, seriesAtivas, seriesDaTemporada, type GruposDaTemporada, type SeriesDaTemporada } from './series.js';
+import { travaDaSupercopa } from './supercopa.js';
 import { classificar } from './tabela.js';
 import { horaDeBrasilia } from './briga.js';
 import { habilidadesDe } from './regras.js';
@@ -879,6 +880,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   const mundial = await mundialDoSite(temMundial(atualNumero) ? atualNumero : proximaTemporadaComMundial(atualNumero));
   const mundialDecidido = temMundial(atualNumero) && !!historia.find((h) => h.numero === atualNumero)?.mundial?.campeao;
   const proximoMundial = mundialDecidido ? await mundialDoSite(proximaTemporadaComMundial(atualNumero)) : null;
+  const trava = ativaLinha ? await travaDaSupercopa(banco, ativaLinha.id, agora) : null;
   const liga: LigaPublica = {
     ...(mundial ? { mundial } : {}),
     ...(proximoMundial ? { proximoMundial } : {}),
@@ -914,10 +916,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     })
       ? { trocasFechadasNaCopa: true }
       : {}),
-    // Antes da Supercopa terminar (ADR-0118): a Janela ainda não abriu.
-    ...(todas.some((p) => p.copa_etapa === 'SUPERCOPA' && agora.getTime() < apito(p).getTime() + duracaoAoVivoMs('MATA_MATA', numeroDa.get(p.temporada_id)))
-      ? { trocasFechadasAteASupercopa: true }
-      : {}),
+    // Times do Mundial e da Supercopa travados até ela acabar (ADR-0237).
+    ...(trava ? { travaDaSupercopa: { times: trava.times, apito: trava.apito.toISOString() } } : {}),
     // Ranking de Palpites (ADR-0089): só Partidas já encerradas (o fim do Ao Vivo passou).
     ...(temporada && temMoedas(temporada.numero) ? { palpites: await rankingDePalpites(banco, temporada.id, agora) } : {}),
     ...(temporada && temMoedas(temporada.numero) ? { faseDaLoja: await faseDaLoja(banco, agora) } : {}),

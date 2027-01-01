@@ -12,9 +12,9 @@ import { blocoDoTreino, ligarTreino } from './treino.js';
 import { capitaniaAindaVale, capitaniaNoPainel, soOTecnicoDecide, valorDoFormulario, type Capitania } from './planoDoTime.js';
 import { linhaDaPresenca } from './presenca.js';
 import { pedidoValido, soDePosicao } from './pedidoDoSite.js';
-import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type Penteado, type Posicao, type TimeId } from '@liga/shared';
+import { APELIDO_MAX, apelidoLiberaEm, podeTrocarApelido, BONECOS, CABELOS, NOME_DO_BONECO, NOME_DO_PENTEADO, validarApelido, PELES, PENTEADOS, PENTEADOS_ATE_A_T3, TIMES, type Aparencia, type Boneco, type JogadorPublico, type LigaPublica, type Penteado, type Posicao, type TimeId } from '@liga/shared';
 import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, uniformeAgora, type Pose } from '@liga/renderer';
-import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
+import { BASE_API, INSTAGRAM, ajustarLocalmente, diaLongo, hora } from './dados.js';
 import { boasVindasAdiadas, faltamBoasVindas, irParaBoasVindas } from './boasVindas.js';
 import { CHAVE_VINCULO, atualizarConta, contaAtiva, contaGuardada, desenharEntrada, usarJogador } from './conta.js';
 import { conviteParaVincular, lugarDoVinculo, mostraConvite } from './contaRegras.js';
@@ -214,7 +214,7 @@ export const blocoDoDono = () => (vinculoDisponivel() ? html`<section class="meu
  * `t2`: a Temporada atual tem as regras da Temporada 2 (ADRs 0020 a 0024). Sem ela, o painel
  * é exatamente o da T1: nada de Presença, Postura, Especialização, Treino ou Canto.
  */
-export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false, comBoneco = false, turno: 1 | 2 | null = null): () => void {
+export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false, comBoneco = false, turno: 1 | 2 | null = null, trava?: LigaPublica['travaDaSupercopa']): () => void {
   const achada = raiz.querySelector<HTMLElement>('.meu-personagem');
   if (!achada) return () => {};
   const caixa: HTMLElement = achada;
@@ -382,7 +382,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         : fechado && !transferido
           ? fechado === 'COPA'
             ? html`<p>Durante a Copa ninguém troca de time. As transferências reabrem depois da Final da Copa, antes da Fase de Liga.</p>`
-            : html`<p>A Janela de Transferências abre depois da Supercopa (domingo, 18h). Até lá ninguém troca de time.</p>`
+            : html`<p>O seu time joga o Mundial ou a Supercopa: ninguém entra nem sai dele até ela acabar${trava ? ` (${diaLongo(trava.apito)}, ${hora(trava.apito)})` : ''}.</p>`
         : usada
           ? transferido
             ? html`<p class="legenda">A página do Jogador atualiza na próxima publicação do site, em alguns minutos.</p>`
@@ -391,8 +391,9 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
               <p>${turno ? `Uma vez em cada turno da Liga (agora é o ${turno === 1 ? '1º turno' : 'returno'}),` : 'Uma vez por temporada, na Fase de Liga,'} você pode trocar de time (e, se quiser, já chegar em outra posição). Vale a partir do próximo jogo escalado, e você leva as suas habilidades.</p>
               <label><span>Time</span><select name="time">
                 <option value="">Escolha o time</option>
-                ${ativos.filter((t) => t !== j.time).map((t) => html`<option value="${t}">${curto(t)}</option>`)}
+                ${ativos.filter((t) => t !== j.time && !trava?.times.includes(t)).map((t) => html`<option value="${t}">${curto(t)}</option>`)}
               </select></label>
+              ${trava ? html`<p class="legenda">Travados até o fim da Supercopa (${diaLongo(trava.apito)}, ${hora(trava.apito)}): ${trava.times.map((t) => curto(t)).join(', ')}.</p>` : ''}
               <label><span>Posição</span><select name="posicao">
                 ${opcoesDePosicao}
               </select></label>

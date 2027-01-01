@@ -1,6 +1,6 @@
 # ADR-0118: Supercopa — campeão da Série A × campeão da Copa, abrindo a Temporada
 
-**Status:** aceito (27/11/2026)
+**Status:** aceito (27/11/2026); a regra da Janela mudou no ADR-0237
 
 ## Contexto
 

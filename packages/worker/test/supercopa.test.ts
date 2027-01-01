@@ -76,19 +76,27 @@ describe('Supercopa (ADR-0118)', () => {
     expect(await haveraSupercopa(banco, 3)).toBe(false);
   });
 
-  it('a Janela fica fechada até a Supercopa terminar e abre depois dela', async () => {
+  it('até a Supercopa terminar, só os Times dela ficam travados (ADR-0237)', async () => {
     await t3Encerrada('ONC', 'TAT');
     const id = await inscrever('veterano', 'ONCA', '2026-12-01T12:00:00Z');
+    const livre = await inscrever('livre', 'SUCURI', '2026-12-01T12:00:00Z');
     await criarT4();
     // Sábado 12/12, 21h de Brasília: a T4 já nasceu, mas a Supercopa é amanhã.
     const antes = new Date('2026-12-13T00:00:00Z');
-    expect(await trocasFechadasAgora(banco, antes)).toBe('SUPERCOPA');
+    expect(await trocasFechadasAgora(banco, antes, ['ONC', 'CAP'])).toBe('SUPERCOPA');
+    expect(await trocasFechadasAgora(banco, antes, ['SUC', 'CAP'])).toBeNull();
     const r = await transferirJogador(banco, id, { times: ['CAP'] }, { quando: antes, ref: 't1' });
     expect(r.resultado).toBe('TRANSFERENCIA_FECHADA');
-    expect(r.mensagem).toContain('depois da Supercopa');
+    expect(r.mensagem).toContain('até o fim da Supercopa (domingo, 13/12, 18h)');
+    // Ninguém entra num Time dela; entre os outros, a troca vale e é a da Janela.
+    expect((await transferirJogador(banco, livre, { times: ['TAT'] }, { quando: antes, ref: 't3' })).resultado).toBe('TRANSFERENCIA_FECHADA');
+    expect((await transferirJogador(banco, livre, { times: ['CAP'] }, { quando: antes, ref: 't4' })).resultado).toBe('TRANSFERIDO');
+    expect((await banco.query<{ janela: boolean }>(`SELECT janela FROM transferencia WHERE jogador_id = $1`, [livre])).rows).toEqual([{ janela: true }]);
+    // Uma por Jogador na Janela.
+    expect((await transferirJogador(banco, livre, { times: ['SUC'] }, { quando: antes, ref: 't5' })).resultado).toBe('TRANSFERENCIA_USADA');
     // Segunda 14/12, 9h: a Supercopa acabou e a Copa só começa amanhã. A Janela está aberta.
     const depois = new Date('2026-12-14T12:00:00Z');
-    expect(await trocasFechadasAgora(banco, depois)).toBeNull();
+    expect(await trocasFechadasAgora(banco, depois, ['ONC', 'CAP'])).toBeNull();
     expect((await transferirJogador(banco, id, { times: ['CAP'] }, { quando: depois, ref: 't2' })).resultado).not.toBe('TRANSFERENCIA_FECHADA');
   });
 
@@ -126,11 +134,11 @@ describe('Supercopa (ADR-0118)', () => {
     const jogadores = site.arquivos.get('jogadores.json') as { id: string; trofeus: { tipo: string }[] }[];
     expect(jogadores.find((j) => j.id === doCampeao)!.trofeus.map((t) => t.tipo)).toContain('CAMPEAO_SUPERCOPA');
     expect(jogadores.find((j) => j.id === doVice)!.trofeus.map((t) => t.tipo)).not.toContain('CAMPEAO_SUPERCOPA');
-    const liga = site.arquivos.get('liga.json') as { temporadas: { numero: number; supercopa?: { campeao: TimeId | null } }[]; trocasFechadasAteASupercopa?: boolean };
+    const liga = site.arquivos.get('liga.json') as { temporadas: { numero: number; supercopa?: { campeao: TimeId | null } }[]; travaDaSupercopa?: unknown };
     expect(liga.temporadas.find((t) => t.numero === 4)?.supercopa?.campeao).toBe(vencedor);
-    expect(liga.trocasFechadasAteASupercopa).toBeUndefined();
-    const antes = (await exportarSite(banco, new Date('2026-12-13T00:00:00Z'))).arquivos.get('liga.json') as { trocasFechadasAteASupercopa?: boolean };
-    expect(antes.trocasFechadasAteASupercopa).toBe(true);
+    expect(liga.travaDaSupercopa).toBeUndefined();
+    const antes = (await exportarSite(banco, new Date('2026-12-13T00:00:00Z'))).arquivos.get('liga.json') as { travaDaSupercopa?: unknown };
+    expect(antes.travaDaSupercopa).toEqual({ times: ['ONC', 'TAT'], apito: '2026-12-13T21:00:00.000Z' });
   });
 
   it('Resumo da Supercopa: Craque do jogo em lista única de 5 e o campeão na legenda', async () => {

@@ -471,8 +471,9 @@ async function main(): Promise<void> {
         const pedido = await destinoAMao(banco, process.env.TIME ?? '', process.env.POSICAO ?? '');
         if (!usuario || !pedido) throw new Error('Use: USUARIO=fulano TIME=onca POSICAO=zagueiro pnpm liga mover');
         // Ferramenta do dono: vale mesmo durante a Copa (ADR-0088), mas avisa.
-        const fechadas = await trocasFechadasAgora(banco, new Date());
-        if (fechadas) console.log(`Atenção: ${fechadas === 'COPA' ? 'a Copa está em andamento' : 'a Supercopa ainda não acabou'}, e para os Jogadores as trocas de Time estão fechadas. A mudança à mão vale mesmo assim.`);
+        const atual = (await banco.query<{ time_id: TimeId }>(`SELECT time_id FROM jogador WHERE lower(username) = lower($1)`, [usuario])).rows.map((x) => x.time_id);
+        const fechadas = await trocasFechadasAgora(banco, new Date(), [pedido.time, ...atual]);
+        if (fechadas) console.log(`Atenção: ${fechadas === 'COPA' ? 'a Copa está em andamento' : 'um dos Times está travado até o fim da Supercopa'}, e para os Jogadores essa troca está fechada. A mudança à mão vale mesmo assim.`);
         const r = await moverJogador(banco, usuario, pedido.time, pedido.posicao, process.env.ID || undefined);
         console.log(`Movido: @${usuario} de ${r.de} para ${r.posicao} do ${r.para}, OVR ${r.ovr}.${r.perdeuCamisa ? ' A camisa já tinha dono no Time novo e foi liberada.' : ''}`);
         break;

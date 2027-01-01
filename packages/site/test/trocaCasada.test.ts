@@ -79,6 +79,10 @@ describe('Vínculo à vista e quem não tem Vínculo (ADRs 0123 e 0124)', () => 
     expect(s).toContain('value="11:1"');
     expect(blocoDisponiveis(p, 'ZAG').s).not.toContain('Mu_27');
     expect(blocoDisponiveis(p, '', 'COPA').s).not.toContain('data-tipo=');
+    // Times travados até a Supercopa (ADR-0237): aparecem sem botão.
+    const travado = blocoDisponiveis(p, '', null, p.disponiveis!.map((x) => x.time)).s;
+    expect(travado).not.toContain('data-tipo=');
+    expect(travado).toContain('Time travado até o fim da Supercopa');
   });
 
   it('Posição que falta nas vagas do painel não derruba Meu Time', () => {

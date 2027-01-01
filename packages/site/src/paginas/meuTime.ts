@@ -5,7 +5,7 @@
  * Vínculo, pela borda.
  */
 import { doTime, type Posicao } from '@liga/shared';
-import { liga, tecnicos } from '../dados.js';
+import { liga, tecnicos, trocasFechadas } from '../dados.js';
 import { ligarAcoes } from '../ligarPainel.js';
 import { jogadorVinculado, painelDoVinculo, painelGuardado } from '../meuPersonagem.js';
 import { abaContratacoes, blocoDisponiveis, type PainelDoTime } from '../painelDoTime.js';
@@ -22,7 +22,6 @@ export const paginaMeuTime: Pagina = async (main) => {
     return;
   }
   const [l, tecs] = await Promise.all([liga(), tecnicos()]);
-  const fechado = l.trocasFechadasAteASupercopa ? 'SUPERCOPA' : l.trocasFechadasNaCopa ? 'COPA' : null;
   let mostrado = '';
   const desenhar = (p: PainelDoTime | null) => {
     if (!main.isConnected) return;
@@ -42,7 +41,7 @@ export const paginaMeuTime: Pagina = async (main) => {
           <p><a class="botao" href="#/time/${p.time}">Abrir o Time</a> <a class="botao secundario" href="#/jogador/${id}">Meu Card</a></p>
         </div>
       </header>
-      <div data-disponiveis>${blocoDisponiveis(p, filtro, fechado)}</div>
+      <div data-disponiveis>${blocoDisponiveis(p, filtro, trocasFechadas(l, p.time), l.travaDaSupercopa?.times)}</div>
       <div data-contratacoes>${abaContratacoes(p)}</div>
     </article>`.s;
     const recarregar = () => void painelDoVinculo(true).then((r) => desenhar(r?.painel ?? null));
