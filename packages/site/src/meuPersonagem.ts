@@ -17,7 +17,7 @@ import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, visualDoJogador, unif
 import { BASE_API, INSTAGRAM, ajustarLocalmente } from './dados.js';
 import { boasVindasAdiadas, faltamBoasVindas, irParaBoasVindas } from './boasVindas.js';
 import { CHAVE_VINCULO, atualizarConta, contaAtiva, contaGuardada, desenharEntrada, usarJogador } from './conta.js';
-import { conviteParaVincular, lugarDoVinculo } from './contaRegras.js';
+import { conviteParaVincular, lugarDoVinculo, mostraConvite } from './contaRegras.js';
 import { curto, html, NOME_DA_POSICAO, posicoesDaTemporada } from './ui.js';
 import type { MercadoDoJogador, PainelDoTime } from './painelDoTime.js';
 import type { Pagina } from './paginas/tipos.js';
@@ -796,8 +796,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         } else void seguir();
       })
       .catch(() => void seguir());
-  } else if (g) {
-    // Este navegador já é de outro personagem: um por navegador.
+  } else if (!mostraConvite(g?.jogadorId ?? null, j.id, contaAtiva() && contaGuardada() !== null)) {
+    // Este navegador já é de outro personagem e não há Conta para guardar mais de um.
     caixa.hidden = true;
   } else convite();
   return () => {

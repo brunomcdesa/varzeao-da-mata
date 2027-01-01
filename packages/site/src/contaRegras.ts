@@ -34,3 +34,10 @@ export const lugarDoVinculo = (comConta: boolean): string => (comConta ? 'à sua
 /** O convite para vincular, na página do Jogador. */
 export const conviteParaVincular = (username: string, comConta: boolean): string =>
   `Vincule o @${username} ${lugarDoVinculo(comConta)} para pedir a transferência ou trocar de posição por aqui. É rápido: você manda um código na DM da Liga${comConta ? ', uma vez só' : ''}.`;
+
+/**
+ * A página de um Jogador que não é o em uso mostra o convite (vincular ou "Usar este Jogador")?
+ * Sem Conta, é um Jogador por navegador; com Conta, cabem vários (ADR-0190).
+ */
+export const mostraConvite = (emUso: string | null, daPagina: string, comConta: boolean): boolean =>
+  emUso !== daPagina && (emUso === null || comConta);

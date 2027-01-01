@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conviteParaVincular, jogadorEmUso, linkParaONavegador, noInstagram, voltaSegura } from '../src/contaRegras.js';
+import { conviteParaVincular, jogadorEmUso, linkParaONavegador, mostraConvite, noInstagram, voltaSegura } from '../src/contaRegras.js';
 import { contaDaLiga } from '@liga/shared';
 
 /** Conta da Liga no site (ADR-0190). */
@@ -47,5 +47,18 @@ describe('Conta da Liga no site (ADR-0190)', () => {
     expect(conviteParaVincular('ana', true)).toContain('Vincule o @ana à sua Conta da Liga para');
     expect(conviteParaVincular('ana', true)).not.toContain('navegador');
     expect(conviteParaVincular('ana', false)).toContain('Vincule o @ana a este navegador para');
+  });
+});
+
+describe('convite na página de outro Jogador', () => {
+  it('com Conta, dá para vincular outro @ mesmo já tendo um em uso', () => {
+    expect(mostraConvite('1', '2', true)).toBe(true);
+  });
+  it('sem Conta, é um Jogador por navegador', () => {
+    expect(mostraConvite('1', '2', false)).toBe(false);
+    expect(mostraConvite(null, '2', false)).toBe(true);
+  });
+  it('na página do Jogador em uso não há convite', () => {
+    expect(mostraConvite('1', '1', true)).toBe(false);
   });
 });
