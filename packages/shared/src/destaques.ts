@@ -23,8 +23,8 @@ export const ORDEM_DOS_DESTAQUES: readonly Posicao[] = ['GOL', 'ZAG', 'MEI', 'AT
 /** Na T4, com 11 em campo, a Seleção tem as 7 Posições (ADR-0148). */
 export const ORDEM_DOS_DESTAQUES_T4: readonly PosicaoT4[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'PON', 'ATA'];
 
-/** Mínimo de jogos na Posição para concorrer ao Destaque da Temporada: 3 até a T4, 6 da T5 em diante (ADR-0236). */
-export const minJogosDoDestaqueDaTemporada = (temporada: number): number => (temporada >= 5 ? 6 : 3);
+/** Mínimo de jogos na Posição para concorrer ao Destaque da Temporada: 3 até a T4, 10 da T5 em diante (ADR-0236). */
+export const minJogosDoDestaqueDaTemporada = (temporada: number): number => (temporada >= 5 ? 10 : 3);
 
 /** O que interessa de um desempenho para escolher o Destaque. */
 export interface DesempenhoParaDestaque {

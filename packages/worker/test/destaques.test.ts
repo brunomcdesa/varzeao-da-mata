@@ -43,18 +43,18 @@ describe('Seleção da Rodada e da Temporada (ADR-0041)', () => {
 
   const jogos = (id: string, posicao: Posicao, n: number, nota: number, extra: Partial<DesempenhoParaDestaque> = {}) => Array.from({ length: n }, () => d(id, posicao, nota, extra));
 
-  it('da T5 em diante, o mínimo é de 6 jogos na Posição (ADR-0236)', () => {
-    const ds = [...jogos('1', 'ATA', 5, 9), ...jogos('2', 'ATA', 6, 7.5), ...jogos('3', 'ATA', 10, 7)];
-    expect(destaquesDaTemporada(ds, 4)[0]).toMatchObject({ jogadorId: '1', jogos: 5 });
-    expect(destaquesDaTemporada(ds, 5)[0]).toMatchObject({ jogadorId: '2', jogos: 6, nota: 7.5 });
+  it('da T5 em diante, o mínimo é de 10 jogos na Posição (ADR-0236)', () => {
+    const ds = [...jogos('1', 'ATA', 9, 9), ...jogos('2', 'ATA', 10, 7.5), ...jogos('3', 'ATA', 18, 7)];
+    expect(destaquesDaTemporada(ds, 4)[0]).toMatchObject({ jogadorId: '1', jogos: 9 });
+    expect(destaquesDaTemporada(ds, 5)[0]).toMatchObject({ jogadorId: '2', jogos: 10, nota: 7.5 });
   });
 
-  it('da T5 em diante, sem ninguém com 6 jogos, concorre quem mais jogou na Posição, em cada Série', () => {
+  it('da T5 em diante, sem ninguém com 10 jogos, concorre quem mais jogou na Posição, em cada Série', () => {
     const r = destaquesDaTemporada([
       ...jogos('1', 'VOL', 2, 9, { serie: 'B' }), ...jogos('2', 'VOL', 4, 6, { serie: 'B' }), ...jogos('3', 'VOL', 4, 6.5, { serie: 'B' }),
-      ...jogos('4', 'VOL', 6, 5, { serie: 'A' }), ...jogos('5', 'VOL', 5, 9, { serie: 'A' }),
+      ...jogos('4', 'VOL', 10, 5, { serie: 'A' }), ...jogos('5', 'VOL', 9, 9, { serie: 'A' }),
     ], 5);
-    expect(r.map((x) => [x.serie, x.jogadorId, x.jogos])).toEqual([['B', '3', 4], ['A', '4', 6]]);
+    expect(r.map((x) => [x.serie, x.jogadorId, x.jogos])).toEqual([['B', '3', 4], ['A', '4', 10]]);
   });
 
   it('quem jogou em duas Posições concorre em cada uma separadamente', () => {
