@@ -4,7 +4,7 @@
  * narrada pelo Locutor da Liga; cada cartela estica até a sua fala caber inteira.
  */
 import { desenharCompartilhe } from './anuncio.js';
-import { rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, textoDoTitulo, textoDoAcesso, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados, type PremioDoMundial, NOME_DO_PREMIO_DO_MUNDIAL } from '@liga/shared';
+import { nomeVisivel, rankingPorSaldoNaCopa, CLASSIFICAM_POR_GRUPO, NOME_DA_ETAPA_DA_COPA, type EtapaDaCopa, DESTAQUE_DA_POSICAO, ehFeminino, NOME_CURTO_DO_GRUPO, porcentagem, textoDaQueda, textoDaSemifinal, textoDoTitulo, textoDoAcesso, FALA_DO_TIME, IDENTIDADE, NOME_DO_GRUPO, TIMES_QUE_TROCAM_DE_SERIE, type Grupo, doTime, nomeDaRodada, type Posicao, type Serie, type TimeId, type Aparencia, type Estrelas, type ChancesDoTime, type ItensEquipados, type PremioDoMundial, NOME_DO_PREMIO_DO_MUNDIAL } from '@liga/shared';
 import { cenario } from './cenario.js';
 import { desenharEstrelaSolta } from './escudos.js';
 import { FONTE_DISPLAY, FONTE_TEXTO, desenharEscudo, plaquinha } from './desenho.js';
@@ -864,7 +864,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         pin.ctx.globalAlpha = a;
         pin.placa(x, y, 118, 38, { fundo: COR.madeira, luz: COR.madeiraLuz, sombra: COR.madeiraEscura, degrau: 2 });
         desenharEscudo(pin, n.time, x + 5, y + 7, 1);
-        const nome = `@${n.username}`;
+        const nome = nomeVisivel(n);
         pin.texto(nome, x + 30, y + 14, pin.caber(nome, 84, 8, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
         pin.texto(`${nomeDaPosicao(n.posicao, ehFeminina(d, n.username))}, ${curto(n.time)}`, x + 30, y + 27, 6.5, texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
         pin.ctx.globalAlpha = 1;
@@ -1192,7 +1192,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
     case 'DESTAQUES': {
       titulo('Destaques');
       const f = d.fimDaTemporada!;
-      const cartao = (k: number, rotulo: string, j: { username: string; time: TimeId; posicao: Posicao }, valor: string, legenda: string) => {
+      const cartao = (k: number, rotulo: string, j: { username: string; apelido?: string | null; time: TimeId; posicao: Posicao }, valor: string, legenda: string) => {
         const a = aparece(k, 0.8, 0.4);
         if (a <= 0) return;
         const y = 92 + k * 170;
@@ -1216,7 +1216,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         const pose = Math.floor(tVideo * 3) % 2 === 0 ? 'FRENTE_COMEMORA' : 'FRENTE_PARADO';
         pin.ctx.drawImage(sprite(pose, visual), 48 * pin.px, (y + 38) * pin.px, 48 * pin.px, 64 * pin.px);
         desenharEscudo(pin, j.time, 98, y + 32, 0.8);
-        const nome = `@${j.username}`;
+        const nome = nomeVisivel(j);
         pin.texto(nome, 186, y + 58, pin.caber(nome, 124, 14, display), display, '#FFFFFF', { contorno: COR.contorno });
         pin.texto(`${nomeDaPosicao(j.posicao, ehFeminina(d, j.username))}, ${curto(j.time)}`, 186, y + 76, 8, texto, COR.placaSombra, { peso: 600 });
         pin.texto(valor, 186, y + 108, 34, display, COR.amarelo, { contorno: COR.contorno, espessura: 1.5 });
@@ -1287,8 +1287,8 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
           desenharEscudo(pin, j.time, 40, y + 3, 0.55);
           pin.placa(58, y + 4, 84, 14, { fundo: COR.amarelo, luz: '#FFE07A', sombra: '#B88600', degrau: 1 });
           pin.texto(DESTAQUE_DA_POSICAO[j.posicao], 100, y + 11, pin.caber(DESTAQUE_DA_POSICAO[j.posicao], 78, 12, display), display, COR.tinta);
-          const arroba = `@${j.username}`;
-          pin.texto(arroba, 58, y + 27, pin.caber(arroba, 128, 10.5, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
+          const nome = nomeVisivel(j);
+          pin.texto(nome, 58, y + 27, pin.caber(nome, 128, 10.5, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
           const linha = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}${jogosDe(j)}`;
           pin.texto(linha, 58, y + 39, pin.caber(linha, 128, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
           const valor = j.nota.toFixed(1).replace('.', ',');
@@ -1309,7 +1309,7 @@ export function desenharQuadroResumo(ctx: CanvasRenderingContext2D, roteiro: Rot
         pin.r(21, y + 56, 40, 13, '#7FB069');
         pin.ctx.drawImage(sprite(pose, visual), 23 * pin.px, (y + 19) * pin.px, 36 * pin.px, 48 * pin.px);
         desenharEscudo(pin, j.time, 50, y + 14, 0.7);
-        const nome = `@${j.username}`;
+        const nome = nomeVisivel(j);
         pin.texto(nome, 72, y + 31, pin.caber(nome, 112, 11, texto, 700), texto, '#FFFFFF', { alinhar: 'left', peso: 700 });
         const info = `${posicaoNaCartela(j, ehFeminina(d, j.username))}, ${curto(j.time)}${jogosDe(j)}`;
         pin.texto(info, 72, y + 46, pin.caber(info, 112, 7.5, texto, 500), texto, COR.placaSombra, { alinhar: 'left', peso: 500 });
