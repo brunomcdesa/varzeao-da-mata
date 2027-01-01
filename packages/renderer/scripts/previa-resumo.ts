@@ -206,6 +206,12 @@ const vinteLiga: DadosDoResumo = {
 const vinteFim: DadosDoResumo = { ...fim, temporada: 4, campeaoB: 'GAT', craqueDaTemporadaB: craque('bia_mata', 'GAT', 'LAT'), aparencias: aparenciasDaT4!, destaques: [...selecaoDaT4(VINTE_A, 'A'), ...selecaoDaT4(VINTE_B, 'B')] };
 const vinte = process.argv.includes('--fim') ? vinteFim : process.argv.includes('--liga') ? vinteLiga : process.argv.includes('--t5') ? vinteCopaT5 : vinteCopa;
 const escolhidos = process.argv.includes('--vinte') ? vinte : process.argv.includes('--copa') ? copa : process.argv.includes('--fim') ? fim : process.argv.includes('--amistosos') ? comAmistosos : process.argv.includes('--semis') ? semis : dados;
+// Alguns com apelido, outros sem (fica o @), como na Liga (ADR-0237).
+const APELIDOS: Record<string, string> = { muralha_da_onca: 'Paredão', 'lateral.da.mata_oficial': 'Foguetinho', volante10: 'Tonhão', bia_mata: 'Bia', 'thiago.10': 'Thiaguinho', 'rafa.gol': 'Rafinha', 'ponta.nova': 'Juca', fa_do_jacare: 'Jacarezinho' };
+const comApelido = <T extends { username: string }>(j: T): T => ({ ...j, ...(APELIDOS[j.username] ? { apelido: APELIDOS[j.username] } : {}) });
+escolhidos.destaques = escolhidos.destaques?.map(comApelido) ?? [];
+escolhidos.novosContratados = escolhidos.novosContratados.map(comApelido);
+if (escolhidos.fimDaTemporada?.artilheiro) escolhidos.fimDaTemporada.artilheiro = comApelido(escolhidos.fimDaTemporada.artilheiro);
 // Um quadro no fim de cada cartela (as do Resumo têm todas o mesmo tipo de segmento).
 const fimDasCartelas = new RoteiroResumo(escolhidos).segmentos.map((s) => Math.round((s.inicio + (s.fim - s.inicio) * 0.85) * 10) / 10);
 for (const f of narracaoDoResumo(new RoteiroResumo(escolhidos))) console.log(`  ${estimarDuracao(f.texto).toFixed(1).padStart(5)} s  ${f.texto}`);
