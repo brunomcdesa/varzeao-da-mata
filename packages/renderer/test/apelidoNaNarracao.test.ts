@@ -69,6 +69,19 @@ describe('apelido na narração (ADR-0059)', () => {
     expect(falas.every((f) => !/[\u0001\u0002\u0003]/.test(f.texto))).toBe(true);
   });
 
+  it('disputa de pênaltis: toda cobrança diz o apelido de quem bateu ou defendeu (ADR-0237)', () => {
+    let cobrancas = 0;
+    for (let seed = 1; seed <= 200 && cobrancas < 20; seed++) {
+      const r = simularPartida({ ...e, seed, fase: 'MATA_MATA', t2: POSTURA });
+      if (!r.penaltis) continue;
+      for (const f of montarNarracao(new Roteiro(new Timeline(r, e)), apelidos).filter((x) => /^penalti-\d+$/.test(x.id))) {
+        cobrancas++;
+        if (f.texto !== 'Defendeu!') expect(todos.some((n) => f.texto.includes(n)), f.texto).toBe(true);
+      }
+    }
+    expect(cobrancas).toBeGreaterThan(0);
+  });
+
   it('preposições sem artigo para o apelido e vírgula só onde cabe', () => {
     expect(comPreposicao('o goleiro da Onça', 'do')).toBe('do goleiro da Onça');
     expect(comPreposicao('o atacante', 'pro')).toBe('pro atacante');

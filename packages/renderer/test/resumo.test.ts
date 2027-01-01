@@ -86,6 +86,30 @@ describe('Seleção da Rodada no Resumo (ADR-0041)', () => {
     for (const d of destaques) expect(fala).not.toContain(d.username);
   });
 
+  const falaDe = (d: DadosDoResumo, cartela: string) => {
+    const r = new RoteiroResumo(d);
+    return narracaoDoResumo(r).find((f) => r.segmentos[f.segmento!]!.cartela === cartela)!.texto;
+  };
+
+  it('fala o apelido na Seleção; sem apelido falável, a Posição e o Time (ADR-0237)', () => {
+    const com = destaques.map((d, i) => ({ ...d, apelido: ['Paredão', null, '123', 'Rafinha'][i]! }));
+    expect(falaDe({ ...base, destaques: com }, 'POSICOES')).toBe(
+      'A Seleção da Rodada, a maior nota de cada posição! Muralha: Paredão, goleiro da Onça. Carrapato: o zagueiro do Tatu. Garçom: o meia da Capivara. Matador: Rafinha, atacante da Capivara.',
+    );
+    const sete = [...com, ...com.slice(0, 3)];
+    expect(falaDe({ ...base, placares: [], candidatos: [], fimDaTemporada: {}, destaques: sete }, 'POSICOES')).toBe(
+      'A Seleção da Temporada! Goleiro da Onça, Paredão. Zagueiro do Tatu. Meia da Capivara. Atacante da Capivara, Rafinha. Goleiro da Onça, Paredão. Zagueiro do Tatu. Meia da Capivara.',
+    );
+  });
+
+  it('fala o apelido do melhor goleiro e dos novos contratados (ADR-0237)', () => {
+    expect(falaDe({ ...base, placares: [], candidatos: [], fimDaTemporada: { goleiro: { username: 'muro', apelido: 'Paredão', time: 'ONC', notaMedia: 8 } } }, 'DESTAQUES')).toBe('E o melhor goleiro foi Paredão, da Onça, nota média 8,0.');
+    const novo = (apelido: string | null) => ({ username: 'x', apelido, time: 'CAP' as const, posicao: 'ATA' as const });
+    expect(falaDe({ ...base, novosContratados: [novo('Juca')] }, 'NOVOS')).toBe('Chegou um novo contratado na Liga: Juca. Boas-vindas!');
+    expect(falaDe({ ...base, novosContratados: [novo('Juca'), novo(null), novo('Lelê')], totalNovos: 5 }, 'NOVOS')).toBe('Chegaram 5 novos contratados na Liga: Juca, Lelê e mais 3. Sejam bem-vindos!');
+    expect(falaDe(base, 'NOVOS')).toBe('Chegou um novo contratado na Liga. Seja bem-vindo!');
+  });
+
   it('com Série B, uma cartela por Série', () => {
     const comB = [...destaques.map((d) => ({ ...d, serie: 'A' as const })), { ...destaques[0]!, serie: 'B' as const, time: 'JAC' as const }];
     const r = new RoteiroResumo({ ...base, tabelaB: base.tabela, destaques: comB });

@@ -185,8 +185,8 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     ? (([a0, m0, d0]) => new Date(Date.UTC(a0!, m0! - 1, d0!, HORA_DO_RESUMO - FUSO_BRASILIA)))(diaAnterior.split('-').map(Number))
     : new Date(0);
   const novos = (
-    await banco.query<{ username: string; time_id: TimeId; posicao: Posicao }>(
-      `SELECT username, time_id, posicao FROM jogador
+    await banco.query<{ username: string; apelido: string | null; time_id: TimeId; posicao: Posicao }>(
+      `SELECT username, apelido, time_id, posicao FROM jogador
        WHERE NOT banido AND inscrito_em > $1 AND inscrito_em <= $2 ORDER BY inscrito_em`,
       [desde.toISOString(), ate.toISOString()],
     )
@@ -290,7 +290,7 @@ export async function dadosDoResumo(banco: Banco, rodadaId: number, o: { maxNovo
     ...(caem ? { caem } : {}),
     ...(tabelasDosGrupos ? { grupos: tabelasDosGrupos } : {}),
     ...(comSeries ? { tabelaB: await tabela(banco, r.temporada_id, 'B') } : {}),
-    novosContratados: novos.slice(0, max).map((n) => ({ username: n.username, time: n.time_id, posicao: n.posicao })),
+    novosContratados: novos.slice(0, max).map((n) => ({ username: n.username, apelido: n.apelido, time: n.time_id, posicao: n.posicao })),
     totalNovos: novos.length,
     candidatos,
     ...(destaques.length ? { destaques } : {}),

@@ -33,7 +33,7 @@ export interface DadosDoResumo {
   grupos?: { grupo: Grupo; tabela: { time: TimeId; jogos: number; pontos: number; vitorias: number; saldo: number }[] }[];
   /** Tabela da Série B, quando existe. */
   tabelaB?: { time: TimeId; jogos: number; pontos: number; vitorias: number; saldo: number }[];
-  novosContratados: { username: string; time: TimeId; posicao: Posicao }[];
+  novosContratados: { username: string; apelido?: string | null; time: TimeId; posicao: Posicao }[];
   totalNovos: number;
   /**
    * `numero`: o número interno do Candidato (ADR-0011); `rotulo`: o que se comenta para votar
@@ -80,7 +80,7 @@ export interface DadosDoResumo {
    */
   fimDaTemporada?: {
     artilheiro?: { username: string; apelido?: string | null; time: TimeId; posicao: Posicao; gols: number };
-    goleiro?: { username: string; time: TimeId; notaMedia: number };
+    goleiro?: { username: string; apelido?: string | null; time: TimeId; notaMedia: number };
     proxima?: { numero: number; inicio: string };
     /** Créditos (ADR-0108): os @ de quem apoiou a Liga na Temporada, sem valor. */
     apoiadores?: string[];
@@ -97,7 +97,7 @@ export interface DadosDoResumo {
    * Seleção da Rodada (ADR-0041), da T2 em diante: Muralha, Carrapato, Garçom e Matador,
    * um por Posição em cada Série. No Resumo da Temporada (`fimDaTemporada`), é a Seleção da Temporada.
    */
-  destaques?: { posicao: Posicao; posicaoDeOrigem?: Posicao; serie?: Serie; username: string; time: TimeId; nota: number; numero: { valor: number; legenda: string }; /** Jogos na Posição: só a Seleção da Temporada mostra (ADR-0236). */ jogos?: number }[];
+  destaques?: { posicao: Posicao; posicaoDeOrigem?: Posicao; serie?: Serie; username: string; apelido?: string | null; time: TimeId; nota: number; numero: { valor: number; legenda: string }; /** Jogos na Posição: só a Seleção da Temporada mostra (ADR-0236). */ jogos?: number }[];
   /**
    * Chances da reta final (ADR-0099): da metade da Fase de Liga até a penúltima Rodada, a
    * chance de cada Time ir às Semifinais e de cair, um bloco por Grupo (ou por Série), na ordem
@@ -376,23 +376,26 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
         const f = d.fimDaTemporada!;
         const partes: string[] = [];
         if (f.artilheiro) partes.push(`O artilheiro foi ${apelidoFalavel(f.artilheiro.apelido) ?? `${aPosicao(f.artilheiro.posicao, ehFeminina(d, f.artilheiro.username))} ${doTime(f.artilheiro.time)}`}, com ${f.artilheiro.gols} ${f.artilheiro.gols === 1 ? 'gol' : 'gols'}.`);
-        if (f.goleiro) partes.push(`E o melhor goleiro foi o ${doTime(f.goleiro.time)}, nota média ${f.goleiro.notaMedia.toFixed(1).replace('.', ',')}.`);
+        if (f.goleiro) partes.push(`E ${ehFeminina(d, f.goleiro.username) ? 'a melhor goleira foi' : 'o melhor goleiro foi'} ${apelidoFalavel(f.goleiro.apelido) ? `${apelidoFalavel(f.goleiro.apelido)}, ${doTime(f.goleiro.time)}` : `${ehFeminina(d, f.goleiro.username) ? 'a' : 'o'} ${doTime(f.goleiro.time)}`}, nota média ${f.goleiro.notaMedia.toFixed(1).replace('.', ',')}.`);
         texto = partes.join(' ');
         break;
       }
       case 'POSICOES': {
-        // Pela Posição e pelo Time, nunca pelo @ (o apelido fica para gols e Craque).
+        // Pelo apelido, com a Posição e o Time (ADR-0237); sem apelido falável, só a Posição e o Time. Nunca pelo @.
         const lista = x.destaques ?? [];
         const selecao = `${s.serie ? `Na Série ${s.serie}, a` : 'A'} Seleção ${d.fimDaTemporada ? 'da Temporada' : 'da Rodada'}`;
         const pos = (j: (typeof lista)[number]) => ehFeminina(d, j.username);
-        // Com as 7 Posições (T4), só a Posição e o Time: os nomes dos Destaques estão na tela, e com
-        // duas Séries a fala comprida levava o Resumo para perto dos 3 min do Instagram.
+        // Com as 7 Posições (T4), sem o nome do Destaque (Muralha, Garçom...), que está na tela.
         if (lista.length > 4) {
           const quem = lista.map((j) => `${nomeDaPosicao(j.posicao, pos(j))} ${doTime(j.time)}`);
+          if (lista.some((j) => apelidoFalavel(j.apelido))) {
+            texto = `${selecao}! ${lista.map((j, k) => `${quem[k]!.replace(/^./, (c) => c.toUpperCase())}${apelidoFalavel(j.apelido) ? `, ${apelidoFalavel(j.apelido)}` : ''}`).join('. ')}.`;
+            break;
+          }
           texto = `${selecao}! ${quem[0]!.replace(/^./, (c) => c.toUpperCase())}, ${quem.slice(1, -1).join(', ')} e ${quem.at(-1)}.`;
           break;
         }
-        const quem = lista.map((j) => `${DESTAQUE_DA_POSICAO[j.posicao]}: ${aPosicao(j.posicao, pos(j))} ${doTime(j.time)}`);
+        const quem = lista.map((j) => `${DESTAQUE_DA_POSICAO[j.posicao]}: ${apelidoFalavel(j.apelido) ? `${apelidoFalavel(j.apelido)}, ${nomeDaPosicao(j.posicao, pos(j))}` : aPosicao(j.posicao, pos(j))} ${doTime(j.time)}`);
         texto = `${selecao}, a maior nota de cada posição! ${quem.join('. ')}.`;
         break;
       }
@@ -445,9 +448,20 @@ export function narracaoDoResumo(roteiro: RoteiroResumo): Fala[] {
       case 'CHANCES':
         texto = d.fimDaFaseDeLiga ? falaDoFimDaFaseDeLiga(d.chances ?? []) : falaDasChances(d.chances ?? []);
         break;
-      case 'NOVOS':
+      case 'NOVOS': {
+        // Os apelidos de quem está na tela (ADR-0237); os outros entram no "e mais".
+        const nomes = d.novosContratados.flatMap((n) => apelidoFalavel(n.apelido) ?? []);
+        if (nomes.length) {
+          const resto = d.totalNovos - nomes.length;
+          const todos = resto > 0 ? [...nomes, `mais ${resto}`] : nomes;
+          texto = d.totalNovos === 1
+            ? `Chegou um novo contratado na Liga: ${nomes[0]}. Boas-vindas!`
+            : `Chegaram ${d.totalNovos} novos contratados na Liga: ${todos.slice(0, -1).join(', ')} e ${todos.at(-1)}. Sejam bem-vindos!`;
+          break;
+        }
         texto = d.totalNovos === 1 ? 'Chegou um novo contratado na Liga. Seja bem-vindo!' : `Chegaram ${d.totalNovos} novos contratados na Liga. Sejam bem-vindos!`;
         break;
+      }
       case 'CANDIDATOS': {
         const [melhor] = x.candidatos;
         texto = `${s.serie ? `Na Série ${s.serie}, esses` : 'Esses'} são os candidatos a Craque ${d.votacao === 'TEMPORADA' ? 'da Temporada, os melhores do campeonato' : 'da Rodada'}.${melhor ? ` A maior nota foi ${apelidoFalavel(melhor.apelido) ? `de ${apelidoFalavel(melhor.apelido)}` : `d${aPosicao(melhor.posicao, ehFeminina(d, melhor.username))} ${doTime(melhor.time)}`}.` : ''}`;

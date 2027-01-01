@@ -76,8 +76,9 @@ describe('Resumo da Rodada', () => {
     expect(d.candidatos.filter((x) => x.username !== 'onc-ata').every((x) => x.posicaoDeOrigem === undefined)).toBe(true);
 
     // Na Seleção ele concorre como meia (Garçom), marcado como atacante de cadastro.
+    await banco.query(`UPDATE jogador SET apelido = 'Rafinha' WHERE username = 'onc-ata'`);
     const selecao = await destaquesDaRodadaNoBanco(banco, rodada, 2, false);
-    expect(selecao.find((x) => x.posicao === 'MEI')).toMatchObject({ username: 'onc-ata', posicaoDeOrigem: 'ATA' });
+    expect(selecao.find((x) => x.posicao === 'MEI')).toMatchObject({ username: 'onc-ata', apelido: 'Rafinha', posicaoDeOrigem: 'ATA' });
     expect(selecao.find((x) => x.posicao === 'ATA')!.posicaoDeOrigem).toBeUndefined();
   });
 

@@ -13,6 +13,7 @@ export interface DestaqueDoResumo {
   posicao: Posicao;
   serie?: Serie;
   username: string;
+  apelido?: string | null;
   time: TimeId;
   nota: number;
   numero: { valor: number; legenda: string };
@@ -51,13 +52,13 @@ async function comNomes(banco: Banco, destaques: Destaque[], desempenhos: readon
   if (!destaques.length) return [];
   const ids = destaques.map((d) => d.jogadorId);
   const nomes = new Map(
-    (await banco.query<{ id: string; username: string; posicao: Posicao }>(`SELECT id::text AS id, username, posicao FROM jogador WHERE id = ANY($1::bigint[])`, [ids])).rows.map((r) => [r.id, r]),
+    (await banco.query<{ id: string; username: string; apelido: string | null; posicao: Posicao }>(`SELECT id::text AS id, username, apelido, posicao FROM jogador WHERE id = ANY($1::bigint[])`, [ids])).rows.map((r) => [r.id, r]),
   );
   return destaques.flatMap((d) => {
-    const { username, posicao: cadastro } = nomes.get(d.jogadorId) ?? {};
+    const { username, apelido, posicao: cadastro } = nomes.get(d.jogadorId) ?? {};
     const ultimo = [...desempenhos].reverse().find((x) => x.jogadorId === d.jogadorId && x.posicao === d.posicao);
     if (!username || !ultimo) return [];
-    return [{ posicao: d.posicao, ...(d.serie ? { serie: d.serie } : {}), username, time: ultimo.time, nota: d.nota, numero: d.numero, jogos: d.jogos, ...(cadastro && cadastro !== d.posicao ? { posicaoDeOrigem: cadastro } : {}) }];
+    return [{ posicao: d.posicao, ...(d.serie ? { serie: d.serie } : {}), username, apelido: apelido ?? null, time: ultimo.time, nota: d.nota, numero: d.numero, jogos: d.jogos, ...(cadastro && cadastro !== d.posicao ? { posicaoDeOrigem: cadastro } : {}) }];
   });
 }
 

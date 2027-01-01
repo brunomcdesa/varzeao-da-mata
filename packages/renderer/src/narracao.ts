@@ -476,7 +476,7 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
       // Só a primeira vez: se o rival diminuir e a Goleada voltar, não repete (4×1, 4×2, 5×2).
       const golDaGoleada = !goleou.has(atq) && ehGoleada(placar[atq], placar[rival]);
       if (golDaGoleada) goleou.add(atq);
-      const placaExtra = lance.golDePlaca ? [`Esse vai pra galeria! Que gol!`, `Coisa de cinema no Varzeão!`] : null;
+      const placaExtra = lance.golDePlaca ? nome ? [`${nome}! Esse vai pra galeria!`, `${nome}! Coisa de cinema no Varzeão!`] : [`Esse vai pra galeria! Que gol!`, `Coisa de cinema no Varzeão!`] : null;
       const extras = placaExtra ?? (golDaGoleada
         ? nome
           ? [`${nome}! E é goleada ${doTime(time(atq))}!`, `${nome} de novo! Goleada ${doTime(time(atq))}!`]
@@ -539,8 +539,14 @@ export function montarNarracao(roteiro: Roteiro, apelidos?: Record<Lado, (string
     });
     d.cobrancas.forEach((c, k) => {
       const res = resultadoDaCobranca(d, k, r.seed);
+      // Com apelido falável, toda cobrança diz quem bateu (ADR-0237).
+      const batedor = nomeDe(ocupanteNo(c.cobrador, r.lances.length)) ? referencia(c.cobrador, true, r.lances.length) : null;
       const opcoes: [string, Tom][] =
-        res === 'GOL'
+        batedor && res === 'GOL'
+          ? [[`Converteu ${batedor}!`, 'animado'], [`Gol ${comPreposicao(batedor, 'do')}! Bateu bem!`, 'animado'], [`No canto! Gol ${comPreposicao(batedor, 'do')}!`, 'animado']]
+        : batedor && res === 'FORA'
+          ? [[`Pra fora! Desperdiçou ${batedor}!`, 'animado'], [`Mandou longe ${batedor}!`, 'animado']]
+        : res === 'GOL'
           ? [[`Converteu ${doTime(time(c.lado))}!`, 'animado'], [`Gol! Bateu bem!`, 'animado'], [`No canto! Gol ${doTime(time(c.lado))}!`, 'animado']]
           : res === 'DEFESA'
             ? [[`Pegou! ${cap(referencia(c.goleiro, true, r.lances.length))} defende!`, 'grito'], [`Defendeu!`, 'grito']]

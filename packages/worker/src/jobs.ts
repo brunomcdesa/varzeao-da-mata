@@ -884,7 +884,7 @@ export async function jobCraqueDaTemporada(c: ContextoDoJob): Promise<number | n
     ...(b ? { craqueDaTemporadaB: { username: b.s.username, apelido: b.s.apelido ?? null, time: b.s.time_id, posicao: b.s.posicao, notaMedia: Number(b.s.media), gols: b.gols, jogos: Number(b.s.jogos), votos: Number(b.s.votos) } } : {}),
     fimDaTemporada: {
       ...(historia?.artilheiro ? { artilheiro: { username: historia.artilheiro.username, apelido: historia.artilheiro.apelido ?? null, time: historia.artilheiro.time, posicao: historia.artilheiro.posicao, gols: historia.artilheiro.gols } } : {}),
-      ...(historia?.goleiro && !destaques.length ? { goleiro: { username: historia.goleiro.username, time: historia.goleiro.time, notaMedia: historia.goleiro.notaMedia } } : {}),
+      ...(historia?.goleiro && !destaques.length ? { goleiro: { username: historia.goleiro.username, apelido: historia.goleiro.apelido ?? null, time: historia.goleiro.time, notaMedia: historia.goleiro.notaMedia } } : {}),
       proxima,
       // Créditos dos Apoiadores (ADR-0108), a partir da T3.
       ...(temMoedas(t.numero) && (await creditosDaTemporada(c.banco, t.numero)).length ? { apoiadores: await creditosDaTemporada(c.banco, t.numero) } : {}),
