@@ -8,6 +8,13 @@ export function desfechoDoMataMata(p: Pick<PartidaPublica, 'mataMata'>, r: { ven
   if (!m || !r.vencedor) return null;
   const quem = FALA_DO_TIME[r.times[r.vencedor]].curto;
   const serie = m.serie ? ` da Série ${m.serie}` : '';
+  if (m.supercopa) return `🏆 ${quem} campeão da Supercopa`;
+  // Mundial da Mata (ADR-0211): `etapa` é SEMIFINAL em toda fase antes da Final; quem diz a fase é `mundial`.
+  if (m.mundial) {
+    if (m.etapa === 'FINAL') return `🏆 ${quem} campeão do Mundial da Mata`;
+    const proxima = { Semifinal: 'na Final', Quartas: 'na Semifinal', Oitavas: 'nas Quartas' }[m.mundial];
+    return proxima ? `${quem} está ${proxima} do Mundial!` : `${quem} avança no Mundial!`;
+  }
   // Copa de 20 (ADR-0182): direto às Quartas, Repescagem ou ainda depende.
   const destino = destinoDoVencedor(m, r.vencedor);
   if (destino) return m.copa === 'REPESCAGEM' ? `${quem} está nas Quartas da Copa!` : destino === 'QUARTAS' ? `${quem} vai direto às Quartas da Copa!` : destino === 'REPESCAGEM' ? `${quem} avança e vai à Repescagem da Copa!` : `${quem} avança na Copa: Quartas ou Repescagem, depende dos outros Clássicos`;

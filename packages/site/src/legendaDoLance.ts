@@ -12,8 +12,8 @@ type Nomes = Record<Lado, (string | null)[]>;
 export interface LegendaDoLance {
   lado: Lado | null;
   texto: string;
-  /** TOQUE entre os lances, JOGADA em andamento, GOL ou DESFECHO depois que se resolve. */
-  tipo: 'TOQUE' | 'JOGADA' | 'GOL' | 'DESFECHO';
+  /** TOQUE entre os lances, JOGADA em andamento, GOL DESFECHO depois que se resolve ou PENALTIS na disputa. */
+  tipo: 'TOQUE' | 'JOGADA' | 'GOL' | 'DESFECHO' | 'PENALTIS';
 }
 
 /** De quanto em quanto tempo a frase do toque de bola pode trocar (s de jogo). */
@@ -24,7 +24,12 @@ const DESFECHO_NA_TELA = 4 * VELOCIDADE_AO_VIVO;
 export function legendaDoLance(tl: Timeline, t: number, nomes: Nomes): LegendaDoLance {
   const r = tl.resultado;
   const quem = (s: SlotRef | undefined, em = t) => (s ? (nomes[s.lado][tl.ocupanteEm(s, em)] ?? 'Jogador da Base') : '');
-  if (t > tl.duracaoDoJogo) return { lado: null, texto: 'Disputa de pênaltis', tipo: 'TOQUE' };
+  if (t > tl.duracaoDoJogo) {
+    // O placar da disputa até agora: só as cobranças que já se resolveram.
+    const pen = tl.estado(t).penaltis;
+    const time = (l: Lado) => FALA_DO_TIME[r.times[l]].curto;
+    return { lado: null, texto: pen ? `Pênaltis: ${time('mandante')} ${pen.placar.mandante} × ${pen.placar.visitante} ${time('visitante')}` : 'Disputa de pênaltis', tipo: 'PENALTIS' };
+  }
   if (t >= tl.duracaoDoJogo) return { lado: null, texto: 'Fim de jogo', tipo: 'DESFECHO' };
   const parada = tl.pausaEm(t);
   if (parada) return { lado: null, texto: parada.tipo === 'INTERVALO' ? 'Intervalo' : parada.tipo === 'PRORROGACAO' ? 'Empate nos 90 minutos: vem a prorrogação' : 'Os Times trocam de lado', tipo: 'TOQUE' };

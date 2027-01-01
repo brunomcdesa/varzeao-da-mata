@@ -6173,6 +6173,8 @@ body.com-folha .abas-app {
 /* Ao Vivo: a Legenda fica por cima do pé do campo, para o campo continuar inteiro na tela. */
 .campo-ao-vivo { position: relative; }
 .campo-ao-vivo .legenda-do-lance { position: absolute; left: 8px; right: 8px; bottom: 8px; width: auto; min-height: 0; margin: 0; padding: 5px 8px; font-size: 0.9rem; }
+/* Nos pênaltis, o placar da disputa (com as bolinhas) é desenhado bem aí: a legenda sai da frente. */
+.campo-ao-vivo .legenda-do-lance[data-tipo='PENALTIS'] { display: none; }
 /* Replay no celular: campo e Legenda juntos na tela. */
 @media (max-width: 719px) {
   .campo-do-replay { width: clamp(300px, calc((100dvh - var(--altura-topo, 60px) - 60px - var(--altura-abas) - env(safe-area-inset-bottom) - 84px) * 9 / 16), 100%); }
