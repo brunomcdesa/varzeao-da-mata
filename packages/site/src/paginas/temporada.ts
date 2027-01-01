@@ -136,6 +136,9 @@ export const paginaTemporada: Pagina = async (main) => {
   const ultimos = encerradas(l, agora);
   // Copa, Supercopa e Mundial cruzam as Séries: bloco próprio, sem selo de Série.
   const deCopas = temSeries(l) ? ultimos.filter(foraDasSeries).slice(0, porSerie) : [];
+  const blocoDasCopas = deCopas.length ? html`<h3 class="subsecao-serie"><span class="selo-serie selo-amistoso">Copas e Mundial</span></h3><ul class="placas">${deCopas.map((x) => linhaDePartida(x, { comDia: true }))}</ul>` : '';
+  // No topo só quando o último jogo foi de copa; com a Liga andando, desce.
+  const copasPrimeiro = deCopas.length > 0 && deCopas[0] === ultimos[0];
   const numero = l.temporada?.numero ?? '';
   const fmt1 = (n: number) => n.toFixed(1).replace('.', ',');
 
@@ -156,13 +159,14 @@ export const paginaTemporada: Pagina = async (main) => {
         <div class="painel-lado">
           <section aria-labelledby="titulo-ultimos">
             <h2 id="titulo-ultimos" class="painel-subtitulo">Últimos jogos</h2>
-            ${deCopas.length ? html`<h3 class="subsecao-serie"><span class="selo-serie selo-amistoso">Copas e Mundial</span></h3><ul class="placas">${deCopas.map((x) => linhaDePartida(x, { comDia: true }))}</ul>` : ''}
+            ${copasPrimeiro ? blocoDasCopas : ''}
             ${ultimos.length
               ? series.map((s) => {
                   const da = ultimos.filter((x) => serieDaPartida(x) === s && !(temSeries(l) && foraDasSeries(x))).slice(0, porSerie);
                   return da.length ? html`${temSeries(l) ? html`<h3 class="subsecao-serie">${selo(s)}</h3>` : ''}<ul class="placas">${da.map((x) => linhaDePartida(x, { comDia: true }))}</ul>` : '';
                 })
               : html`<p class="destaque-nota">Ainda não teve jogo nesta Temporada.</p>`}
+            ${copasPrimeiro ? '' : blocoDasCopas}
             <p class="tabela-link"><a href="#/jogos">Todos os jogos</a> · <a href="#/tabela">Tabela completa</a></p>
           </section>
         </div>
