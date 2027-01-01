@@ -592,7 +592,7 @@ O lado escolhido por batedor e goleiro na Disputa de pênaltis; quem não escolh
 _Avoid_: lado, direção
 
 **Janela de Transferências**:
-O período da Pré-temporada, até o Corte do primeiro jogo da Temporada, em que qualquer Jogador pode trocar para qualquer Time, de qualquer Série, desde que o destino tenha vaga na Posição (ADR-0171). Conta a hora do pedido. Não gasta a Transferência da Temporada (ADR-0022, ADR-0096). Os Times do Mundial e da Supercopa ficam travados, sem entrada nem saída, até a Supercopa acabar (ADR-0237).
+O período da Pré-temporada, até o Corte do primeiro jogo da Temporada, em que qualquer Jogador pode trocar para qualquer Time, de qualquer Série, desde que o destino tenha vaga na Posição (ADR-0171). Conta a hora do pedido. Não gasta a Transferência da Temporada (ADR-0022, ADR-0096). Ninguém entra nem sai dos Times que estão no Mundial, até serem eliminados, nem dos da Supercopa, até ela acabar (ADR-0237 e ADR-0238).
 _Avoid_: mercado, janela de inverno
 
 **Rebalanceamento**:

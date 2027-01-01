@@ -15,7 +15,7 @@ const doTimeCurto = (t: TimeId) => `d${FALA_DO_TIME[t].artigo} ${FALA_DO_TIME[t]
 import { avisarPessoas, avisoDaTransferencia } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { tecnicoObrigatorioNaPartida } from './planoDoTime.js';
-import { ATE_O_FIM_DA_SUPERCOPA, FECHADO_NO_FIM_DA_LIGA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, noTetoDoElenco, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
+import { NINGUEM_ENTRA_NEM_SAI, FECHADO_NO_FIM_DA_LIGA, FECHADO_NO_MATA_MATA, FECHADO_NA_COPA, LIMITE_POR_POSICAO, limitesAgora, noTetoDoElenco, transferirJogador, trocasFechadasAgora, type Resultado } from './coletar.js';
 import { seriesAtivas, seriesDaTemporada } from './series.js';
 import { antesDoFimDaSupercopa } from './supercopa.js';
 import { capitaoDaPartida, ordemDoCapitao, proximaPartidaDoTime, suspensos } from './temporada2.js';
@@ -549,7 +549,7 @@ interface PedidoAberto {
 
 /** Aceito (ou vencido) com as trocas fechadas: espera a Final da Copa (ADR-0166) ou o fim da Supercopa (ADR-0237). */
 const AGUARDA_COPA = 'AGUARDA_COPA';
-const DEPOIS_DA = { COPA: 'depois da Final da Copa', SUPERCOPA: 'depois da Supercopa' } as const;
+const DEPOIS_DA = { COPA: 'depois da Final da Copa', SUPERCOPA: 'quando o Time sair do Mundial ou a Supercopa acabar' } as const;
 const avisoDaEspera = (f: 'COPA' | 'SUPERCOPA') => `o pedido foi aceito: a troca acontece ${DEPOIS_DA[f]}. ⚽`;
 
 /** O Time de um Jogador agora (para saber se ele está travado). */
@@ -579,7 +579,7 @@ function motivoDaQueda(r: Resultado, mensagem?: string): string {
   if (mensagem === FECHADO_NA_COPA) return 'a Copa começou: durante a Copa ninguém troca de time, dá para pedir de novo depois da Final da Copa';
   if (mensagem === FECHADO_NO_MATA_MATA) return 'o Mata-mata começou';
   if (mensagem === FECHADO_NO_FIM_DA_LIGA) return 'a Liga chegou ao fim';
-  if (mensagem?.includes(ATE_O_FIM_DA_SUPERCOPA)) return 'um dos times está travado até o fim da Supercopa';
+  if (mensagem?.includes(NINGUEM_ENTRA_NEM_SAI)) return 'um dos times está travado pelo Mundial ou pela Supercopa';
   if (r === 'DESTINO_CHEIO') return 'a vaga acabou enquanto esperava';
   if (r === 'TRANSFERENCIA_USADA') return 'você já tinha usado a troca';
   if (r === 'TRANSFERENCIA_FECHADA') return 'as transferências fecharam';
@@ -701,7 +701,7 @@ export async function convidar(
     cargo?.time ?? (await b.query<{ time_id: TimeId }>(`SELECT time_id FROM jogador WHERE id = $1`, [o.autorId])).rows[0]?.time_id;
   if (!time) return { ok: false, mensagem: 'Você não cuida de nenhum Time.' };
   const fechadas = await trocasFechadasAgora(b, o.agora, [time, alvo.time_id]);
-  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: os Convites voltam depois da Final da Copa.' : 'Um dos dois Times está travado até o fim da Supercopa: o Convite fica para depois dela.' };
+  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: os Convites voltam depois da Final da Copa.' : 'Um dos dois Times está travado pelo Mundial ou pela Supercopa: o Convite fica para quando ele for liberado.' };
   const d = await quemDecide(b, time, o.agora, o.comVinculo);
   if (!d || d.jogadorId !== o.autorId) return { ok: false, mensagem: 'Só o Técnico (ou o Capitão, sem Técnico) convida.' };
   if (alvo.time_id === time) return { ok: false, mensagem: 'Esse Jogador já é do seu Time.' };
@@ -832,7 +832,7 @@ export async function proporTroca(
   if (a.time_id === bb.time_id) return { ok: false, mensagem: 'Os dois já são do mesmo Time.' };
   if (a.posicao !== bb.posicao) return { ok: false, mensagem: 'A Troca casada é entre Jogadores da mesma Posição.' };
   const fechadas = await trocasFechadasAgora(b, o.agora, [a.time_id, bb.time_id]);
-  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: as Trocas casadas voltam depois da Final da Copa.' : 'Um dos dois Times está travado até o fim da Supercopa: a Troca casada fica para depois dela.' };
+  if (fechadas) return { ok: false, mensagem: fechadas === 'COPA' ? 'Durante a Copa ninguém troca de time: as Trocas casadas voltam depois da Final da Copa.' : 'Um dos dois Times está travado pelo Mundial ou pela Supercopa: a Troca casada fica para quando ele for liberado.' };
   const ehJogador = o.autorId === a.id || o.autorId === bb.id;
   if (!ehJogador) {
     const [da, db] = await Promise.all([quemDecide(b, a.time_id, o.agora, o.comVinculo), quemDecide(b, bb.time_id, o.agora, o.comVinculo)]);

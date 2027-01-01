@@ -82,7 +82,7 @@ describe('Vínculo à vista e quem não tem Vínculo (ADRs 0123 e 0124)', () => 
     // Times travados até a Supercopa (ADR-0237): aparecem sem botão.
     const travado = blocoDisponiveis(p, '', null, p.disponiveis!.map((x) => x.time)).s;
     expect(travado).not.toContain('data-tipo=');
-    expect(travado).toContain('Time travado até o fim da Supercopa');
+    expect(travado).toContain('Time travado pelo Mundial ou pela Supercopa');
   });
 
   it('Posição que falta nas vagas do painel não derruba Meu Time', () => {

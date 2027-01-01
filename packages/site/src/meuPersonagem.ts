@@ -382,7 +382,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         : fechado && !transferido
           ? fechado === 'COPA'
             ? html`<p>Durante a Copa ninguém troca de time. As transferências reabrem depois da Final da Copa, antes da Fase de Liga.</p>`
-            : html`<p>O seu time joga o Mundial ou a Supercopa: ninguém entra nem sai dele até ela acabar${trava ? ` (${diaLongo(trava.apito)}, ${hora(trava.apito)})` : ''}.</p>`
+            : html`<p>${trava && !trava.daSupercopa?.includes(j.time) ? 'O seu time está no Mundial: ninguém entra nem sai dele até ser eliminado ou o Mundial acabar.' : `O seu time joga a Supercopa: ninguém entra nem sai dele até ela acabar${trava ? ` (${diaLongo(trava.apito)}, ${hora(trava.apito)})` : ''}.`}</p>`
         : usada
           ? transferido
             ? html`<p class="legenda">A página do Jogador atualiza na próxima publicação do site, em alguns minutos.</p>`
@@ -393,7 +393,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
                 <option value="">Escolha o time</option>
                 ${ativos.filter((t) => t !== j.time && !trava?.times.includes(t)).map((t) => html`<option value="${t}">${curto(t)}</option>`)}
               </select></label>
-              ${trava ? html`<p class="legenda">Travados até o fim da Supercopa (${diaLongo(trava.apito)}, ${hora(trava.apito)}): ${trava.times.map((t) => curto(t)).join(', ')}.</p>` : ''}
+              ${trava ? html`<p class="legenda">Travados pelo Mundial ou pela Supercopa: ${trava.times.map((t) => curto(t)).join(', ')}. Quem sai do Mundial é liberado; os da Supercopa, depois dela (${diaLongo(trava.apito)}, ${hora(trava.apito)}).</p>` : ''}
               <label><span>Posição</span><select name="posicao">
                 ${opcoesDePosicao}
               </select></label>

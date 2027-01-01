@@ -182,7 +182,7 @@ export function legendaDaAberturaAutomatica(d: DadosDaAberturaAutomatica): strin
     '',
     'Pra jogar, comente:',
     '👉 ENTRO + TIME + POSIÇÃO',
-    ...(d.supercopaEm ? [`🔄 Transferências abertas! Só os times ${d.mundialEm ? 'do Mundial e ' : ''}da Supercopa esperam ela acabar.`] : []),
+    ...(d.supercopaEm ? [d.mundialEm ? '🔄 Transferências abertas! Só quem está no Mundial ou na Supercopa espera a sua vez.' : '🔄 Transferências abertas! Só os times da Supercopa esperam ela acabar.'] : []),
     '',
     '#varzeaodamata #futebol #varzea',
   ].join('\n');

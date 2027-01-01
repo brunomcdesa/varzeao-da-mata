@@ -610,10 +610,10 @@ export async function transferirJogador(
   if (!soPosicao && (await copaEmAndamento(b, temporada, o.efetivaEm ?? o.quando))) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_NA_COPA };
   }
-  // Times do Mundial e da Supercopa (ADR-0237): ninguém entra nem sai deles até ela acabar.
+  // Times no Mundial ou na Supercopa (ADR-0237 e ADR-0238): ninguém entra nem sai deles.
   const trava = soPosicao ? null : await travaDaSupercopa(b, temporada, o.efetivaEm ?? o.quando);
   const travado = trava && [destino, j.time_id].find((t) => trava.times.includes(t));
-  if (trava && travado) return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: fechadoAteASupercopa(trava, travado) };
+  if (trava && travado) return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: timeTravado(trava, travado) };
   const onze = await onzeDaTemporada(b, temporada);
   // Janela de Transferências (T2, ADR-0022): na Pré-temporada, a troca não gasta a da Temporada.
   const janela = await emJanela(b, temporada, o.quando);
@@ -952,7 +952,7 @@ export async function copaEmAndamento(b: Banco, temporadaId: number, agora: Date
 
 /**
  * Por que a troca entre esses Times está fechada agora: a Copa em andamento (ADR-0088) ou um deles
- * é do Mundial ou da Supercopa, que ainda não acabou (ADR-0237). Convite e Troca casada nem nascem.
+ * está travado pelo Mundial ou pela Supercopa (ADR-0238). Convite e Troca casada nem nascem.
  * null: não está fechada por isso.
  */
 export async function trocasFechadasAgora(b: Banco, agora: Date, times: readonly TimeId[]): Promise<'COPA' | 'SUPERCOPA' | null> {
@@ -969,13 +969,15 @@ export const FECHADO_NA_COPA = 'durante a Copa ninguém troca de time. As transf
 /** Nos pontos corridos (ADR-0187) não há Mata-mata da Liga: as trocas fecham no Corte do último jogo. */
 export const FECHADO_NO_FIM_DA_LIGA = 'a Liga chegou ao fim: não dá mais para trocar de time nesta temporada. ⚽';
 export const FECHADO_NO_MATA_MATA = 'o Mata-mata começou: não dá mais para trocar de time nesta temporada. ⚽';
-/** A mensagem de quando a troca não vale porque um dos Times espera o fim da Supercopa (ADR-0237). */
-export function fechadoAteASupercopa(trava: TravaDaSupercopa, time: TimeId): string {
+/** A mensagem de quando a troca não vale porque um dos Times está no Mundial ou na Supercopa (ADR-0238). */
+export function timeTravado(trava: TravaDaSupercopa, time: TimeId): string {
+  const inicio = `${NINGUEM_ENTRA_NEM_SAI} ${doTime(time)}`;
+  if (!trava.daSupercopa.includes(time)) return `${inicio} enquanto o time está no Mundial: libera quando ele for eliminado ou o Mundial acabar. ⚽`;
   const dia = trava.apito.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit' });
   const hora = trava.apito.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric' });
-  return `ninguém entra nem sai ${doTime(time)} ${ATE_O_FIM_DA_SUPERCOPA} (${dia}, ${Number(hora)}h): é time ${trava.comMundial ? 'do Mundial ou da Supercopa' : 'da Supercopa'}. Os outros já podem trocar entre si. ⚽`;
+  return `${inicio} até o fim da Supercopa (${dia}, ${Number(hora)}h). ⚽`;
 }
-export const ATE_O_FIM_DA_SUPERCOPA = 'até o fim da Supercopa';
+export const NINGUEM_ENTRA_NEM_SAI = 'ninguém entra nem sai';
 
 /** Voto no Craque: "3" e "A3" são o 3 da Série A; "B3" é o 3 da Série B (ADR-0017). */
 async function votar(b: Banco, c: Comentario, voto: { numero: number; serie?: Serie }, ctx: Contexto): Promise<Resultado> {

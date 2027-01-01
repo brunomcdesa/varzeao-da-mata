@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TIMES_FUNDADORES, TIMES_NOVOS, estruturaDaLiga, type TimeId } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { criarTemporada, somarDias } from '../src/calendario.js';
-import { processarComentario, transferirJogador } from '../src/coletar.js';
+import { processarComentario, timeTravado, transferirJogador } from '../src/coletar.js';
 import { legendaDoResumo } from '../src/jobs.js';
 import { avancarMundialPendente, diasDoMundialNoBanco, timesDoMundialNoBanco } from '../src/mundial.js';
 import { rodarPartida } from '../src/partida.js';
@@ -65,7 +65,7 @@ async function cicloComSeisCampeoes(): Promise<void> {
 }
 
 describe('Mundial da Mata (ADR-0211)', () => {
-  it('trava todos os Times do Mundial até a Supercopa acabar, até os que folgam na 1ª fase (ADR-0237)', async () => {
+  it('trava os Times do Mundial, até os que folgam na 1ª fase, e solta quem é eliminado (ADR-0238)', async () => {
     await cicloComSeisCampeoes();
     const id = await inscrever('livre', 'SUCURI', 'ATA', '2026-12-16T12:00:00Z');
     const t = await t5('2027-01-05');
@@ -74,8 +74,22 @@ describe('Mundial da Mata (ADR-0211)', () => {
     expect((await travaDaSupercopa(banco, t, noMundial))?.times).toEqual(['CAP', 'JAC', 'LOB', 'ONC', 'SAG', 'TAT']);
     const r = await transferirJogador(banco, id, { times: ['ONC'] }, { quando: noMundial, ref: 'x1' });
     expect(r.resultado).toBe('TRANSFERENCIA_FECHADA');
-    expect(r.mensagem).toContain('do Mundial ou da Supercopa');
     expect((await transferirJogador(banco, id, { times: ['PRE'] }, { quando: noMundial, ref: 'x2' })).resultado).toBe('TRANSFERIDO');
+    // Eliminado: só solta no fim do Ao Vivo, e a mensagem de quem não é da Supercopa fala do Mundial.
+    const [jogo] = await jogos(t);
+    await rodarPartida(banco, jogo!.id, { seed: 3 });
+    const { apito, vencedor } = (await banco.query<{ apito: Date; vencedor: string }>(`SELECT apito_inicial AS apito, resultado->>'vencedor' AS vencedor FROM partida WHERE id = $1`, [jogo!.id])).rows[0]!;
+    const [ganhou, perdeu] = vencedor === 'mandante' ? [jogo!.mandante, jogo!.visitante] : [jogo!.visitante, jogo!.mandante];
+    const ms = new Date(apito).getTime();
+    const daSupercopa = (await travaDaSupercopa(banco, t, noMundial))!.daSupercopa;
+    expect((await travaDaSupercopa(banco, t, new Date(ms + 60_000)))!.times).toContain(perdeu);
+    const depois = (await travaDaSupercopa(banco, t, new Date(ms + 3600_000)))!.times;
+    expect(depois).toContain(ganhou);
+    expect(depois.includes(perdeu)).toBe(daSupercopa.includes(perdeu));
+    expect(timeTravado({ times: [ganhou], daSupercopa: [], apito: new Date(apito) }, ganhou)).toContain('enquanto o time está no Mundial');
+    // Mundial acabado (Final jogada): só os da Supercopa seguem travados, até ela acabar.
+    await banco.query(`UPDATE rodada SET numero = 91 WHERE id = (SELECT rodada_id FROM partida WHERE id = $1)`, [jogo!.id]);
+    expect((await travaDaSupercopa(banco, t, new Date(ms + 3600_000)))!.times).toEqual(daSupercopa);
     expect(await travaDaSupercopa(banco, t, new Date('2027-01-04T12:00:00Z'))).toBeNull();
   });
 
