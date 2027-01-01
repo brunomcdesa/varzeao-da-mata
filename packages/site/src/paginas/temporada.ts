@@ -46,23 +46,27 @@ function lider(l: LigaPublica, s: Serie, forma: ReturnType<typeof formaDosTimes>
 }
 
 /**
- * Card da Copa ou da Supercopa (ADR-0146), ao lado do Líder: com campeão, o escudo e a Final;
- * em andamento, a taça e a etapa da vez, com link para Jogos › Copa.
+ * Card do Mundial, da Copa ou da Supercopa (ADR-0146, ADR-0232), ao lado do Líder: com campeão, o escudo e a Final;
+ * em andamento, a taça e a etapa da vez, com link para a chave em Jogos.
  */
+const CARD_DA_TACA: Record<TacaDaTemporada['competicao'], { nome: string; campeao: string; classe: string }> = {
+  MUNDIAL: { nome: 'Mundial da Mata', campeao: 'Campeão do Mundial', classe: 'trofeu trofeu-mundial' },
+  COPA: { nome: 'Copa', campeao: 'Campeão da Copa', classe: 'trofeu trofeu-copa' },
+  SUPERCOPA: { nome: 'Supercopa', campeao: 'Campeão da Supercopa', classe: 'trofeu trofeu-supercopa' },
+};
 function cardDaTaca(x: TacaDaTemporada): Html {
-  const nome = x.competicao === 'COPA' ? 'Copa' : 'Supercopa';
-  const classe = x.competicao === 'COPA' ? 'trofeu trofeu-copa' : 'trofeu trofeu-supercopa';
+  const { nome, campeao, classe } = CARD_DA_TACA[x.competicao];
   if (x.campeao && x.final) {
     const pl = x.final.placar!;
     return html`<a class="lider-time lider-taca" href="#/time/${x.campeao}" style="--cor:${IDENTIDADE[x.campeao].primaria}">
-      <span class="lider-rotulo">${taca(22, classe)} Campeão da ${nome}</span>
+      <span class="lider-rotulo">${taca(22, classe)} ${campeao}</span>
       <span class="lider-escudo">${escudoImg(x.campeao, 4, '', { reservar: true })}</span>
       <span class="lider-nome">${curto(x.campeao)}</span>
-      <span class="lider-pontos">${x.competicao === 'COPA' ? 'Final' : 'Jogo'}: ${curto(x.final.mandante)} ${pl.mandante} × ${pl.visitante} ${curto(x.final.visitante)}${pl.penaltis ? ` (pên. ${pl.penaltis.mandante}–${pl.penaltis.visitante})` : ''}</span>
+      <span class="lider-pontos">${x.competicao === 'SUPERCOPA' ? 'Jogo' : 'Final'}: ${curto(x.final.mandante)} ${pl.mandante} × ${pl.visitante} ${curto(x.final.visitante)}${pl.penaltis ? ` (pên. ${pl.penaltis.mandante}–${pl.penaltis.visitante})` : ''}</span>
       <span class="lider-vice">Vice: ${curto(x.vice!)}</span>
     </a>`;
   }
-  const destino = x.competicao === 'COPA' || !x.daVez ? '#/jogos/copa' : `#/partida/${x.daVez.id}`;
+  const destino = x.competicao === 'MUNDIAL' ? '#/jogos/mundial' : x.competicao === 'COPA' || !x.daVez ? '#/jogos/copa' : `#/partida/${x.daVez.id}`;
   return html`<a class="lider-time lider-taca em-andamento" href="${destino}">
     <span class="lider-rotulo">${nome}</span>
     <span class="lider-escudo">${taca(72, classe)}</span>

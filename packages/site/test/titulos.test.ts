@@ -39,6 +39,26 @@ describe('Copa e Supercopa na Temporada (ADR-0146)', () => {
   });
 });
 
+describe('Mundial da Mata na Temporada', () => {
+  const quartas = jogo(1, { rodada: 93, apito: '2027-01-01T18:00:00Z', placar: { mandante: 4, visitante: 2 }, classificado: 'CAP' });
+  const decisao = jogo(2, { rodada: 91, apito: '2027-01-03T21:00:00Z', placar: { mandante: 1, visitante: 1, penaltis: { mandante: 3, visitante: 4 } }, classificado: 'ONC' });
+
+  it('vem antes da Copa e da Supercopa, com a fase da vez', () => {
+    const l = liga([jogo(9, { rodada: 100 }), jogo(3, { copa: 'FINAL' }), quartas]);
+    const r = tacasDaTemporada(l, Date.parse('2027-01-01T17:00:00Z'));
+    expect(r.map((x) => x.competicao)).toEqual(['MUNDIAL', 'COPA', 'SUPERCOPA']);
+    expect(r[0]).toMatchObject({ etapa: 'Quartas', campeao: null });
+  });
+  it('entre uma fase e outra, mostra a fase seguinte', () => {
+    expect(tacasDaTemporada(liga([quartas]), Date.parse('2027-01-02T00:00:00Z'))[0]).toMatchObject({ etapa: 'Semifinal', campeao: null });
+  });
+  it('o campeão só aparece depois do fim do Ao Vivo da Final', () => {
+    const l = liga([quartas, decisao]);
+    expect(tacasDaTemporada(l, Date.parse('2027-01-03T21:05:00Z'))[0]).toMatchObject({ etapa: 'Final', campeao: null });
+    expect(tacasDaTemporada(l, Date.parse('2027-01-04T12:00:00Z'))[0]).toMatchObject({ campeao: 'ONC', vice: 'CAP', etapa: null });
+  });
+});
+
 describe('Títulos por Time na História (ADR-0146)', () => {
   it('soma Liga, Copa e Supercopa; ordena por Liga, depois Copa, depois Supercopa', () => {
     const ts = [
@@ -51,6 +71,11 @@ describe('Títulos por Time na História (ADR-0146)', () => {
     expect(r.map((x) => x.time)).toEqual(['CAP', 'ONC', 'TAT']);
     expect(legendaDosTitulos(r[0]!.titulos)).toBe('T4 · Copa T3');
     expect(legendaDosTitulos(r[2]!.titulos)).toBe('Copa T5 · Supercopa T4');
+  });
+  it('o Mundial conta e vem primeiro', () => {
+    const r = titulosPorTime([temporada(4, { campeao: 'ONC' }), temporada(5, { campeao: 'ONC', mundial: { campeao: 'TAT' } as TemporadaNaHistoria['mundial'], copa: final('TAT') })]);
+    expect(r.map((x) => x.time)).toEqual(['TAT', 'ONC']);
+    expect(legendaDosTitulos(r[0]!.titulos)).toBe('Mundial T5 · Copa T5');
   });
   it('Copa sem campeão não conta', () => {
     expect(titulosPorTime([temporada(3, { copa: { campeao: null, vice: null, final: null } })])).toEqual([]);

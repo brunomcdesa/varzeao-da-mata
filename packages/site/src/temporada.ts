@@ -2,7 +2,7 @@
  * Números da Temporada atual para a página da Temporada (regras testáveis fora do navegador).
  * Tudo sai do que o site já recebe (liga.json e jogadores.json), sem nada novo do worker.
  */
-import { NOME_DA_ETAPA_DA_COPA, ehRodadaDaSupercopa, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TemporadaNaHistoria, type TimeId } from '@liga/shared';
+import { NOME_DA_ETAPA_DA_COPA, RODADA_DA_FINAL_DO_MUNDIAL, ehRodadaDaSupercopa, ehRodadaDoMundial, nomeDaFaseDoMundial, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type Serie, type TemporadaNaHistoria, type TimeId } from '@liga/shared';
 import { situacaoAgora } from './calendario.js';
 
 /** Goleiro só entra na disputa com pelo menos 3 jogos (a mesma regra da História). */
@@ -122,11 +122,11 @@ export function vencedorDa(p: PartidaNoCalendario): TimeId | null {
   return null;
 }
 
-export type Competicao = 'LIGA' | 'COPA' | 'SUPERCOPA';
+export type Competicao = 'MUNDIAL' | 'LIGA' | 'COPA' | 'SUPERCOPA';
 
-/** A Copa ou a Supercopa da Temporada atual (ADR-0088, ADR-0118, ADR-0146), pelo relógio de quem vê. */
+/** O Mundial, a Copa ou a Supercopa da Temporada atual (ADR-0088, ADR-0118, ADR-0146, ADR-0232), pelo relógio de quem vê. */
 export interface TacaDaTemporada {
-  competicao: 'COPA' | 'SUPERCOPA';
+  competicao: 'MUNDIAL' | 'COPA' | 'SUPERCOPA';
   /** Em andamento: a etapa da vez ("Quartas de Final"); com campeão, null. */
   etapa: string | null;
   campeao: TimeId | null;
@@ -138,8 +138,9 @@ export interface TacaDaTemporada {
 }
 
 /**
- * Copa e Supercopa da Temporada atual para a página da Temporada (ADR-0146): o campeão só aparece
- * depois do fim do Ao Vivo da Final; antes disso, a etapa da vez. Ordem: Copa e depois Supercopa.
+ * Mundial, Copa e Supercopa da Temporada atual para a página da Temporada (ADR-0146): o campeão só aparece
+ * depois do fim do Ao Vivo da Final; antes disso, a etapa da vez. Ordem: Mundial (abre a
+ * Temporada), Copa e Supercopa.
  */
 export function tacasDaTemporada(l: LigaPublica, agora = Date.now()): TacaDaTemporada[] {
   const acabou = (p: PartidaNoCalendario) => !!p.placar && situacaoAgora(p, agora) === 'ENCERRADA';
@@ -151,9 +152,16 @@ export function tacasDaTemporada(l: LigaPublica, agora = Date.now()): TacaDaTemp
     const daVez = [...jogos].sort(porApito).find((p) => !acabou(p)) ?? final;
     return { competicao, etapa: daVez ? nome(daVez) : null, campeao: null, vice: null, final: null, daVez: daVez ?? null };
   };
+  const mundial = l.calendario.filter((p) => p.fase === 'MATA_MATA' && ehRodadaDoMundial(p.rodada));
+  const tacaDoMundial = taca('MUNDIAL', mundial, mundial.find((p) => p.rodada === RODADA_DA_FINAL_DO_MUNDIAL), (p) => nomeDaFaseDoMundial(p.rodada));
+  // Entre uma fase e outra os próximos jogos ainda não existem: vale a fase seguinte à última jogada.
+  if (tacaDoMundial && !tacaDoMundial.campeao && !tacaDoMundial.daVez) {
+    tacaDoMundial.etapa = nomeDaFaseDoMundial(Math.max(RODADA_DA_FINAL_DO_MUNDIAL, Math.min(...mundial.map((p) => p.rodada)) - 1));
+  }
   const copa = l.calendario.filter((p) => p.copa);
   const supercopa = l.calendario.filter((p) => ehRodadaDaSupercopa(p.rodada));
   return [
+    tacaDoMundial,
     taca('COPA', copa, copa.find((p) => p.copa === 'FINAL'), (p) => NOME_DA_ETAPA_DA_COPA[p.copa!]),
     taca('SUPERCOPA', supercopa, supercopa[0], () => 'Jogo único'),
   ].filter((t): t is TacaDaTemporada => t !== null);
@@ -165,12 +173,12 @@ export interface Titulo {
   temporada: number;
 }
 
-const ORDEM_DAS_COMPETICOES: readonly Competicao[] = ['LIGA', 'COPA', 'SUPERCOPA'];
+const ORDEM_DAS_COMPETICOES: readonly Competicao[] = ['MUNDIAL', 'LIGA', 'COPA', 'SUPERCOPA'];
 
 /**
- * Galeria "Títulos por Time" (ADR-0146): Liga, Copa e Supercopa. Ordem dos Times: mais Títulos da
- * Liga, depois da Copa, depois da Supercopa; empate vai para quem ganhou o primeiro antes. Os
- * Títulos de cada Time vêm na ordem Liga, Copa, Supercopa e, dentro de cada uma, por Temporada.
+ * Galeria "Títulos por Time" (ADR-0146): Mundial, Liga, Copa e Supercopa. Ordem dos Times: mais
+ * Títulos do Mundial (o mais raro, ADR-0211), depois da Liga, depois da Copa, depois da Supercopa; empate vai para quem ganhou o primeiro antes. Os
+ * Títulos de cada Time vêm na ordem Mundial, Liga, Copa, Supercopa e, dentro de cada uma, por Temporada.
  */
 export function titulosPorTime(temporadas: readonly TemporadaNaHistoria[]): { time: TimeId; titulos: Titulo[] }[] {
   const por = new Map<TimeId, Titulo[]>();
@@ -178,6 +186,7 @@ export function titulosPorTime(temporadas: readonly TemporadaNaHistoria[]): { ti
     if (time) por.set(time, [...(por.get(time) ?? []), { competicao, temporada }]);
   };
   for (const t of temporadas) {
+    somar(t.mundial?.campeao, 'MUNDIAL', t.numero);
     somar(t.campeao, 'LIGA', t.numero);
     somar(t.copa?.campeao, 'COPA', t.numero);
     somar(t.supercopa?.campeao, 'SUPERCOPA', t.numero);
@@ -188,6 +197,7 @@ export function titulosPorTime(temporadas: readonly TemporadaNaHistoria[]): { ti
     .map(([time, ts]) => ({ time, titulos: [...ts].sort((a, b) => ordem(a) - ordem(b) || a.temporada - b.temporada) }))
     .sort(
       (a, b) =>
+        quantos(b.titulos, 'MUNDIAL') - quantos(a.titulos, 'MUNDIAL') ||
         quantos(b.titulos, 'LIGA') - quantos(a.titulos, 'LIGA') ||
         quantos(b.titulos, 'COPA') - quantos(a.titulos, 'COPA') ||
         quantos(b.titulos, 'SUPERCOPA') - quantos(a.titulos, 'SUPERCOPA') ||
@@ -198,9 +208,10 @@ export function titulosPorTime(temporadas: readonly TemporadaNaHistoria[]): { ti
 /** Competições que contam como Título na página do Time: as da galeria e a Série B. */
 export type CompeticaoDoTime = Competicao | 'SERIE_B';
 
-/** Títulos de um Time, na ordem Liga, Série B, Copa e Supercopa; as Temporadas em ordem. */
+/** Títulos de um Time, na ordem Mundial, Liga, Série B, Copa e Supercopa; as Temporadas em ordem. */
 export function titulosDoTime(temporadas: readonly TemporadaNaHistoria[], time: TimeId): { competicao: CompeticaoDoTime; temporadas: number[] }[] {
   const ganhou: [CompeticaoDoTime, (t: TemporadaNaHistoria) => TimeId | null | undefined][] = [
+    ['MUNDIAL', (t) => t.mundial?.campeao],
     ['LIGA', (t) => t.campeao],
     ['SERIE_B', (t) => t.serieB?.campeao],
     ['COPA', (t) => t.copa?.campeao],
@@ -213,7 +224,7 @@ export function titulosDoTime(temporadas: readonly TemporadaNaHistoria[], time: 
 
 /** Legenda da galeria: "T1, T2 · Copa T3, T5 · Supercopa T4". */
 export function legendaDosTitulos(titulos: readonly Titulo[]): string {
-  const nome: Record<Competicao, string> = { LIGA: '', COPA: 'Copa ', SUPERCOPA: 'Supercopa ' };
+  const nome: Record<Competicao, string> = { MUNDIAL: 'Mundial ', LIGA: '', COPA: 'Copa ', SUPERCOPA: 'Supercopa ' };
   return ORDEM_DAS_COMPETICOES.map((c) => {
     const ns = titulos.filter((x) => x.competicao === c).map((x) => `T${x.temporada}`);
     return ns.length ? `${nome[c]}${ns.join(', ')}` : '';

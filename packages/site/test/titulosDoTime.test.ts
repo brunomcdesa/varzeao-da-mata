@@ -13,4 +13,8 @@ describe('titulosDoTime', () => {
     expect(titulosDoTime(temporadas, 'TAT' as never)).toEqual([{ competicao: 'SERIE_B', temporadas: [3] }]);
     expect(titulosDoTime(temporadas, 'ARA' as never)).toEqual([]);
   });
+  it('o Mundial vem primeiro', () => {
+    const ts = [t(5, { campeao: 'JAC', mundial: { campeao: 'JAC' } })];
+    expect(titulosDoTime(ts, 'JAC' as never).map((x) => x.competicao)).toEqual(['MUNDIAL', 'LIGA']);
+  });
 });

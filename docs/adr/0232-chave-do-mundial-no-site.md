@@ -17,6 +17,7 @@ O Mundial da Mata (ADR-0211) só aparecia no Reels e na História. Quem segue a 
 - **Preenchimento:** cada vaga se preenche assim que a competição dela acaba, sem esperar o fechamento da Temporada.
 - **Explicação:** a conta dos pontos de cada Time, o motivo do desempate e as regras do ADR-0211.
 - **Dados:** o worker publica `mundial` no `liga.json` com o mesmo ranking que cria os jogos. O site só monta a chave com a mesma ordem das posições (`ordemDaChave`).
+- **Temporada, História e Time:** o Mundial ganha card na página Temporada (o primeiro, antes da Copa e da Supercopa), os fatos da Temporada na História e a taça branca na galeria "Títulos por Time" e na página do Time. Na ordem da galeria, o Título do Mundial vale antes do da Liga, por ser o mais raro.
 - **Sem estragar o Ao Vivo:** o Título só entra na conta depois do fim do Ao Vivo do jogo que decide.
 
 ## Consequências

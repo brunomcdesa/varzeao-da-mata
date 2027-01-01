@@ -5739,6 +5739,11 @@ body.com-folha .abas-app {
   color: #ffffff;
   filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.8));
 }
+/* No papel creme da História, a taça branca precisa de contorno escuro para aparecer. */
+.galeria-tacas .trofeu-mundial,
+.fato-taca .trofeu-mundial {
+  filter: drop-shadow(1px 0 0 #2a1a10) drop-shadow(-1px 0 0 #2a1a10) drop-shadow(0 1px 0 #2a1a10) drop-shadow(0 -1px 0 #2a1a10);
+}
 .fato-taca dt .taca {
   margin-right: 4px;
   vertical-align: -2px;

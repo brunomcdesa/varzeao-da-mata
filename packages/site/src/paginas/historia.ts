@@ -9,23 +9,23 @@ import type { Pagina } from './tipos.js';
 
 type Placar = { mandante: number; visitante: number; penaltis?: { mandante: number; visitante: number } };
 
-/** Classe da taça por competição (ADR-0146): dourada na Liga, verde-esmeralda na Copa, azul na Supercopa (ADR-0174). */
-const CLASSE_DA_TACA: Record<Competicao, string> = { LIGA: 'trofeu', COPA: 'trofeu trofeu-copa', SUPERCOPA: 'trofeu trofeu-supercopa' };
+/** Classe da taça por competição (ADR-0146): branca no Mundial (ADR-0232), dourada na Liga, verde-esmeralda na Copa, azul na Supercopa (ADR-0174). */
+const CLASSE_DA_TACA: Record<Competicao, string> = { MUNDIAL: 'trofeu trofeu-mundial', LIGA: 'trofeu', COPA: 'trofeu trofeu-copa', SUPERCOPA: 'trofeu trofeu-supercopa' };
 
 const timeLink = (t: TimeId) => html`<a class="time-link" href="#/time/${t}">${escudoImg(t, 0.75)} ${curto(t)}</a>`;
 
-/** Campeão e vice da Copa ou da Supercopa (ADR-0146): só com campeão; a Final vai como link. */
-function fatosDaTaca(nome: 'Copa' | 'Supercopa', competicao: Competicao, campeao: TimeId | null, final: { partidaId: number; mandante: TimeId; visitante: TimeId; placar: Placar | null } | null): Html[] {
+/** Campeão e vice do Mundial, da Copa ou da Supercopa (ADR-0146): só com campeão; a Final vai como link. */
+function fatosDaTaca(nome: 'do Mundial' | 'da Copa' | 'da Supercopa', competicao: Competicao, campeao: TimeId | null, final: { partidaId: number; mandante: TimeId; visitante: TimeId; placar: Placar | null } | null): Html[] {
   if (!campeao) return [];
   const vice = final ? (final.mandante === campeao ? final.visitante : final.mandante) : null;
   const pl = final?.placar;
   return [
-    html`<div class="fato-taca"><dt>${taca(14, CLASSE_DA_TACA[competicao])} Campeão da ${nome}</dt><dd>${timeLink(campeao)}${
+    html`<div class="fato-taca"><dt>${taca(14, CLASSE_DA_TACA[competicao])} Campeão ${nome}</dt><dd>${timeLink(campeao)}${
       final && pl
-        ? html`<small><a href="#/partida/${final.partidaId}">${nome === 'Copa' ? 'Final' : 'Jogo'}: ${curto(final.mandante)} ${pl.mandante} × ${pl.visitante} ${curto(final.visitante)}</a>${pl.penaltis ? ` · pênaltis ${pl.penaltis.mandante}–${pl.penaltis.visitante}` : ''}</small>`
+        ? html`<small><a href="#/partida/${final.partidaId}">${competicao === 'SUPERCOPA' ? 'Jogo' : 'Final'}: ${curto(final.mandante)} ${pl.mandante} × ${pl.visitante} ${curto(final.visitante)}</a>${pl.penaltis ? ` · pênaltis ${pl.penaltis.mandante}–${pl.penaltis.visitante}` : ''}</small>`
         : ''
     }</dd></div>`,
-    ...(vice ? [html`<div><dt>Vice da ${nome}</dt><dd>${timeLink(vice)}</dd></div>`] : []),
+    ...(vice ? [html`<div><dt>Vice ${nome}</dt><dd>${timeLink(vice)}</dd></div>`] : []),
   ];
 }
 
@@ -52,9 +52,10 @@ function linhaDaTemporada(t: TemporadaNaHistoria): Html {
     }</dd></div>`);
   }
   if (t.vice) fatos.push(html`<div><dt>Vice</dt><dd><a class="time-link" href="#/time/${t.vice}">${escudoImg(t.vice, 0.75)} ${curto(t.vice)}</a>${corridos && t.tabela[1] ? html`<small>${t.tabela[1].pontos} pontos</small>` : ''}</dd></div>`);
-  // Copa e Supercopa (ADR-0146): logo depois da Liga, só quando já têm campeão.
-  if (t.copa) fatos.push(...fatosDaTaca('Copa', 'COPA', t.copa.campeao, t.copa.final));
-  if (t.supercopa) fatos.push(...fatosDaTaca('Supercopa', 'SUPERCOPA', t.supercopa.campeao, t.supercopa));
+  // Mundial, Copa e Supercopa (ADR-0146): logo depois da Liga, só quando já têm campeão.
+  if (t.mundial) fatos.push(...fatosDaTaca('do Mundial', 'MUNDIAL', t.mundial.campeao, t.mundial.final));
+  if (t.copa) fatos.push(...fatosDaTaca('da Copa', 'COPA', t.copa.campeao, t.copa.final));
+  if (t.supercopa) fatos.push(...fatosDaTaca('da Supercopa', 'SUPERCOPA', t.supercopa.campeao, t.supercopa));
   if (t.craque) {
     fatos.push(html`<div><dt>Craque da Temporada</dt><dd><a class="fato-jogador" href="#/jogador/${t.craque.jogadorId}">${bonecoImg(t.craque.time, t.craque.posicao, t.craque.username, 1.5)} ${t.craque.apelido || `@${t.craque.username}`}</a><small>${curto(t.craque.time)}</small></dd></div>`);
   } else if (!andamento) {

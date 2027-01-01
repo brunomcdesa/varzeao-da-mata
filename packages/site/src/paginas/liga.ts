@@ -22,6 +22,7 @@ import { temporadaDoApp } from '../instalacao.js';
 import { titulosDoTime, type CompeticaoDoTime } from '../temporada.js';
 /** Nome e cor da taça de cada Título do Time. */
 const TACA_DO_TITULO: Record<CompeticaoDoTime, { nome: string; curto: string; classe: string }> = {
+  MUNDIAL: { nome: 'Campeão do Mundial da Mata', curto: 'Mundial', classe: 'trofeu trofeu-mundial' },
   LIGA: { nome: 'Campeão', curto: 'Liga', classe: 'trofeu' },
   SERIE_B: { nome: 'Campeão da Série B', curto: 'Série B', classe: 'trofeu trofeu-serie-b' },
   COPA: { nome: 'Campeão da Copa', curto: 'Copa', classe: 'trofeu trofeu-copa' },
@@ -62,7 +63,7 @@ export function salaDoTime(l: LigaPublica, t: TimeId): ReturnType<typeof html> {
     const { nome, classe } = TACA_DO_TITULO[x.competicao];
     const quando = [...x.temporadas].reverse().map((n) => {
       const temporada = l.temporadas.find((y) => y.numero === n)!;
-      const partida = { LIGA: temporada.final, SERIE_B: temporada.serieB?.final, COPA: temporada.copa?.final, SUPERCOPA: temporada.supercopa }[x.competicao];
+      const partida = { MUNDIAL: temporada.mundial?.final, LIGA: temporada.final, SERIE_B: temporada.serieB?.final, COPA: temporada.copa?.final, SUPERCOPA: temporada.supercopa }[x.competicao];
       return partida ? html`<a href="#/partida/${partida.partidaId}">Temporada ${n}</a>` : html`<span>Temporada ${n}</span>`;
     });
     itens.push({ tipo: 'campeao', nome, icone: 'taca', classe, quando });
