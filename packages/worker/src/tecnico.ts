@@ -580,6 +580,9 @@ function motivoDaQueda(r: Resultado, mensagem?: string): string {
   if (mensagem === FECHADO_NO_MATA_MATA) return 'o Mata-mata começou';
   if (mensagem === FECHADO_NO_FIM_DA_LIGA) return 'a Liga chegou ao fim';
   if (mensagem?.includes(NINGUEM_ENTRA_NEM_SAI)) return 'um dos times está travado pelo Mundial ou pela Supercopa';
+  // Teto do Elenco (ADR-0227): diz que é o Elenco, e não a Posição, que está completo.
+  const noTeto = mensagem?.match(/^o elenco .+ já está completo \(\d+ jogadores\)/)?.[0];
+  if (noTeto) return noTeto;
   if (r === 'DESTINO_CHEIO') return 'a vaga acabou enquanto esperava';
   if (r === 'TRANSFERENCIA_USADA') return 'você já tinha usado a troca';
   if (r === 'TRANSFERENCIA_FECHADA') return 'as transferências fecharam';
@@ -706,6 +709,8 @@ export async function convidar(
   if (!d || d.jogadorId !== o.autorId) return { ok: false, mensagem: 'Só o Técnico (ou o Capitão, sem Técnico) convida.' };
   if (alvo.time_id === time) return { ok: false, mensagem: 'Esse Jogador já é do seu Time.' };
   if (await posicaoCheia(b, time, alvo.posicao)) return { ok: false, mensagem: 'A Posição dele está cheia no seu Time: proponha uma Troca casada.' };
+  // Teto do Elenco (ADR-0227): o Convite cairia no aceite, então nem nasce.
+  if (await noTetoDoElenco(b, time, alvo.posicao)) return { ok: false, mensagem: 'O Elenco do seu Time já está completo: só entra quem joga numa Posição em que o Time não tem ninguém. Proponha uma Troca casada.' };
   const abertos = Number((await b.query<{ n: string }>(`SELECT count(*) AS n FROM convite WHERE time_id = $1 AND status = 'ABERTO'`, [time])).rows[0]!.n);
   if (abertos >= CONVITES_ABERTOS) return { ok: false, mensagem: `O Time já tem ${CONVITES_ABERTOS} Convites abertos.` };
   // Sem Vínculo (ADR-0124), ele não responde pelo site: no fim do prazo, o Convite vale como aceito.
