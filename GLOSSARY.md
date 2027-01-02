@@ -83,7 +83,7 @@ O Jogador passa inteiro (mesmo Time, Posição, OVR e todo o histórico) da cont
 _Avoid_: transferência de conta, migração de conta
 
 **Vínculo**:
-Ligação entre um navegador e um Jogador, feita pelo dono, que manda um código na DM da Liga. Com ele, o dono pede a Transferência pelo site. ADR-0013. A partir da T5, o Vínculo novo mora na Conta da Liga: a DM prova o @ uma vez só e ele vale em todo aparelho com a Conta (ADR-0190).
+Ligação entre um navegador e um Jogador, feita pelo dono, que manda um código na DM da Liga. Com ele, o dono pede a Transferência pelo site. ADR-0013. A partir da T5, o Vínculo novo mora na Conta da Liga: a DM prova o @ uma vez só e ele vale em todo aparelho com a Conta (ADR-0190). O Técnico se vincula do mesmo jeito, pela página dele (ADR-0238).
 _Avoid_: login, cadastro
 
 **Conta da Liga**:

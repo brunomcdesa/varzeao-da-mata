@@ -54,7 +54,7 @@ function montar(mensagens: { de: string; texto: string; em?: string }[]) {
   void AGENDA.put('ig/token', JSON.stringify({ token: 'EAAteste' }));
   const env = {
     AGENDA,
-    PUBLICO: r2({ 'dados/jogadores.json': [{ id: '7', username: 'Fulano_10' }] }),
+    PUBLICO: r2({ 'dados/jogadores.json': [{ id: '7', username: 'Fulano_10' }], 'dados/tecnicos.json': [{ id: '8', username: 'prof_coruja' }] }),
     PRIVADO: r2({}),
     IG_USER_ID: 'LIGA',
     GH_DISPARO_TOKEN: 'gh',
@@ -114,6 +114,15 @@ describe('Vínculo pela DM (ADR-0013)', () => {
       expect((await m.post('/transferencia', { sessao: r.sessao, posicao })).status).toBe(200);
       expect(JSON.parse(m.AGENDA.m.get('pedido-site/7')!)).toMatchObject({ posicao });
     }
+  });
+
+  it('o Técnico, que fica fora do jogadores.json, também vincula pela DM (ADR-0238)', async () => {
+    const t = montar([]);
+    const r = (await (await t.post('/vinculo', { jogadorId: '8' })).json()) as { codigo: string; sessao: string };
+    const m = montar([{ de: 'prof_coruja', texto: r.codigo }]);
+    for (const [k, v] of t.AGENDA.m) m.AGENDA.m.set(k, v);
+    expect(await (await m.post('/vinculo/verificar', r)).json()).toMatchObject({ vinculado: true, jogadorId: '8', username: 'prof_coruja' });
+    expect((await t.post('/vinculo', { jogadorId: '99' })).status).toBe(404);
   });
 
   it('código mandado por outra conta não vincula', async () => {

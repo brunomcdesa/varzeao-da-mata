@@ -32,8 +32,8 @@ export function jogadorEmUso(jogadores: JogadorDaConta[], atual: string | null, 
 export const lugarDoVinculo = (comConta: boolean): string => (comConta ? 'à sua Conta da Liga' : 'a este navegador');
 
 /** O convite para vincular, na página do Jogador. */
-export const conviteParaVincular = (username: string, comConta: boolean): string =>
-  `Vincule o @${username} ${lugarDoVinculo(comConta)} para pedir a transferência ou trocar de posição por aqui. É rápido: você manda um código na DM da Liga${comConta ? ', uma vez só' : ''}.`;
+export const conviteParaVincular = (username: string, comConta: boolean, tecnico = false): string =>
+  `Vincule o @${username} ${lugarDoVinculo(comConta)} para ${tecnico ? 'cuidar do Time' : 'pedir a transferência ou trocar de posição'} por aqui. É rápido: você manda um código na DM da Liga${comConta ? ', uma vez só' : ''}.`;
 
 /**
  * A página de um Jogador que não é o em uso mostra o convite (vincular ou "Usar este Jogador")?

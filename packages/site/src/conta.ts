@@ -7,7 +7,7 @@
  *   #/entrar/<token>   volta do e-mail ou do Google: troca o token pela sessão da Conta
  *   #/conta            Minha conta: os Jogadores da Conta e a troca rápida
  */
-import { BASE_API, jogadores as jogadoresDaLiga } from './dados.js';
+import { BASE_API, jogadores as jogadoresDaLiga, tecnicos as tecnicosDaLiga } from './dados.js';
 import { Html, NOME_DA_POSICAO, curto, html } from './ui.js';
 import type { JogadorPublico } from '@liga/shared';
 import type { Pagina } from './paginas/tipos.js';
@@ -187,7 +187,10 @@ export async function desenharEntrada(caixa: HTMLElement, o: { volta?: string | 
 
 /** Lista dos Jogadores da Conta, com o "Em uso" e o "Usar este". */
 let cartoes: Map<string, JogadorPublico> = new Map();
+let tecnicosDaConta: Map<string, JogadorPublico> = new Map();
 const linha = (id: string) => {
+  const t = tecnicosDaConta.get(id);
+  if (t) return html`<small>Técnico · ${curto(t.time)}</small>`;
   const j = cartoes.get(id);
   return j ? html`<small>${NOME_DA_POSICAO[j.posicao]} · ${curto(j.time)} · OVR ${j.ovr}</small>` : html``;
 };
@@ -205,7 +208,7 @@ function desenharConta(caixa: HTMLElement, c: ContaGuardada, aviso = '') {
         )}</ul>`
       : html`<p>Nenhum Jogador na conta ainda.</p>`}
     <p><a class="botao largo" href="#/jogadores">Vincular ${c.jogadores.length ? 'outro' : 'meu'} @ pela DM</a></p>
-    <p class="legenda">Abra a página do seu Jogador e toque em Vincular. Cada @ é vinculado uma vez só, pela DM daquela conta do Instagram. Depois vale em todo aparelho em que você entrar.</p>
+    <p class="legenda">Abra a página do seu Jogador ou Técnico e toque em Vincular. Cada @ é vinculado uma vez só, pela DM daquela conta do Instagram. Depois vale em todo aparelho em que você entrar.</p>
     <p class="estado-conta erro" role="status" aria-live="polite"></p>
     <p><button type="button" class="link" data-acao="sair">Sair da conta</button></p>
     <hr class="divisor-conta" />
@@ -320,6 +323,7 @@ export const paginaConta: Pagina = async (main) => {
   const c = contaGuardada();
   if (!c) return void (await desenharEntrada(caixa));
   cartoes = new Map((await jogadoresDaLiga().catch(() => [])).map((j) => [j.id, j]));
+  tecnicosDaConta = new Map((await tecnicosDaLiga()).map((t) => [t.id, t]));
   desenharConta(caixa, c);
   const nova = await atualizarConta();
   if (!nova) return void (await desenharEntrada(caixa));
