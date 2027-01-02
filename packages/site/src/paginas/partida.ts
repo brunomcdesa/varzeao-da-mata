@@ -1,5 +1,5 @@
 /** Partida: escalações a partir do Corte, transmissão ao vivo ou replay, lances e Notas. */
-import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, ehFormacao, ehFormacaoT4, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, temPacoteDoReplay, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
+import { IDENTIDADE, NOME_DO_PERFIL_DO_JUIZ, duracaoAoVivoDaPartidaMs, forcaDaEscalacao, nomeDaEtapa, temPacoteDoReplay, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
 import type { Desempenho, Lado, ResultadoPartida } from '@liga/sim';
 import { contagem, diaLongo, hora, jogadores, liga, partida, situacaoAgora } from '../dados.js';
 import { narradorDa, resultadoDaCobranca, todosDaEscalacao } from '@liga/renderer';
@@ -15,7 +15,7 @@ import { bonecoImg, campinho, curto, duelaDeForcas, escudoImg, html, jogadorLink
 import type { Pagina } from './tipos.js';
 import { abas, mostrarAba } from '../abas.js';
 import { numerosDoJogo } from './numerosDoJogo.js';
-import { NOME_DA_POSTURA, descricaoDaFormacao } from '../planoDoTime.js';
+import { planoDaEscalacao } from '../painelDoTime.js';
 
 const CORTE_MIN = 30;
 
@@ -49,19 +49,12 @@ function linhaDoTempo(r: ResultadoPartida, timeline: Timeline): Html {
   </section>`;
 }
 
-/** Técnico, Formação, Postura e Marcação individual da cartela (ADRs 0111, 0112 e 0203). */
+/** Técnico, Formação, Postura, Pressão e Marcação individual da cartela (ADRs 0111, 0112, 0203 e 0240). */
 interface ExtrasDaCartela {
   plano?: NonNullable<PartidaPublica['planos']>['mandante'];
   tecnico?: { nome: string; apelido: string | null } | undefined;
   marcacao?: { marcador: string; alvo: string } | undefined;
   rival?: EscalacaoPublica;
-}
-
-/** Nome da Formação (com o apelido, se tiver); a que o site não conhece sai como veio. */
-function nomeDaFormacao(f: string): string {
-  if (!ehFormacao(f) && !ehFormacaoT4(f)) return f;
-  const d = descricaoDaFormacao(f);
-  return d.jogada ? `${d.nome} (${d.jogada})` : d.nome;
 }
 
 function escalacao(e: EscalacaoPublica, lado: Lado, r: ResultadoPartida | null, camisas: Map<string, number>, x: ExtrasDaCartela = {}): Html {
@@ -89,7 +82,7 @@ function escalacao(e: EscalacaoPublica, lado: Lado, r: ResultadoPartida | null, 
   return html`<section class="escalacao placa" aria-labelledby="esc-${lado}">
     <h3 id="esc-${lado}">${escudoImg(e.time, 1.5)} ${curto(e.time)}</h3>
     ${x.tecnico ? html`<p class="tecnico-da-escalacao"><span>Técnico</span> <strong>${x.tecnico.apelido ?? `@${x.tecnico.nome}`}</strong></p>` : ''}
-    ${x.plano ? html`<p class="plano-da-escalacao"><span>Formação</span> <strong>${nomeDaFormacao(x.plano.formacao)}</strong> <span>Postura</span> <strong>${NOME_DA_POSTURA[x.plano.postura]}</strong></p>` : ''}
+    ${x.plano ? planoDaEscalacao(x.plano) : ''}
     ${marcador && alvo ? html`<p class="marcacao-da-escalacao"><span>Marcação</span> ${NOME_DA_POSICAO[marcador.posicao].toLowerCase()} ${nomeDe(marcador)} em cima do ${NOME_DA_POSICAO[alvo.posicao].toLowerCase()} ${nomeDe(alvo)}</p>` : ''}
     <ol>${[...e.jogadores]
       .sort((a, b) => a.lugar - b.lugar)

@@ -7,7 +7,7 @@
  * Os dados vêm da borda (`escolha/estado`) só para quem tem Vínculo; cada botão manda uma
  * escolha (`/escolha`) e a regra fica no worker.
  */
-import { PRESSOES, type Pressao, ESTREIA_NA, FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, ehFormacaoT4, VAGAS_DA_FORMACAO_T4, type EstreiaDoNovato, type Formacao, type FormacaoT4, type JogadorPublico, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { PRESSOES, type Pressao, ESTREIA_NA, FALA_DO_TIME, FIXADOS_T4, GRITOS_DA_TEMPORADA, POSTURAS, doTime, gritoDoTime, ehFormacao, ehFormacaoT4, VAGAS_DA_FORMACAO_T4, type EstreiaDoNovato, type Formacao, type FormacaoT4, type JogadorPublico, type PartidaPublica, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { NOME_DA_POSTURA, descricaoDaFormacao, formacaoValendo, formacoesDaTemporada, nomeNaTela } from './planoDoTime.js';
 import { contraO, quandoDoJogo } from './presenca.js';
@@ -260,6 +260,19 @@ export const DESCRICAO_DA_PRESSAO: Record<Pressao, string> = {
   NORMAL: 'Sem mudar nada (é a Pressão quando o Técnico não escolhe).',
   ALTA: 'O Time sobe a linha e aperta a saída de bola: rouba mais no campo do rival, mas deixa espaço nas costas.',
 };
+
+/** Nome da Formação (com o apelido, se tiver); a que o site não conhece sai como veio. */
+function nomeDaFormacao(f: string): string {
+  if (!ehFormacao(f) && !ehFormacaoT4(f)) return f;
+  const d = descricaoDaFormacao(f);
+  return d.jogada ? `${d.nome} (${d.jogada})` : d.nome;
+}
+
+/** A linha do plano na cartela; a Pressão só aparece onde ela vale (Liga da T5 em diante). */
+export function planoDaEscalacao(p: NonNullable<NonNullable<PartidaPublica['planos']>['mandante']>): Html {
+  const item = (rotulo: string, valor: string) => html`<span class="par"><span>${rotulo}</span> <strong>${valor}</strong></span> `;
+  return html`<p class="plano-da-escalacao">${item('Formação', nomeDaFormacao(p.formacao))}${item('Postura', NOME_DA_POSTURA[p.postura])}${p.pressao ? item('Pressão', NOME_DA_PRESSAO[p.pressao]) : ''}</p>`;
+}
 
 /** Pressão sem a bola (ADR-0208, T5): só o Técnico vê e escolhe; fica em segredo até o Corte. */
 function formularioDaPressao(atual: Pressao): Html {

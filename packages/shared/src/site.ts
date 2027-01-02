@@ -9,7 +9,7 @@ import type { ItensEquipados } from './itens.js';
 import type { UniformeDoTime } from './uniforme.js';
 import type { Estrelas } from './estrelas.js';
 import type { MotivoDaSuspensao, SituacaoDosCartoes } from './cartoes.js';
-import type { Especializacao, Grupo, Posicao, Postura, Serie, TimeId } from './index.js';
+import type { Especializacao, Grupo, Posicao, Postura, Pressao, Serie, TimeId } from './index.js';
 import { TIMES_FUNDADORES } from './index.js';
 import type { HabilidadeId, Habilidades } from './habilidades.js';
 
@@ -406,9 +406,10 @@ export interface PartidaPublica {
   uniformes?: Partial<Record<'mandante' | 'visitante', UniformeDoTime>>;
   /**
    * Formação e Postura de cada lado (ADR-0203): saem para todos junto com a Escalação, no Corte,
-   * quando ninguém pode mais mudar. A partir da T2.
+   * quando ninguém pode mais mudar. A partir da T2. A Pressão (ADR-0240) só vem onde ela vale: na
+   * Liga da T5 em diante.
    */
-  planos?: Partial<Record<'mandante' | 'visitante', { formacao: string; postura: Postura }>>;
+  planos?: Partial<Record<'mandante' | 'visitante', { formacao: string; postura: Postura; pressao?: Pressao }>>;
   /** Marcação individual de cada lado (ADR-0112): sai depois do Apito (ids dos Jogadores). */
   marcacoes?: Partial<Record<'mandante' | 'visitante', { marcador: string; alvo: string }>>;
   /** Mata-mata (ADR-0048): Semifinal ou Final, Temporada e Série. No fim mostra quem foi pra Final ou o campeão. */

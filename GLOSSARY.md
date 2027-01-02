@@ -540,7 +540,7 @@ A partir da T5, com 11 em campo, quem não está na jogada também joga na tabel
 _Avoid_: animação extra, marcação
 
 **Pressão**:
-A partir da T5, com 11 em campo, como o Time defende sem a bola: Baixa (espera atrás), Normal (padrão) ou Alta (sobe a linha). Só o Técnico escolhe, no Plano do Time do site, em segredo até o Corte. Alta rouba mais na saída de bola e atrapalha a saída curta, mas deixa espaço nas costas (bola longa e contra-ataque do rival rendem mais); Baixa é o contrário.
+A partir da T5, com 11 em campo, como o Time defende sem a bola: Baixa (espera atrás), Normal (padrão) ou Alta (sobe a linha). Só o Técnico escolhe, no Plano do Time do site, em segredo até o Corte; na Liga, sai para todos junto com a Escalação (ADR-0240). Alta rouba mais na saída de bola e atrapalha a saída curta, mas deixa espaço nas costas (bola longa e contra-ataque do rival rendem mais); Baixa é o contrário.
 _Avoid_: marcação alta, pressing
 
 **Ligação direta**:

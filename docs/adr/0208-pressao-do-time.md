@@ -23,5 +23,5 @@ Depois do Movimento sem bola (ADR-0202) e do Volante na tabela (ADR-0206), falta
 
 ## Consequências
 
-- O desenho do Reels não muda (só o motor); a Pressão não aparece nas telas públicas.
+- O desenho do Reels não muda (só o motor); a Pressão não aparece nas telas públicas. (Mudou no ADR-0240: sai na Escalação, no Corte.)
 - Termo novo no `GLOSSARY.md`.
