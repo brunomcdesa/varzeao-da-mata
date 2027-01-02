@@ -3,7 +3,7 @@ import { TIMES_FUNDADORES, TIMES_NOVOS, tetoDoElenco, timesQuePrecisam, type Pos
 import type { Banco } from '../src/banco.js';
 import { criarTemporada } from '../src/calendario.js';
 import { moverJogador, noTetoDoElenco, processarComentario, transferirJogador } from '../src/coletar.js';
-import { entrarNaFila, resolverPrazos } from '../src/tecnico.js';
+import { convidar, entrarNaFila, resolverPrazos, responderConvite } from '../src/tecnico.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
 let banco: Banco;
@@ -119,5 +119,26 @@ describe('Teto do Elenco (ADR-0227)', () => {
     await entrarNaFila(banco, { time: 'ONC', posicao: 'VOL', jogadorId: null, igUserId: 'fila1', username: 'fila1', ref: 'f', agora: quando, temporadaId });
     await resolverPrazos(banco, quando);
     expect((await banco.query<{ status: string }>(`SELECT status FROM fila_espera`)).rows[0]!.status).toBe('ESPERANDO');
+  });
+
+  it('Convite: no teto nem nasce; se o Time chega ao teto depois, a resposta diz que o Elenco está completo', async () => {
+    await abrir(5);
+    await ligaDesigual();
+    const autor = (await banco.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE time_id = 'ONC' LIMIT 1`)).rows[0]!.id;
+    await banco.query(`INSERT INTO tecnico (jogador_id, time_id, status, pedido_em, aprovado_em, decidiu_em) VALUES ($1, 'ONC', 'ATIVO', $2, $2, $2)`, [autor, quando.toISOString()]);
+    const alvo = await por('JAC', 'VOL');
+    const comVinculo = new Set([autor, alvo]);
+    const r = await convidar(banco, { autorId: autor, jogadorId: alvo, agora: quando, comVinculo });
+    expect(r.ok).toBe(false);
+    expect(r.mensagem).toContain('Elenco do seu Time já está completo');
+    const c = (
+      await banco.query<{ id: number }>(
+        `INSERT INTO convite (time_id, autor_id, jogador_id, posicao, criado_em, expira_em) VALUES ('ONC', $1, $2, 'VOL', $3, $4) RETURNING id`,
+        [autor, alvo, quando.toISOString(), new Date(quando.getTime() + 86400_000).toISOString()],
+      )
+    ).rows[0]!.id;
+    const aceite = await responderConvite(banco, alvo, c, true, quando);
+    expect(aceite.ok).toBe(false);
+    expect(aceite.mensagem).toMatch(/^Não deu: o elenco da Onça já está completo \(\d+ jogadores\)\.$/);
   });
 });
