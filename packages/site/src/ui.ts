@@ -1,6 +1,6 @@
 /** Peças pequenas de interface: HTML seguro, escudos e bonecos em pixel art, rótulos. */
 import { ALTURA_DAS_ESTRELAS, ALTURA_ESCUDO, ALTURA_SPRITE, LARGURA_ESCUDO, LARGURA_SPRITE, escudo, estrelasDoEscudo, filaDeEstrelas, sprite, spriteDoTecnico, visualDoJogador, uniformeAgora, aparencia, type Pose } from '@liga/renderer';
-import { FALA_DO_TIME, IDENTIDADE, formacaoDasPosicoesT4, lugaresPorPosicaoT4, nomeDoClassico, type ForcaDoTime, type ItensEquipados, type Posicao, type PosicaoT4, type TimeId, type SituacaoDosCartoes } from '@liga/shared';
+import { FALA_DO_TIME, IDENTIDADE, lugaresDoOnzeT4, nomeDoClassico, type ForcaDoTime, type ItensEquipados, type Posicao, type TimeId, type SituacaoDosCartoes } from '@liga/shared';
 
 /** Trecho de HTML já escapado. */
 export class Html {
@@ -224,7 +224,7 @@ export interface NoCampinho {
  * `metade`: só um Time, de baixo para cima; sem ela, dois Times frente a frente (o de cima
  * ataca para baixo).
  */
-export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
+export function campinho(baixo: NoCampinho[], cima?: NoCampinho[], formacoes: readonly (string | null | undefined)[] = []): Html {
   const meia = !cima;
   // Com 11 em campo (alguém de LAT, VOL ou PON), as linhas se repartem pelo campo e o boneco encolhe um pouco.
   const onze = [...baixo, ...(cima ?? [])].some((j) => j.posicao === 'LAT' || j.posicao === 'VOL' || j.posicao === 'PON');
@@ -236,24 +236,23 @@ export function campinho(baixo: NoCampinho[], cima?: NoCampinho[]): Html {
     const corpo = html`${bonecoImg(j.time, j.posicao, j.username, meia ? (onze ? 1.6 : 2) : 1.5)}<span class="nc-rotulo">${j.confirmou ? html`<span class="nc-visto" role="img" aria-label="Confirmou Presença">✓</span>` : ''}<span class="nc-nome">${nome}</span><span class="nc-ovr">${j.ovr}</span></span>`;
     return html`<li class="no-campinho" style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%">${j.href ? html`<a href="${j.href}">${corpo}</a>` : corpo}</li>`;
   };
-  const time = (js: NoCampinho[], topo: boolean) => {
+  const time = (js: NoCampinho[], topo: boolean, formacao?: string | null) => {
     const vistos: Record<string, number> = {};
-    const formacao = onze ? formacaoDasPosicoesT4(js.map((j) => j.posicao)) : null;
-    const lugares = formacao ? lugaresPorPosicaoT4(formacao) : null;
+    const lugares = onze ? lugaresDoOnzeT4(js.map((j) => j.posicao), formacao) : null;
     const total = (p: Posicao) => js.filter((j) => j.posicao === p).length;
     const ys = onze && !lugares ? linhasDoOnze(js) : linhas;
-    return js.map((j) => {
+    return js.map((j, lugarDele) => {
       const k = (vistos[j.posicao] = (vistos[j.posicao] ?? -1) + 1);
       // Onze numa Formação da T4: o desenho da Formação (linhas pelos números dela, ADR-0163).
       if (lugares) {
-        const v = j.posicao === 'GOL' ? null : lugares[j.posicao as PosicaoT4]?.[k];
+        const v = lugares[lugarDele];
         const { gol, defesa, frente } = meia ? LINHAS_DO_ONZE_EM_MEIO_CAMPO : LINHAS_DO_ONZE_EM_DOIS_TIMES;
         if (j.posicao === 'GOL' || v) return lugar(j, v?.x ?? 0.5, v ? frente + (defesa - frente) * v.y : gol, topo);
       }
       return lugar(j, xDoCampinho(j.posicao, total(j.posicao), onze)[k] ?? 0.5, ys[j.posicao], topo);
     });
   };
-  return html`<div class="campinho ${meia ? 'meio-campo' : ''}${onze ? ' onze' : ''}"><ul aria-label="Escalação no campo">${time(baixo, false)}${cima ? time(cima, true) : ''}</ul></div>`;
+  return html`<div class="campinho ${meia ? 'meio-campo' : ''}${onze ? ' onze' : ''}"><ul aria-label="Escalação no campo">${time(baixo, false, formacoes[0])}${cima ? time(cima, true, formacoes[1]) : ''}</ul></div>`;
 }
 
 /** Altura (0 a 1, de cima para baixo) do goleiro, da linha de trás e da linha da frente no campinho de 11. */

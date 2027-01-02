@@ -3,7 +3,7 @@
  * assistir e a Loja de verão. Cada Reels é uma lista de cenas, e cada cena traz a fala e o desenho.
  */
 import {
-  DESCRICAO_DA_JOGADA_T5, FOLGA_DO_TETO, FORMACOES_T5, HORA_DA_SUPERCOPA, ITEM_POR_CODIGO, JOGADA_DA_FORMACAO_T5, LINHAS_DA_FORMACAO_T4, NOME_DA_JOGADA_T5, PRECO_DO_ITEM,
+  DESCRICAO_DA_JOGADA_T5, FOLGA_DO_TETO, FORMACOES_DA_ESTREIA_DA_T5, HORA_DA_SUPERCOPA, ITEM_POR_CODIGO, JOGADA_DA_FORMACAO_T5, LINHAS_DA_ESTREIA_DA_T5, LINHAS_DA_FORMACAO_T4, NOME_DA_JOGADA_T5, PRECO_DO_ITEM,
   nomeDaFormacaoT4, type BeiraDaLoja, type Item, type ItensEquipados, type JogadaT5, type TimeId,
 } from '@liga/shared';
 import { boneco, dataDa, entre, horaFalada, uniforme } from './apresentacao.js';
@@ -302,7 +302,7 @@ const COR_DA_LINHA: Readonly<Record<string, string>> = { GOL: '#2B2B2B', ZAG: '#
 
 function asDezFormacoes(tela: TelaDeCartela): void {
   tela.titulo('10 Formações');
-  FORMACOES_T5.forEach((f, k) => {
+  FORMACOES_DA_ESTREIA_DA_T5.forEach((f, k) => {
     const x = 5 + (k % 4) * 66 + (k >= 8 ? 66 : 0);
     const y = 82 + Math.floor(k / 4) * 124;
     tela.surge(0.3 + k * 0.3, () => {
@@ -316,7 +316,7 @@ function asDezFormacoes(tela: TelaDeCartela): void {
         pin.r(Math.round(px) - 2, Math.round(py) - 2, 4, 4, COR_DA_LINHA[posicao]!);
       };
       ponto(x + 31, y + 71, 'GOL');
-      const linhas = LINHAS_DA_FORMACAO_T4[f];
+      const linhas = LINHAS_DA_ESTREIA_DA_T5[f] ?? LINHAS_DA_FORMACAO_T4[f];
       const alto = 56 / linhas.length;
       linhas.forEach((linha, l) => linha.forEach((p, i) => ponto(x + 31 + (i - (linha.length - 1) / 2) * 10, y + 64 - alto * (l + 0.5), p)));
       tela.display(nomeDaFormacaoT4(f), y + 88, 15, { x: x + 31, largura: 54, cor: COR.amarelo });

@@ -6,13 +6,13 @@
  * que sobra vai para o Banco. As Habilidades novas nascem na virada (habilidadesNaViradaT4).
  */
 import {
-  COBERTURA_DA_VAGA_T4,
   FIXADOS_T4,
   FORMACAO_PADRAO_T4,
   POSICOES_T4,
   habilidadesDoPerfilT4,
   ovrT4,
   posicoesDaFormacaoT4,
+  preencherVagasT4,
   type Canto,
   type Escalacao,
   type FormacaoT4,
@@ -54,6 +54,8 @@ export async function montarEscalacaoT4(
     temporadaId: number;
     /** O 4-4-2 da Temporada (ADR-0212): mede quem a Formação escolhida cortou. */
     formacaoPadrao?: FormacaoT4;
+    /** Vagas flexíveis da T5 (ADR-0238). */
+    flexivel?: boolean;
     corte: Date;
     craque?: string | null;
     regras: RegrasDaEscalacaoT4;
@@ -98,24 +100,14 @@ export async function montarEscalacaoT4(
 
   const padrao = o.formacaoPadrao ?? FORMACAO_PADRAO_T4;
   const formacao = o.regras.formacao ?? padrao;
-  const vagas = posicoesDaFormacaoT4(formacao);
   // Quem a 4-4-2 teria posto em campo, para saber quem a Formação cortou (ADR-0044).
   const noPadrao = new Set(
     POSICOES_T4.flatMap((p) => (porPosicao.get(p) ?? []).slice(0, posicoesDaFormacaoT4(padrao).filter((x) => x === p).length).map((d) => d.id)),
   );
-  const escolhidos: (DisponivelT4 | null)[] = vagas.map((p) => porPosicao.get(p)?.shift() ?? null);
-  const foraDePosicao = new Set<number>();
-  vagas.forEach((p, lugar) => {
-    if (escolhidos[lugar]) return;
-    for (const origem of COBERTURA_DA_VAGA_T4[p]) {
-      const d = porPosicao.get(origem)?.shift();
-      if (d) {
-        escolhidos[lugar] = d;
-        foraDePosicao.add(lugar);
-        return;
-      }
-    }
-  });
+  const lugares = preencherVagasT4(formacao, (p) => porPosicao.get(p)?.shift(), o.flexivel);
+  const vagas = lugares.map((l) => l.posicao);
+  const escolhidos = lugares.map((l) => l.jogador);
+  const foraDePosicao = new Set(lugares.flatMap((l, lugar) => (l.origem ? [lugar] : [])));
 
   const resenha = o.resenha ?? new Set<string>();
   const doJogador = (d: DisponivelT4, vaga: PosicaoT4, fora: boolean): JogadorT4 => ({
@@ -138,7 +130,7 @@ export async function montarEscalacaoT4(
   // Banco: todos que sobraram, na ordem da fila do rodízio (goleiro reserva incluído).
   const reservas = POSICOES_T4.flatMap((p) => porPosicao.get(p) ?? []).sort((a, b) => ordemDoRodizio(a as never, b as never, o.craque ?? null, prioridade, limite));
   const doBanco = reservas.map((r) => doJogador(r, r.posicao, false));
-  const escalacao = { time: o.time, jogadores, ...(doBanco.length ? { banco: doBanco } : {}) } as unknown as Escalacao;
+  const escalacao = { time: o.time, ...(o.flexivel ? { formacao } : {}), jogadores, ...(doBanco.length ? { banco: doBanco } : {}) } as unknown as Escalacao;
   return {
     escalacao,
     cortados,

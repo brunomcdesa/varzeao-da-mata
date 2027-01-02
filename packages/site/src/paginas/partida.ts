@@ -214,6 +214,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
             ${campinho(
               p.escalacoes.mandante.jogadores.map((j) => ({ posicao: j.posicao, time: p.mandante, username: j.username, apelido: j.apelido ?? null, ovr: j.ovr, ...(j.jogadorId ? { href: `#/jogador/${j.jogadorId}` } : {}) })),
               p.escalacoes.visitante.jogadores.map((j) => ({ posicao: j.posicao, time: p.visitante, username: j.username, apelido: j.apelido ?? null, ovr: j.ovr, ...(j.jogadorId ? { href: `#/jogador/${j.jogadorId}` } : {}) })),
+              [p.planos?.mandante?.formacao, p.planos?.visitante?.formacao],
             )}
             <div class="escalacoes">${escalacao(p.escalacoes.mandante, 'mandante', mostrarFinal ? r : null, camisas, { tecnico: p.tecnicos?.mandante, plano: p.planos?.mandante, marcacao: p.marcacoes?.mandante, rival: p.escalacoes.visitante })}${escalacao(p.escalacoes.visitante, 'visitante', mostrarFinal ? r : null, camisas, { tecnico: p.tecnicos?.visitante, plano: p.planos?.visitante, marcacao: p.marcacoes?.visitante, rival: p.escalacoes.mandante })}</div>
             ${p.juiz ? html`<p class="juiz-da-partida juiz-${p.juiz.toLowerCase()}">Juiz: <strong>${NOME_DO_PERFIL_DO_JUIZ[p.juiz]}</strong> <small>${p.juiz === 'RIGOROSO' ? 'marca mais faltas e dá mais cartões' : p.juiz === 'DEIXA_JOGAR' ? 'deixa o jogo correr: menos faltas e cartões' : 'arbitragem normal'}</small></p>` : ''}

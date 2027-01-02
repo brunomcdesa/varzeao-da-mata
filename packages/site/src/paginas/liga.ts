@@ -1,6 +1,6 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
 import { blocoDoUniforme, ligarVisaoDoUniforme } from '../montador.js';
-import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, forcaDaEscalacao, forcaDoElenco, ehFormacao, ehFormacaoT4, foraDoMataMata, limiteDoProximoJogo, type EstreiaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
+import { temVagaFlexivel, type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, forcaDaEscalacao, forcaDoElenco, ehFormacao, ehFormacaoT4, foraDoMataMata, limiteDoProximoJogo, type EstreiaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
@@ -310,7 +310,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
   const provavel = (formacao: Formacao | FormacaoT4 | null, fixados: readonly string[] = []) => {
     // Sem Formação escolhida, a T2 em diante escala no 2-2-2 com fora de posição, como a Escalação (ADR-0044).
     const lugares = onze
-      ? escalacaoProvavelT4(elenco, inscritosAte, ehFormacaoT4(formacao) ? formacao : (formacaoValendo(null) as FormacaoT4), fixados)
+      ? escalacaoProvavelT4(elenco, inscritosAte, ehFormacaoT4(formacao) ? formacao : (formacaoValendo(null) as FormacaoT4), fixados, temVagaFlexivel(temporadaDoApp(l) ?? 0))
       : escalacaoProvavel(elenco, inscritosAte, (ehFormacao(formacao) ? formacao : null) ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null), fixados);
     return html`<h2 class="secao">Escalação provável <small>${naCopa ? 'próximo jogo · Copa' : inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${nomeNaTela(formacao)}` : ''}</small></h2>
       ${forcaHtml(forcaDaEscalacao(lugares), 'OVR da escalação provável')}
@@ -323,6 +323,8 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
           ovr: x.ovr ?? OVR_JOGADOR_DA_BASE,
           ...(x.jogador ? { href: `#/jogador/${x.jogador.id}` } : {}),
         })),
+        undefined,
+        [formacaoValendo(formacao)],
       )}`;
   };
   // Do Time (ADR-0216): a provável vem da Liga, pela mesma conta da Escalação, já com a Presença.
@@ -341,6 +343,8 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
             ...(j ? { href: `#/jogador/${j.id}`, confirmou: pl.confirmados?.includes(j.id) ?? false } : {}),
           };
         }),
+        undefined,
+        [formacaoValendo(formacao)],
       )}
       <p class="legenda"><span class="nc-visto" aria-hidden="true">✓</span> confirmou Presença. Muda a cada confirmação, até o Corte.</p>`;
   main.innerHTML = html`<article class="pagina-time" style="--cor:${id.primaria};--cor2:${id.secundaria};--sobre:${tintaSobre(id.primaria)}">

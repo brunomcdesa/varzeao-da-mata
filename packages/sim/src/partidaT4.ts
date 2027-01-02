@@ -17,6 +17,9 @@ import {
   ehClassico,
   ovrExatoT4,
   posicoesDaFormacaoT4,
+  chaveDaVariacaoT5,
+  lugaresDoOnzeT4,
+  variacoesDaFormacaoT5,
   JOGADA_DA_FORMACAO_T5,
   type JogadaT5,
   type FormacaoT4,
@@ -28,6 +31,7 @@ import {
 } from '@liga/shared';
 import { duelo as dueloDe } from './duelo.js';
 import { fatorDeGanho } from './evolucao.js';
+import { EXPECTATIVA_DA_VARIACAO_T5 } from './expectativaDasVariacoes.js';
 import { PARAMETROS, PARAMETROS_T2, PARAMETROS_T3, PRORROGACAO, VERSAO_SIM_T4, VERSAO_SIM_T5, VERSAO_SIM_T6 } from './parametros.js';
 import { ACOES_ONZE, ESPECIALIZACAO_ONZE, EXPECTATIVA_DA_FORMACAO, AJUSTE_DA_EXPECTATIVA_T5, AJUSTE_DO_GANHO_T5, EXPECTATIVA_DA_FORMACAO_T5, EXPECTATIVA_ONZE, PARAMETROS_ONZE as P, PARAMETROS_PASSOS as PP, PESOS_NOTA_ONZE, type AcaoOnze } from './parametrosOnze.js';
 import { chanceDeDriblar, chanceDeFora, chanceDePenalti } from './partida.js';
@@ -71,7 +75,7 @@ const pontosZerados = (): Record<HabilidadeT4, number> => Object.fromEntries(HAB
  * Nota da Partida na T4: base + ações − expectativa da Posição pelo OVR e pela Formação do Time
  * (ADR-0189), vezes a fração jogada.
  */
-export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1, formacao?: FormacaoT4, t5 = false, passos = false): number {
+export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: 'vitoria' | 'empate' | 'derrota', fracao = 1, formacao?: FormacaoT4, t5 = false, passos = false, variacao?: string): number {
   const N = PESOS_NOTA_ONZE;
   const defensiva = posicao === 'ZAG' || posicao === 'LAT' || posicao === 'VOL';
   const daZaga = posicao === 'ZAG' ? N.acaoDoZagueiro : 1;
@@ -91,7 +95,9 @@ export function notaOnze(posicao: PosicaoT4, ovr: number, c: Conta, resultado: '
     c.golsSofridos * (posicao === 'GOL' ? N.golSofridoGoleiro : posicao === 'ZAG' || posicao === 'LAT' ? N.golSofridoDefesa : 0) +
     (resultado === 'vitoria' ? N.vitoria : resultado === 'derrota' ? N.derrota : 0);
   const e = EXPECTATIVA_ONZE[posicao];
-  const esperado = (e.intercepto + e.inclinacao * (ovr - 65) + (formacao ? ((t5 ? EXPECTATIVA_DA_FORMACAO_T5 : EXPECTATIVA_DA_FORMACAO)[formacao][posicao] ?? 0) + (passos ? (AJUSTE_DA_EXPECTATIVA_T5[formacao]?.[posicao] ?? 0) : 0) : 0)) * fracao;
+  const daVariacao = variacao ? EXPECTATIVA_DA_VARIACAO_T5[variacao]?.[posicao] : undefined;
+  const daFormacao = daVariacao ?? (formacao ? ((t5 ? EXPECTATIVA_DA_FORMACAO_T5 : EXPECTATIVA_DA_FORMACAO)[formacao]?.[posicao] ?? 0) + (passos ? (AJUSTE_DA_EXPECTATIVA_T5[formacao]?.[posicao] ?? 0) : 0) : 0);
+  const esperado = (e.intercepto + e.inclinacao * (ovr - 65) + daFormacao) * fracao;
   return umaCasa(limitar(N.base + contribuicao - esperado, 0, 10));
 }
 
@@ -106,6 +112,14 @@ export function chancesDasRotas(temPontas: boolean, losango: boolean, tresZaguei
   r.LANCAMENTO += pp.LANCAMENTO;
   r.MEIO -= pp.LADO + pp.LANCAMENTO;
   return r;
+}
+
+/** As Posições dos 11 lugares: as da Formação ou, na T5, as da variação que a Escalação trouxe (ADR-0238). */
+function vagasDoOnze(entrada: EntradaPartidaT4, lado: Lado): PosicaoT4[] {
+  const daFormacao = posicoesDaFormacaoT4(entrada.formacao[lado]);
+  const escaladas = entrada[lado].jogadores.map((j) => j.posicao);
+  if (!entrada.regrasT5 || !variacoesDaFormacaoT5(entrada.formacao[lado]).some((v) => v.join() === escaladas.join())) return daFormacao;
+  return escaladas;
 }
 
 /** Ritmo da Partida com onze em campo (ADR-0193): o sorteio e o jeito dos dois Times. */
@@ -138,9 +152,20 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   const fatorCartao = PARAMETROS_T3.juizCartao[juiz];
   const esc = { mandante: entrada.mandante, visitante: entrada.visitante };
   const elenco: Record<Lado, JogadorT4[]> = { mandante: [...esc.mandante.jogadores, ...(esc.mandante.banco ?? [])], visitante: [...esc.visitante.jogadores, ...(esc.visitante.banco ?? [])] };
-  const vagas: Record<Lado, PosicaoT4[]> = { mandante: posicoesDaFormacaoT4(entrada.formacao.mandante), visitante: posicoesDaFormacaoT4(entrada.formacao.visitante) };
+  const vagas: Record<Lado, PosicaoT4[]> = { mandante: vagasDoOnze(entrada, 'mandante'), visitante: vagasDoOnze(entrada, 'visitante') };
   for (const lado of LADOS) {
     if (esc[lado].jogadores.length !== 11) throw new Error(`Escalação da T4 com ${esc[lado].jogadores.length} titulares (${lado})`);
+  }
+  // Vaga flexível (ADR-0238): a Nota esperada e o flanco de cada lugar são os da variação.
+  const variou = (lado: Lado) => vagas[lado].join() !== posicoesDaFormacaoT4(entrada.formacao[lado]).join();
+  const variacao: Record<Lado, string | undefined> = {
+    mandante: variou('mandante') ? chaveDaVariacaoT5(entrada.formacao.mandante, vagas.mandante) : undefined,
+    visitante: variou('visitante') ? chaveDaVariacaoT5(entrada.formacao.visitante, vagas.visitante) : undefined,
+  };
+  const naVariacao: Record<Lado, ('ESQUERDA' | 'DIREITA')[] | null> = { mandante: null, visitante: null };
+  for (const lado of LADOS) {
+    if (!variacao[lado]) continue;
+    naVariacao[lado] = lugaresDoOnzeT4(vagas[lado], entrada.formacao[lado])?.map((v) => (v && v.x > 0.5 ? 'DIREITA' : 'ESQUERDA')) ?? null;
   }
   // Quem ocupa cada lugar (vaga da Formação): índice no elenco; muda nas trocas.
   const ocupante: Record<Lado, number[]> = { mandante: vagas.mandante.map((_, i) => i), visitante: vagas.visitante.map((_, i) => i) };
@@ -176,6 +201,9 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   };
   /** O lateral (ou ponta) de um flanco: o primeiro da Posição é o da esquerda, o segundo o da direita. */
   const doFlanco = (lado: Lado, pos: PosicaoT4, flanco: 'ESQUERDA' | 'DIREITA'): SlotRef | undefined => {
+    // Com variação pode não haver ninguém da Posição nesse flanco (um lateral de um lado, um ponta do outro).
+    const lados = naVariacao[lado];
+    if (lados) return daPos(lado, pos).find((s) => lados[s.indice] === flanco);
     const todos = vagas[lado].map((p, i) => ({ p, i })).filter((x) => x.p === pos);
     const alvo = todos[flanco === 'ESQUERDA' ? 0 : 1] ?? todos[0];
     if (!alvo || expulsoDoLugar[lado].has(alvo.i)) return daPos(lado, pos)[0];
@@ -461,6 +489,8 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
 
   /** De que lado do campo joga um lateral ou ponta: o primeiro da Posição é o da esquerda. */
   const flancoDe = (s: SlotRef): 'ESQUERDA' | 'DIREITA' => {
+    const lados = naVariacao[s.lado];
+    if (lados) return lados[s.indice]!;
     const pos = vagas[s.lado][s.indice]!;
     const mesmos = vagas[s.lado].map((p, i) => ({ p, i })).filter((x) => x.p === pos);
     return mesmos.length > 1 && mesmos[1]!.i === s.indice ? 'DIREITA' : 'ESQUERDA';
@@ -849,7 +879,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
         .filter((s) => vagas[lado][s.indice] !== 'GOL' && !entrouNoLance[lado].has(quem(s)))
         .map((s) => {
           const k = c(s);
-          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total, entrada.formacao[lado], t5, !!entrada.t5);
+          const nota = notaOnze(vagas[lado][s.indice]!, jog(s).ovr, k, resultadoAgora(lado), lancesJogados / total, entrada.formacao[lado], t5, !!entrada.t5, variacao[lado]);
           return { s, nota, motivo: nota < P.notaParaSair || (k.amarelos > 0 && k.faltas >= P.faltasComAmareloParaSair) };
         })
         .filter((x) => x.motivo)
@@ -996,7 +1026,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const saiu = saiuNoLance[lado].get(i);
       const jogados = (saiu ?? jogadosNoTotal) - (entrou ?? 0);
       const k = conta[lado][i]!;
-      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado], t5, !!entrada.t5);
+      const nota = notaOnze(posicao, j.ovr, k, resultadoDe(lado), jogados / total, entrada.formacao[lado], t5, !!entrada.t5, variacao[lado]);
       // Evolução (ADR-0160): só sobe (regra da T3); ganho maior da T2, Clássico e Amistoso.
       const antes = j.habilidades;
       const depois = { ...antes };

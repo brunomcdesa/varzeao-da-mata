@@ -42,6 +42,7 @@ export const definirOnzeNoSite = (onze: boolean, numero?: number) => {
 export const soOTecnicoDecide = () => temTecnicoObrigatorio(temporadaNoSite);
 
 /** As Formações que o Técnico pode escolher: 10 de 11 da T5, as 6 de 11 na T4, as 4 de 7 até a T3. */
+export const temporadaDoPainel = (): number => temporadaNoSite;
 export const formacoesDaTemporada = (): readonly (Formacao | FormacaoT4)[] => (onzeNoSite ? formacoesDoOnze(temporadaNoSite) : FORMACOES);
 /** O nome na tela: o 4-4-2 da T5 aparece como "4-4-2" (ADR-0212). */
 export const nomeNaTela = (f: Formacao | FormacaoT4): string => (ehFormacaoT4(f) ? nomeDaFormacaoT4(f) : f);

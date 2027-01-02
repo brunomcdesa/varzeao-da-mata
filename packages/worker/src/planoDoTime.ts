@@ -86,7 +86,7 @@ export async function planosPublicosDasPartidas(
   const de = (p: (typeof partidas)[number], t: TimeId) => {
     const pl = planos.get(p.id)?.get(t);
     const f = pl?.formacao;
-    const formacao = onzeEmCampo(p.temporada) ? (ehFormacaoT4(f) ? f : FORMACAO_PADRAO_T4) : ehFormacao(f) ? f : FORMACAO_PADRAO;
+    const formacao = onzeEmCampo(p.temporada) ? (formacaoValeNaTemporada(f, p.temporada) ? f : formacaoPadraoDoOnze(p.temporada)) : ehFormacao(f) ? f : FORMACAO_PADRAO;
     return { formacao, postura: pl?.postura ?? 'EQUILIBRADA' };
   };
   return new Map(partidas.map((p) => [p.id, { mandante: de(p, p.mandante), visitante: de(p, p.visitante) }]));

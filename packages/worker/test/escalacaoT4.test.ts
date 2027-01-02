@@ -63,6 +63,28 @@ describe('Escalação com onze em campo (T4, ADR-0148/0160)', () => {
     expect(j.ovr).toBeGreaterThanOrEqual(d.ovrAntes);
   });
 
+  it.each([[4, ['VOL', 'MEI', 'MEI'], 1], [5, ['VOL', 'VOL', 'MEI'], 0]] as const)('T%i: 4-3-3 com 2 volantes e 1 meia (vaga flexível da T5, ADR-0238)', async (numero, meio, fora) => {
+    const { planosPublicosDasPartidas } = await import('../src/planoDoTime.js');
+    await criarTemporada(banco, { numero, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    for (const p of ['GOL', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'VOL', 'MEI', 'PON', 'PON', 'ATA'] as PosicaoT4[]) await inscrever('ONC', p);
+    // Só o Técnico decide a Formação (ADR-0158).
+    const { aplicarEscolha, proximaPartidaDoTime } = await import('../src/temporada2.js');
+    const { aprovarTecnico } = await import('../src/tecnico.js');
+    const agora = new Date('2027-01-02T12:00:00Z');
+    const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora, naJanela: true });
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-3-3' as never }, agora, async () => new Set([tec.jogadorId]))).ok).toBe(true);
+    const prox = (await proximaPartidaDoTime(banco, 'ONC', agora))!;
+    const p = (await banco.query<{ id: number; mandante_id: TimeId }>(`SELECT id, mandante_id FROM partida WHERE id = $1`, [prox.id])).rows[0]!;
+    const job = await rodarPartida(banco, p.id, { seed: 5 });
+    const esc = job.dados.escalacoes[p.mandante_id === 'ONC' ? 'mandante' : 'visitante'];
+    expect(esc.jogadores.map((j) => j.posicao as string).filter((x) => x === 'VOL' || x === 'MEI')).toEqual(meio);
+    expect(esc.jogadores.filter((j) => j.posicaoDeOrigem)).toHaveLength(fora);
+    expect(esc.formacao).toBe(numero === 5 ? '4-3-3' : undefined);
+    // Quem não escolheu aparece no 4-4-2 da Temporada.
+    const pub = (await planosPublicosDasPartidas(banco, [{ id: p.id, mandante: 'ONC', visitante: 'CAP', temporada: numero }])).get(p.id)!;
+    expect(pub.visitante.formacao).toBe(numero === 5 ? '4-4-2 (T5)' : '4-4-2');
+  });
+
   it('Time sem ninguém escala 11 da Base', async () => {
     const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
     await inscrever('ONC', 'GOL');

@@ -520,6 +520,8 @@ export function temBonusT1(numeroDaTemporada: number, numeroDaRodada: number, fa
 
 export interface Escalacao {
   time: TimeId;
+  /** A Formação de 11 da T5 (ADR-0238): duas podem ter as mesmas vagas, e as vagas flexíveis mudam as Posições. */
+  formacao?: string;
   jogadores: readonly JogadorEscalado[];
   /**
    * Banco (T2, ADR-0061): até 2 reservas de linha, os próximos da fila do rodízio. No intervalo,

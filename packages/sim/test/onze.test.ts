@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COBERTURA_DA_VAGA_T4, FORMACAO_PADRAO_T4, FORMACOES_T4, FORMACOES_T5, formacoesDoOnze, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4, FORMACOES_DO_ONZE, formacaoDasPosicoesT4, desenhoDaFormacaoT4, DESCRICAO_DA_FORMACAO_T4, HABILIDADES_T4, LIMITE_POR_POSICAO_T4, PESOS_OVR_T4, POSICOES, POSICOES_T4,
   VAGAS_DA_FORMACAO_T4, VAGAS_POR_TIME_T4, habilidadesDoPerfil, habilidadesDoPerfilT4, habilidadesNaViradaT4, onzeEmCampo, ovrDasHabilidades,
-  ovrExato, ovrExatoT4, ovrT4, posicoesDaFormacaoT4, familiaDaPosicao, ESPECIALIZACOES, NOME_DA_ESPECIALIZACAO, DESCRICAO_DA_ESPECIALIZACAO,
+  ovrExato, ovrExatoT4, ovrT4, posicoesDaFormacaoT4, familiaDaPosicao, type FormacaoT4, ESPECIALIZACOES, NOME_DA_ESPECIALIZACAO, DESCRICAO_DA_ESPECIALIZACAO,
   destaquesDaRodada, DESTAQUE_DA_POSICAO, posicoesDaFormacao, type Posicao,
 } from '@liga/shared';
 import { validarEscalacao } from '../src/partida.js';
@@ -26,21 +26,21 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
     expect(posicoesDaFormacaoT4('4-3-3')).toEqual(['GOL', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'MEI', 'MEI', 'PON', 'PON', 'ATA']);
   });
 
-  it('nenhuma Formação repete as vagas de outra', () => {
-    const chaves = FORMACOES_DO_ONZE.map((f) => JSON.stringify(VAGAS_DA_FORMACAO_T4[f]));
-    expect(new Set(chaves).size).toBe(FORMACOES_DO_ONZE.length);
-    for (const f of FORMACOES_DO_ONZE) expect(formacaoDasPosicoesT4(posicoesDaFormacaoT4(f))).toBe(f);
+  it('só quatro pares repetem as vagas, com outro desenho; sem a Formação gravada, vale a mais antiga (ADR-0238)', () => {
+    const iguais: Record<string, string> = { '4-2-1-3': '4-2-3-1', '4-1-4-1': '4-3-3', '4-4-1-1': '4-3-3 (2)', '5-4-1': '3-4-3' };
+    for (const f of FORMACOES_DO_ONZE) expect(formacaoDasPosicoesT4(posicoesDaFormacaoT4(f))).toBe(iguais[f] ?? f);
+    for (const [a, b] of Object.entries(iguais)) expect(desenhoDaFormacaoT4(a as FormacaoT4)).not.toEqual(desenhoDaFormacaoT4(b as FormacaoT4));
   });
 
   it('as 4 Formações do Mural de ideias só valem da T5 em diante (ADR-0212)', () => {
     expect(formacoesDoOnze(4)).toEqual(FORMACOES_T4);
-    expect(formacoesDoOnze(5)).toEqual(['4-4-2 (T5)', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', '4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4']);
+    expect(formacoesDoOnze(5)).toEqual(['4-4-2 (T5)', '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', '4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4', '4-3-2-1', '4-2-1-3', '3-4-2-1', '4-4-1-1', '4-2-2-2', '4-1-4-1']);
     // O 4-4-2 da T5 tem dois volantes; na tela continua "4-4-2".
     expect(posicoesDaFormacaoT4('4-4-2 (T5)')).toEqual(['GOL', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'VOL', 'PON', 'PON', 'ATA', 'ATA']);
     expect(nomeDaFormacaoT4('4-4-2 (T5)')).toBe('4-4-2');
     expect(formacaoPadraoDoOnze(4)).toBe('4-4-2');
     expect(formacaoPadraoDoOnze(5)).toBe('4-4-2 (T5)');
-    expect(posicoesDaFormacaoT4('3-4-3')).toEqual(['GOL', 'ZAG', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'MEI', 'PON', 'PON', 'ATA']);
+    expect(posicoesDaFormacaoT4('3-4-3')).toEqual(['GOL', 'ZAG', 'ZAG', 'ZAG', 'LAT', 'LAT', 'MEI', 'MEI', 'PON', 'PON', 'ATA']);
     expect(formacaoValeNaTemporada('3-4-3', 4)).toBe(false);
     expect(formacaoValeNaTemporada('3-4-3', 5)).toBe(true);
     expect(formacaoValeNaTemporada('4-5-1', 5)).toBe(false);

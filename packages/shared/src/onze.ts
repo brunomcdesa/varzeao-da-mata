@@ -150,10 +150,14 @@ export const FORMACOES_NOVAS_T5 = ['4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4'] as co
  * meias da T4. Por dentro é outra Formação; na tela continua "4-4-2" (`nomeDaFormacaoT4`).
  */
 export const QUATRO_QUATRO_DOIS_T5 = '4-4-2 (T5)' as const;
-/** As 10 Formações de 11 da T5: o 4-4-2 dela, as outras 5 da T4 e as 4 novas. */
-export const FORMACOES_T5 = [QUATRO_QUATRO_DOIS_T5, '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', ...FORMACOES_NOVAS_T5] as const;
+/** As 10 Formações com que a T5 estreou (Reels de novidades): o 4-4-2 dela, as outras 5 da T4 e as 4 novas. */
+export const FORMACOES_DA_ESTREIA_DA_T5 = [QUATRO_QUATRO_DOIS_T5, '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', ...FORMACOES_NOVAS_T5] as const;
+/** As 6 Formações que entraram com a T5 em andamento (ADR-0238). */
+export const FORMACOES_DO_MEIO_DA_T5 = ['4-3-2-1', '4-2-1-3', '3-4-2-1', '4-4-1-1', '4-2-2-2', '4-1-4-1'] as const;
+/** As 16 Formações de 11 da T5. */
+export const FORMACOES_T5 = [...FORMACOES_DA_ESTREIA_DA_T5, ...FORMACOES_DO_MEIO_DA_T5] as const;
 /** Todas as Formações de 11 que existem (T4 e T5). */
-export const FORMACOES_DO_ONZE = [...FORMACOES_T4, QUATRO_QUATRO_DOIS_T5, ...FORMACOES_NOVAS_T5] as const;
+export const FORMACOES_DO_ONZE = [...FORMACOES_T4, QUATRO_QUATRO_DOIS_T5, ...FORMACOES_NOVAS_T5, ...FORMACOES_DO_MEIO_DA_T5] as const;
 /** Uma Formação de 11 (T4 em diante). Em que Temporada vale: `formacoesDoOnze`. */
 export type FormacaoT4 = (typeof FORMACOES_DO_ONZE)[number];
 export const PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS = 5;
@@ -180,9 +184,15 @@ export const VAGAS_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, Readonly<Record<P
   '4-1-2-1-2': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 3, PON: 0, ATA: 2 },
   '4-3-3 (2)': { GOL: 1, ZAG: 2, LAT: 2, VOL: 0, MEI: 3, PON: 2, ATA: 1 },
   '4-4-2 (T5)': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 0, PON: 2, ATA: 2 },
-  '3-4-3': { GOL: 1, ZAG: 3, LAT: 2, VOL: 1, MEI: 1, PON: 2, ATA: 1 },
-  '5-4-1': { GOL: 1, ZAG: 3, LAT: 2, VOL: 2, MEI: 0, PON: 2, ATA: 1 },
+  '3-4-3': { GOL: 1, ZAG: 3, LAT: 2, VOL: 0, MEI: 2, PON: 2, ATA: 1 },
+  '5-4-1': { GOL: 1, ZAG: 3, LAT: 2, VOL: 0, MEI: 2, PON: 2, ATA: 1 },
   '4-2-4': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 1, PON: 2, ATA: 2 },
+  '4-3-2-1': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 4, PON: 0, ATA: 1 },
+  '4-2-1-3': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 1, PON: 2, ATA: 1 },
+  '3-4-2-1': { GOL: 1, ZAG: 3, LAT: 2, VOL: 2, MEI: 2, PON: 0, ATA: 1 },
+  '4-4-1-1': { GOL: 1, ZAG: 2, LAT: 2, VOL: 0, MEI: 3, PON: 2, ATA: 1 },
+  '4-2-2-2': { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 2, PON: 0, ATA: 2 },
+  '4-1-4-1': { GOL: 1, ZAG: 2, LAT: 2, VOL: 1, MEI: 2, PON: 2, ATA: 1 },
 };
 
 /** Formação de 11 conhecida (de qualquer Temporada). Para saber se vale na Temporada: `formacaoValeNaTemporada`. */
@@ -207,6 +217,12 @@ export const JOGADA_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, 'TABELA' | 'COBE
   '3-4-3': null,
   '5-4-1': null,
   '4-2-4': null,
+  '4-3-2-1': null,
+  '4-2-1-3': null,
+  '3-4-2-1': null,
+  '4-4-1-1': null,
+  '4-2-2-2': null,
+  '4-1-4-1': null,
 };
 
 // ── Jogadas da T5 (ADR-0212) ─────────────────────────────────────────────────────────────
@@ -241,6 +257,13 @@ export const JOGADA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, JogadaT5 | null>
   '3-4-3': 'JOGO_DE_ALA',
   '5-4-1': 'CONTRAGOLPE',
   '4-2-4': 'BLITZ',
+  // As do ADR-0238 usam as Jogadas que já existem, a que combina com o desenho.
+  '4-3-2-1': 'TABELA',
+  '4-2-1-3': 'UM_CONTRA_UM',
+  '3-4-2-1': 'JOGO_DE_ALA',
+  '4-4-1-1': 'ENFIADA',
+  '4-2-2-2': 'CHEGADA',
+  '4-1-4-1': 'CONTRAGOLPE',
 };
 /** O que a Jogada faz, em uma linha (site e Reels de novidades). */
 export const DESCRICAO_DA_JOGADA_T5: Readonly<Record<JogadaT5, string>> = {
@@ -266,9 +289,15 @@ export const DESCRICAO_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, { nome: strin
   '4-1-2-1-2': { nome: '4-1-2-1-2', jogada: 'Tabela', linha: 'Losango: um volante, três meias que tabelam e dupla de ataque; sem pontas, o jogo é pelo meio.' },
   '4-3-3 (2)': { nome: '4-3-3 (2)', jogada: null, linha: 'O 4-3-3 ofensivo: três meias no lugar do volante, dois pontas e um centroavante.' },
   '4-4-2 (T5)': { nome: '4-4-2', jogada: null, linha: 'Clássica: dois volantes, dois pontas e dupla de ataque.' },
-  '3-4-3': { nome: '3-4-3', jogada: null, linha: 'Três zagueiros, laterais de ala, um volante e um meia, e um trio de ataque com dois pontas.' },
-  '5-4-1': { nome: '5-4-1', jogada: null, linha: 'Retranca: cinco atrás e dois volantes; os pontas puxam o contra-ataque do atacante sozinho.' },
+  '3-4-3': { nome: '3-4-3', jogada: null, linha: 'Três zagueiros, laterais de ala, dois meias e um trio de ataque com dois pontas.' },
+  '5-4-1': { nome: '5-4-1', jogada: null, linha: 'Retranca: cinco atrás e dois meias; os pontas puxam o contra-ataque do atacante sozinho.' },
   '4-2-4': { nome: '4-2-4', jogada: null, linha: 'Tudo ao ataque: só um volante e um meia, dois pontas e dupla de ataque.' },
+  '4-3-2-1': { nome: '4-3-2-1', jogada: null, linha: 'Árvore de Natal: um volante e quatro meias que tabelam até o atacante sozinho; sem pontas.' },
+  '4-2-1-3': { nome: '4-2-1-3', jogada: null, linha: 'Dois volantes seguram o meio, um meia arma e um trio de ataque fica aberto lá na frente.' },
+  '3-4-2-1': { nome: '3-4-2-1', jogada: null, linha: 'Três zagueiros, laterais de ala, dois volantes e dois meias atrás do atacante sozinho.' },
+  '4-4-1-1': { nome: '4-4-1-1', jogada: null, linha: 'Duas linhas de quatro e um meia solto atrás do atacante sozinho. Sem volante.' },
+  '4-2-2-2': { nome: '4-2-2-2', jogada: null, linha: 'Dois volantes, dois meias que chegam na área e dupla de ataque; sem pontas.' },
+  '4-1-4-1': { nome: '4-1-4-1', jogada: null, linha: 'Um volante na frente da zaga, dois meias e dois pontas na mesma linha e um atacante sozinho.' },
 };
 
 // ── Desenho no campo ───────────────────────────────────────────────────────────────────────
@@ -287,9 +316,20 @@ export const LINHAS_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, readonly (readon
   '4-1-2-1-2': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL'], ['MEI', 'MEI'], ['MEI'], ['ATA', 'ATA']],
   '4-3-3 (2)': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['MEI', 'MEI', 'MEI'], ['PON', 'ATA', 'PON']],
   '4-4-2 (T5)': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['PON', 'VOL', 'VOL', 'PON'], ['ATA', 'ATA']],
+  '3-4-3': [['ZAG', 'ZAG', 'ZAG'], ['LAT', 'MEI', 'MEI', 'LAT'], ['PON', 'ATA', 'PON']],
+  '5-4-1': [['LAT', 'ZAG', 'ZAG', 'ZAG', 'LAT'], ['PON', 'MEI', 'MEI', 'PON'], ['ATA']],
+  '4-2-4': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'MEI'], ['PON', 'ATA', 'ATA', 'PON']],
+  '4-3-2-1': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['MEI', 'VOL', 'MEI'], ['MEI', 'MEI'], ['ATA']],
+  '4-2-1-3': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'VOL'], ['MEI'], ['PON', 'ATA', 'PON']],
+  '3-4-2-1': [['ZAG', 'ZAG', 'ZAG'], ['LAT', 'VOL', 'VOL', 'LAT'], ['MEI', 'MEI'], ['ATA']],
+  '4-4-1-1': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['PON', 'MEI', 'MEI', 'PON'], ['MEI'], ['ATA']],
+  '4-2-2-2': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'VOL'], ['MEI', 'MEI'], ['ATA', 'ATA']],
+  '4-1-4-1': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL'], ['PON', 'MEI', 'MEI', 'PON'], ['ATA']],
+};
+/** O desenho com que o 3-4-3 e o 5-4-1 estrearam na T5, para os jogos e o Reels de antes do ADR-0238. */
+export const LINHAS_DA_ESTREIA_DA_T5: Readonly<Partial<Record<FormacaoT4, readonly (readonly PosicaoT4[])[]>>> = {
   '3-4-3': [['ZAG', 'ZAG', 'ZAG'], ['LAT', 'VOL', 'MEI', 'LAT'], ['PON', 'ATA', 'PON']],
   '5-4-1': [['LAT', 'ZAG', 'ZAG', 'ZAG', 'LAT'], ['PON', 'VOL', 'VOL', 'PON'], ['ATA']],
-  '4-2-4': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'MEI'], ['PON', 'ATA', 'ATA', 'PON']],
 };
 
 /** Uma vaga desenhada: `x` de 0 (esquerda de quem ataca) a 1; `y` de 0 (linha da frente) a 1 (linha de trás). */
@@ -317,11 +357,13 @@ function xsDaLinha(linha: readonly PosicaoT4[]): number[] {
  * troca `y` pelo seu campo. Dentro de uma linha o volante fica um pouco mais atrás dos meias e o
  * zagueiro do meio, numa defesa de 3, um pouco mais atrás dos outros.
  */
-export function desenhoDaFormacaoT4(f: FormacaoT4): VagaDesenhadaT4[] {
-  const linhas = LINHAS_DA_FORMACAO_T4[f];
+export const desenhoDaFormacaoT4 = (f: FormacaoT4): VagaDesenhadaT4[] => desenharLinhas(LINHAS_DA_FORMACAO_T4[f]);
+
+/** `molde`: as linhas da Formação sem variação; o lugar no campo é o delas (um meia aberto fica na beirada). */
+function desenharLinhas(linhas: readonly (readonly PosicaoT4[])[], molde = linhas): VagaDesenhadaT4[] {
   const passo = linhas.length > 1 ? 1 / (linhas.length - 1) : 1;
   return linhas.flatMap((linha, i) => {
-    const xs = xsDaLinha(linha);
+    const xs = xsDaLinha(molde[i]!);
     const ehDefesaDeTres = i === 0 && linha.filter((p) => p === 'ZAG').length === 3;
     return linha.map((posicao, k) => {
       // Linha de 5: o 2º e o 4º um pouco à frente, para os nomes não se encostarem.
@@ -331,27 +373,147 @@ export function desenhoDaFormacaoT4(f: FormacaoT4): VagaDesenhadaT4[] {
   });
 }
 
-/** A Formação que tem exatamente estas Posições (goleiro incluso), ou null se nenhuma tem. */
+const quantasDe = (ps: readonly string[], p: string): number => ps.filter((x) => x === p).length;
+
+/** A Formação que tem exatamente estas Posições (goleiro incluso), ou null se nenhuma tem. Com as mesmas vagas em duas, a mais antiga. */
 export function formacaoDasPosicoesT4(posicoes: readonly string[]): FormacaoT4 | null {
-  const conta = (ps: readonly string[], p: string) => ps.filter((x) => x === p).length;
-  return FORMACOES_DO_ONZE.find((f) => POSICOES_T4.every((p) => conta(posicoes, p) === VAGAS_DA_FORMACAO_T4[f][p])) ?? null;
+  return FORMACOES_DO_ONZE.find((f) => POSICOES_T4.every((p) => quantasDe(posicoes, p) === VAGAS_DA_FORMACAO_T4[f][p])) ?? null;
+}
+
+// ── Vaga flexível (ADR-0238) ───────────────────────────────────────────────────────────────
+/** Faltando gente na Posição `vaga`, até `maximo` lugares dela aceitam quem é da `aceita`, na própria Posição. */
+export interface VagaFlexivel {
+  vaga: PosicaoT4;
+  aceita: PosicaoT4;
+  maximo: number;
+}
+export const VAGAS_FLEXIVEIS_T5: Readonly<Partial<Record<FormacaoT4, readonly VagaFlexivel[]>>> = {
+  '4-4-2 (T5)': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'PON', aceita: 'MEI', maximo: 2 }],
+  '4-3-3': [{ vaga: 'MEI', aceita: 'VOL', maximo: 1 }],
+  '3-5-2': [{ vaga: 'LAT', aceita: 'PON', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 1 }],
+  '4-2-3-1': [{ vaga: 'PON', aceita: 'MEI', maximo: 2 }],
+  '5-3-2': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 1 }],
+  '4-1-2-1-2': [{ vaga: 'MEI', aceita: 'VOL', maximo: 2 }],
+};
+export const temVagaFlexivel = (numeroDaTemporada: number): boolean => numeroDaTemporada >= 5;
+
+/** Um lugar da Escalação: a Posição em que joga e, fora de posição, a de inscrição (`origem`). */
+export interface LugarPreenchido<J> {
+  posicao: PosicaoT4;
+  jogador: J | null;
+  origem?: PosicaoT4;
+}
+
+/**
+ * Preenche os 11 lugares: primeiro quem é da Posição; com `flexivel` (T5), depois as alternativas da
+ * Formação, na própria Posição; por fim, fora de posição (`COBERTURA_DA_VAGA_T4`). `tirar` dá o
+ * próximo da fila da Posição, tirando-o dela. Sai na ordem de `POSICOES_T4`.
+ */
+export function preencherVagasT4<J>(formacao: FormacaoT4, tirar: (p: PosicaoT4) => J | undefined, flexivel = false): LugarPreenchido<J>[] {
+  const lugares: LugarPreenchido<J>[] = posicoesDaFormacaoT4(formacao).map((posicao) => ({ posicao, jogador: tirar(posicao) ?? null }));
+  for (const r of flexivel ? (VAGAS_FLEXIVEIS_T5[formacao] ?? []) : []) {
+    for (const l of lugares.filter((x) => x.posicao === r.vaga && !x.jogador).slice(0, r.maximo)) {
+      const j = tirar(r.aceita);
+      if (!j) break;
+      l.posicao = r.aceita;
+      l.jogador = j;
+    }
+  }
+  for (const l of lugares) {
+    if (l.jogador) continue;
+    for (const origem of COBERTURA_DA_VAGA_T4[l.posicao]) {
+      const j = tirar(origem);
+      if (!j) continue;
+      l.jogador = j;
+      l.origem = origem;
+      break;
+    }
+  }
+  return POSICOES_T4.flatMap((p) => lugares.filter((l) => l.posicao === p));
+}
+
+/** As linhas da Formação com as trocas das vagas flexíveis que dão estas Posições, ou null se não dá. */
+function linhasComVariacao(f: FormacaoT4, posicoes: readonly string[]): PosicaoT4[][] | null {
+  const linhas = LINHAS_DA_FORMACAO_T4[f].map((l) => [...l]);
+  for (const { vaga, aceita, maximo } of VAGAS_FLEXIVEIS_T5[f] ?? []) {
+    let falta = Math.min(maximo, VAGAS_DA_FORMACAO_T4[f][vaga] - quantasDe(posicoes, vaga));
+    for (const linha of linhas) {
+      // Da direita para a esquerda: o lateral ou ponta que sobra é o da esquerda.
+      for (let k = linha.length - 1; k >= 0 && falta > 0; k--) if (linha[k] === vaga) (linha[k] = aceita), falta--;
+    }
+  }
+  if (!POSICOES_T4.every((p) => p === 'GOL' || quantasDe(linhas.flat(), p) === quantasDe(posicoes, p))) return null;
+  // Três no meio com um diferente: ele fica no centro (volante entre meias, ou meia entre volantes).
+  linhas.forEach((linha, i) => {
+    const meio = linha.map((_, k) => k).filter((k) => ['VOL', 'MEI'].includes(LINHAS_DA_FORMACAO_T4[f][i]![k]!));
+    if (meio.length !== 3) return;
+    const volantes = meio.filter((k) => linha[k] === 'VOL').length;
+    if (volantes === 1 || volantes === 2) meio.forEach((k, n) => (linha[k] = (n === 1) === (volantes === 1) ? 'VOL' : 'MEI'));
+  });
+  return linhas;
+}
+
+/**
+ * Onde fica cada um dos 11 (o goleiro é null), na ordem de `posicoes`: o 1º de cada Posição é o da
+ * esquerda de quem ataca, como na simulação. `formacao` diz o desenho quando duas têm as mesmas vagas
+ * ou houve vaga flexível; sem ela (jogos antigos), vale a que tem exatamente estas Posições.
+ * null = nenhuma Formação conhecida.
+ */
+export function lugaresDoOnzeT4(posicoes: readonly string[], formacao?: string | null): (VagaDesenhadaT4 | null)[] | null {
+  let desenho: VagaDesenhadaT4[] | null = null;
+  if (ehFormacaoT4(formacao)) {
+    const linhas = linhasComVariacao(formacao, posicoes);
+    if (linhas) desenho = desenharLinhas(linhas, LINHAS_DA_FORMACAO_T4[formacao]);
+  }
+  if (!desenho) {
+    const f = formacaoDasPosicoesT4(posicoes);
+    const linhas = f
+      ? LINHAS_DA_FORMACAO_T4[f]
+      : Object.values(LINHAS_DA_ESTREIA_DA_T5).find((ls) => POSICOES_T4.every((p) => quantasDe(posicoes, p) === (p === 'GOL' ? 1 : quantasDe(ls.flat(), p))));
+    if (!linhas) return null;
+    desenho = desenharLinhas(linhas);
+  }
+  const por = porPosicao(desenho);
+  return posicoes.map((p) => (p === 'GOL' ? null : por[p as PosicaoT4]!.shift()!));
+}
+
+/** O nome de uma variação: "4-3-3|L2V2M1P2". */
+export const chaveDaVariacaoT5 = (f: FormacaoT4, posicoes: readonly string[]): string =>
+  `${f}|L${quantasDe(posicoes, 'LAT')}V${quantasDe(posicoes, 'VOL')}M${quantasDe(posicoes, 'MEI')}P${quantasDe(posicoes, 'PON')}`;
+
+/** Todas as variações das vagas flexíveis da Formação (sem a própria), cada uma com as 11 Posições em ordem. */
+export function variacoesDaFormacaoT5(f: FormacaoT4): PosicaoT4[][] {
+  let todas: PosicaoT4[][] = [posicoesDaFormacaoT4(f)];
+  for (const { vaga, aceita, maximo } of VAGAS_FLEXIVEIS_T5[f] ?? []) {
+    todas = todas.flatMap((ps) =>
+      Array.from({ length: maximo + 1 }, (_, n) => {
+        let falta = n;
+        return ps.map((p) => (p === vaga && falta > 0 ? (falta--, aceita) : p));
+      }),
+    );
+  }
+  const padrao = chaveDaVariacaoT5(f, posicoesDaFormacaoT4(f));
+  const unicas = new Map(todas.map((ps) => [chaveDaVariacaoT5(f, ps), POSICOES_T4.flatMap((p) => ps.filter((x) => x === p))]));
+  unicas.delete(padrao);
+  return [...unicas.values()];
 }
 
 /**
  * Onde fica cada jogador de uma Formação, na ordem em que a Posição aparece: o 1º lateral (ou
  * ponta, ou meia…) é o da esquerda de quem ataca, como na simulação. Sem o goleiro.
  */
-export function lugaresPorPosicaoT4(f: FormacaoT4): Readonly<Partial<Record<PosicaoT4, VagaDesenhadaT4[]>>> {
+export const lugaresPorPosicaoT4 = (f: FormacaoT4): Readonly<Partial<Record<PosicaoT4, VagaDesenhadaT4[]>>> => porPosicao(desenhoDaFormacaoT4(f));
+function porPosicao(desenho: readonly VagaDesenhadaT4[]): Partial<Record<PosicaoT4, VagaDesenhadaT4[]>> {
   const por: Partial<Record<PosicaoT4, VagaDesenhadaT4[]>> = {};
-  for (const v of desenhoDaFormacaoT4(f)) (por[v.posicao] ??= []).push(v);
+  for (const v of desenho) (por[v.posicao] ??= []).push(v);
   for (const lista of Object.values(por)) lista.sort((a, b) => a.x - b.x);
   return por;
 }
 
 // ── Limite por Posição e fora de posição ───────────────────────────────────────────────────
-/** O dobro da maior vaga da Posição entre as Formações da T4 (2 GOL, 6 ZAG, 4 LAT…, 30 por Time). */
+/** O dobro da maior vaga da Posição entre as Formações da T4 (2 GOL, 6 ZAG, 4 LAT…, 30 por Time). As da T5 não mexem nele, nem o 4-3-2-1, com 4 meias (ADR-0238). */
 export const LIMITE_POR_POSICAO_T4: Readonly<Record<PosicaoT4, number>> = Object.fromEntries(
-  POSICOES_T4.map((p) => [p, 2 * Math.max(...FORMACOES_DO_ONZE.map((f) => VAGAS_DA_FORMACAO_T4[f][p]))]),
+  POSICOES_T4.map((p) => [p, 2 * Math.max(...FORMACOES_T4.map((f) => VAGAS_DA_FORMACAO_T4[f][p]))]),
 ) as Record<PosicaoT4, number>;
 
 export const VAGAS_POR_TIME_T4 = POSICOES_T4.reduce((s, p) => s + LIMITE_POR_POSICAO_T4[p], 0);

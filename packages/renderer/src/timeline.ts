@@ -10,7 +10,7 @@
 import { CABE, FICA, PLANTA, REGUA, bolaDoDrible, desvioDoDono, desvioDoMarcador, escolherDrible, soltaABola, temTempo, viagem, type Drible, type Encontro, type TipoDeDrible } from './dribles.js';
 import { comBolaBuscada, comConstrucao, comEspalmada, pontoDaSobra, reboteRapido, duracaoDesejada, fracaoDaConstrucao, fracaoDaResolucao, noTempoQueTem, passoNoInstante, passosNoTempo, primeiroComBola } from './construcao.js';
 import type { Escalacao, JogadaT5, PerfilDoJuiz, Posicao, PosicaoT4 } from '@liga/shared';
-import { familiaDaPosicao, formacaoDasPosicoesT4, lugaresPorPosicaoT4 } from '@liga/shared';
+import { familiaDaPosicao, lugaresDoOnzeT4 } from '@liga/shared';
 import { criarRng, type Lado, type Lance, type PassoT5, type ResultadoPartida, type SlotRef } from '@liga/sim';
 import {
   FISICA,
@@ -1965,14 +1965,8 @@ export function posicoesBase(escalacao: Escalacao, lado: Lado): Ponto[] {
   // Onze em campo (T4): cada Posição no lugar dela.
   if (escalacao.jogadores.length === 11) {
     // Numa Formação da T4 conhecida, o desenho é o dela: linhas pelos números (4-4-2 com 4 no meio, 3-5-2 com as alas no meio).
-    const formacao = formacaoDasPosicoesT4(escalacao.jogadores.map((j) => j.posicao));
-    if (formacao) {
-      const lugares = lugaresPorPosicaoT4(formacao);
-      return escalacao.jogadores.map((j) => {
-        const v = j.posicao === 'GOL' ? null : lugares[j.posicao as PosicaoT4]?.[usados[j.posicao]++];
-        return espelhar(v ? { x: v.x, y: FRENTE_DO_ONZE + (DEFESA_DO_ONZE - FRENTE_DO_ONZE) * v.y } : BASE_ONZE.GOL[1]![0]!, lado);
-      });
-    }
+    const lugares = lugaresDoOnzeT4(escalacao.jogadores.map((j) => j.posicao), escalacao.formacao);
+    if (lugares) return lugares.map((v) => espelhar(v ? { x: v.x, y: FRENTE_DO_ONZE + (DEFESA_DO_ONZE - FRENTE_DO_ONZE) * v.y } : BASE_ONZE.GOL[1]![0]!, lado));
     const quantos = (p: Posicao) => escalacao.jogadores.filter((j) => j.posicao === p).length;
     return escalacao.jogadores.map((j) => {
       const linha = BASE_ONZE[j.posicao]?.[quantos(j.posicao)] ?? BASE_POR_POSICAO[j.posicao];

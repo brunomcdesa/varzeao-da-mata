@@ -6,7 +6,7 @@ import { OVR_JOGADOR_DA_BASE, posicoesDaFormacao } from './index.js';
 import type { Formacao, Posicao } from './index.js';
 import { ovrDasHabilidades, type Habilidades } from './habilidades.js';
 import { etapaDa } from './rodada.js';
-import { COBERTURA_DA_VAGA_T4, FORMACAO_PADRAO_T4, ovrExatoT4, posicoesDaFormacaoT4, type FormacaoT4, type HabilidadesT4, type PosicaoT4 } from './onze.js';
+import { FORMACAO_PADRAO_T4, ovrExatoT4, preencherVagasT4, type FormacaoT4, type HabilidadesT4, type PosicaoT4 } from './onze.js';
 
 export interface ForcaDoTime {
   ovr: number;
@@ -97,13 +97,14 @@ export function escalacaoProvavel<J extends { id?: string; posicao: Posicao; ovr
  * Escalação provável da T4 (ADR-0148): os 11 lugares da Formação (4-4-2 sem escolha), com o rodízio
  * de sempre (fixados na frente, depois quem jogou menos). Vaga sem inscrito da Posição vai para
  * quem sobrou de outra, pela cobertura da vaga (fora de posição, com o OVR pelos pesos da vaga);
- * sem ninguém, é da Base (null).
+ * sem ninguém, é da Base (null). `flexivel`: as vagas flexíveis da T5 (ADR-0238).
  */
 export function escalacaoProvavelT4<J extends { id?: string; posicao: Posicao; ovr: number; jogos: number; inscritoEm: string; habilidades?: Habilidades; cartoes?: { suspenso?: unknown } }>(
   elenco: J[],
   inscritosAte: string | null = null,
   formacao: FormacaoT4 | null = null,
   fixados: readonly string[] = [],
+  flexivel = false,
 ): { posicao: Posicao; jogador: J | null; ovr: number | null; posicaoDeOrigem?: Posicao }[] {
   const fixado = (j: J) => Number(!!j.id && fixados.includes(j.id));
   const filas = new Map<PosicaoT4, J[]>();
@@ -112,23 +113,11 @@ export function escalacaoProvavelT4<J extends { id?: string; posicao: Posicao; o
     filas.set(j.posicao as PosicaoT4, [...(filas.get(j.posicao as PosicaoT4) ?? []), j]);
   }
   for (const fila of filas.values()) fila.sort((a, b) => fixado(b) - fixado(a) || a.jogos - b.jogos || a.inscritoEm.localeCompare(b.inscritoEm));
-  const lugares: { posicao: Posicao; jogador: J | null; ovr: number | null; posicaoDeOrigem?: Posicao }[] = posicoesDaFormacaoT4(formacao ?? FORMACAO_PADRAO_T4).map((posicao) => {
-    const j = filas.get(posicao)?.shift() ?? null;
-    return { posicao, jogador: j, ovr: j?.ovr ?? null };
+  return preencherVagasT4(formacao ?? FORMACAO_PADRAO_T4, (p) => filas.get(p)?.shift(), flexivel).map(({ posicao, jogador: j, origem }) => {
+    if (!j || !origem) return { posicao, jogador: j, ovr: j?.ovr ?? null };
+    const h = j.habilidades as unknown as HabilidadesT4 | undefined;
+    return { posicao, jogador: j, ovr: h && typeof h.CRU === 'number' ? Math.round(ovrExatoT4(posicao, h)) : j.ovr, posicaoDeOrigem: origem };
   });
-  for (const l of lugares) {
-    if (l.jogador) continue;
-    for (const origem of COBERTURA_DA_VAGA_T4[l.posicao as PosicaoT4]) {
-      const j = filas.get(origem)?.shift();
-      if (!j) continue;
-      l.jogador = j;
-      l.posicaoDeOrigem = origem;
-      const h = j.habilidades as unknown as HabilidadesT4 | undefined;
-      l.ovr = h && typeof h.CRU === 'number' ? Math.round(ovrExatoT4(l.posicao as PosicaoT4, h)) : j.ovr;
-      break;
-    }
-  }
-  return lugares;
 }
 
 /**

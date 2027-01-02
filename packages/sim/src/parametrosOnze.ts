@@ -19,7 +19,7 @@ export const PARAMETROS_ONZE = {
   ritmoMinimo: 14,
   ritmoMaximo: 34,
   ritmoDaPostura: { OFENSIVA: 2, EQUILIBRADA: 0, DEFENSIVA: -2 },
-  ritmoDaFormacao: { '4-4-2': 0, '4-3-3': 1, '3-5-2': 0, '4-2-3-1': 0, '5-3-2': -1, '4-1-2-1-2': 0, '4-4-2 (T5)': 0, '4-3-3 (2)': 0, '3-4-3': 1, '5-4-1': -1, '4-2-4': 1 } as Readonly<Record<FormacaoT4, number>>,
+  ritmoDaFormacao: { '4-4-2': 0, '4-3-3': 1, '3-5-2': 0, '4-2-3-1': 0, '5-3-2': -1, '4-1-2-1-2': 0, '4-4-2 (T5)': 0, '4-3-3 (2)': 0, '3-4-3': 1, '5-4-1': -1, '4-2-4': 1, '4-3-2-1': 0, '4-2-1-3': 1, '3-4-2-1': 0, '4-4-1-1': 0, '4-2-2-2': 0, '4-1-4-1': 0 } as Readonly<Record<FormacaoT4, number>>,
   ritmoNoClassico: 2,
   /** Divisão das rotas (Meio, Lado, Lançamento) antes da Formação e da Postura. */
   rotas: { MEIO: 0.55, LADO: 0.3, LANCAMENTO: 0.15 },
@@ -322,7 +322,7 @@ export const EXPECTATIVA_ONZE: Readonly<Record<PosicaoT4, { intercepto: number; 
  * bolas que a dupla do 4-4-2, então se espera mais dele. O zagueiro
  * entra com a conta do `acaoDoZagueiro`, para a Nota média dele não subir.
  */
-export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
+export const EXPECTATIVA_DA_FORMACAO: Readonly<Partial<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>>> = {
   '4-4-2': { GOL: 0.01, ZAG: 0.88, LAT: -0.27, MEI: 0.62, PON: -0.03, ATA: -0.5 },
   '4-3-3': { GOL: 0.04, ZAG: 0.33, LAT: -0.26, VOL: 0.41, MEI: -0.21, PON: 0.01, ATA: 0.52 },
   '4-2-3-1': { GOL: 0.02, ZAG: 0.33, LAT: -0.28, VOL: -0.77, MEI: 0.05, PON: 0, ATA: 0.72 },
@@ -341,7 +341,7 @@ export const EXPECTATIVA_DA_FORMACAO: Readonly<Record<FormacaoT4, Partial<Record
  * O mesmo ajuste na T5 (ADR-0212): com as Jogadas, cada Formação joga diferente da T4, então a
  * T5 tem a sua tabela, acertada por `scripts/calibrar-formacoes-t5.ts`. A T4 segue com a de cima.
  */
-export const EXPECTATIVA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>> = {
+export const EXPECTATIVA_DA_FORMACAO_T5: Readonly<Partial<Record<FormacaoT4, Partial<Record<PosicaoT4, number>>>>> = {
   ...EXPECTATIVA_DA_FORMACAO,
   '4-4-2 (T5)': { GOL: -0.04, ZAG: 0.16, LAT: -0.36, VOL: -0.46, PON: -0.06, ATA: -0.45 },
   '4-3-3': { GOL: 0.05, ZAG: 0.31, LAT: -0.2, VOL: 0.48, MEI: -0.09, PON: 0.02, ATA: 0.56 },
@@ -350,9 +350,15 @@ export const EXPECTATIVA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, Partial<Rec
   '5-3-2': { GOL: -0.03, ZAG: -0.11, LAT: 0.34, VOL: -0.97, MEI: 0.17, ATA: -0.19 },
   '4-1-2-1-2': { GOL: 0.08, ZAG: 0.2, LAT: 0.19, VOL: 0.5, MEI: -0.16, ATA: -0.24 },
   '4-3-3 (2)': { GOL: 0.05, ZAG: 0.84, LAT: -0.22, MEI: 0.49, PON: -0.17, ATA: 0.13 },
-  '3-4-3': { GOL: 0.07, ZAG: -0.11, LAT: 0.15, VOL: 0.49, MEI: 0.18, PON: -0.35, ATA: 1.16 },
-  '5-4-1': { GOL: 0.1, ZAG: -0.14, LAT: -0.18, VOL: -0.48, PON: -0.08, ATA: 0.93 },
+  '3-4-3': { GOL: 0.25, ZAG: 0.29, LAT: 0.15, MEI: 0.87, PON: -0.4, ATA: 0.68 },
+  '5-4-1': { GOL: 0.06, ZAG: 0.3, LAT: -0.28, MEI: 0.65, PON: -0.27, ATA: 0.3 },
   '4-2-4': { GOL: 0, ZAG: 0.3, LAT: -0.26, VOL: 0.46, MEI: 0.17, PON: -0.04, ATA: -0.3 },
+  '4-3-2-1': { GOL: 0.08, ZAG: 0.39, LAT: 0.33, VOL: 0.35, MEI: -0.46, ATA: 1.03 },
+  '4-2-1-3': { GOL: 0.18, ZAG: 0.33, LAT: -0.18, VOL: -0.82, MEI: 0.23, PON: 0.09, ATA: 1.13 },
+  '3-4-2-1': { GOL: 0.14, ZAG: -0.14, LAT: 0.41, VOL: -0.9, MEI: -0.05, ATA: 0.98 },
+  '4-4-1-1': { GOL: 0.23, ZAG: 0.88, LAT: -0.2, MEI: 0.25, PON: -0.11, ATA: 0.77 },
+  '4-2-2-2': { GOL: 0.16, ZAG: 0.32, LAT: 0.27, VOL: -0.93, MEI: 0.35, ATA: -0.6 },
+  '4-1-4-1': { GOL: 0.11, ZAG: 0.27, LAT: -0.35, VOL: 0.46, MEI: -0.12, PON: -0.08, ATA: 0.62 },
 };
 
 /**
@@ -367,9 +373,15 @@ export const AJUSTE_DA_EXPECTATIVA_T5: Readonly<Partial<Record<FormacaoT4, Parti
   '5-3-2': { GOL: -0.02, ZAG: -0.02, LAT: 0.02, VOL: 0.21, MEI: 0.24, ATA: 0.03 },
   '4-1-2-1-2': { GOL: 0.02, ZAG: -0.05, LAT: 0.07, VOL: 0.36, MEI: 0, ATA: -0.03 },
   '4-3-3 (2)': { GOL: -0.06, ZAG: -0.13, LAT: -0.05, MEI: 0.13, PON: -0.05, ATA: -0.18 },
-  '3-4-3': { GOL: -0.1, ZAG: -0.08, LAT: 0.01, VOL: 0.26, MEI: 0.14, PON: 0.09, ATA: -0.1 },
-  '5-4-1': { GOL: -0.06, ZAG: -0.09, LAT: -0.08, VOL: 0.01, PON: 0.1, ATA: 0.1 },
+  '3-4-3': { GOL: 0.02, ZAG: -0.05, LAT: -0.03, MEI: 0.20, PON: 0.02, ATA: -0.14 },
+  '5-4-1': { GOL: -0.10, ZAG: -0.09, LAT: -0.04, MEI: 0.24, PON: -0.03, ATA: -0.03 },
   '4-2-4': { GOL: -0.07, ZAG: -0.05, LAT: 0.01, VOL: 0.25, MEI: 0.09, PON: 0.1, ATA: -0.1 },
+  '4-3-2-1': { GOL: 0.00, ZAG: -0.05, LAT: -0.00, VOL: 0.28, MEI: 0.01, ATA: 0.03 },
+  '4-2-1-3': { GOL: -0.07, ZAG: -0.15, LAT: -0.06, VOL: 0.23, MEI: -0.06, PON: 0.03, ATA: -0.22 },
+  '3-4-2-1': { GOL: -0.03, ZAG: -0.01, LAT: -0.01, VOL: 0.24, MEI: -0.00, ATA: 0.05 },
+  '4-4-1-1': { GOL: -0.04, ZAG: -0.07, LAT: -0.02, MEI: 0.18, PON: 0.01, ATA: -0.03 },
+  '4-2-2-2': { GOL: -0.10, ZAG: -0.10, LAT: -0.01, VOL: 0.24, MEI: -0.06, ATA: -0.04 },
+  '4-1-4-1': { GOL: -0.06, ZAG: -0.07, LAT: -0.04, VOL: 0.21, MEI: -0.02, PON: 0.07, ATA: -0.04 },
 };
 
 /** T5 (ADR-0214): multiplica `escalaDosPontos`, para o ganho por jogo de cada Posição continuar o da T4. */
