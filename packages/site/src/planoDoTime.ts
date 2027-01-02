@@ -3,7 +3,7 @@
  * Formação e a Postura que o Capitão escolheu para o próximo jogo. Os outros não veem: o
  * adversário não pode saber antes do Corte.
  */
-import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, formacoesDoOnze, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4, JOGADA_DA_FORMACAO_T4, JOGADA_DA_FORMACAO_T5, NOME_DA_JOGADA_T5, DESCRICAO_DA_JOGADA_T5, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, temTecnicoObrigatorio, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
+import { CORTE_MINUTOS, DESCRICAO_DA_FORMACAO, DESCRICAO_DA_FORMACAO_T4, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, FORMACOES, formacoesDoOnze, formacaoNaTemporada, nomeDaFormacaoT4, JOGADA_DA_FORMACAO_T4, JOGADA_DA_FORMACAO_T5, NOME_DA_JOGADA_T5, DESCRICAO_DA_JOGADA_T5, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS, POSTURAS, QUANTIDADE_DE_BATEDORES, ehFormacao, ehFormacaoT4, temTecnicoObrigatorio, type Formacao, type FormacaoT4, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import { desenhoDaFormacao } from './formacao.js';
 import { contraO, quandoDoJogo } from './presenca.js';
 import { curto, html } from './ui.js';
@@ -59,7 +59,7 @@ export function descricaoDaFormacao(f: Formacao | FormacaoT4): { nome: string; j
 }
 /** A Formação guardada se valer na Temporada; senão a padrão (4-4-2 na T4, 2-2-2 antes). */
 export function formacaoValendo(f: unknown): Formacao | FormacaoT4 {
-  if (onzeNoSite) return formacaoValeNaTemporada(f, temporadaNoSite) ? f : formacaoPadraoDoOnze(temporadaNoSite);
+  if (onzeNoSite) return formacaoNaTemporada(f, temporadaNoSite);
   return ehFormacao(f) ? f : FORMACAO_PADRAO;
 }
 

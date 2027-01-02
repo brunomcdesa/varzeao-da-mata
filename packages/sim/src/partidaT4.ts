@@ -164,12 +164,14 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     visitante: variou('visitante') ? chaveDaVariacaoT5(entrada.formacao.visitante, vagas.visitante) : undefined,
   };
   /** Quem está na beirada do campo em cada flanco, na variação: o meia aberto ou de ala leva a bola quando não há ponta nem lateral ali. */
+  const alturaNaVariacao: Record<Lado, number[]> = { mandante: [], visitante: [] };
   const naBeirada: Record<Lado, Set<number>> = { mandante: new Set(), visitante: new Set() };
   const naVariacao: Record<Lado, ('ESQUERDA' | 'DIREITA')[] | null> = { mandante: null, visitante: null };
   for (const lado of LADOS) {
     if (!variacao[lado]) continue;
     const lugares = lugaresDoOnzeT4(vagas[lado], entrada.formacao[lado])!;
     naVariacao[lado] = lugares.map((v) => (v && v.x > 0.5 ? 'DIREITA' : 'ESQUERDA'));
+    alturaNaVariacao[lado] = lugares.map((v) => v?.y ?? 1);
     lugares.forEach((v, i) => v && X_DA_BORDA_T4.some((x) => x === v.x) && naBeirada[lado].add(i));
   }
   // Quem ocupa cada lugar (vaga da Formação): índice no elenco; muda nas trocas.
@@ -205,10 +207,12 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     return r.pick(lista);
   };
   /** O lateral (ou ponta) de um flanco: o primeiro da Posição é o da esquerda, o segundo o da direita. */
-  const doFlanco = (lado: Lado, pos: PosicaoT4, flanco: 'ESQUERDA' | 'DIREITA'): SlotRef | undefined => {
+  const doFlanco = (lado: Lado, pos: PosicaoT4, flanco: 'ESQUERDA' | 'DIREITA', frente = false): SlotRef | undefined => {
     // Com variação pode não haver ninguém da Posição nesse flanco (um lateral de um lado, um ponta do outro).
     const lados = naVariacao[lado];
-    if (lados) return daPos(lado, pos).find((s) => lados[s.indice] === flanco);
+    // Dois laterais no mesmo flanco (4-4-1-1 com lateral aberto): ataca o da frente, marca o de trás.
+    const y = alturaNaVariacao[lado];
+    if (lados) return daPos(lado, pos).filter((s) => lados[s.indice] === flanco).sort((a, b) => (y[a.indice]! - y[b.indice]!) * (frente ? 1 : -1))[0];
     const todos = vagas[lado].map((p, i) => ({ p, i })).filter((x) => x.p === pos);
     const alvo = todos[flanco === 'ESQUERDA' ? 0 : 1] ?? todos[0];
     if (!alvo || expulsoDoLugar[lado].has(alvo.i)) return daPos(lado, pos)[0];
@@ -740,7 +744,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       const daLateral = portadorNa('LAT', 'PON');
       const flanco: 'ESQUERDA' | 'DIREITA' = daLateral ? flancoDe(daLateral) : rng.chance(0.5) ? 'ESQUERDA' : 'DIREITA';
       const ponta = doFlanco(ataque, 'PON', flanco);
-      const lateral = doFlanco(ataque, 'LAT', flanco);
+      const lateral = doFlanco(ataque, 'LAT', flanco, true);
       // Jogo de ala (3-4-3): o lateral vira ala e leva a bola pelo corredor.
       const ala = lateral !== null && lateral !== undefined && entra(ataque, 'JOGO_DE_ALA');
       const apoia = ala || (ponta && lateral && rng.chance(Math.max(0, mod(lateral, 'apoio'))));

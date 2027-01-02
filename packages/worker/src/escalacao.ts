@@ -36,7 +36,7 @@ import { congelarTecnicos } from './beiraDoCampo.js';
 
 /** O Corte mora no shared: o site usa o mesmo número na escalação provável. */
 export { CORTE_MINUTOS } from '@liga/shared';
-import { temVagaFlexivel, CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehRodadaDoMundial, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados, formacaoPadraoDoOnze, formacaoValeNaTemporada } from '@liga/shared';
+import { temVagaFlexivel, CORTE_MINUTOS, ehFormacaoT4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehRodadaDoMundial, itensValidos, onzeEmCampo, temBoneco, temRegrasT3, type ItensEquipados, formacaoPadraoDoOnze, formacaoNaTemporada } from '@liga/shared';
 import { craqueDaVez } from './craque.js';
 import { montarEscalacaoT4 } from './escalacaoT4.js';
 
@@ -472,7 +472,7 @@ async function prepararEscalacao(b: Banco, partidaId: number, p: PartidaParaEsca
     if (onze && regrasDoTime) {
       const f = planos?.get(time)?.formacao;
       const { formacao: _f, ...resto } = regrasDoTime;
-      return montarEscalacaoT4(b, { ...comum, regras: { ...resto, formacao: formacaoValeNaTemporada(f, p.numero) ? f : formacaoPadraoDoOnze(p.numero) }, formacaoPadrao: formacaoPadraoDoOnze(p.numero), flexivel: temVagaFlexivel(p.numero) });
+      return montarEscalacaoT4(b, { ...comum, regras: { ...resto, formacao: formacaoNaTemporada(f, p.numero) }, formacaoPadrao: formacaoPadraoDoOnze(p.numero), flexivel: temVagaFlexivel(p.numero) });
     }
     return montarEscalacao(b, { ...comum, bonusT1, ...(regrasDoTime ? { t2: regrasDoTime } : {}) });
   };

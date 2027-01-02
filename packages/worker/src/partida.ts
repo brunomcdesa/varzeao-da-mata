@@ -8,7 +8,7 @@ import type { UniformeDoTime } from '@liga/shared';
 import { aparenciasEscolhidas } from './perfil.js';
 import type { Aparencia, Estrelas, ItensEquipados } from '@liga/shared';
 import { randomInt } from 'node:crypto';
-import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida, formacaoPadraoDoOnze, formacaoValeNaTemporada, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS } from '@liga/shared';
+import { GANHO_NA_LIGA_DE_PONTOS_CORRIDOS, temIntervalo, temJogadaEmPassos, temPontosCorridos, ehJogoDeNatal, FORMACAO_PADRAO_T4, ehFormacaoT4, onzeEmCampo, ovrT4, ehUltimaRodada, mataMataDaPartida, type EtapaDaCopa, nomeDaEtapa, ovrDasHabilidades, perfilDoJuiz, temPartidaLonga, temRegrasT3, type Posicao, type BrigaPeloMataMata, type Escalacao, type Grupo, grupoDoTime, type MataMataDaPartida, type Serie, type TimeId, temEstatisticasDaPartida, formacaoNaTemporada, PRIMEIRA_TEMPORADA_COM_FORMACOES_NOVAS } from '@liga/shared';
 import { brigaDe } from './briga.js';
 import { estrelasNoBanco } from './mataMata.js';
 import { simularPartida, simularPartidaT4, type Desempenho, type DesempenhoT4, type EntradaPartidaT4, type EscalacaoT4, type Lado, type ResultadoPartida } from '@liga/sim';
@@ -173,8 +173,8 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           fase: p.amistoso ? 'LIGA' : p.fase,
           formacao: {
             // A mesma regra da Escalação: Formação que não vale na Temporada cai no 4-4-2 dela (ADR-0212).
-            mandante: formacaoValeNaTemporada(t2.formacao.mandante, p.temporada) ? t2.formacao.mandante : formacaoPadraoDoOnze(p.temporada),
-            visitante: formacaoValeNaTemporada(t2.formacao.visitante, p.temporada) ? t2.formacao.visitante : formacaoPadraoDoOnze(p.temporada),
+            mandante: formacaoNaTemporada(t2.formacao.mandante, p.temporada),
+            visitante: formacaoNaTemporada(t2.formacao.visitante, p.temporada),
           },
           postura: t2.postura,
           juiz: perfilDoJuiz(partidaId),

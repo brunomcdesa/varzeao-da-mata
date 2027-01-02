@@ -26,10 +26,12 @@ describe.each([[4, false], [5, true]])('Temporada %i: Formações novas valem = 
     await processarComentario(banco, { igCommentId: 'c1', igMediaId: 'm', igUserId: 'ig-cap1', username: 'cap1', texto: 'ENTRO Onça atacante', comentadoEm: PRE }, { rodadaEmVotacao: null, comVinculo: new Set(), responder: async () => {} });
     const tec = await aprovarTecnico(banco, { username: 'seu.tonho', time: 'ONC', agora: PRE, naJanela: true });
     const vinc = async () => new Set([tec.jogadorId]);
-    for (const f of ['4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4', '4-3-2-1', '4-2-1-3', '3-4-2-1', '4-4-1-1', '4-2-2-2', '4-1-4-1']) {
+    for (const f of ['4-3-3', '3-4-3', '5-4-1', '4-2-4', '4-3-2-1', '4-2-1-3', '3-4-2-1', '4-4-1-1', '4-2-2-2', '4-1-4-1']) {
       const r = await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: f as never }, PRE, vinc);
-      expect(r.ok, `${f}: ${r.mensagem}`).toBe(valem);
+      expect(r.ok, `${f}: ${r.mensagem}`).toBe(valem || f === '4-3-3');
     }
+    // O 4-3-3 (2) saiu (ADR-0238).
+    expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-3-3 (2)' as never }, PRE, vinc)).ok).toBe(false);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-5-1' as never }, PRE, vinc)).ok).toBe(false);
     // O 4-4-2 de cada Temporada: o da T4 (dois meias) só na T4; o da T5 (dois volantes) só na T5.
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-4-2' as never }, PRE, vinc)).ok).toBe(!valem);

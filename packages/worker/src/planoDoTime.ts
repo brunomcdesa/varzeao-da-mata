@@ -4,7 +4,7 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { PRESSAO_PADRAO, PRESSOES, temPontosCorridos, type Pressao, ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4 } from '@liga/shared';
+import { PRESSAO_PADRAO, PRESSOES, temPontosCorridos, type Pressao, ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId, formacaoValeNaTemporada, formacaoNaTemporada, nomeDaFormacaoT4 } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { fimDaInscricaoNaPartida } from './escalacao.js';
@@ -86,7 +86,7 @@ export async function planosPublicosDasPartidas(
   const de = (p: (typeof partidas)[number], t: TimeId) => {
     const pl = planos.get(p.id)?.get(t);
     const f = pl?.formacao;
-    const formacao = onzeEmCampo(p.temporada) ? (formacaoValeNaTemporada(f, p.temporada) ? f : formacaoPadraoDoOnze(p.temporada)) : ehFormacao(f) ? f : FORMACAO_PADRAO;
+    const formacao = onzeEmCampo(p.temporada) ? formacaoNaTemporada(f, p.temporada) : ehFormacao(f) ? f : FORMACAO_PADRAO;
     return { formacao, postura: pl?.postura ?? 'EQUILIBRADA' };
   };
   return new Map(partidas.map((p) => [p.id, { mandante: de(p, p.mandante), visitante: de(p, p.visitante) }]));
@@ -170,7 +170,7 @@ export async function novatosDaPartida(b: Banco, time: TimeId, partidaId: number
 /** A Formação de 11 do plano: a escolhida pelo Técnico ou a padrão (4-4-2). */
 async function formacaoT4DoPlano(b: Banco, partidaId: number, time: TimeId, numero: number): Promise<FormacaoT4> {
   const f: unknown = (await planosDaPartida(b, partidaId)).get(time)?.formacao;
-  return formacaoValeNaTemporada(f, numero) ? f : formacaoPadraoDoOnze(numero);
+  return formacaoNaTemporada(f, numero);
 }
 
 const NA_VAGA: Record<PosicaoT4, [string, string]> = {

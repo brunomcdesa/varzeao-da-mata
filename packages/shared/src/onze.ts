@@ -154,8 +154,8 @@ export const QUATRO_QUATRO_DOIS_T5 = '4-4-2 (T5)' as const;
 export const FORMACOES_DA_ESTREIA_DA_T5 = [QUATRO_QUATRO_DOIS_T5, '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', ...FORMACOES_NOVAS_T5] as const;
 /** As 6 Formações que entraram com a T5 em andamento (ADR-0238). */
 export const FORMACOES_DO_MEIO_DA_T5 = ['4-3-2-1', '4-2-1-3', '3-4-2-1', '4-4-1-1', '4-2-2-2', '4-1-4-1'] as const;
-/** As 16 Formações de 11 da T5. */
-export const FORMACOES_T5 = [...FORMACOES_DA_ESTREIA_DA_T5, ...FORMACOES_DO_MEIO_DA_T5] as const;
+/** As 15 Formações de 11 da T5. O 4-3-3 (2) saiu: as vagas flexíveis do 4-3-3 já dão os três meias (ADR-0238). */
+export const FORMACOES_T5 = [QUATRO_QUATRO_DOIS_T5, '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', '3-4-3', '5-4-1', '4-2-4', ...FORMACOES_DO_MEIO_DA_T5] as const;
 /** Todas as Formações de 11 que existem (T4 e T5). */
 export const FORMACOES_DO_ONZE = [...FORMACOES_T4, QUATRO_QUATRO_DOIS_T5, ...FORMACOES_NOVAS_T5, ...FORMACOES_DO_MEIO_DA_T5] as const;
 /** Uma Formação de 11 (T4 em diante). Em que Temporada vale: `formacoesDoOnze`. */
@@ -172,6 +172,11 @@ export const nomeDaFormacaoT4 = (f: FormacaoT4): string => (f === QUATRO_QUATRO_
 /** A Formação é de 11 e vale na Temporada? */
 export const formacaoValeNaTemporada = (f: unknown, numeroDaTemporada: number): f is FormacaoT4 =>
   typeof f === 'string' && (formacoesDoOnze(numeroDaTemporada) as readonly string[]).includes(f);
+/** A Formação que vale para uma escolha guardada: ela mesma, o 4-3-3 para quem tinha o 4-3-3 (2), ou a padrão. */
+export const formacaoNaTemporada = (f: unknown, numeroDaTemporada: number): FormacaoT4 =>
+  formacaoValeNaTemporada(f, numeroDaTemporada) ? f
+  : f === '4-3-3 (2)' && formacaoValeNaTemporada('4-3-3', numeroDaTemporada) && temVagaFlexivel(numeroDaTemporada) ? '4-3-3'
+  : formacaoPadraoDoOnze(numeroDaTemporada);
 export const FORMACAO_PADRAO_T4: FormacaoT4 = '4-4-2';
 
 /** Vagas de cada Posição em cada Formação da T4 (11 com o goleiro). */
@@ -389,8 +394,8 @@ export interface VagaFlexivel {
 }
 export const VAGAS_FLEXIVEIS_T5: Readonly<Partial<Record<FormacaoT4, readonly VagaFlexivel[]>>> = {
   '4-4-2 (T5)': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'PON', aceita: 'MEI', maximo: 2 }],
-  '4-3-3': [{ vaga: 'MEI', aceita: 'VOL', maximo: 1 }],
-  '3-5-2': [{ vaga: 'LAT', aceita: 'PON', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 1 }],
+  '4-3-3': [{ vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 1 }],
+  '3-5-2': [{ vaga: 'LAT', aceita: 'PON', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 1 }, { vaga: 'LAT', aceita: 'MEI', maximo: 2 }],
   '4-2-3-1': [{ vaga: 'PON', aceita: 'MEI', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 2 }],
   '5-3-2': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 1 }],
   '4-1-2-1-2': [{ vaga: 'MEI', aceita: 'VOL', maximo: 2 }],
@@ -400,7 +405,7 @@ export const VAGAS_FLEXIVEIS_T5: Readonly<Partial<Record<FormacaoT4, readonly Va
   '4-3-2-1': [{ vaga: 'VOL', aceita: 'MEI', maximo: 1 }, { vaga: 'MEI', aceita: 'VOL', maximo: 2 }],
   '4-2-1-3': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }],
   '3-4-2-1': [{ vaga: 'LAT', aceita: 'PON', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'LAT', aceita: 'MEI', maximo: 2 }],
-  '4-4-1-1': [{ vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'PON', aceita: 'MEI', maximo: 2 }],
+  '4-4-1-1': [{ vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'PON', aceita: 'MEI', maximo: 2 }, { vaga: 'PON', aceita: 'LAT', maximo: 2 }],
   '4-2-2-2': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }],
   '4-1-4-1': [{ vaga: 'VOL', aceita: 'MEI', maximo: 1 }],
 };

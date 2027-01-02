@@ -19,6 +19,10 @@ describe('Vaga flexível (ADR-0238)', () => {
   it.each([
     ['4-4-2 (T5)', { VOL: 0, MEI: 4 }, { MEI: 4 }],
     ['4-3-3', { VOL: 2, MEI: 1, PON: 2 }, { VOL: 2, MEI: 1 }],
+    ['4-3-3', { VOL: 3, PON: 2 }, { VOL: 3, MEI: 0 }],
+    ['4-3-3', { MEI: 3, PON: 2 }, { MEI: 3, VOL: 0 }],
+    ['3-5-2', { LAT: 0, VOL: 1, MEI: 4 }, { MEI: 4, LAT: 0 }],
+    ['4-4-1-1', { LAT: 4, MEI: 3 }, { LAT: 4, PON: 0 }],
     ['3-5-2', { LAT: 0, VOL: 3, PON: 2 }, { PON: 2, VOL: 3 }],
     ['4-2-3-1', { VOL: 2, MEI: 3 }, { MEI: 3, PON: 0 }],
     ['5-3-2', { MEI: 3 }, { MEI: 3, VOL: 0 }],
@@ -50,7 +54,7 @@ describe('Vaga flexível (ADR-0238)', () => {
   });
 
   it('além do máximo, ou sem a regra da T5, é fora de posição', () => {
-    expect(quantos(escalar('4-3-3', { VOL: 3, PON: 2 }), 'VOL>MEI')).toBe(1);
+    expect(quantos(escalar('5-4-1', { VOL: 2, PON: 2 }), 'VOL>MEI')).toBe(1);
     expect(quantos(escalar('4-3-3', { VOL: 2, MEI: 1, PON: 2 }, false), 'VOL>MEI')).toBe(1);
   });
 
@@ -71,6 +75,24 @@ describe('Vaga flexível (ADR-0238)', () => {
         expect(titulares.map((d) => d.posicao).sort()).toEqual([...ps].sort());
       }
     }
+  });
+
+  it('4-4-1-1 com laterais abertos: ataca o da frente, marca o de trás', () => {
+    const ps = ['GOL', 'ZAG', 'ZAG', 'LAT', 'LAT', 'LAT', 'LAT', 'MEI', 'MEI', 'MEI', 'ATA'] as PosicaoT4[];
+    const ys = lugaresDoOnzeT4(ps, '4-4-1-1')!.map((v) => v?.y ?? 1);
+    const esc = (time: 'CAP' | 'LOB') => ({ ...escalacaoT4(time, 70, '4-4-1-1', time, false), jogadores: ps.map((p, i) => jogadorT4(`${time}${i}`, p, 70)) });
+    let corridas = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = simularPartidaT4({ mandante: esc('CAP'), visitante: esc('LOB'), seed, fase: 'LIGA', formacao: { mandante: '4-4-1-1', visitante: '4-4-1-1' }, postura: { mandante: 'EQUILIBRADA', visitante: 'EQUILIBRADA' }, juiz: 'NORMAL', regrasT5: true });
+      const comTodos = !r.lances.some((l) => l.falta?.cartao === 'VERMELHO');
+      for (const l of r.lances) {
+        if (!comTodos || l.rota !== 'LADO' || !l.corrida) continue;
+        corridas++;
+        expect(ys[l.corrida.corredor.indice]).toBeLessThan(0.9);
+        expect(ys[l.corrida.marcador.indice]).toBeGreaterThan(0.9);
+      }
+    }
+    expect(corridas).toBeGreaterThan(50);
   });
 
   it('a Formação da Escalação decide o desenho quando as vagas são iguais', () => {
