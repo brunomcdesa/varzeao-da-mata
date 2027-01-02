@@ -1,11 +1,10 @@
 /**
  * Supercopa (ADR-0118): jogo único entre o campeão da Série A e o campeão da Copa da Temporada
  * anterior (mesmo Time nos dois: entra o vice da Série A), no domingo às 18h, dia seguinte ao
- * nascimento da Temporada. Os Times dela (e do Mundial) só trocam Jogadores quando ela termina
- * (ADR-0237), e só joga quem estava no Elenco na Final da Série A da Temporada anterior. Empate vai para os pênaltis;
+ * nascimento da Temporada. Os Times dela só trocam Jogadores quando ela termina (ADR-0237), e só joga quem estava no Elenco na Final da Série A da Temporada anterior. Empate vai para os pênaltis;
  * Cartões não valem nada fora dela. O campeão leva o Título da Supercopa e 20 Moedas.
  */
-import { PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, temPontosCorridos, CORTE_MINUTOS, MOEDAS, duracaoAoVivoMs, temMoedas, temSupercopa, type TimeId } from '@liga/shared';
+import { RODADA_DA_FINAL_DO_MUNDIAL, PRIMEIRA_TEMPORADA_COM_PONTOS_CORRIDOS, temPontosCorridos, CORTE_MINUTOS, MOEDAS, duracaoAoVivoMs, temMoedas, temSupercopa, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { lancar } from './carteira.js';
 import { SQL_RODADA_DA_FINAL } from './series.js';
@@ -56,32 +55,39 @@ export async function antesDoFimDaSupercopa(b: Banco, temporadaId: number, quand
   return !!p && quando.getTime() < new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA', p.numero);
 }
 
-/** Os Times travados até a Supercopa acabar (ADR-0237), e quando ela começa. */
+/** Os Times travados agora (ADR-0237 e ADR-0239), os que são da Supercopa e quando ela começa. */
 export interface TravaDaSupercopa {
   times: TimeId[];
+  daSupercopa: TimeId[];
   apito: Date;
-  comMundial: boolean;
 }
 
 /**
  * Entre uma Temporada e outra (ADR-0237), só os Times do Mundial e da Supercopa ficam travados:
- * ninguém entra nem sai deles até a Supercopa acabar. null: nenhum Time travado. Os do Mundial
- * saem do ranking, não dos jogos: quem folga na 1ª fase ainda não tem Partida.
+ * os da Supercopa, até ela acabar; os outros, até serem eliminados do Mundial ou ele acabar
+ * (ADR-0239), sempre no fim do Ao Vivo, para não entregar o resultado. null: nenhum Time travado.
+ * Os do Mundial saem do ranking, não dos jogos: quem folga na 1ª fase ainda não tem Partida.
  */
 export async function travaDaSupercopa(b: Banco, temporadaId: number, quando: Date): Promise<TravaDaSupercopa | null> {
   if (!(await antesDoFimDaSupercopa(b, temporadaId, quando))) return null;
   const jogos = (
-    await b.query<{ mandante_id: TimeId; visitante_id: TimeId; copa_etapa: string; apito: Date | string; numero: number }>(
-      `SELECT p.mandante_id, p.visitante_id, p.copa_etapa, p.apito_inicial AS apito, t.numero FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
+    await b.query<{ mandante_id: TimeId; visitante_id: TimeId; copa_etapa: string; apito: Date | string; numero: number; rodada: number; vencedor: 'mandante' | 'visitante' | null }>(
+      `SELECT p.mandante_id, p.visitante_id, p.copa_etapa, p.apito_inicial AS apito, t.numero, r.numero AS rodada, p.resultado->>'vencedor' AS vencedor FROM partida p JOIN rodada r ON r.id = p.rodada_id JOIN temporada t ON t.id = r.temporada_id
         WHERE t.id = $1 AND p.copa_etapa IN ('SUPERCOPA', 'MUNDIAL')`,
       [temporadaId],
     )
   ).rows;
   const supercopa = jogos.find((p) => p.copa_etapa === 'SUPERCOPA')!;
-  const comMundial = jogos.some((p) => p.copa_etapa === 'MUNDIAL');
-  const times = new Set<TimeId>(jogos.flatMap((p) => [p.mandante_id, p.visitante_id]));
-  if (comMundial) for (const t of await timesDoMundialNoBanco(b, supercopa.numero)) times.add(t);
-  return { times: [...times].sort(), apito: new Date(supercopa.apito), comMundial };
+  const daSupercopa = [supercopa.mandante_id, supercopa.visitante_id].sort();
+  const mundial = jogos.filter((p) => p.copa_etapa === 'MUNDIAL');
+  const times = new Set<TimeId>(mundial.length ? await timesDoMundialNoBanco(b, supercopa.numero) : []);
+  for (const p of mundial) {
+    if (!p.vencedor || quando.getTime() < new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA', p.numero)) continue;
+    if (Number(p.rodada) === RODADA_DA_FINAL_DO_MUNDIAL) times.clear();
+    else times.delete(p.vencedor === 'mandante' ? p.visitante_id : p.mandante_id);
+  }
+  for (const t of daSupercopa) times.add(t);
+  return { times: [...times].sort(), daSupercopa, apito: new Date(supercopa.apito) };
 }
 
 /** Até quando a inscrição vale para a Supercopa: o Corte da Final da Série A da Temporada anterior (o Elenco campeão); nos pontos corridos, o do último jogo da A. */

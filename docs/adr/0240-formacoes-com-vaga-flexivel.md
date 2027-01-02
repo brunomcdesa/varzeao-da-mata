@@ -1,4 +1,4 @@
-# 0238 — Formações da T5: vagas flexíveis e mais seis
+# 0240 — Formações da T5: vagas flexíveis e mais seis
 
 - Status: aceito (vaga automática pelo Elenco, correções com as 6 novas e início na T5 escolhidos pelo
   Bruno em 01/01/2027; lista de trocas ampliada com a revisão do Jonatas no mesmo dia)

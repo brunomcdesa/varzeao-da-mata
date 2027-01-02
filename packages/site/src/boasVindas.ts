@@ -26,7 +26,7 @@ import {
 } from '@liga/shared';
 import { ALTURA_SPRITE, LARGURA_SPRITE, aparencia, sprite, uniformeAgora, visualDoJogador, type Pose } from '@liga/renderer';
 import { CHAVE_VINCULO, contaAtiva } from './conta.js';
-import { BASE_API, ajustarLocalmente, jogadores, liga } from './dados.js';
+import { BASE_API, ajustarLocalmente, jogadores, liga, tecnicos } from './dados.js';
 import { Html, NOME_DA_POSICAO, curto, html } from './ui.js';
 import type { Pagina } from './paginas/tipos.js';
 import { estadoDasBoasVindas, voltaDepoisDasBoasVindas, type EstadoDasBoasVindas } from './boasVindasRegras.js';
@@ -92,7 +92,11 @@ export const paginaBoasVindas: Pagina = async (main) => {
   if (!v) return void location.replace('#/entrar');
   const todos = await jogadores();
   const j = todos.find((x) => x.id === v.jogadorId);
-  if (!j) return void location.replace('#/conta');
+  if (!j) {
+    // O Técnico não passa pelos passos (não joga): segue para onde ia (ADR-0238).
+    if ((await tecnicos()).some((x) => x.id === v.jogadorId)) return sair(v.jogadorId);
+    return void location.replace('#/conta');
+  }
   if (!precisaDosPassos(j)) return void location.replace('#/dicas');
   desenharPassos(main, j, todos, v.sessao);
 };

@@ -1,6 +1,6 @@
 # Janela aberta entre uma Temporada e outra
 
-Status: decidido em 01/01/2027. Muda os ADRs 0118 e 0211.
+Status: decidido em 01/01/2027. Muda os ADRs 0118 e 0211. O eliminado do Mundial sai da trava no ADR-0239.
 
 A Janela só abria no fim da Supercopa. Com o Mundial, isso deixou todos os Times fechados por dias e
 sobrou pouco mais de um dia de Janela antes da Copa da T5.

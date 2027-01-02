@@ -138,7 +138,7 @@ describe('Supercopa (ADR-0118)', () => {
     expect(liga.temporadas.find((t) => t.numero === 4)?.supercopa?.campeao).toBe(vencedor);
     expect(liga.travaDaSupercopa).toBeUndefined();
     const antes = (await exportarSite(banco, new Date('2026-12-13T00:00:00Z'))).arquivos.get('liga.json') as { travaDaSupercopa?: unknown };
-    expect(antes.travaDaSupercopa).toEqual({ times: ['ONC', 'TAT'], apito: '2026-12-13T21:00:00.000Z' });
+    expect(antes.travaDaSupercopa).toEqual({ times: ['ONC', 'TAT'], daSupercopa: ['ONC', 'TAT'], apito: '2026-12-13T21:00:00.000Z' });
   });
 
   it('Resumo da Supercopa: Craque do jogo em lista única de 5 e o campeão na legenda', async () => {
