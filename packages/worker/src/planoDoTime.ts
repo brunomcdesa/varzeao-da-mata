@@ -4,7 +4,7 @@
  * que fica sempre com o Capitão (Batedores, cobradores de escanteio, Marcação individual,
  * Grito da Temporada e Chamada da Presença).
  */
-import { PRESSAO_PADRAO, PRESSOES, temPontosCorridos, type Pressao, ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4 } from '@liga/shared';
+import { PRESSAO_PADRAO, PRESSOES, temPontosCorridos, type Pressao, ESTREIA_NA, FALA_DO_TIME, FORMACAO_PADRAO, FORMACAO_PADRAO_T4, POSTURAS, VAGAS_DA_FORMACAO_T4, ehRodadaDaCopa, ehRodadaDaSupercopa, ehRodadaDoMundial, ehFormacao, ehFormacaoT4, FIXADOS_T4, onzeEmCampo, gritoDoTime, temTecnicoObrigatorio, type EstreiaDoNovato, type Formacao, type FormacaoT4, type PosicaoT4, type Postura, type TimeId, formacaoValeNaTemporada, formacaoPadraoDoOnze, nomeDaFormacaoT4 } from '@liga/shared';
 import { avisarPessoas } from './avisosPessoais.js';
 import type { Banco } from './banco.js';
 import { fimDaInscricaoNaPartida } from './escalacao.js';
@@ -166,7 +166,7 @@ export async function novatosDaPartida(b: Banco, time: TimeId, partidaId: number
     )
   ).rows[0];
   const ate = p ? await fimDaInscricaoNaPartida(b, p, time) : null;
-  const estreia: EstreiaDoNovato = p && ehRodadaDaSupercopa(p.rodada) ? 'COPA' : p && ehRodadaDaCopa(p.rodada) ? 'LIGA' : 'TEMPORADA';
+  const estreia: EstreiaDoNovato = p && (ehRodadaDaSupercopa(p.rodada) || ehRodadaDoMundial(p.rodada)) ? 'COPA' : p && ehRodadaDaCopa(p.rodada) ? 'LIGA' : 'TEMPORADA';
   if (!ate) return { ids: new Set(), estreia };
   const r = await b.query<{ id: string }>(`SELECT id::text AS id FROM jogador WHERE time_id = $1 AND NOT banido AND inscrito_em > $2`, [time, ate.toISOString()]);
   return { ids: new Set(r.rows.map((l) => l.id)), estreia };

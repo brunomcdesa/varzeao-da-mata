@@ -1,5 +1,6 @@
 /** Jogadores: busca e ranking, o Card de cada um e a comparação lado a lado. */
 import { HABILIDADES_T4, temMoedas, DESTAQUE_DA_POSICAO, NOME_DA_HABILIDADE_T4, PESOS_OVR_T4, onzeEmCampo, type HabilidadeT4, type PosicaoT4, IDENTIDADE, ORDEM_DOS_TROFEUS, nomeVisivel, temporadaDoApp, NOME_DA_HABILIDADE, PESOS_OVR, TIMES, nomeDaEtapa, type HabilidadeId, type Habilidades, type Estatisticas, type TipoTrofeu, type Trofeu, type JogadorPublico, type TecnicoPublico, type Posicao, type TimeId, temRegrasT2, temRegrasT3, treinoJogavel, doTime, temBoneco } from '@liga/shared';
+import { avisoDoJogadorForaDoMundial } from '../foraDoMundial.js';
 import { jogadores, liga, semTime, tecnicos, timesAtivos, trocasFechadas } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, comCamisa, curto, escudoImg, esc, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, type Html, faixaC, cartaozinho } from '../ui.js';
 import { turnoDasTransferencias } from '../corridos.js';
@@ -387,6 +388,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
       <h1 class="sr">${j.apelido ? `${j.apelido} (@${j.username})` : `@${j.username}`}</h1>
       <p class="ranking-frase">${rankOvr}º maior OVR da Liga · ${rankPos}º entre ${daPosicao.length} ${pluralDaPosicao(j.posicao).toLowerCase()}</p>
       ${avisoDosCartoes(j)}
+      ${avisoDoJogadorForaDoMundial(j, l)}
       ${temRegrasT2(temporadaDoApp(l) ?? 0) ? html`<p><a class="botao secundario" href="#/carreira/${j.id}">Ver a Carreira, temporada por temporada</a></p>` : ''}
       ${salaDeTrofeus(j)}
       <div class="mercado-do-jogador" data-mercado></div>

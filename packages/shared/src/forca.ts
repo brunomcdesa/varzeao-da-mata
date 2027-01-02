@@ -172,9 +172,22 @@ export function inscritosAteNoProximoJogo(calendario: readonly JogoDoCalendario[
  * anterior termina, e até lá o novato parecia liberado.
  */
 export type EstreiaDoNovato = 'COPA' | 'LIGA' | 'TEMPORADA';
-/** "estreia na Fase de Liga" (COPA é de quem ficou fora só da Supercopa). */
+/** "estreia na Fase de Liga" (COPA é de quem ficou fora do Mundial ou da Supercopa). */
 export const ESTREIA_NA: Record<EstreiaDoNovato, string> = { COPA: 'estreia na Copa', LIGA: 'estreia na Fase de Liga', TEMPORADA: 'estreia na próxima Temporada' };
-export function limiteDoProximoJogo(calendario: readonly JogoDoCalendario[], time: string): { ate: string; estreia: EstreiaDoNovato } | null {
+/** O que o novato de um Time travado perde (ADR-0241). */
+export type ForaDoNovato = 'MUNDIAL' | 'SUPERCOPA' | 'MUNDIAL_E_SUPERCOPA';
+/** "não joga o Mundial" */
+export const NAO_JOGA: Record<ForaDoNovato, string> = { MUNDIAL: 'não joga o Mundial', SUPERCOPA: 'não joga a Supercopa', MUNDIAL_E_SUPERCOPA: 'não joga o Mundial nem a Supercopa' };
+export const foraDoTimeTravado = (trava: { daSupercopa?: readonly string[]; noMundial?: readonly string[] }, time: string): ForaDoNovato =>
+  !trava.noMundial?.includes(time) ? 'SUPERCOPA' : trava.daSupercopa?.includes(time) ? 'MUNDIAL_E_SUPERCOPA' : 'MUNDIAL';
+
+/** `trava`: a de liga.json. Time no Mundial ou na Supercopa só joga com o Elenco do fim da Temporada anterior. */
+export function limiteDoProximoJogo(
+  calendario: readonly JogoDoCalendario[],
+  time: string,
+  trava?: { times: readonly string[]; daSupercopa?: readonly string[]; noMundial?: readonly string[]; inscritosAte?: string },
+): { ate: string; estreia: EstreiaDoNovato; fora?: ForaDoNovato } | null {
+  if (trava?.inscritosAte && trava.times.includes(time)) return { ate: trava.inscritosAte, estreia: 'COPA', fora: foraDoTimeTravado(trava, time) };
   const doTime = calendario.filter((p) => p.mandante === time || p.visitante === time).sort((a, b) => a.apito.localeCompare(b.apito));
   const proximo = doTime.find((p) => p.situacao !== 'ENCERRADA');
   const ultimo = doTime.filter((p) => p.situacao === 'ENCERRADA').at(-1);

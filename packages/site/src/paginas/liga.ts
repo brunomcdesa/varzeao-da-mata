@@ -1,6 +1,7 @@
 /** Jogos (calendário), Tabela, Times e a página de cada Time. */
 import { blocoDoUniforme, ligarVisaoDoUniforme } from '../montador.js';
-import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, forcaDaEscalacao, forcaDoElenco, ehFormacao, ehFormacaoT4, foraDoMataMata, limiteDoProximoJogo, type EstreiaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
+import { type TimePublico, FALA_DO_TIME, GRUPOS, IDENTIDADE, NOME_DO_GRUPO, OVR_JOGADOR_DA_BASE, TIMES, escalacaoProvavel, escalacaoProvavelT4, forcaDaEscalacao, forcaDoElenco, ehFormacao, ehFormacaoT4, foraDoMataMata, limiteDoProximoJogo, type EstreiaDoNovato, type ForaDoNovato, nomeDaRodada, temRegrasT2, temRegrasT3, FORMACAO_PADRAO, type Formacao, type FormacaoT4, type ItensEquipados, type JogadorPublico, type LigaPublica, type PartidaNoCalendario, type Serie, type TimeId, temMontador, onzeEmCampo, temPontosCorridos } from '@liga/shared';
+import { avisoForaDoMundial, seloForaDoMundial } from '../foraDoMundial.js';
 import { avisoDaPreTemporada, diaLongo, jogadores, liga, tecnicos, preTemporada, rodadaAtual, serieDaPartida, serieDoTime, seriesDaLiga, tabelaDaSerie, temSeries, timesAtivos, gruposAtivos, formaDosTimes } from '../dados.js';
 import { bonecoDoTecnicoImg, bonecoImg, campinho, curto, escudoImg, forcaHtml, formaHtml, html, nota, NOME_DA_POSICAO, pluralDaPosicao, posicoesDaTemporada, taca, tintaSobre, comCamisa, comFaixa, seloDosCartoes } from '../ui.js';
 import { capitaniaDoVinculo, capitaniaGuardada, enviarEscolhaDoVinculo, jogadorVinculado } from '../meuPersonagem.js';
@@ -241,10 +242,10 @@ export const paginaTimes: Pagina = async (main) => {
         : grade(ativos)}`.s;
 };
 
-function linhaDoElenco(j: JogadorPublico, inscritosAte: string | null = null, proxima = 'próxima Temporada', estreia: EstreiaDoNovato = 'TEMPORADA'): ReturnType<typeof html> {
+function linhaDoElenco(j: JogadorPublico, inscritosAte: string | null = null, proxima = 'próxima Temporada', estreia: EstreiaDoNovato = 'TEMPORADA', fora?: ForaDoNovato): ReturnType<typeof html> {
   return html`<li><a href="#/jogador/${j.id}" class="elenco-linha">
     ${bonecoImg(j.time, j.posicao, j.username, 2)}
-    <span class="quem">${comFaixa(comCamisa(j.apelido || `@${j.username}`, j.numero), j.capitao)}${foraDoMataMata(j, inscritosAte) ? html` <span class="selo-estreia" title="${estreia === 'LIGA' ? 'Chegou com a Copa em andamento: não joga a Copa' : 'Chegou depois da Fase de Liga: não joga o Mata-mata'}">estreia na ${estreia === 'LIGA' ? 'Fase de Liga' : proxima}</span>` : ''}${seloDosCartoes(j.cartoes)}</span>
+    <span class="quem">${comFaixa(comCamisa(j.apelido || `@${j.username}`, j.numero), j.capitao)}${!foraDoMataMata(j, inscritosAte) ? '' : fora ? seloForaDoMundial(fora) : html` <span class="selo-estreia" title="${estreia === 'LIGA' ? 'Chegou com a Copa em andamento: não joga a Copa' : 'Chegou depois da Fase de Liga: não joga o Mata-mata'}">estreia na ${estreia === 'LIGA' ? 'Fase de Liga' : proxima}</span>`}${seloDosCartoes(j.cartoes)}</span>
     <span class="dado" title="Jogos">${j.jogos} j</span>
     <span class="dado" title="Gols">${j.gols} g</span>
     <span class="dado" title="Nota média">${nota(j.notaMedia)}</span>
@@ -300,7 +301,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
   const jogos = l.calendario.filter((p) => p.mandante === t || p.visitante === t);
   // Mata-mata (ADR-0057): quem se inscreveu depois do último jogo do Time na Fase de Liga estreia na próxima Temporada.
   // Copa (ADR-0088): quem chegou com ela em andamento estreia na Fase de Liga.
-  const limite = limiteDoProximoJogo(l.calendario, t);
+  const limite = limiteDoProximoJogo(l.calendario, t, l.travaDaSupercopa);
   const inscritosAte = limite?.ate ?? null;
   const naCopa = limite?.estreia === 'LIGA';
   const onze = onzeEmCampo(temporadaDoApp(l) ?? 0);
@@ -312,7 +313,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
     const lugares = onze
       ? escalacaoProvavelT4(elenco, inscritosAte, ehFormacaoT4(formacao) ? formacao : (formacaoValendo(null) as FormacaoT4), fixados)
       : escalacaoProvavel(elenco, inscritosAte, (ehFormacao(formacao) ? formacao : null) ?? (temRegrasT2(temporadaDoApp(l) ?? 0) ? FORMACAO_PADRAO : null), fixados);
-    return html`<h2 class="secao">Escalação provável <small>${naCopa ? 'próximo jogo · Copa' : inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${nomeNaTela(formacao)}` : ''}</small></h2>
+    return html`<h2 class="secao">Escalação provável <small>${limite?.fora ? `próximo jogo · ${limite.fora === 'SUPERCOPA' ? 'Supercopa' : 'Mundial'}` : naCopa ? 'próximo jogo · Copa' : inscritosAte ? 'próximo jogo · Mata-mata' : 'próximo jogo'}${formacao ? ` · ${nomeNaTela(formacao)}` : ''}</small></h2>
       ${forcaHtml(forcaDaEscalacao(lugares), 'OVR da escalação provável')}
       ${campinho(
         lugares.map((x) => ({
@@ -369,7 +370,9 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
             ? ''
             : html`<div data-plano hidden></div><section aria-label="Escalação provável"><div data-provavel>${provavel(null)}</div>
               ${novatos.length
-                ? naCopa
+                ? limite?.fora
+                  ? avisoForaDoMundial(novatos, limite.fora)
+                  : naCopa
                   ? html`<p class="legenda aviso-mata-mata">${novatos.length === 1 ? 'Quem chegou' : `Os ${novatos.length} que chegaram`} com a Copa em andamento não ${novatos.length === 1 ? 'joga' : 'jogam'} a Copa: ${novatos.length === 1 ? 'estreia' : 'estreiam'} na Fase de Liga.</p>`
                   : html`<p class="legenda aviso-mata-mata">${novatos.length === 1 ? 'Quem chegou' : `Os ${novatos.length} que chegaram`} depois do último jogo da Fase de Liga não ${novatos.length === 1 ? 'joga' : 'jogam'} o Mata-mata: ${novatos.length === 1 ? 'estreia' : 'estreiam'} na próxima Temporada.</p>`
                 : ''}</section>`,
@@ -386,7 +389,7 @@ export const paginaTime: Pagina = async (main, [idTexto]) => {
           ? posicoesDaTemporada(onzeEmCampo(temporadaDoApp(l) ?? 0)).map((pos) => {
               const da = elenco.filter((j) => j.posicao === pos);
               return html`<div class="grupo-posicao"><h3>${pluralDaPosicao(pos)} <small>${da.length}</small></h3>
-                ${da.length ? html`<ul class="elenco">${da.map((j) => linhaDoElenco(j, inscritosAte, l.temporada ? `T${l.temporada.numero + 1}` : undefined, limite?.estreia))}</ul>` : html`<p class="vazio-pequeno">Ninguém ainda: a Base completa a vaga.</p>`}</div>`;
+                ${da.length ? html`<ul class="elenco">${da.map((j) => linhaDoElenco(j, inscritosAte, l.temporada ? `T${l.temporada.numero + 1}` : undefined, limite?.estreia, limite?.fora))}</ul>` : html`<p class="vazio-pequeno">Ninguém ainda: a Base completa a vaga.</p>`}</div>`;
             })
           : html`<p class="placa vazio">Ninguém inscrito ainda. Comente <span class="comando pequeno">ENTRO ${curto(t).toUpperCase()} ATACANTE</span> para ser o primeiro.</p>`}
       </section>`,

@@ -3,6 +3,7 @@
  * Cada comentário é gravado em `comando` uma única vez; reprocessar o mesmo comentário
  * não muda nada (idempotência pelo ig_comment_id).
  */
+import { ESTREIA_NA, NAO_JOGA, foraDoTimeTravado } from '@liga/shared';
 import type { Habilidades, HabilidadesT4, Posicao, PosicaoT4, TimeId } from '@liga/shared';
 import { ESPECIALIZACOES, LIMITE_POR_POSICAO_T4, POSICOES, cabeNoTeto, onzeEmCampo, ovrExatoT4, prioridadeParaReceber, temTetoDoElenco, tetoDoElenco, timesQuePrecisam, type VagaDoTime } from '@liga/shared';
 import { CANDIDATOS_POR_SERIE, TIMES_DA_EXPANSAO, TIMES_POR_SERIE, temRegrasT3, doTime, numeroDoCandidato, ovrDasHabilidades, temRegrasT2, type Serie } from '@liga/shared';
@@ -484,7 +485,11 @@ async function inscrever(b: Banco, c: Comentario, pedido: TimeId, pedida: Posica
   if (fundacao) await marcarFundador(b, novo, time, fundacao);
   const fundador = fundacao ? ` Você é Fundador ${doTime(time)}, um dos Times novos da Liga!` : '';
   // Resposta no comentário: a pessoa fica sabendo que entrou (e onde, se foi realocada).
-  const vaga = `${NOME_DA_POSICAO_FALADO[posicao]} ${doTime(time)}, OVR ${ovr}`;
+  // Time no Mundial ou na Supercopa (ADR-0241): a pessoa já fica sabendo que não joga.
+  const naVirada = (await b.query<{ id: number }>(`SELECT id FROM temporada WHERE status IN ('PRE_TEMPORADA', 'EM_ANDAMENTO') ORDER BY status = 'EM_ANDAMENTO' DESC, numero LIMIT 1`)).rows[0];
+  const trava = naVirada && !pendurado ? await travaDaSupercopa(b, naVirada.id, c.comentadoEm) : null;
+  const foraAgora = trava?.inscritosAte && trava.times.includes(time) && c.comentadoEm > trava.inscritosAte ? ` Como você chegou agora, ${NAO_JOGA[foraDoTimeTravado(trava, time)]}: ${ESTREIA_NA.COPA}.` : '';
+  const vaga = `${NOME_DA_POSICAO_FALADO[posicao]} ${doTime(time)}, OVR ${ovr}${foraAgora ? `.${foraAgora}`.slice(0, -1) : ''}`;
   await ctx.responder?.(
     c.igCommentId,
     motivo === 'PEDIDO'

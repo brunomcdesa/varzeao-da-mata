@@ -59,6 +59,10 @@ export async function antesDoFimDaSupercopa(b: Banco, temporadaId: number, quand
 export interface TravaDaSupercopa {
   times: TimeId[];
   daSupercopa: TimeId[];
+  /** Os que ainda estão no Mundial. */
+  noMundial: TimeId[];
+  /** Quem se inscreveu depois disso não joga o Mundial nem a Supercopa (ADR-0241). */
+  inscritosAte: Date | null;
   apito: Date;
 }
 
@@ -86,8 +90,9 @@ export async function travaDaSupercopa(b: Banco, temporadaId: number, quando: Da
     if (Number(p.rodada) === RODADA_DA_FINAL_DO_MUNDIAL) times.clear();
     else times.delete(p.vencedor === 'mandante' ? p.visitante_id : p.mandante_id);
   }
+  const noMundial = [...times].sort();
   for (const t of daSupercopa) times.add(t);
-  return { times: [...times].sort(), daSupercopa, apito: new Date(supercopa.apito) };
+  return { times: [...times].sort(), daSupercopa, noMundial, inscritosAte: await fimDaInscricaoNaSupercopa(b, temporadaId), apito: new Date(supercopa.apito) };
 }
 
 /** Até quando a inscrição vale para a Supercopa: o Corte da Final da Série A da Temporada anterior (o Elenco campeão); nos pontos corridos, o do último jogo da A. */
