@@ -6333,3 +6333,31 @@ body.com-folha .abas-app {
 .bv .dicas b { display: flex; justify-content: space-between; gap: 8px; }
 .bv .dicas p { margin: 4px 0 0; }
 .selo-nova { background: var(--amarelo); color: var(--tinta); font-size: 0.75em; padding: 1px 6px; }
+
+/* Números dos Jogadores na página da Partida (a partir da T4). */
+.jogadores-do-jogo { min-width: 0; margin: 16px 0 0; padding: 14px 12px 16px; }
+.jogadores-do-jogo h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 1.75rem; }
+.jogadores-do-jogo ol,
+.jogadores-do-jogo ul { list-style: none; margin: 0; padding: 0; }
+.jogadores-do-jogo ol > li { display: grid; grid-template-columns: 24px 2rem minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 0; }
+.jogadores-do-jogo ol > li + li { border-top: 2px dashed var(--placa-sombra); }
+.jogadores-do-jogo .pos { font: 400 1.125rem var(--display); color: var(--tinta-fraca); }
+.jogadores-do-jogo .nome { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; overflow-wrap: anywhere; }
+.jogadores-do-jogo .nome .com-camisa { min-width: 0; max-width: 100%; }
+.jogadores-do-jogo .nome small { font: 600 0.75rem var(--texto); color: var(--tinta-fraca); }
+.jogadores-do-jogo .feitos-do-jogo { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.jogadores-do-jogo .feitos-do-jogo li { padding: 1px 6px; font: 600 0.8125rem var(--texto); background: var(--placa-sombra); color: var(--tinta); }
+.jogadores-do-jogo .feitos-do-jogo li.gol { background: var(--amarelo); }
+.jogadores-do-jogo .sem-feitos { margin: 2px 0 0; font-size: 0.8125rem; color: var(--tinta-fraca); }
+.jogadores-do-jogo ol > li.sou-eu { margin: 0 -8px; padding: 8px; background: #fff3b8; }
+.jogadores-do-jogo .selo-voce { padding: 1px 6px; font: 600 0.75rem var(--texto); background: var(--tinta); color: var(--placa); }
+.escolha-do-time { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.escolha-do-time button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 8px; font: 600 1rem var(--texto); color: var(--placa); background: var(--mata-media); border: 0; clip-path: var(--canto); cursor: pointer; }
+.escolha-do-time button[aria-pressed='true'] { color: var(--tinta); background: var(--placa); }
+@media (max-width: 759px) {
+  .times-do-jogo[data-aberto='mandante'] > [data-lado='visitante'],
+  .times-do-jogo[data-aberto='visitante'] > [data-lado='mandante'] { display: none; }
+}
+@media (min-width: 760px) {
+  .escolha-do-time { display: none; }
+}

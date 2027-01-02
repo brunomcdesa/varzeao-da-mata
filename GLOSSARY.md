@@ -347,6 +347,10 @@ _Avoid_: briga contra a degola, Z4
 Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do goleiro de cada Time, no tempo normal, contados pelos lances. Cartela no fim do Reels (antes do "Fim de jogo") e bloco no Replay. ADR-0158, ADR-0209.
 _Avoid_: scout, stats
 
+**Números dos Jogadores**:
+A aba Jogadores da página da Partida encerrada, a partir da T4: a Nota e o que cada um fez (gols, assistências, defesas, chutes, dribles, desarmes, posses ganhas…), da maior Nota para a menor. Os chutes seguem a regra dos Números do jogo. Não tem durante o Ao Vivo. No celular mostra um Time de cada vez, começando pelo de quem tem Vínculo, que vê a própria linha marcada.
+_Avoid_: scout, stats
+
 **Chances**:
 Cartela do Resumo da Rodada, da metade da Fase de Liga (a Rodada 4 de 7) até a penúltima Rodada: a chance de cada Time ir às Semifinais e de cair, por Grupo (ou por Série). Os jogos que faltam são simulados 20 mil vezes, todos com chances iguais, com os desempates da tabela. Quando é certo de verdade, aparece o selo **Na semi**, **Fora**, **Caiu** ou **Salvo**; sem certeza, nunca 0% nem 100% ("<1%", ">99%"). No Resumo da última Rodada, vira a cartela **Fim da Fase de Liga**, só com os selos. ADR-0099.
 _Avoid_: probabilidade, previsão, palpite (o Palpite é outra coisa)
