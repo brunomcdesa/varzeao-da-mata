@@ -1,7 +1,8 @@
-import { estatisticasDaPartida, type EscalacaoPublica, type PartidaPublica } from '@liga/shared';
+import { estatisticasDaPartida, type EscalacaoPublica, type PartidaPublica, type TimeId } from '@liga/shared';
 import { ocupanteNoLance, titularesDoResultado, todosDaEscalacao } from '@liga/renderer';
 import type { Desempenho, Lado, ResultadoPartida } from '@liga/sim';
 import { bonecoImg, cartaozinho, comCamisa, curto, escudoImg, html, jogadorLink, nota, NOME_DA_POSICAO, type Html } from '../ui.js';
+import { quandoTrocou, trocaDeEntrada, trocaDeSaida } from '../trocaNoJogo.js';
 
 /** As contas que só existem nas Partidas de onze (a partir da T4). */
 type DesempenhoDeOnze = Desempenho & { corridas?: number; cruzamentos?: number; possesGanhas?: number };
@@ -56,22 +57,34 @@ export function feitosDoJogador({ d, chutes, noGol }: NumerosDoJogador): string[
   ];
 }
 
+type Escalacoes = NonNullable<PartidaPublica['escalacoes']>;
+
+/** O Time que abre no celular: o de quem está vinculado (o do jogo; senão, o atual) ou o mandante. */
+export function ladoInicial(escalacoes: Escalacoes, eu: string | null, timeAtual?: TimeId): Lado {
+  const jogou = (lado: Lado) => !!eu && todosDaEscalacao(escalacoes[lado]).some((j) => j.jogadorId === eu);
+  if (jogou('mandante')) return 'mandante';
+  return jogou('visitante') || (!!eu && timeAtual === escalacoes.visitante.time) ? 'visitante' : 'mandante';
+}
+
 /** Números dos Jogadores (a partir da T4): a Nota e o que cada um fez, com a Partida encerrada. */
-export function numerosDosJogadores(r: ResultadoPartida, escalacoes: NonNullable<PartidaPublica['escalacoes']>, camisas: Map<string, number>): Html {
+export function numerosDosJogadores(r: ResultadoPartida, escalacoes: Escalacoes, camisas: Map<string, number>, eu: string | null = null, aberto: Lado = 'mandante'): Html {
   const doTime = (lado: Lado): Html => {
     const e = escalacoes[lado];
     const nomes = new Map(todosDaEscalacao(e).flatMap((j) => (j.jogadorId ? [[j.jogadorId, j] as const] : [])));
-    return html`<section class="placa jogadores-do-jogo" aria-labelledby="num-${lado}">
+    return html`<section class="placa jogadores-do-jogo" data-lado="${lado}" aria-labelledby="num-${lado}">
       <h3 id="num-${lado}">${escudoImg(e.time, 1.5)} ${curto(e.time)}</h3>
       <ol>${numerosPorJogador(r, e, lado).map((n) => {
         const { d } = n;
         const j = d.jogadorId ? nomes.get(d.jogadorId) : undefined;
         const feitos = feitosDoJogador(n);
-        return html`<li>
+        const entrada = trocaDeEntrada(r, lado, d.jogadorId);
+        const saida = trocaDeSaida(r, lado, d.jogadorId, d.slot.indice);
+        const souEu = eu !== null && d.jogadorId === eu;
+        return html`<li class="${souEu ? 'sou-eu' : ''}">
           ${bonecoImg(e.time, d.posicao, j?.username ?? null, 2)}
           <span class="pos" title="${NOME_DA_POSICAO[d.posicao]}">${d.posicao}</span>
           <div class="quem">
-            <p class="nome">${comCamisa(jogadorLink(d.jogadorId, j?.username ?? null, j?.apelido), d.jogadorId ? camisas.get(d.jogadorId) : null)}${d.amarelos ? html`<span role="img" aria-label="Levou amarelo">${cartaozinho('amarelo')}</span>` : ''}${d.expulso ? html`<span role="img" aria-label="Expulso">${cartaozinho('vermelho')}</span>` : ''}${d.substituicao ? html`<small>${d.substituicao === 'ENTROU' ? html`<span class="sobe">▲</span> entrou` : html`<span class="desce">▼</span> saiu`}</small>` : ''}</p>
+            <p class="nome">${comCamisa(jogadorLink(d.jogadorId, j?.username ?? null, j?.apelido), d.jogadorId ? camisas.get(d.jogadorId) : null)}${d.amarelos ? html`<span role="img" aria-label="Levou amarelo">${cartaozinho('amarelo')}</span>` : ''}${d.expulso ? html`<span role="img" aria-label="Expulso">${cartaozinho('vermelho')}</span>` : ''}${souEu ? html`<span class="selo-voce">você</span>` : ''}${entrada ? html`<small><span class="sobe">▲</span> entrou ${quandoTrocou(entrada)}</small>` : ''}${saida ? html`<small><span class="desce">▼</span> saiu ${quandoTrocou(saida)}</small>` : ''}</p>
             ${feitos.length ? html`<ul class="feitos-do-jogo">${feitos.map((f, k) => html`<li class="${k === 0 && d.gols ? 'gol' : ''}">${f}</li>`)}</ul>` : html`<p class="sem-feitos">Sem números neste jogo</p>`}
           </div>
           <span class="nota-chip" title="Nota da Partida">${nota(d.nota)}</span>
@@ -81,7 +94,23 @@ export function numerosDosJogadores(r: ResultadoPartida, escalacoes: NonNullable
   };
   return html`<section aria-labelledby="titulo-num-jogadores">
     <h2 id="titulo-num-jogadores" class="secao">Números dos Jogadores <small>da maior Nota para a menor</small></h2>
-    <div class="escalacoes">${doTime('mandante')}${doTime('visitante')}</div>
+    <div class="escolha-do-time" role="group" aria-label="Time">${(['mandante', 'visitante'] as const).map(
+      (lado) => html`<button type="button" data-ver-lado="${lado}" aria-pressed="${String(lado === aberto)}">${escudoImg(escalacoes[lado].time, 1)} ${curto(escalacoes[lado].time)}</button>`,
+    )}</div>
+    <div class="escalacoes times-do-jogo" data-aberto="${aberto}">${doTime('mandante')}${doTime('visitante')}</div>
     <p class="legenda">Sem contar a disputa de pênaltis. Posse ganha: a bola disputada no meio. Corrida ganha: a disputa na velocidade.</p>
   </section>`;
+}
+
+/** No celular aparece um Time de cada vez; no computador os botões somem e ficam os dois. */
+export function ligarNumerosDosJogadores(raiz: HTMLElement): void {
+  const times = raiz.querySelector<HTMLElement>('.times-do-jogo');
+  const botoes = [...raiz.querySelectorAll<HTMLButtonElement>('[data-ver-lado]')];
+  if (!times) return;
+  for (const b of botoes) {
+    b.addEventListener('click', () => {
+      times.dataset.aberto = b.dataset.verLado!;
+      for (const x of botoes) x.setAttribute('aria-pressed', String(x === b));
+    });
+  }
 }

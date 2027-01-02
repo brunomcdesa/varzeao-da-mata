@@ -15,8 +15,9 @@ import { bonecoImg, campinho, curto, duelaDeForcas, escudoImg, html, jogadorLink
 import type { Pagina } from './tipos.js';
 import { abas, mostrarAba } from '../abas.js';
 import { numerosDoJogo } from './numerosDoJogo.js';
-import { numerosDosJogadores } from './numerosDosJogadores.js';
+import { ladoInicial, ligarNumerosDosJogadores, numerosDosJogadores } from './numerosDosJogadores.js';
 import { planoDaEscalacao } from '../painelDoTime.js';
+import { quandoTrocou, trocaDeEntrada, trocaDeSaida } from '../trocaNoJogo.js';
 
 const CORTE_MIN = 30;
 
@@ -64,17 +65,19 @@ function escalacao(e: EscalacaoPublica, lado: Lado, r: ResultadoPartida | null, 
   const alvo = x.marcacao && x.rival ? x.rival.jogadores.find((j) => j.jogadorId === x.marcacao!.alvo) : undefined;
   // Substituição (ADR-0061): no lugar de quem saiu há dois desempenhos; o do titular não é o ENTROU.
   const desempenho = (lugar: number): Desempenho | undefined => r?.desempenhos.find((d) => d.slot.lado === lado && d.slot.indice === lugar && d.substituicao !== 'ENTROU');
-  const doReserva = (jogadorId: string | null): Desempenho | undefined => (jogadorId ? r?.desempenhos.find((d) => d.slot.lado === lado && d.jogadorId === jogadorId && d.substituicao === 'ENTROU') : undefined);
-  const titularDoLugar = (lugar: number) => e.jogadores.find((j) => j.lugar === lugar);
+  const doReserva = (jogadorId: string | null): Desempenho | undefined => (jogadorId ? r?.desempenhos.find((d) => d.slot.lado === lado && d.jogadorId === jogadorId) : undefined);
   const linhaDoBanco = (j: NonNullable<EscalacaoPublica['banco']>[number]): Html => {
     const d = doReserva(j.jogadorId);
-    const saiu = d ? titularDoLugar(d.slot.indice) : undefined;
+    const entrada = r && d ? trocaDeEntrada(r, lado, j.jogadorId) : undefined;
+    const saida = r && d ? trocaDeSaida(r, lado, j.jogadorId, d.slot.indice) : undefined;
+    // O lugar pode trocar mais de uma vez: quem saiu pode ser outro reserva.
+    const saiu = entrada ? (entrada.saiu ? todosDaEscalacao(e).find((x) => x.jogadorId === entrada.saiu) : e.jogadores.find((x) => x.lugar === entrada.lugar)) : undefined;
     const delta = d ? d.ovrDepois - d.ovrAntes : 0;
     return html`<li class="${d ? 'entrou' : 'nao-entrou'}">
       ${bonecoImg(e.time, j.posicao, j.username, 2)}
       <span class="pos" title="${NOME_DA_POSICAO[j.posicao]}">${j.posicao}</span>
       <span class="quem">${comCamisa(jogadorLink(j.jogadorId, j.username, j.apelido), j.jogadorId ? camisas.get(j.jogadorId) : null)}${j.pendurado ? html`<small class="pendurado-tag" title="Se levar amarelo, fica fora do próximo jogo">${cartaozinho('amarelo')}pendurado</small>` : ''}${cartaoNoJogo(d)}
-        <small class="troca">${d ? html`<span class="sobe">▲</span> entrou no intervalo${saiu ? `, no lugar de ${saiu.apelido || (saiu.username ? `@${saiu.username}` : 'Base')}` : ''}${d.posicaoDeOrigem ? ` (jogou de ${NOME_DA_POSICAO[d.posicao].toLowerCase()})` : ''}` : r ? 'não entrou' : 'no Banco'}</small></span>
+        <small class="troca">${d ? html`<span class="sobe">▲</span> entrou ${quandoTrocou(entrada)}${saiu ? `, no lugar de ${saiu.apelido || (saiu.username ? `@${saiu.username}` : 'Base')}` : ''}${d.posicaoDeOrigem ? ` (jogou de ${NOME_DA_POSICAO[d.posicao].toLowerCase()})` : ''}${saida ? html` · <span class="desce">▼</span> saiu ${quandoTrocou(saida)}` : ''}` : r ? 'não entrou' : 'no Banco'}</small></span>
       ${d && (d.gols || d.assistencias) ? html`<span class="feitos">${'●'.repeat(d.gols)}${d.assistencias ? html`<small>+${d.assistencias} assist.</small>` : ''}</span>` : html`<span class="feitos"></span>`}
       <span class="ovr" title="OVR antes do jogo">${j.ovr}${d && delta ? html`<small class="${delta > 0 ? 'sobe' : 'desce'}">${delta > 0 ? '▲' : '▼'}${Math.abs(delta)}</small>` : ''}</span>
       ${d ? html`<span class="nota-chip" title="Nota da Partida">${nota(d.nota)}</span>` : html`<span></span>`}
@@ -93,7 +96,7 @@ function escalacao(e: EscalacaoPublica, lado: Lado, r: ResultadoPartida | null, 
         return html`<li>
           ${bonecoImg(e.time, j.posicao, j.username, 2)}
           <span class="pos" title="${NOME_DA_POSICAO[j.posicao]}">${j.posicao}</span>
-          <span class="quem">${comFaixa(comCamisa(jogadorLink(j.jogadorId, j.username, j.apelido), j.jogadorId ? camisas.get(j.jogadorId) : null), j.capitao)}${j.fixado ? html`<small class="fixado-tag" title="Titular fixado pelo Técnico">fixo</small>` : ''}${j.pendurado ? html`<small class="pendurado-tag" title="Se levar amarelo, fica fora do próximo jogo">${cartaozinho('amarelo')}pendurado</small>` : ''}${cartaoNoJogo(d)}${d?.substituicao === 'SAIU' ? html`<small class="troca"><span class="desce">▼</span> saiu no intervalo</small>` : ''}</span>
+          <span class="quem">${comFaixa(comCamisa(jogadorLink(j.jogadorId, j.username, j.apelido), j.jogadorId ? camisas.get(j.jogadorId) : null), j.capitao)}${j.fixado ? html`<small class="fixado-tag" title="Titular fixado pelo Técnico">fixo</small>` : ''}${j.pendurado ? html`<small class="pendurado-tag" title="Se levar amarelo, fica fora do próximo jogo">${cartaozinho('amarelo')}pendurado</small>` : ''}${cartaoNoJogo(d)}${d?.substituicao === 'SAIU' ? html`<small class="troca"><span class="desce">▼</span> saiu ${quandoTrocou(r ? trocaDeSaida(r, lado, j.jogadorId, j.lugar) : undefined)}</small>` : ''}</span>
           ${d && (d.gols || d.assistencias) ? html`<span class="feitos">${'●'.repeat(d.gols)}${d.assistencias ? html`<small>+${d.assistencias} assist.</small>` : ''}</span>` : html`<span class="feitos"></span>`}
           <span class="ovr" title="OVR antes do jogo">${j.ovr}${d && delta ? html`<small class="${delta > 0 ? 'sobe' : 'desce'}">${delta > 0 ? '▲' : '▼'}${Math.abs(delta)}</small>` : ''}</span>
           ${d ? html`<span class="nota-chip" title="Nota da Partida">${nota(d.nota)}</span>` : ''}
@@ -214,7 +217,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
             ${p.juiz ? html`<p class="juiz-da-partida juiz-${p.juiz.toLowerCase()}">Juiz: <strong>${NOME_DO_PERFIL_DO_JUIZ[p.juiz]}</strong> <small>${p.juiz === 'RIGOROSO' ? 'marca mais faltas e dá mais cartões' : p.juiz === 'DEIXA_JOGAR' ? 'deixa o jogo correr: menos faltas e cartões' : 'arbitragem normal'}</small></p>` : ''}
             ${mostrarFinal ? html`<p class="legenda">● gol · ▲▼ OVR depois do jogo · Nota de 0 a 10, comparada ao que se espera do OVR.</p>` : html`<p class="legenda">OVR antes do jogo. Vaga sem inscrito é completada pela Base (OVR 55).</p>`}`
         : html`<section class="placa vazio"><p>A escalação sai no Corte, ${CORTE_MIN} minutos antes do apito: quem tem menos jogos entra primeiro.</p></section>`}` },
-        { id: 'jogadores', rotulo: 'Jogadores', conteudo: mostrarFinal && p.estatisticas && p.escalacoes ? numerosDosJogadores(r, p.escalacoes, camisas) : '' },
+        { id: 'jogadores', rotulo: 'Jogadores', conteudo: mostrarFinal && p.estatisticas && p.escalacoes ? numerosDosJogadores(r, p.escalacoes, camisas, jogadorVinculado(), ladoInicial(p.escalacoes, jogadorVinculado(), todos.find((j) => j.id === jogadorVinculado())?.time)) : '' },
         { id: 'lances', rotulo: 'Lance a lance', conteudo: html`      ${mostrarFinal
         ? html`<section aria-labelledby="titulo-lances"><h2 id="titulo-lances" class="secao">Lance a lance</h2>
             <ol class="lances">${r.lances.map(
@@ -241,6 +244,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
     </article>`.s;
 
   ligarPalpite(main);
+  ligarNumerosDosJogadores(main);
   if (!timeline || s === 'AGENDADA') {
     if (s === 'AGENDADA') {
       // Atualiza quando sair a escalação (Corte) e quando a bola rolar.

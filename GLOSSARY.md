@@ -348,7 +348,7 @@ Estatísticas da Partida a partir da T4: chutes, chutes no gol e defesas do gole
 _Avoid_: scout, stats
 
 **Números dos Jogadores**:
-A aba Jogadores da página da Partida encerrada, a partir da T4: a Nota e o que cada um fez (gols, assistências, defesas, chutes, dribles, desarmes, posses ganhas…), da maior Nota para a menor. Os chutes seguem a regra dos Números do jogo. Não tem durante o Ao Vivo.
+A aba Jogadores da página da Partida encerrada, a partir da T4: a Nota e o que cada um fez (gols, assistências, defesas, chutes, dribles, desarmes, posses ganhas…), da maior Nota para a menor. Os chutes seguem a regra dos Números do jogo. Não tem durante o Ao Vivo. No celular mostra um Time de cada vez, começando pelo de quem tem Vínculo, que vê a própria linha marcada.
 _Avoid_: scout, stats
 
 **Chances**:

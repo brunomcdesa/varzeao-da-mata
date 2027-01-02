@@ -6349,3 +6349,15 @@ body.com-folha .abas-app {
 .jogadores-do-jogo .feitos-do-jogo li { padding: 1px 6px; font: 600 0.8125rem var(--texto); background: var(--placa-sombra); color: var(--tinta); }
 .jogadores-do-jogo .feitos-do-jogo li.gol { background: var(--amarelo); }
 .jogadores-do-jogo .sem-feitos { margin: 2px 0 0; font-size: 0.8125rem; color: var(--tinta-fraca); }
+.jogadores-do-jogo ol > li.sou-eu { margin: 0 -8px; padding: 8px; background: #fff3b8; }
+.jogadores-do-jogo .selo-voce { padding: 1px 6px; font: 600 0.75rem var(--texto); background: var(--tinta); color: var(--placa); }
+.escolha-do-time { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.escolha-do-time button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 8px; font: 600 1rem var(--texto); color: var(--placa); background: var(--mata-media); border: 0; clip-path: var(--canto); cursor: pointer; }
+.escolha-do-time button[aria-pressed='true'] { color: var(--tinta); background: var(--placa); }
+@media (max-width: 759px) {
+  .times-do-jogo[data-aberto='mandante'] > [data-lado='visitante'],
+  .times-do-jogo[data-aberto='visitante'] > [data-lado='mandante'] { display: none; }
+}
+@media (min-width: 760px) {
+  .escolha-do-time { display: none; }
+}
