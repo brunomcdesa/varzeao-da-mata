@@ -1,6 +1,6 @@
 # 0241 — Quem não joga o Mundial fica explícito
 
-- Status: pronta na branch; tela aguardando aprovação da prévia
+- Status: aceito (prévia aprovada pelo Bruno em 02/01/2027)
 - Data: 2027-01-02
 
 ## Contexto
