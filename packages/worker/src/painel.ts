@@ -7,7 +7,7 @@
 import { POSICOES_T4, temPontosCorridos, temTecnicoObrigatorio, type Pressao, type EstreiaDoNovato, type Formacao, type Posicao, type Postura, type TimeId } from '@liga/shared';
 import type { Banco } from './banco.js';
 import { LIMITE_POR_POSICAO, limitesAgora, onzeAgora } from './coletar.js';
-import { provavelDaPartida, type EscalacaoProvavelDoTime } from './escalacao.js';
+import { partidasFora, provavelDaPartida, type EscalacaoProvavelDoTime } from './escalacao.js';
 import { fixadosNoJogoAnterior, novatosDaPartida, planosDaPartida, tecnicoObrigatorioNaPartida } from './planoDoTime.js';
 import { cargoDe, quemDecide, tecnicoDoTime, vezNaFila } from './tecnico.js';
 import { seriesAtivas } from './series.js';
@@ -26,6 +26,8 @@ export interface PessoaNoPainel {
   ovr: number;
   time?: TimeId;
   vinculo?: boolean;
+  /** Partidas Fora (ADR-0043): jogos seguidos do Time sem atuar. Só no Elenco, com próximo jogo. */
+  fora?: number;
 }
 
 export interface PainelDoTime {
@@ -112,7 +114,8 @@ export async function painelDoTime(b: Banco, pessoaId: string, agora: Date, comV
   const obrigatorio = p ? await tecnicoObrigatorioNaPartida(b, p.id) : temTecnicoObrigatorio((await b.query<{ n: number | null }>('SELECT MAX(numero) AS n FROM temporada')).rows[0]?.n ?? 0);
   const euDecido = decide?.jogadorId === pessoaId;
 
-  const elenco = (await pessoas(b, `time_id = $1 AND papel = 'JOGADOR' AND NOT banido ORDER BY posicao, ovr DESC`, [time])).map((x) => ({ ...x, vinculo: comVinculo.has(x.id) }));
+  const fora = p ? await partidasFora(b, p, time) : null;
+  const elenco = (await pessoas(b, `time_id = $1 AND papel = 'JOGADOR' AND NOT banido ORDER BY posicao, ovr DESC`, [time])).map((x) => ({ ...x, vinculo: comVinculo.has(x.id), ...(fora?.has(x.id) ? { fora: fora.get(x.id)! } : {}) }));
   const limites = await limitesAgora(b);
   const posicoesDoPainel: readonly Posicao[] = (await onzeAgora(b)) ? POSICOES_T4 : ['GOL', 'ZAG', 'MEI', 'ATA'];
   const vagas = Object.fromEntries(
