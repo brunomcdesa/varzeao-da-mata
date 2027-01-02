@@ -1,6 +1,6 @@
 # 0240 — Pressão pública na Escalação
 
-- Status: pronta na branch; tela aguardando aprovação da prévia
+- Status: aceito (prévia aprovada pelo Bruno em 02/01/2027)
 - Data: 2027-01-02
 
 ## Contexto
