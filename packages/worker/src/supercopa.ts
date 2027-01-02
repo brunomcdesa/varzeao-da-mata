@@ -55,7 +55,7 @@ export async function antesDoFimDaSupercopa(b: Banco, temporadaId: number, quand
   return !!p && quando.getTime() < new Date(p.apito).getTime() + duracaoAoVivoMs('MATA_MATA', p.numero);
 }
 
-/** Os Times travados agora (ADR-0237 e ADR-0238), os que são da Supercopa e quando ela começa. */
+/** Os Times travados agora (ADR-0237 e ADR-0239), os que são da Supercopa e quando ela começa. */
 export interface TravaDaSupercopa {
   times: TimeId[];
   daSupercopa: TimeId[];
@@ -65,7 +65,7 @@ export interface TravaDaSupercopa {
 /**
  * Entre uma Temporada e outra (ADR-0237), só os Times do Mundial e da Supercopa ficam travados:
  * os da Supercopa, até ela acabar; os outros, até serem eliminados do Mundial ou ele acabar
- * (ADR-0238), sempre no fim do Ao Vivo, para não entregar o resultado. null: nenhum Time travado.
+ * (ADR-0239), sempre no fim do Ao Vivo, para não entregar o resultado. null: nenhum Time travado.
  * Os do Mundial saem do ranking, não dos jogos: quem folga na 1ª fase ainda não tem Partida.
  */
 export async function travaDaSupercopa(b: Banco, temporadaId: number, quando: Date): Promise<TravaDaSupercopa | null> {

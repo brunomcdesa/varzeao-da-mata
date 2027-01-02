@@ -65,7 +65,7 @@ async function cicloComSeisCampeoes(): Promise<void> {
 }
 
 describe('Mundial da Mata (ADR-0211)', () => {
-  it('trava os Times do Mundial, até os que folgam na 1ª fase, e solta quem é eliminado (ADR-0238)', async () => {
+  it('trava os Times do Mundial, até os que folgam na 1ª fase, e solta quem é eliminado (ADR-0239)', async () => {
     await cicloComSeisCampeoes();
     const id = await inscrever('livre', 'SUCURI', 'ATA', '2026-12-16T12:00:00Z');
     const t = await t5('2027-01-05');

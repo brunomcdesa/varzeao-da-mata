@@ -149,7 +149,7 @@ export interface LigaPublica {
   trocasFechadasNaCopa?: boolean;
   /** Fase da Loja agora (ADR-0101), para quem vê a Loja sem Vínculo (sem a Carteira). */
   faseDaLoja?: number;
-  /** Times travados (ADR-0238): os da Supercopa, até ela acabar; os outros, enquanto estão no Mundial. */
+  /** Times travados (ADR-0239): os da Supercopa, até ela acabar; os outros, enquanto estão no Mundial. */
   travaDaSupercopa?: { times: TimeId[]; daSupercopa?: TimeId[]; apito: string };
   rodadas: RodadaPublica[];
   /** Só depois que o Ao Vivo da Final termina. Com duas Séries, é o campeão da A. */

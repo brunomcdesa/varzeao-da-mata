@@ -610,7 +610,7 @@ export async function transferirJogador(
   if (!soPosicao && (await copaEmAndamento(b, temporada, o.efetivaEm ?? o.quando))) {
     return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: FECHADO_NA_COPA };
   }
-  // Times no Mundial ou na Supercopa (ADR-0237 e ADR-0238): ninguém entra nem sai deles.
+  // Times no Mundial ou na Supercopa (ADR-0237 e ADR-0239): ninguém entra nem sai deles.
   const trava = soPosicao ? null : await travaDaSupercopa(b, temporada, o.efetivaEm ?? o.quando);
   const travado = trava && [destino, j.time_id].find((t) => trava.times.includes(t));
   if (trava && travado) return { resultado: 'TRANSFERENCIA_FECHADA', mensagem: timeTravado(trava, travado) };
@@ -952,7 +952,7 @@ export async function copaEmAndamento(b: Banco, temporadaId: number, agora: Date
 
 /**
  * Por que a troca entre esses Times está fechada agora: a Copa em andamento (ADR-0088) ou um deles
- * está travado pelo Mundial ou pela Supercopa (ADR-0238). Convite e Troca casada nem nascem.
+ * está travado pelo Mundial ou pela Supercopa (ADR-0239). Convite e Troca casada nem nascem.
  * null: não está fechada por isso.
  */
 export async function trocasFechadasAgora(b: Banco, agora: Date, times: readonly TimeId[]): Promise<'COPA' | 'SUPERCOPA' | null> {
@@ -969,7 +969,7 @@ export const FECHADO_NA_COPA = 'durante a Copa ninguém troca de time. As transf
 /** Nos pontos corridos (ADR-0187) não há Mata-mata da Liga: as trocas fecham no Corte do último jogo. */
 export const FECHADO_NO_FIM_DA_LIGA = 'a Liga chegou ao fim: não dá mais para trocar de time nesta temporada. ⚽';
 export const FECHADO_NO_MATA_MATA = 'o Mata-mata começou: não dá mais para trocar de time nesta temporada. ⚽';
-/** A mensagem de quando a troca não vale porque um dos Times está no Mundial ou na Supercopa (ADR-0238). */
+/** A mensagem de quando a troca não vale porque um dos Times está no Mundial ou na Supercopa (ADR-0239). */
 export function timeTravado(trava: TravaDaSupercopa, time: TimeId): string {
   const inicio = `${NINGUEM_ENTRA_NEM_SAI} ${doTime(time)}`;
   if (!trava.daSupercopa.includes(time)) return `${inicio} enquanto o time está no Mundial: libera quando ele for eliminado ou o Mundial acabar. ⚽`;
