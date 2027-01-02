@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { amarelosQueContam, escalacaoProvavel, estaPendurado, situacaoDosCartoes, suspensaoPeloJogo } from '@liga/shared';
+import { cartaoNoJogo } from '../src/ui.js';
 
 const jogo = (partidaId: number, amarelos = 0, expulso = false) => ({ partidaId, amarelos, expulso });
 
@@ -33,5 +34,25 @@ describe('Cartões: Suspensão e Pendurado (ADRs 0021 e 0116)', () => {
     const elenco = [j('gol', 'GOL'), j('thiago', 'ZAG', true), j('a1', 'ATA'), j('a2', 'ATA'), j('a3', 'ATA')];
     const ids = escalacaoProvavel(elenco, null, '2-2-2').map((l) => l.jogador?.id ?? null);
     expect(ids).not.toContain('thiago');
+  });
+});
+
+describe('Cartão levado na Partida, na Escalação', () => {
+  it('diz por escrito o amarelo, o vermelho direto e o segundo amarelo', () => {
+    expect(String(cartaoNoJogo({ amarelos: 1, expulso: false }))).toContain('Levou amarelo');
+    const direto = String(cartaoNoJogo({ amarelos: 0, expulso: true }));
+    expect(direto).toContain('>Expulso<');
+    expect(direto).not.toContain('cartaozinho amarelo');
+    const segundo = String(cartaoNoJogo({ amarelos: 2, expulso: true }));
+    expect(segundo).toContain('cartaozinho amarelo');
+    expect(segundo).toContain('cartaozinho vermelho');
+    expect(segundo).toContain('>Expulso<');
+    expect(segundo).not.toContain('Levou amarelo');
+  });
+
+  it('sem cartão (ou Partida sem cartões, da T1), não mostra nada', () => {
+    expect(cartaoNoJogo({ amarelos: 0, expulso: false })).toBe('');
+    expect(cartaoNoJogo({})).toBe('');
+    expect(cartaoNoJogo(undefined)).toBe('');
   });
 });
