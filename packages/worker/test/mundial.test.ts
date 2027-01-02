@@ -8,6 +8,7 @@ import { avancarMundialPendente, diasDoMundialNoBanco, timesDoMundialNoBanco } f
 import { rodarPartida } from '../src/partida.js';
 import { dadosDoResumo, fecharRodada } from '../src/resumo.js';
 import { exportarSite } from '../src/site.js';
+import { novatosDaPartida } from '../src/planoDoTime.js';
 import { travaDaSupercopa } from '../src/supercopa.js';
 import { suspensos } from '../src/temporada2.js';
 import { bancoDeTeste } from './banco-de-teste.js';
@@ -86,11 +87,30 @@ describe('Mundial da Mata (ADR-0211)', () => {
     const depois = (await travaDaSupercopa(banco, t, new Date(ms + 3600_000)))!.times;
     expect(depois).toContain(ganhou);
     expect(depois.includes(perdeu)).toBe(daSupercopa.includes(perdeu));
-    expect(timeTravado({ times: [ganhou], daSupercopa: [], apito: new Date(apito) }, ganhou)).toContain('enquanto o time está no Mundial');
+    expect(timeTravado({ times: [ganhou], daSupercopa: [], noMundial: [ganhou], inscritosAte: null, apito: new Date(apito) }, ganhou)).toContain('enquanto o time está no Mundial');
     // Mundial acabado (Final jogada): só os da Supercopa seguem travados, até ela acabar.
     await banco.query(`UPDATE rodada SET numero = 91 WHERE id = (SELECT rodada_id FROM partida WHERE id = $1)`, [jogo!.id]);
     expect((await travaDaSupercopa(banco, t, new Date(ms + 3600_000)))!.times).toEqual(daSupercopa);
     expect(await travaDaSupercopa(banco, t, new Date('2027-01-04T12:00:00Z'))).toBeNull();
+  });
+
+  it('quem chega com o Mundial rolando fica sabendo que não joga: resposta, site e painel do Técnico (ADR-0241)', async () => {
+    await cicloComSeisCampeoes();
+    const t = await t5('2027-01-05');
+    const entrar = async (quem: string, time: string) => {
+      const falas: string[] = [];
+      await processarComentario(banco, { igCommentId: `r${quem}`, igMediaId: 'm', igUserId: quem, username: quem, texto: `ENTRO ${time} ATA`, comentadoEm: new Date('2026-12-31T12:00:00Z') }, { rodadaEmVotacao: null, responder: async (_id, fala) => void falas.push(fala) });
+      return falas.join();
+    };
+    expect(await entrar('novo', 'ONCA')).toContain('Como você chegou agora, não joga o Mundial: estreia na Copa.');
+    expect(await entrar('livre', 'SUCURI')).not.toContain('Mundial');
+    const liga = (await exportarSite(banco, new Date('2026-12-31T12:00:00Z'))).arquivos.get('liga.json') as import('@liga/shared').LigaPublica;
+    expect(liga.travaDaSupercopa).toMatchObject({ inscritosAte: '2026-12-29T20:30:00.000Z', noMundial: ['CAP', 'JAC', 'LOB', 'ONC', 'SAG', 'TAT'] });
+    const novato = await inscrever('novato2', 'CAPIVARA', 'ATA', '2026-12-31T12:00:00Z');
+    const jogo = (await jogos(t, 93)).find((j) => j.mandante === 'CAP')!;
+    const n = await novatosDaPartida(banco, 'CAP', jogo.id);
+    expect([...n.ids]).toContain(novato);
+    expect(n.estreia).toBe('COPA');
   });
 
   it('a T5 abre com o Mundial: ranking por pontos, folga aos dois primeiros, uma fase por dia antes da Supercopa', async () => {

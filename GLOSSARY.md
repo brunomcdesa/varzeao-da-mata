@@ -329,7 +329,7 @@ Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Tempora
 _Avoid_: superfinal, desafio dos campeões
 
 **Mundial da Mata**:
-A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. O campeão ganha a estrela branca (ADR-0211).
+A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. Só joga quem já estava inscrito no fim da Temporada anterior; quem chega depois aparece como "Não joga o Mundial" e estreia na Copa (ADR-0241). O campeão ganha a estrela branca (ADR-0211).
 _Avoid_: Copa dos Campeões, Supercopa de 4, mundial de clubes
 
 **Prêmios do Mundial**:
