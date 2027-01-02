@@ -23,10 +23,30 @@ describe('Vaga flexível (ADR-0238)', () => {
     ['4-2-3-1', { VOL: 2, MEI: 3 }, { MEI: 3, PON: 0 }],
     ['5-3-2', { MEI: 3 }, { MEI: 3, VOL: 0 }],
     ['4-1-2-1-2', { VOL: 3, MEI: 1 }, { VOL: 3, MEI: 1 }],
-  ] as const)('%s aceita a alternativa na própria Posição', (f, elenco, esperado) => {
+    ['4-2-3-1', { MEI: 3, PON: 2 }, { MEI: 3, VOL: 0 }],
+    ['3-4-3', { LAT: 0, MEI: 3, PON: 3 }, { PON: 3, MEI: 3, LAT: 0 }],
+    ['3-4-3', { VOL: 2, PON: 2 }, { VOL: 2, MEI: 0 }],
+    ['5-4-1', { VOL: 1, MEI: 1, PON: 2 }, { VOL: 1, MEI: 1 }],
+    ['5-4-1', { MEI: 4 }, { MEI: 4, PON: 0 }],
+    ['4-3-2-1', { VOL: 3, MEI: 2 }, { VOL: 3, MEI: 2 }],
+    ['4-3-2-1', { MEI: 5 }, { MEI: 5 }],
+    ['4-2-1-3', { MEI: 3, PON: 2 }, { MEI: 3 }],
+    ['3-4-2-1', { LAT: 0, MEI: 5, PON: 1 }, { MEI: 5, PON: 1 }],
+    ['4-4-1-1', { VOL: 2, MEI: 1, PON: 2 }, { VOL: 2, MEI: 1 }],
+    ['4-4-1-1', { MEI: 5 }, { MEI: 5, PON: 0 }],
+    ['4-2-4', { VOL: 2, PON: 2 }, { VOL: 2 }],
+    ['4-2-4', { MEI: 2, PON: 2 }, { MEI: 2 }],
+    ['4-2-2-2', { MEI: 4 }, { MEI: 4 }],
+    ['4-1-4-1', { MEI: 3, PON: 2 }, { MEI: 3 }],
+  ] as const)('%s com %o aceita a alternativa na própria Posição', (f, elenco, esperado) => {
     const ls = escalar(f, elenco);
     for (const [p, n] of Object.entries(esperado)) expect(quantos(ls, p)).toBe(n);
     expect(ls.some((x) => x.includes('>'))).toBe(false);
+  });
+
+  it('os 2 meias ofensivos do 4-3-2-1 e o meia solto do 4-4-1-1 não viram volante', () => {
+    expect(quantos(escalar('4-3-2-1', { VOL: 5, MEI: 0 }), 'VOL>MEI')).toBe(2);
+    expect(quantos(escalar('4-4-1-1', { VOL: 3, PON: 2 }), 'VOL>MEI')).toBe(1);
   });
 
   it('além do máximo, ou sem a regra da T5, é fora de posição', () => {

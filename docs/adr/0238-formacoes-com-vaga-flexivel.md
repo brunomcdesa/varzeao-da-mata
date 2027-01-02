@@ -1,7 +1,7 @@
 # 0238 — Formações da T5: vagas flexíveis e mais seis
 
 - Status: aceito (vaga automática pelo Elenco, correções com as 6 novas e início na T5 escolhidos pelo
-  Bruno em 01/01/2027); falta a revisão do Jonatas
+  Bruno em 01/01/2027; lista de trocas ampliada com a revisão do Jonatas no mesmo dia)
 - Data: 2027-01-01
 
 ## Contexto
@@ -20,9 +20,22 @@ que cada Formação deveria aceitar e mais desenhos.
   | 4-4-2 | 2 VOL, 2 PON | MEI nos volantes; MEI aberto nos pontas |
   | 4-3-3 | 1 VOL, 2 MEI, 2 PON | 2 VOL e 1 MEI |
   | 3-5-2 | 2 LAT de ala, 1 VOL, 2 MEI | PON nas alas; qualquer combinação de VOL e MEI |
-  | 4-2-3-1 | 2 VOL, 1 MEI, 2 PON | MEI aberto nos pontas |
+  | 4-2-3-1 | 2 VOL, 1 MEI, 2 PON | MEI nos volantes; MEI aberto nos pontas |
   | 5-3-2 | 2 VOL, 1 MEI | qualquer combinação de VOL e MEI |
   | 4-1-2-1-2 | 1 VOL, 3 MEI | VOL nos 2 meias do meio do losango |
+  | 3-4-3 | 2 LAT de ala, 2 MEI, 2 PON | PON ou MEI nas alas; VOL nos meias |
+  | 5-4-1 | 2 MEI, 2 PON | VOL em 1 dos meias; MEI aberto nos pontas |
+  | 4-2-4 | 1 VOL, 1 MEI, 2 PON | 2 VOL ou 2 MEI |
+  | 4-3-2-1 | 1 VOL, 4 MEI | qualquer combinação de VOL e MEI nos 3 recuados |
+  | 4-2-1-3 | 2 VOL, 1 MEI, 2 PON | MEI nos volantes |
+  | 3-4-2-1 | 2 LAT de ala, 2 VOL, 2 MEI | PON ou MEI nas alas; MEI nos volantes |
+  | 4-4-1-1 | 3 MEI, 2 PON | VOL nos 2 meias recuados; MEI aberto nos pontas |
+  | 4-2-2-2 | 2 VOL, 2 MEI | MEI nos volantes |
+  | 4-1-4-1 | 1 VOL, 2 MEI, 2 PON | MEI no volante |
+
+  Só o 4-3-3 (2) fica com as vagas fixas.
+- Perder 3 de OVR fora da Posição principal (ideia da revisão) fica de fora: na vaga flexível o
+  Jogador está na própria Posição, e fora de posição o OVR já sai pelos pesos da vaga.
 
 - O 3-4-3 e o 5-4-1 passam a ter 2 meias no meio.
 - Seis Formações novas. Cada uma usa uma Jogada que já existe:

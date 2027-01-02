@@ -2,11 +2,13 @@
  * Nota esperada nas variações das vagas flexíveis da T5 (ADR-0238), só o motor (sem voz). Joga cada
  * variação contra as 16 Formações nas regras da T5 (com a Jogada em passos), Times de 55 a 80, e
  * acerta a expectativa até a Nota média de cada Posição ser a média dela nas 16 sem variação.
- * Grava `src/expectativaDasVariacoes.ts`.
+ * Grava `src/expectativaDasVariacoes.ts`. Roda 4 Formações por vez, cada uma num processo.
  *
  *   N=3000 RODADAS=4 pnpm --filter @liga/sim exec tsx scripts/calibrar-variacoes-t5.ts
  */
+import { execFile } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { promisify } from 'node:util';
 import { FORMACOES_T5, POSICOES_T4, chaveDaVariacaoT5, posicoesDaFormacaoT4, variacoesDaFormacaoT5, type FormacaoT4, type PosicaoT4 } from '@liga/shared';
 import { EXPECTATIVA_DA_VARIACAO_T5 } from '../src/expectativaDasVariacoes.js';
 import { simularPartidaT4 } from '../src/partidaT4.js';
@@ -42,19 +44,14 @@ function medir(f: FormacaoT4, posicoes: readonly PosicaoT4[], semente: number): 
   return { nota: Object.fromEntries([...soma].map(([p, x]) => [p, x.s / x.n])), vitorias: vitorias / N };
 }
 
-const padroes = FORMACOES_T5.map((f) => ({ f, ...medir(f, posicoesDaFormacaoT4(f), 5) }));
-for (const p of padroes) console.log(`${p.f.padEnd(11)} vence ${(100 * p.vitorias).toFixed(1)}%  ${POSICOES_T4.map((x) => `${x} ${p.nota[x]?.toFixed(2) ?? '-'}`).join('  ')}`);
-const alvo = Object.fromEntries(POSICOES_T4.map((p) => {
-  const ms = padroes.flatMap((x) => x.nota[p] ?? []);
-  return [p, ms.reduce((a, b) => a + b, 0) / ms.length];
-})) as Record<PosicaoT4, number>;
-console.log(`Alvo: ${POSICOES_T4.map((p) => `${p} ${alvo[p].toFixed(2)}`).join('  ')}`);
-
-const tabela = EXPECTATIVA_DA_VARIACAO_T5 as Record<string, Medias>;
-for (const f of FORMACOES_T5) {
+/** Um processo só: acerta as variações de uma Formação e imprime o resultado em JSON. */
+function calibrar(f: FormacaoT4, alvo: Record<PosicaoT4, number>): { tabela: Record<string, Medias>; linhas: string[] } {
+  const tabela: Record<string, Medias> = {};
+  const linhas: string[] = [];
   for (const posicoes of variacoesDaFormacaoT5(f)) {
     const chave = chaveDaVariacaoT5(f, posicoes);
-    const e = (tabela[chave] ??= {});
+    const e = ((EXPECTATIVA_DA_VARIACAO_T5 as Record<string, Medias>)[chave] ??= {});
+    tabela[chave] = e;
     for (const p of posicoes) e[p] ??= 0;
     let maior = 0, vitorias = 0;
     for (let rodada = 1; rodada <= RODADAS; rodada++) {
@@ -63,9 +60,36 @@ for (const f of FORMACOES_T5) {
       maior = Math.max(...Object.entries(m.nota).map(([p, x]) => Math.abs(x - alvo[p as PosicaoT4])));
       for (const [p, x] of Object.entries(m.nota) as [PosicaoT4, number][]) e[p] = Math.round((e[p]! + 0.9 * (x - alvo[p])) * 100) / 100;
     }
-    console.log(`${chave.padEnd(24)} vence ${(100 * vitorias).toFixed(1)}%  maior diferença na última rodada ${maior.toFixed(2)}`);
+    linhas.push(`${chave.padEnd(24)} vence ${(100 * vitorias).toFixed(1)}%  maior diferença na última rodada ${maior.toFixed(2)}`);
   }
+  return { tabela, linhas };
 }
+
+if (process.env.SO) {
+  console.log(JSON.stringify(calibrar(process.env.SO as FormacaoT4, JSON.parse(process.env.ALVO!))));
+  process.exit(0);
+}
+
+const padroes = FORMACOES_T5.map((f) => medir(f, posicoesDaFormacaoT4(f), 5));
+const alvo = Object.fromEntries(POSICOES_T4.map((p) => {
+  const ms = padroes.flatMap((x) => x.nota[p] ?? []);
+  return [p, ms.reduce((a, b) => a + b, 0) / ms.length];
+})) as Record<PosicaoT4, number>;
+console.log(`Alvo: ${POSICOES_T4.map((p) => `${p} ${alvo[p].toFixed(2)}`).join('  ')}`);
+
+const tabela: Record<string, Medias> = {};
+const porFormacao = new Map<FormacaoT4, Record<string, Medias>>();
+// As com mais variações primeiro, para os 4 processos acabarem juntos.
+const fila = FORMACOES_T5.filter((f) => variacoesDaFormacaoT5(f).length).sort((a, b) => variacoesDaFormacaoT5(b).length - variacoesDaFormacaoT5(a).length);
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let f = fila.shift(); f; f = fila.shift()) {
+    const { stdout } = await promisify(execFile)(process.execPath, [...process.execArgv, process.argv[1]!], { env: { ...process.env, SO: f, ALVO: JSON.stringify(alvo) }, maxBuffer: 1e7 });
+    const r = JSON.parse(stdout) as ReturnType<typeof calibrar>;
+    porFormacao.set(f, r.tabela);
+    console.log(r.linhas.join('\n'));
+  }
+}));
+for (const f of FORMACOES_T5) Object.assign(tabela, porFormacao.get(f));
 writeFileSync(
   new URL('../src/expectativaDasVariacoes.ts', import.meta.url),
   `import type { PosicaoT4 } from '@liga/shared';

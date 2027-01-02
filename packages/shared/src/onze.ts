@@ -391,9 +391,18 @@ export const VAGAS_FLEXIVEIS_T5: Readonly<Partial<Record<FormacaoT4, readonly Va
   '4-4-2 (T5)': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'PON', aceita: 'MEI', maximo: 2 }],
   '4-3-3': [{ vaga: 'MEI', aceita: 'VOL', maximo: 1 }],
   '3-5-2': [{ vaga: 'LAT', aceita: 'PON', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 1 }],
-  '4-2-3-1': [{ vaga: 'PON', aceita: 'MEI', maximo: 2 }],
+  '4-2-3-1': [{ vaga: 'PON', aceita: 'MEI', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 2 }],
   '5-3-2': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 1 }],
   '4-1-2-1-2': [{ vaga: 'MEI', aceita: 'VOL', maximo: 2 }],
+  '3-4-3': [{ vaga: 'LAT', aceita: 'PON', maximo: 2 }, { vaga: 'LAT', aceita: 'MEI', maximo: 2 }, { vaga: 'MEI', aceita: 'VOL', maximo: 2 }],
+  '5-4-1': [{ vaga: 'MEI', aceita: 'VOL', maximo: 1 }, { vaga: 'PON', aceita: 'MEI', maximo: 2 }],
+  '4-2-4': [{ vaga: 'VOL', aceita: 'MEI', maximo: 1 }, { vaga: 'MEI', aceita: 'VOL', maximo: 1 }],
+  '4-3-2-1': [{ vaga: 'VOL', aceita: 'MEI', maximo: 1 }, { vaga: 'MEI', aceita: 'VOL', maximo: 2 }],
+  '4-2-1-3': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }],
+  '3-4-2-1': [{ vaga: 'LAT', aceita: 'PON', maximo: 2 }, { vaga: 'VOL', aceita: 'MEI', maximo: 2 }, { vaga: 'LAT', aceita: 'MEI', maximo: 2 }],
+  '4-4-1-1': [{ vaga: 'MEI', aceita: 'VOL', maximo: 2 }, { vaga: 'PON', aceita: 'MEI', maximo: 2 }],
+  '4-2-2-2': [{ vaga: 'VOL', aceita: 'MEI', maximo: 2 }],
+  '4-1-4-1': [{ vaga: 'VOL', aceita: 'MEI', maximo: 1 }],
 };
 export const temVagaFlexivel = (numeroDaTemporada: number): boolean => numeroDaTemporada >= 5;
 
@@ -432,17 +441,35 @@ export function preencherVagasT4<J>(formacao: FormacaoT4, tirar: (p: PosicaoT4) 
   return POSICOES_T4.flatMap((p) => lugares.filter((l) => l.posicao === p));
 }
 
+/**
+ * As combinações possíveis das vagas flexíveis da Formação: quantas trocas de cada regra. Quem é da
+ * Posição preenche a própria vaga antes, então ela nunca cede e recebe gente ao mesmo tempo.
+ */
+function trocasPossiveis(f: FormacaoT4): number[][] {
+  const regras = VAGAS_FLEXIVEIS_T5[f] ?? [];
+  let todas: number[][] = [[]];
+  for (const r of regras) todas = todas.flatMap((t) => Array.from({ length: r.maximo + 1 }, (_, n) => [...t, n]));
+  return todas.filter((t) => {
+    const saem = (p: PosicaoT4) => regras.reduce((s, r, k) => s + (r.vaga === p ? t[k]! : 0), 0);
+    return regras.every((r, k) => saem(r.vaga) <= VAGAS_DA_FORMACAO_T4[f][r.vaga] && !(t[k]! > 0 && saem(r.aceita) > 0));
+  });
+}
+
 /** As linhas da Formação com as trocas das vagas flexíveis que dão estas Posições, ou null se não dá. */
 function linhasComVariacao(f: FormacaoT4, posicoes: readonly string[]): PosicaoT4[][] | null {
+  const regras = VAGAS_FLEXIVEIS_T5[f] ?? [];
+  const dif = (p: PosicaoT4, t: readonly number[]) => regras.reduce((s, r, k) => s + (r.aceita === p ? t[k]! : 0) - (r.vaga === p ? t[k]! : 0), 0);
+  const trocas = trocasPossiveis(f).find((t) => POSICOES_T4.every((p) => p === 'GOL' || VAGAS_DA_FORMACAO_T4[f][p] + dif(p, t) === quantasDe(posicoes, p)));
+  if (!trocas) return null;
   const linhas = LINHAS_DA_FORMACAO_T4[f].map((l) => [...l]);
-  for (const { vaga, aceita, maximo } of VAGAS_FLEXIVEIS_T5[f] ?? []) {
-    let falta = Math.min(maximo, VAGAS_DA_FORMACAO_T4[f][vaga] - quantasDe(posicoes, vaga));
+  regras.forEach(({ vaga, aceita }, r) => {
+    let falta = trocas[r]!;
     for (const linha of linhas) {
-      // Da direita para a esquerda: o lateral ou ponta que sobra é o da esquerda.
-      for (let k = linha.length - 1; k >= 0 && falta > 0; k--) if (linha[k] === vaga) (linha[k] = aceita), falta--;
+      // Na beirada troca primeiro o da direita: o lateral ou ponta que sobra é o da esquerda.
+      const ks = linha.map((_, k) => k).filter((k) => linha[k] === vaga);
+      for (const k of BORDA_T4.has(vaga) ? ks.reverse() : ks) if (falta > 0) (linha[k] = aceita), falta--;
     }
-  }
-  if (!POSICOES_T4.every((p) => p === 'GOL' || quantasDe(linhas.flat(), p) === quantasDe(posicoes, p))) return null;
+  });
   // Três no meio com um diferente: ele fica no centro (volante entre meias, ou meia entre volantes).
   linhas.forEach((linha, i) => {
     const meio = linha.map((_, k) => k).filter((k) => ['VOL', 'MEI'].includes(LINHAS_DA_FORMACAO_T4[f][i]![k]!));
@@ -483,18 +510,16 @@ export const chaveDaVariacaoT5 = (f: FormacaoT4, posicoes: readonly string[]): s
 
 /** Todas as variações das vagas flexíveis da Formação (sem a própria), cada uma com as 11 Posições em ordem. */
 export function variacoesDaFormacaoT5(f: FormacaoT4): PosicaoT4[][] {
-  let todas: PosicaoT4[][] = [posicoesDaFormacaoT4(f)];
-  for (const { vaga, aceita, maximo } of VAGAS_FLEXIVEIS_T5[f] ?? []) {
-    todas = todas.flatMap((ps) =>
-      Array.from({ length: maximo + 1 }, (_, n) => {
-        let falta = n;
-        return ps.map((p) => (p === vaga && falta > 0 ? (falta--, aceita) : p));
-      }),
-    );
+  const regras = VAGAS_FLEXIVEIS_T5[f] ?? [];
+  const unicas = new Map<string, PosicaoT4[]>();
+  for (const t of trocasPossiveis(f)) {
+    if (t.every((n) => n === 0)) continue;
+    const ps = POSICOES_T4.flatMap((p) => {
+      const n = regras.reduce((s, r, k) => s + (r.aceita === p ? t[k]! : 0) - (r.vaga === p ? t[k]! : 0), VAGAS_DA_FORMACAO_T4[f][p]);
+      return Array<PosicaoT4>(n).fill(p);
+    });
+    unicas.set(chaveDaVariacaoT5(f, ps), ps);
   }
-  const padrao = chaveDaVariacaoT5(f, posicoesDaFormacaoT4(f));
-  const unicas = new Map(todas.map((ps) => [chaveDaVariacaoT5(f, ps), POSICOES_T4.flatMap((p) => ps.filter((x) => x === p))]));
-  unicas.delete(padrao);
   return [...unicas.values()];
 }
 

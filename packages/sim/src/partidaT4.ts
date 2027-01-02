@@ -19,6 +19,7 @@ import {
   posicoesDaFormacaoT4,
   chaveDaVariacaoT5,
   lugaresDoOnzeT4,
+  X_DA_BORDA_T4,
   variacoesDaFormacaoT5,
   JOGADA_DA_FORMACAO_T5,
   type JogadaT5,
@@ -162,10 +163,14 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
     mandante: variou('mandante') ? chaveDaVariacaoT5(entrada.formacao.mandante, vagas.mandante) : undefined,
     visitante: variou('visitante') ? chaveDaVariacaoT5(entrada.formacao.visitante, vagas.visitante) : undefined,
   };
+  /** Quem está na beirada do campo em cada flanco, na variação: o meia aberto ou de ala leva a bola quando não há ponta nem lateral ali. */
+  const naBeirada: Record<Lado, Set<number>> = { mandante: new Set(), visitante: new Set() };
   const naVariacao: Record<Lado, ('ESQUERDA' | 'DIREITA')[] | null> = { mandante: null, visitante: null };
   for (const lado of LADOS) {
     if (!variacao[lado]) continue;
-    naVariacao[lado] = lugaresDoOnzeT4(vagas[lado], entrada.formacao[lado])?.map((v) => (v && v.x > 0.5 ? 'DIREITA' : 'ESQUERDA')) ?? null;
+    const lugares = lugaresDoOnzeT4(vagas[lado], entrada.formacao[lado])!;
+    naVariacao[lado] = lugares.map((v) => (v && v.x > 0.5 ? 'DIREITA' : 'ESQUERDA'));
+    lugares.forEach((v, i) => v && X_DA_BORDA_T4.some((x) => x === v.x) && naBeirada[lado].add(i));
   }
   // Quem ocupa cada lugar (vaga da Formação): índice no elenco; muda nas trocas.
   const ocupante: Record<Lado, number[]> = { mandante: vagas.mandante.map((_, i) => i), visitante: vagas.visitante.map((_, i) => i) };
@@ -739,7 +744,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
       // Jogo de ala (3-4-3): o lateral vira ala e leva a bola pelo corredor.
       const ala = lateral !== null && lateral !== undefined && entra(ataque, 'JOGO_DE_ALA');
       const apoia = ala || (ponta && lateral && rng.chance(Math.max(0, mod(lateral, 'apoio'))));
-      const corredor = (apoia ? lateral : ponta ?? lateral) ?? um(rng, daPos(ataque, 'MEI', 'ATA'), () => linha(ataque));
+      const corredor = (apoia ? lateral : ponta ?? lateral) ?? daPos(ataque, 'MEI').find((s) => naBeirada[ataque].has(s.indice) && naVariacao[ataque]![s.indice] === flanco) ?? um(rng, daPos(ataque, 'MEI', 'ATA'), () => linha(ataque));
       if (ala) marcar(ataque, 'JOGO_DE_ALA');
       const marcadorDoLado = doFlanco(defesa, 'LAT', espelho(flanco)) ?? um(rng, daPos(defesa, 'ZAG', 'VOL'), () => linha(defesa));
       const base = { numero: lances.length + 1, minuto, ataque, criador: corredor, rota, flanco, ...ca };
