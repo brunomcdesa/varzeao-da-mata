@@ -5,6 +5,7 @@ import {
   diaDoTreino,
   dificuldade,
   ganhoDoTreino,
+  ovrDasHabilidades,
   montarSessao,
   notaDosToques,
   sequenciaDeDias,
@@ -12,7 +13,10 @@ import {
 } from '@liga/shared';
 import type { Banco } from '../src/banco.js';
 import { processarComentario, type Comentario } from '../src/coletar.js';
-import { montarEscalacao } from '../src/escalacao.js';
+import { criarTemporada } from '../src/calendario.js';
+import { escalarPartida, montarEscalacao } from '../src/escalacao.js';
+import { simular } from '../src/partida.js';
+import { exportarSite } from '../src/site.js';
 import { avisarHoraDoTreino, comecarTreino, concluirTreino, resumoDosTreinos, treinosDoJogador } from '../src/treino.js';
 import { bancoDeTeste } from './banco-de-teste.js';
 
@@ -272,4 +276,53 @@ describe('Hora do Treino e Carreira (ADR-0159)', () => {
     expect(r.sequencia).toBe(2);
     expect(r.ultimos.map((u) => [u.dia, u.habilidade, u.nota])).toEqual([['2027-01-11', 'VEL', 'OURO'], ['2027-01-10', 'FIN', 'OURO']]);
   });
+});
+
+describe('Treino com jogo pendente (ADR-0242)', () => {
+  const treinar = async (id: string, habilidade: string, em: Date) => {
+    const c = await comecarTreino(banco, id, habilidade, em, 11);
+    if (!c.ok) throw new Error(c.mensagem);
+    const fim = await concluirTreino(banco, id, c.sessaoId, c.sessao.travessiaMs.map((_, i) => perfeito(c.sessao, i)), new Date(em.getTime() + 20_000));
+    if (!fim.ok) throw new Error(fim.mensagem);
+    return fim;
+  };
+  const noSite = async (id: string, em: Date) =>
+    ((await exportarSite(banco, em)).arquivos.get('jogadores.json') as { id: string; posicao: 'ATA'; ovr: number; habilidades: Record<string, number> }[]).find((j) => j.id === id)!;
+  const min = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
+
+  for (const quando of ['antes', 'depois'] as const) {
+    it(`feito ${quando} da simulação, aparece logo no site, sem a evolução da Partida, e não se perde`, async () => {
+      const t4 = await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-12', seed: 8 });
+      const id = await jogadorId();
+      const p = (
+        await banco.query<{ id: number; apito_inicial: Date | string }>(
+          `SELECT p.id, p.apito_inicial FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE r.temporada_id = $1 AND 'ONC' IN (p.mandante_id, p.visitante_id) ORDER BY p.apito_inicial LIMIT 1`,
+          [t4],
+        )
+      ).rows[0]!;
+      const apito = new Date(p.apito_inicial);
+      // Treino da véspera: já está na Escalação e não pode contar de novo.
+      await treinar(id, 'PAS', min(apito, -24 * 60));
+      const escalada = await escalarPartida(banco, p.id);
+      await banco.query(`UPDATE partida SET escalada_em = $2 WHERE id = $1`, [p.id, min(apito, -30).toISOString()]);
+      const antes = await noSite(id, min(apito, -29));
+
+      if (quando === 'depois') await simular(banco, p.id, escalada, { seed: 5 });
+      const fim = await treinar(id, 'FIN', min(apito, -20));
+      if (quando === 'antes') await simular(banco, p.id, escalada, { seed: 5 });
+      expect(fim.ganho).toBeGreaterThan(0);
+
+      const pendente = await noSite(id, min(apito, -10));
+      const esperadas = { ...antes.habilidades, FIN: Math.round((antes.habilidades.FIN! + fim.ganho) * 10) / 10 };
+      expect(pendente.habilidades).toEqual(esperadas);
+      expect(pendente.ovr).toBe(ovrDasHabilidades('ATA', esperadas as never));
+
+      // Depois do jogo: a evolução da Partida mais o Treino.
+      const e = (await banco.query<{ h: Record<string, number> }>(`SELECT habilidades_depois AS h FROM escalacao WHERE partida_id = $1 AND jogador_id = $2`, [p.id, id])).rows[0]!;
+      const final = await noSite(id, min(apito, 24 * 60));
+      expect(final.habilidades.FIN).toBeCloseTo(e.h.FIN! + fim.ganho, 5);
+      expect(final.habilidades.PAS).toBe(e.h.PAS);
+      expect(final.ovr).toBe(ovrDasHabilidades('ATA', final.habilidades as never));
+    });
+  }
 });

@@ -382,6 +382,22 @@ describe('Treino jogável pela borda (ADR-0159)', () => {
     ]);
   });
 
+  it('o Treino que vale republica o site; começar e praticar, não (ADR-0242)', async () => {
+    const t = montar([]);
+    const sessao = 't'.repeat(43);
+    await vincular(t, sessao);
+    const jobs: string[] = [];
+    const chamar = (corpo: object, r: unknown) =>
+      rotasDoVinculo(new Request('https://borda/treino', { method: 'POST', body: JSON.stringify({ sessao, ...corpo }) }), t.env, agora, async () => ({}) as never, async (j) => (jobs.push(j), true), async () => null, async () => null, async () => null, async () => r);
+    const concluir = { acao: 'CONCLUIR', sessaoId: '12', tempos: [500, 600] };
+    await chamar({ acao: 'COMECAR', habilidade: 'FIN' }, { ok: true, vale: true });
+    await chamar(concluir, { ok: true, vale: false });
+    await chamar(concluir, { ok: false, mensagem: 'x' });
+    expect(jobs).toEqual([]);
+    expect(await (await chamar(concluir, { ok: true, vale: true }))!.json()).toEqual({ ok: true, vale: true });
+    expect(jobs).toEqual(['coletar']);
+  });
+
   it('recusa sem Vínculo e pedido fora do formato', async () => {
     const t = montar([]);
     const treino: OperarTreino = async () => ({ ok: true });

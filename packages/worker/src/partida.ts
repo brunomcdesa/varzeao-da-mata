@@ -17,6 +17,7 @@ import type { Banco } from './banco.js';
 import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
 import { escalarPartida, type PartidaEscalada } from './escalacao.js';
+import { comGanhosDeTreino, ganhosDeTreinoDesde } from './treino.js';
 import { pagarPartida } from './moedas.js';
 import { capitaoEmCampo, gritosDaPartida, pressaoNaPartida, tecnicoDecidiuPostura } from './planoDoTime.js';
 import { beiraDaPartida, type BeiraDoCampo } from './beiraDoCampo.js';
@@ -197,6 +198,12 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       : null;
     const resultado = entradaT4 ? (simularPartidaT4({ ...entradaT4, seed }) as unknown as ResultadoPartida) : simularPartida({ ...entrada, seed });
 
+    // Treino feito entre a Escalação e agora (ADR-0242): não muda a Partida, mas o ganho fica no
+    // Jogador. Trava os Jogadores antes de ler, para um Treino terminando agora não se perder.
+    const emCampo = resultado.desempenhos.flatMap((d) => (d.jogadorId === null ? [] : [d.jogadorId]));
+    await b.query(`SELECT 1 FROM jogador_todos WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE`, [emCampo]);
+    const escaladaEm = (await b.query<{ em: Date | string | null }>(`SELECT escalada_em AS em FROM partida WHERE id = $1`, [partidaId])).rows[0]?.em;
+    const treinos = escaladaEm ? await ganhosDeTreinoDesde(b, new Date(escaladaEm), emCampo) : new Map<string, never>();
     for (const d of resultado.desempenhos) {
       const time = resultado.times[d.slot.lado];
       // Substituição (ADR-0061): o reserva que entrou tem a sua linha no Banco (lugar depois
@@ -212,7 +219,10 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       if (d.jogadorId !== null) {
         // Fora de posição, o OVR da vaga vale só na Partida: o Jogador fica com o da Posição dele (ADR-0098).
         const ovr = onze ? ovrQueFicaT4(d as unknown as DesempenhoT4, escalada.escalacoes[d.slot.lado]) : ovrQueFica(d, escalada.escalacoes[d.slot.lado]);
-        await b.query(`UPDATE jogador SET ovr = $2, habilidades = $3 WHERE id = $1`, [d.jogadorId, ovr, JSON.stringify(d.habilidadesDepois)]);
+        const ganhos = treinos.get(d.jogadorId);
+        const ficam = ganhos ? comGanhosDeTreino(d.habilidadesDepois, ganhos) : d.habilidadesDepois;
+        const ovrFinal = ganhos ? ovrDasHabilidades(posicaoDeInscricao(d as unknown as Desempenho, escalada.escalacoes[d.slot.lado]), ficam) : ovr;
+        await b.query(`UPDATE jogador SET ovr = $2, habilidades = $3 WHERE id = $1`, [d.jogadorId, ovrFinal, JSON.stringify(ficam)]);
       }
     }
     await b.query(

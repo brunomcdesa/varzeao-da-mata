@@ -29,7 +29,7 @@ import { beirasDasPartidas, bracadeiraDosJogadores } from './beiraDoCampo.js';
 import { uniformesAtuais, uniformesDasPartidas } from './uniforme.js';
 import { mundialParaOSite } from './mundial.js';
 import { edicaoDoMundial, proximaTemporadaComMundial, temMundial, type TituloDoMundial, RODADA_DA_FINAL_DO_MUNDIAL, type PremioDoMundial, type TipoTrofeu, CORTE_MINUTOS, gritoDoTime, ovrDasHabilidades, temTecnicoObrigatorio, treinoJogavel } from '@liga/shared';
-import { resumoDosTreinos, type ResumoDoTreino } from './treino.js';
+import { comGanhosDeTreino, ganhosDeTreinoDesde, resumoDosTreinos, type ResumoDoTreino } from './treino.js';
 import { faseDaLoja } from './loja.js';
 import { capitaoDaPartida, capitaoSemPartida, proximaPartidaDoTime, tamanhoDosElencos } from './temporada2.js';
 import { planosPublicosDasPartidas } from './planoDoTime.js';
@@ -202,8 +202,8 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
 
   // Todas as Partidas de todas as Temporadas: a carreira dos Jogadores atravessa Temporadas.
   const todas = (
-    await banco.query<LinhaPartida & { temporada_id: number; resumo_status: string }>(
-      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa, p.amistoso
+    await banco.query<LinhaPartida & { temporada_id: number; resumo_status: string; escalada_em: string | Date | null }>(
+      `SELECT p.id, p.rodada_id, r.temporada_id, r.numero AS rodada, r.fase, r.data, r.resumo_status, p.apito_inicial, p.mandante_id, p.visitante_id, p.status, p.resultado, p.video_url, p.narracao_url, p.vantagem_do_empate, p.serie, p.copa_etapa, p.amistoso, p.escalada_em
        FROM partida p JOIN rodada r ON r.id = p.rodada_id ORDER BY p.apito_inicial, p.serie`,
     )
   ).rows;
@@ -421,9 +421,19 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const j = porJogador.get(id);
     return j ? { jogadorId: j.id, username: j.username, apelido: j.apelido ?? null, time: j.time, posicao: j.posicao } : null;
   };
+  // Treino feito com jogo pendente (ADR-0242): entra por cima das Habilidades de antes da Partida.
+  const escaladaEm = new Map(todas.flatMap((p) => (p.escalada_em && !encerrada(p) ? [[p.id, new Date(p.escalada_em)] as const] : [])));
+  const ganhosDe = escaladaEm.size ? await ganhosDeTreinoDesde(banco, new Date(Math.min(...[...escaladaEm.values()].map((d) => d.getTime())))) : new Map<string, never>();
   for (const j of jogadores) {
     const minhas = escalacoes.filter((e) => e.jogador_id === j.id && apitoDaPartida.has(e.partida_id)).sort((a, b) => apitoDaPartida.get(a.partida_id)!.getTime() - apitoDaPartida.get(b.partida_id)!.getTime());
     const oculta = minhas.find((e) => !encerradaPorId.get(e.partida_id));
+    const desde = oculta && escaladaEm.get(oculta.partida_id);
+    const visiveis = oculta
+      ? comGanhosDeTreino(
+          habilidadesDe(j.posicao, oculta.ovr_antes, oculta.habilidades_antes),
+          desde ? (ganhosDe.get(j.id) ?? []).filter((g) => g.em > desde) : [],
+        )
+      : null;
     porJogador.set(j.id, {
       id: j.id,
       username: j.username,
@@ -433,9 +443,9 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       posicao: j.posicao,
       // OVR antes da primeira Partida ainda não encerrada; senão o atual. Sempre o da Posição
       // dele, pelas Habilidades: fora de posição, o da vaga fica só na Partida (ADR-0101).
-      ovr: oculta ? ovrPelasHabilidades(j.posicao, oculta.ovr_antes, oculta.habilidades_antes) : j.ovr,
+      ovr: oculta ? ovrPelasHabilidades(j.posicao, oculta.ovr_antes, oculta.habilidades_antes && visiveis) : j.ovr,
       ovrInicial: minhas[0] ? ovrPelasHabilidades(j.posicao, minhas[0].ovr_antes, minhas[0].habilidades_antes) : j.ovr,
-      habilidades: oculta ? habilidadesDe(j.posicao, oculta.ovr_antes, oculta.habilidades_antes) : habilidadesDe(j.posicao, j.ovr, j.habilidades),
+      habilidades: visiveis ?? habilidadesDe(j.posicao, j.ovr, j.habilidades),
       habilidadesIniciais: minhas[0] ? habilidadesDe(j.posicao, minhas[0].ovr_antes, minhas[0].habilidades_antes) : habilidadesDe(j.posicao, j.ovr, j.habilidades),
       inscritoEm: new Date(j.inscrito_em).toISOString(),
       transferenciaUsada: transferiram.has(j.id),

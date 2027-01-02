@@ -26,7 +26,7 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
     expect(posicoesDaFormacaoT4('4-3-3')).toEqual(['GOL', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'MEI', 'MEI', 'PON', 'PON', 'ATA']);
   });
 
-  it('só quatro pares repetem as vagas, com outro desenho; sem a Formação gravada, vale a mais antiga (ADR-0242)', () => {
+  it('só quatro pares repetem as vagas, com outro desenho; sem a Formação gravada, vale a mais antiga (ADR-0243)', () => {
     const iguais: Record<string, string> = { '4-2-1-3': '4-2-3-1', '4-1-4-1': '4-3-3', '4-4-1-1': '4-3-3 (2)', '5-4-1': '3-4-3' };
     for (const f of FORMACOES_DO_ONZE) expect(formacaoDasPosicoesT4(posicoesDaFormacaoT4(f))).toBe(iguais[f] ?? f);
     for (const [a, b] of Object.entries(iguais)) expect(desenhoDaFormacaoT4(a as FormacaoT4)).not.toEqual(desenhoDaFormacaoT4(b as FormacaoT4));
@@ -44,7 +44,7 @@ describe('Onze em campo na T4 (ADR-0148)', () => {
     expect(formacaoValeNaTemporada('3-4-3', 4)).toBe(false);
     expect(formacaoValeNaTemporada('3-4-3', 5)).toBe(true);
     expect(formacaoValeNaTemporada('4-5-1', 5)).toBe(false);
-    // O 4-3-3 (2) saiu (ADR-0242): quem tinha escolhido fica no 4-3-3.
+    // O 4-3-3 (2) saiu (ADR-0243): quem tinha escolhido fica no 4-3-3.
     expect(formacaoValeNaTemporada('4-3-3 (2)', 5)).toBe(false);
     expect(formacaoNaTemporada('4-3-3 (2)', 5)).toBe('4-3-3');
     expect(formacaoNaTemporada('4-4-2', 5)).toBe('4-4-2 (T5)');

@@ -4,6 +4,7 @@
  * porque os arquivos estáticos só são regerados de hora em hora.
  */
 import { definirAparencias, definirEstrelas, definirItens, definirUniformes } from '@liga/renderer';
+import { comTreinoFeito, type TreinoFeito } from './treinoFeito.js';
 import { ordenarPontosCorridos, gruposDaLiga, tabelaDaPreTemporada, timesDaLiga, type Grupo, type JogadorPublico, type LigaPublica, type LinhaTabelaPublica, type PartidaNoCalendario, type PartidaPublica, type Serie, type SituacaoPartida, type TecnicoPublico, type TimeId } from '@liga/shared';
 
 const meta = (nome: string) => document.querySelector<HTMLMetaElement>(`meta[name="${nome}"]`)?.content.trim() ?? '';
@@ -174,6 +175,8 @@ export interface AjusteLocal {
   apelidoTrocadoEm?: string | null;
   especializacao?: NonNullable<JogadorPublico['especializacao']> | null;
   treino?: NonNullable<JogadorPublico['treino']> | null;
+  /** Treino que acabou de valer (ADR-0242): soma ao publicado até a publicação trazer esse dia. */
+  treinoFeito?: TreinoFeito;
   em: number;
 }
 const CHAVE_AJUSTES = 'varzeao:ajustes';
@@ -200,8 +203,9 @@ function comAjustes(lista: JogadorPublico[]): JogadorPublico[] {
   return lista.map((j) => {
     const a = porId.get(j.id);
     if (!a) return j;
-    const { em: _em, ...campos } = a;
-    return { ...j, ...campos };
+    const { em: _em, treinoFeito, ...campos } = a;
+    const ajustado = { ...j, ...campos };
+    return treinoFeito ? comTreinoFeito(ajustado, treinoFeito) : ajustado;
   });
 }
 

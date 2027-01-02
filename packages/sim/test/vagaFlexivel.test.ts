@@ -11,7 +11,7 @@ function escalar(f: FormacaoT4, elenco: Partial<Record<PosicaoT4, number>>, flex
 }
 const quantos = (ls: string[], p: string) => ls.filter((x) => x === p).length;
 
-describe('Vaga flexível (ADR-0242)', () => {
+describe('Vaga flexível (ADR-0243)', () => {
   it('com gente na Posição, fica o padrão da Formação', () => {
     for (const f of FORMACOES_T5) expect(escalar(f, { ZAG: 5, LAT: 4, VOL: 4, MEI: 5, PON: 4, ATA: 4 })).toEqual(posicoesDaFormacaoT4(f));
   });

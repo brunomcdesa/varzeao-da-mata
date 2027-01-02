@@ -520,7 +520,7 @@ export function temBonusT1(numeroDaTemporada: number, numeroDaRodada: number, fa
 
 export interface Escalacao {
   time: TimeId;
-  /** A Formação de 11 da T5 (ADR-0242): duas podem ter as mesmas vagas, e as vagas flexíveis mudam as Posições. */
+  /** A Formação de 11 da T5 (ADR-0243): duas podem ter as mesmas vagas, e as vagas flexíveis mudam as Posições. */
   formacao?: string;
   jogadores: readonly JogadorEscalado[];
   /**

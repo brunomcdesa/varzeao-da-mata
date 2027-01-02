@@ -86,7 +86,7 @@ function vagasDaFormacao(f: Formacao | FormacaoT4): Html | '' {
   const vagas = POSICOES_DO_ONZE_EM_ORDEM.map((p) => [p, VAGAS_DA_FORMACAO_T4[f][p]] as const).filter(([, n]) => n > 0);
   return html`<p class="legenda">Vagas na ${nomeNaTela(f)}: ${vagas.map(([p, n]) => `${n} ${(n === 1 ? NOME_DA_POSICAO[p] : pluralDaPosicao(p)).toLowerCase()}`).join(', ')}.${temVagaFlexivel(temporadaDoPainel()) ? vagasQueTrocam(f) : ''}</p>`;
 }
-/** " Faltando meia, entra volante (até 1)…": as vagas flexíveis da Formação (ADR-0242). */
+/** " Faltando meia, entra volante (até 1)…": as vagas flexíveis da Formação (ADR-0243). */
 function vagasQueTrocam(f: FormacaoT4): string {
   const trocas = (VAGAS_FLEXIVEIS_T5[f] ?? []).map((v) => `faltando ${NOME_DA_POSICAO[v.vaga].toLowerCase()}, entra ${NOME_DA_POSICAO[v.aceita].toLowerCase()} (até ${v.maximo})`);
   return trocas.length ? ` Na própria Posição: ${trocas.join('; ')}.` : '';

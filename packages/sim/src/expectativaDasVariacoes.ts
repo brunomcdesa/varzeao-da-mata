@@ -1,7 +1,7 @@
 import type { PosicaoT4 } from '@liga/shared';
 
 /**
- * A Nota esperada de cada Posição nas variações das vagas flexíveis da T5 (ADR-0242), no lugar de
+ * A Nota esperada de cada Posição nas variações das vagas flexíveis da T5 (ADR-0243), no lugar de
  * EXPECTATIVA_DA_FORMACAO_T5 + AJUSTE_DA_EXPECTATIVA_T5. Chave: `chaveDaVariacaoT5`.
  * Gerado por `scripts/calibrar-variacoes-t5.ts`: não edite à mão. Mudar exige subir VERSAO_SIM_T5.
  */

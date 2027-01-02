@@ -19,6 +19,8 @@ import {
   ovrT4,
   sequenciaDeDias,
   treinoJogavel,
+  HABILIDADE_MAX,
+  type Habilidades,
   type HabilidadeT4,
   type HabilidadesT4,
   type NotaDoTreino,
@@ -40,7 +42,7 @@ export type ComecoDoTreino =
   | { ok: false; mensagem: string };
 
 export type FimDoTreino =
-  | { ok: true; vale: boolean; toques: ResultadoDoToque[]; nota: NotaDoTreino; ganho: number; antes: number; depois: number; sequencia: number; bonus: boolean }
+  | { ok: true; vale: boolean; toques: ResultadoDoToque[]; nota: NotaDoTreino; ganho: number; antes: number; depois: number; sequencia: number; bonus: boolean; dia: string }
   | { ok: false; mensagem: string };
 
 interface LinhaDoJogador {
@@ -144,8 +146,39 @@ export async function concluirTreino(b: Banco, jogadorId: string, sessaoId: stri
         await lancar(t, { jogadorId, tipo: 'CONQUISTA', referencia: q.codigo, valor: premioDaConquista(q), descricao: `Conquista: ${q.nome}`, visivelEm: agora });
       }
     }
-    return { ok: true, vale, toques, nota, ganho, antes, depois, sequencia, bonus };
+    return { ok: true, vale, toques, nota, ganho, antes, depois, sequencia, bonus, dia };
   });
+}
+
+/** Um Treino que valeu, com a hora em que terminou. */
+export interface GanhoDeTreino {
+  habilidade: HabilidadeT4;
+  ganho: number;
+  em: Date;
+}
+
+/** Treinos que valeram e terminaram depois de `desde`, por Jogador (ADR-0242). */
+export async function ganhosDeTreinoDesde(b: Banco, desde: Date, jogadores?: readonly string[]): Promise<Map<string, GanhoDeTreino[]>> {
+  const linhas = (
+    await b.query<{ jogador_id: string; habilidade: HabilidadeT4; ganho: string; concluida_em: Date | string }>(
+      `SELECT jogador_id::text AS jogador_id, habilidade, ganho, concluida_em FROM treino_sessao
+       WHERE vale AND concluida_em > $1 ${jogadores ? 'AND jogador_id = ANY($2::bigint[])' : ''} ORDER BY concluida_em`,
+      jogadores ? [desde.toISOString(), jogadores] : [desde.toISOString()],
+    )
+  ).rows;
+  const por = new Map<string, GanhoDeTreino[]>();
+  for (const l of linhas) por.set(l.jogador_id, [...(por.get(l.jogador_id) ?? []), { habilidade: l.habilidade, ganho: Number(l.ganho), em: new Date(l.concluida_em) }]);
+  return por;
+}
+
+/** As Habilidades com os ganhos de Treino somados, sem passar do máximo. */
+export function comGanhosDeTreino<H extends Habilidades | HabilidadesT4>(h: H, ganhos: readonly Pick<GanhoDeTreino, 'habilidade' | 'ganho'>[]): H {
+  const novas = { ...h } as Record<string, number>;
+  for (const g of ganhos) {
+    const v = novas[g.habilidade];
+    if (typeof v === 'number') novas[g.habilidade] = Math.min(HABILIDADE_MAX, Math.round((v + g.ganho) * 10) / 10);
+  }
+  return novas as unknown as H;
 }
 
 async function diasComTreino(b: Banco, jogadorId: string, nota?: NotaDoTreino): Promise<string[]> {

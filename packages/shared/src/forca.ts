@@ -97,7 +97,7 @@ export function escalacaoProvavel<J extends { id?: string; posicao: Posicao; ovr
  * Escalação provável da T4 (ADR-0148): os 11 lugares da Formação (4-4-2 sem escolha), com o rodízio
  * de sempre (fixados na frente, depois quem jogou menos). Vaga sem inscrito da Posição vai para
  * quem sobrou de outra, pela cobertura da vaga (fora de posição, com o OVR pelos pesos da vaga);
- * sem ninguém, é da Base (null). `flexivel`: as vagas flexíveis da T5 (ADR-0242).
+ * sem ninguém, é da Base (null). `flexivel`: as vagas flexíveis da T5 (ADR-0243).
  */
 export function escalacaoProvavelT4<J extends { id?: string; posicao: Posicao; ovr: number; jogos: number; inscritoEm: string; habilidades?: Habilidades; cartoes?: { suspenso?: unknown } }>(
   elenco: J[],

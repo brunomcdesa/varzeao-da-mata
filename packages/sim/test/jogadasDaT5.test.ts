@@ -45,7 +45,7 @@ describe('Jogadas das Formações na T5 (ADR-0212)', () => {
   it.each(FORMACOES_T5.map((f) => [f, JOGADA_DA_FORMACAO_T5[f]!] as const))('%s faz a %s bem mais que as outras Formações', (f, jogada) => {
     const minha = deQuem(f).get(jogada) ?? 0;
     expect(minha).toBeGreaterThan(50);
-    // Duas Formações podem ter a mesma Jogada (ADR-0242).
+    // Duas Formações podem ter a mesma Jogada (ADR-0243).
     for (const outra of FORMACOES_T5) if (JOGADA_DA_FORMACAO_T5[outra] !== jogada) expect(minha).toBeGreaterThan(2 * (deQuem(outra).get(jogada) ?? 0));
     // E também faz Jogadas das outras Formações.
     expect(deQuem(f).size).toBeGreaterThan(3);
