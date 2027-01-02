@@ -277,6 +277,16 @@ export function cartaozinho(cor: 'amarelo' | 'vermelho'): Html {
   return html`<span class="cartaozinho ${cor}" aria-hidden="true"></span>`;
 }
 
+/** Cartão que o Jogador levou nesta Partida, na Escalação. No segundo amarelo, os dois cartões. */
+export function cartaoNoJogo(d: { amarelos?: number; expulso?: boolean } | undefined): Html | '' {
+  if (d?.expulso) {
+    const segundo = (d.amarelos ?? 0) >= 2;
+    return html`<small class="cartao-no-jogo vermelho" title="${segundo ? 'Expulso pelo segundo amarelo' : 'Expulso com vermelho direto'}">${segundo ? cartaozinho('amarelo') : ''}${cartaozinho('vermelho')}Expulso</small>`;
+  }
+  if (d?.amarelos) return html`<small class="cartao-no-jogo amarelo">${cartaozinho('amarelo')}Levou amarelo</small>`;
+  return '';
+}
+
 /**
  * Selo de Cartões no Elenco (ADR-0116): "Suspenso" (fora do próximo jogo do Time) ou
  * "Pendurado" (com um amarelo na série: mais um e fica fora do jogo seguinte).

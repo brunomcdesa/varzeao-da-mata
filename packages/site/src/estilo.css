@@ -5705,6 +5705,9 @@ body.com-folha .abas-app {
 .escalacao .fora .quem a { opacity: 0.75; }
 .escalacao .fora .troca { color: #b01e31; }
 .escalacao .pendurado-tag { justify-self: start; width: max-content; font: 600 0.75rem var(--texto); color: var(--tinta-fraca); }
+.escalacao .cartao-no-jogo { display: flex; align-items: center; width: max-content; max-width: 100%; margin-top: 4px; padding: 1px 6px; border: 2px solid #20140b; font: 700 0.75rem var(--texto); }
+.escalacao .cartao-no-jogo.amarelo { background: #fff3b8; color: #20140b; }
+.escalacao .cartao-no-jogo.vermelho { background: #ffd9d4; color: #8f1424; }
 .escalacao .legenda-pendurado { margin: 8px 0 0; font-size: 0.75rem; color: var(--tinta-fraca); }
 
 /* Selo da Braçadeira (ADR-0112): a faixa amarela de Capitão com o "C". */
