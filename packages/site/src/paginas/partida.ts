@@ -15,6 +15,7 @@ import { bonecoImg, campinho, curto, duelaDeForcas, escudoImg, html, jogadorLink
 import type { Pagina } from './tipos.js';
 import { abas, mostrarAba } from '../abas.js';
 import { numerosDoJogo } from './numerosDoJogo.js';
+import { numerosDosJogadores } from './numerosDosJogadores.js';
 import { planoDaEscalacao } from '../painelDoTime.js';
 
 const CORTE_MIN = 30;
@@ -213,6 +214,7 @@ export const paginaPartida: Pagina = async (main, [idTexto]) => {
             ${p.juiz ? html`<p class="juiz-da-partida juiz-${p.juiz.toLowerCase()}">Juiz: <strong>${NOME_DO_PERFIL_DO_JUIZ[p.juiz]}</strong> <small>${p.juiz === 'RIGOROSO' ? 'marca mais faltas e dá mais cartões' : p.juiz === 'DEIXA_JOGAR' ? 'deixa o jogo correr: menos faltas e cartões' : 'arbitragem normal'}</small></p>` : ''}
             ${mostrarFinal ? html`<p class="legenda">● gol · ▲▼ OVR depois do jogo · Nota de 0 a 10, comparada ao que se espera do OVR.</p>` : html`<p class="legenda">OVR antes do jogo. Vaga sem inscrito é completada pela Base (OVR 55).</p>`}`
         : html`<section class="placa vazio"><p>A escalação sai no Corte, ${CORTE_MIN} minutos antes do apito: quem tem menos jogos entra primeiro.</p></section>`}` },
+        { id: 'jogadores', rotulo: 'Jogadores', conteudo: mostrarFinal && p.estatisticas && p.escalacoes ? numerosDosJogadores(r, p.escalacoes, camisas) : '' },
         { id: 'lances', rotulo: 'Lance a lance', conteudo: html`      ${mostrarFinal
         ? html`<section aria-labelledby="titulo-lances"><h2 id="titulo-lances" class="secao">Lance a lance</h2>
             <ol class="lances">${r.lances.map(
