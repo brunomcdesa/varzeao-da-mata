@@ -30,7 +30,7 @@ describe.each([[4, false], [5, true]])('Temporada %i: Formações novas valem = 
       const r = await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: f as never }, PRE, vinc);
       expect(r.ok, `${f}: ${r.mensagem}`).toBe(valem || f === '4-3-3');
     }
-    // O 4-3-3 (2) saiu (ADR-0241).
+    // O 4-3-3 (2) saiu (ADR-0242).
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-3-3 (2)' as never }, PRE, vinc)).ok).toBe(false);
     expect((await aplicarEscolha(banco, tec.jogadorId, { tipo: 'FORMACAO', valor: '4-5-1' as never }, PRE, vinc)).ok).toBe(false);
     // O 4-4-2 de cada Temporada: o da T4 (dois meias) só na T4; o da T5 (dois volantes) só na T5.

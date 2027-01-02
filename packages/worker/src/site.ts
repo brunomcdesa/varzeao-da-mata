@@ -917,7 +917,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
       ? { trocasFechadasNaCopa: true }
       : {}),
     // Times travados pelo Mundial ou pela Supercopa (ADR-0237 e ADR-0239).
-    ...(trava ? { travaDaSupercopa: { times: trava.times, daSupercopa: trava.daSupercopa, apito: trava.apito.toISOString() } } : {}),
+    ...(trava ? { travaDaSupercopa: { times: trava.times, daSupercopa: trava.daSupercopa, noMundial: trava.noMundial, ...(trava.inscritosAte ? { inscritosAte: trava.inscritosAte.toISOString() } : {}), apito: trava.apito.toISOString() } } : {}),
     // Ranking de Palpites (ADR-0089): só Partidas já encerradas (o fim do Ao Vivo passou).
     ...(temporada && temMoedas(temporada.numero) ? { palpites: await rankingDePalpites(banco, temporada.id, agora) } : {}),
     ...(temporada && temMoedas(temporada.numero) ? { faseDaLoja: await faseDaLoja(banco, agora) } : {}),

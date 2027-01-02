@@ -152,9 +152,9 @@ export const FORMACOES_NOVAS_T5 = ['4-3-3 (2)', '3-4-3', '5-4-1', '4-2-4'] as co
 export const QUATRO_QUATRO_DOIS_T5 = '4-4-2 (T5)' as const;
 /** As 10 Formações com que a T5 estreou (Reels de novidades): o 4-4-2 dela, as outras 5 da T4 e as 4 novas. */
 export const FORMACOES_DA_ESTREIA_DA_T5 = [QUATRO_QUATRO_DOIS_T5, '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', ...FORMACOES_NOVAS_T5] as const;
-/** As 6 Formações que entraram com a T5 em andamento (ADR-0241). */
+/** As 6 Formações que entraram com a T5 em andamento (ADR-0242). */
 export const FORMACOES_DO_MEIO_DA_T5 = ['4-3-2-1', '4-2-1-3', '3-4-2-1', '4-4-1-1', '4-2-2-2', '4-1-4-1'] as const;
-/** As 15 Formações de 11 da T5. O 4-3-3 (2) saiu: as vagas flexíveis do 4-3-3 já dão os três meias (ADR-0241). */
+/** As 15 Formações de 11 da T5. O 4-3-3 (2) saiu: as vagas flexíveis do 4-3-3 já dão os três meias (ADR-0242). */
 export const FORMACOES_T5 = [QUATRO_QUATRO_DOIS_T5, '4-3-3', '3-5-2', '4-2-3-1', '5-3-2', '4-1-2-1-2', '3-4-3', '5-4-1', '4-2-4', ...FORMACOES_DO_MEIO_DA_T5] as const;
 /** Todas as Formações de 11 que existem (T4 e T5). */
 export const FORMACOES_DO_ONZE = [...FORMACOES_T4, QUATRO_QUATRO_DOIS_T5, ...FORMACOES_NOVAS_T5, ...FORMACOES_DO_MEIO_DA_T5] as const;
@@ -262,7 +262,7 @@ export const JOGADA_DA_FORMACAO_T5: Readonly<Record<FormacaoT4, JogadaT5 | null>
   '3-4-3': 'JOGO_DE_ALA',
   '5-4-1': 'CONTRAGOLPE',
   '4-2-4': 'BLITZ',
-  // As do ADR-0241 usam as Jogadas que já existem, a que combina com o desenho.
+  // As do ADR-0242 usam as Jogadas que já existem, a que combina com o desenho.
   '4-3-2-1': 'TABELA',
   '4-2-1-3': 'UM_CONTRA_UM',
   '3-4-2-1': 'JOGO_DE_ALA',
@@ -331,7 +331,7 @@ export const LINHAS_DA_FORMACAO_T4: Readonly<Record<FormacaoT4, readonly (readon
   '4-2-2-2': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL', 'VOL'], ['MEI', 'MEI'], ['ATA', 'ATA']],
   '4-1-4-1': [['LAT', 'ZAG', 'ZAG', 'LAT'], ['VOL'], ['PON', 'MEI', 'MEI', 'PON'], ['ATA']],
 };
-/** O desenho com que o 3-4-3 e o 5-4-1 estrearam na T5, para os jogos e o Reels de antes do ADR-0241. */
+/** O desenho com que o 3-4-3 e o 5-4-1 estrearam na T5, para os jogos e o Reels de antes do ADR-0242. */
 export const LINHAS_DA_ESTREIA_DA_T5: Readonly<Partial<Record<FormacaoT4, readonly (readonly PosicaoT4[])[]>>> = {
   '3-4-3': [['ZAG', 'ZAG', 'ZAG'], ['LAT', 'VOL', 'MEI', 'LAT'], ['PON', 'ATA', 'PON']],
   '5-4-1': [['LAT', 'ZAG', 'ZAG', 'ZAG', 'LAT'], ['PON', 'VOL', 'VOL', 'PON'], ['ATA']],
@@ -385,7 +385,7 @@ export function formacaoDasPosicoesT4(posicoes: readonly string[]): FormacaoT4 |
   return FORMACOES_DO_ONZE.find((f) => POSICOES_T4.every((p) => quantasDe(posicoes, p) === VAGAS_DA_FORMACAO_T4[f][p])) ?? null;
 }
 
-// ── Vaga flexível (ADR-0241) ───────────────────────────────────────────────────────────────
+// ── Vaga flexível (ADR-0242) ───────────────────────────────────────────────────────────────
 /** Faltando gente na Posição `vaga`, até `maximo` lugares dela aceitam quem é da `aceita`, na própria Posição. */
 export interface VagaFlexivel {
   vaga: PosicaoT4;
@@ -541,7 +541,7 @@ function porPosicao(desenho: readonly VagaDesenhadaT4[]): Partial<Record<Posicao
 }
 
 // ── Limite por Posição e fora de posição ───────────────────────────────────────────────────
-/** O dobro da maior vaga da Posição entre as Formações da T4 (2 GOL, 6 ZAG, 4 LAT…, 30 por Time). As da T5 não mexem nele, nem o 4-3-2-1, com 4 meias (ADR-0241). */
+/** O dobro da maior vaga da Posição entre as Formações da T4 (2 GOL, 6 ZAG, 4 LAT…, 30 por Time). As da T5 não mexem nele, nem o 4-3-2-1, com 4 meias (ADR-0242). */
 export const LIMITE_POR_POSICAO_T4: Readonly<Record<PosicaoT4, number>> = Object.fromEntries(
   POSICOES_T4.map((p) => [p, 2 * Math.max(...FORMACOES_T4.map((f) => VAGAS_DA_FORMACAO_T4[f][p]))]),
 ) as Record<PosicaoT4, number>;

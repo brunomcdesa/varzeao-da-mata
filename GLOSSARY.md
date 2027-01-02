@@ -329,7 +329,7 @@ Jogo único entre o campeão da Série A e o campeão da Copa, abrindo a Tempora
 _Avoid_: superfinal, desafio dos campeões
 
 **Mundial da Mata**:
-A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. O campeão ganha a estrela branca (ADR-0211).
+A cada 4 Temporadas, um mata-mata com todo Time que ganhou Título no ciclo, jogado antes da Supercopa que abre a Temporada seguinte. O primeiro abre a T5, com os Títulos da T1 à T4. Só joga quem já estava inscrito no fim da Temporada anterior; quem chega depois aparece como "Não joga o Mundial" e estreia na Copa (ADR-0241). O campeão ganha a estrela branca (ADR-0211).
 _Avoid_: Copa dos Campeões, Supercopa de 4, mundial de clubes
 
 **Prêmios do Mundial**:
@@ -488,11 +488,11 @@ _Avoid_: cobradores, lista de pênaltis
 A Formação, a Postura e, a partir da T3, os Batedores, os titulares fixados, os cobradores e a Marcação escolhidos para o próximo jogo, mostrados na página do Time para o Técnico e para quem tem Vínculo com um Jogador daquele Time (a Marcação fica em segredo para o rival). O Técnico e o Capitão fazem as escolhas ali. A escalação provável dessa página sai na Formação do plano. Para quem é do Time, ela sai como a Escalação sairia se o Corte fosse agora, já com a Presença (ADR-0216). ADR-0086, ADR-0091 e ADR-0111. Antes da T3, Plano do Capitão.
 
 **Formação**:
-O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. Sai para todos junto com a Escalação (ADR-0203). As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148). Na T5 são 10: as 6 da T4 (o 4-4-2 agora com dois volantes) e mais 4-3-3 (2), o 4-3-3 ofensivo, com três meias e sem volante; 3-4-3; 5-4-1; e 4-2-4, pedidas no Mural de ideias (ADR-0212). Com a T5 em andamento viraram 15: saiu o 4-3-3 (2), que o 4-3-3 com vaga flexível já cobre, entraram 4-3-2-1, 4-2-1-3, 3-4-2-1, 4-4-1-1, 4-2-2-2 e 4-1-4-1, e o 3-4-3 e o 5-4-1 passaram a ter dois meias no meio (ADR-0241).
+O desenho do Time em campo na Temporada 2: quantos zagueiros, meias e atacantes jogam (2-2-2, 2-3-1, 3-2-1 ou 3-1-2; o goleiro é sempre um). Escolhida pelo Capitão junto da Postura, até o Corte; sem escolha, 2-2-2. Sai para todos junto com a Escalação (ADR-0203). As vagas da Escalação seguem a Formação. ADR-0044. A partir da T4, com 11 em campo, as Formações são 4-4-2 (padrão), 4-3-3, 3-5-2, 4-2-3-1, 5-3-2 e 4-1-2-1-2 (ADR-0148). Na T5 são 10: as 6 da T4 (o 4-4-2 agora com dois volantes) e mais 4-3-3 (2), o 4-3-3 ofensivo, com três meias e sem volante; 3-4-3; 5-4-1; e 4-2-4, pedidas no Mural de ideias (ADR-0212). Com a T5 em andamento viraram 15: saiu o 4-3-3 (2), que o 4-3-3 com vaga flexível já cobre, entraram 4-3-2-1, 4-2-1-3, 3-4-2-1, 4-4-1-1, 4-2-2-2 e 4-1-4-1, e o 3-4-3 e o 5-4-1 passaram a ter dois meias no meio (ADR-0242).
 _Avoid_: esquema tático, sistema, escalação (a Escalação é quem joga)
 
 **Vaga flexível**:
-Da T5 em diante, a vaga de uma Formação que aceita outra Posição quando falta gente na dela: o volante na vaga do meia no 4-3-3, o ponta na do ala no 3-5-2. Quem entra joga na própria Posição, com o OVR cheio. É automática, pelo Elenco. ADR-0241.
+Da T5 em diante, a vaga de uma Formação que aceita outra Posição quando falta gente na dela: o volante na vaga do meia no 4-3-3, o ponta na do ala no 3-5-2. Quem entra joga na própria Posição, com o OVR cheio. É automática, pelo Elenco. ADR-0242.
 _Avoid_: fora de posição (é quem joga na vaga de outra Posição, com o OVR da vaga)
 
 **Fora de posição**:
@@ -500,7 +500,7 @@ O Jogador que ocupa a vaga de outra Posição porque a Formação pediu mais gen
 _Avoid_: improvisado, adaptado
 
 **Jogada da Formação**:
-O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044. Na T5 qualquer Formação faz qualquer Jogada, e cada uma das 10 Formações de 11 tem a sua, que sai bem mais nela e de fato muda o lance: Bola na área (4-4-2), Um contra um (4-3-3), Ligação direta (3-5-2), Enfiada (4-2-3-1), Cobertura (5-3-2), Tabela (4-1-2-1-2), Chegada (4-3-3 (2)), Jogo de ala (3-4-3), Contragolpe (5-4-1) e Blitz (4-2-4). As 6 do ADR-0241 repetem uma delas: Tabela (4-3-2-1), Um contra um (4-2-1-3), Jogo de ala (3-4-2-1), Enfiada (4-4-1-1), Chegada (4-2-2-2) e Contragolpe (4-1-4-1). O nome aparece embaixo do placar durante o lance (ADR-0212).
+O lance próprio de cada Formação, que aparece no vídeo e o Narrador chama pelo nome: Tabela (2-3-1), Cobertura (3-2-1) e Ligação direta (3-1-2). O 2-2-2 não tem. ADR-0044. Na T5 qualquer Formação faz qualquer Jogada, e cada uma das 10 Formações de 11 tem a sua, que sai bem mais nela e de fato muda o lance: Bola na área (4-4-2), Um contra um (4-3-3), Ligação direta (3-5-2), Enfiada (4-2-3-1), Cobertura (5-3-2), Tabela (4-1-2-1-2), Chegada (4-3-3 (2)), Jogo de ala (3-4-3), Contragolpe (5-4-1) e Blitz (4-2-4). As 6 do ADR-0242 repetem uma delas: Tabela (4-3-2-1), Um contra um (4-2-1-3), Jogo de ala (3-4-2-1), Enfiada (4-4-1-1), Chegada (4-2-2-2) e Contragolpe (4-1-4-1). O nome aparece embaixo do placar durante o lance (ADR-0212).
 _Avoid_: jogada ensaiada (é a cobrança de falta curta)
 
 **Tabela**:
