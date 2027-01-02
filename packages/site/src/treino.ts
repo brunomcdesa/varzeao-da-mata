@@ -19,11 +19,12 @@ import {
   type SessaoDoTreino,
 } from '@liga/shared';
 import { ALTURA_DA_CENA, LARGURA_DA_CENA, NOME_DO_TREINO, desenharCenaDoTreino, type HabilidadeDoTreino } from '@liga/renderer';
+import type { TreinoFeito } from './treinoFeito.js';
 import { html, type Html } from './ui.js';
 
 type Api = <T>(caminho: string, corpo: unknown) => Promise<{ status: number; dados: T }>;
 type Comeco = { ok?: boolean; mensagem?: string; erro?: string; sessaoId?: string; vale?: boolean; sessao?: SessaoDoTreino; valor?: number };
-type Fim = { ok?: boolean; mensagem?: string; erro?: string; vale?: boolean; toques?: ResultadoDoToque[]; nota?: NotaDoTreino; ganho?: number; antes?: number; depois?: number; sequencia?: number; bonus?: boolean };
+type Fim = { ok?: boolean; mensagem?: string; erro?: string; vale?: boolean; toques?: ResultadoDoToque[]; nota?: NotaDoTreino; ganho?: number; antes?: number; depois?: number; sequencia?: number; bonus?: boolean; dia?: string };
 
 const virgula = (n: number) => n.toFixed(1).replace('.', ',');
 /** Depois do toque, a cena mostra o lance por este tempo antes do próximo começar. */
@@ -58,11 +59,18 @@ export function blocoDoTreino(j: JogadorPublico, aberta: boolean): Html {
 }
 
 /** Liga a dobra: começa a sessão pela borda e abre a tela do mini-jogo. */
-export function ligarTreino(caixa: HTMLElement, j: JogadorPublico, sessao: string, api: Api): void {
+export function ligarTreino(caixa: HTMLElement, j: JogadorPublico, sessao: string, api: Api, guardar: (t: TreinoFeito) => void): void {
   const bloco = caixa.querySelector<HTMLElement>('.treino-jogavel');
   if (!bloco) return;
   const estado = bloco.querySelector<HTMLElement>('[data-treino-estado]')!;
   const botao = bloco.querySelector<HTMLButtonElement>('[data-treino-comecar]')!;
+  // Depois do Treino que vale, a página é redesenhada com a Habilidade nova (ADR-0241), já fora da tela do mini-jogo.
+  let mudou = false;
+  const aoFechar = () => {
+    if (!mudou) return;
+    mudou = false;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  };
   botao.addEventListener('click', async () => {
     const habilidade = (bloco.querySelector<HTMLInputElement>('input[name="habilidade-treino"]:checked')?.value ?? 'FIN') as HabilidadeT4;
     botao.disabled = true;
@@ -74,9 +82,13 @@ export function ligarTreino(caixa: HTMLElement, j: JogadorPublico, sessao: strin
       return;
     }
     estado.textContent = '';
-    abrirTelaDoTreino(j, sessao, api, r.dados as Required<Pick<Comeco, 'sessaoId' | 'vale' | 'sessao' | 'valor'>>, () => botao.click(), (fim) => {
-      if (fim.vale) bloco.querySelector<HTMLElement>('[data-treino-resumo]')!.textContent = 'feito hoje';
-    });
+    abrirTelaDoTreino(j, sessao, api, r.dados as Required<Pick<Comeco, 'sessaoId' | 'vale' | 'sessao' | 'valor'>>, () => botao.click(), (fim, fechado) => {
+      if (!fim.vale) return;
+      bloco.querySelector<HTMLElement>('[data-treino-resumo]')!.textContent = 'feito hoje';
+      if (fim.dia && fim.ganho) guardar({ dia: fim.dia, habilidade: r.dados.sessao!.habilidade, ganho: fim.ganho });
+      mudou = true;
+      if (fechado) aoFechar();
+    }, aoFechar);
   });
 }
 
@@ -87,7 +99,8 @@ function abrirTelaDoTreino(
   api: Api,
   c: { sessaoId: string; vale: boolean; sessao: SessaoDoTreino; valor: number },
   denovo: () => void,
-  concluido: (f: Fim) => void,
+  concluido: (f: Fim, fechado: boolean) => void,
+  aoFechar: () => void,
 ): void {
   const s = c.sessao;
   const hab = s.habilidade as HabilidadeDoTreino;
@@ -137,11 +150,12 @@ function abrirTelaDoTreino(
   let fechado = false;
   let quadro = 0;
 
-  const fechar = () => {
+  const fechar = (sair = true) => {
     fechado = true;
     cancelAnimationFrame(quadro);
     document.removeEventListener('keydown', tecla);
     tela.remove();
+    if (sair) aoFechar();
   };
   const tecla = (e: KeyboardEvent) => {
     if (e.key === 'Escape') fechar();
@@ -151,7 +165,7 @@ function abrirTelaDoTreino(
     }
   };
   document.addEventListener('keydown', tecla);
-  tela.querySelector('.treino-fechar')!.addEventListener('click', fechar);
+  tela.querySelector('.treino-fechar')!.addEventListener('click', () => fechar());
   tocar.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     registrar();
@@ -193,6 +207,8 @@ function abrirTelaDoTreino(
   async function concluir(esperaMs: number) {
     tocar.disabled = true;
     const r = await api<Fim>('treino', { sessao, acao: 'CONCLUIR', sessaoId: c.sessaoId, tempos }).catch(() => null);
+    // Mesmo com a tela já fechada, o Treino valeu: guarda antes de mostrar a Nota.
+    if (r?.dados.ok && r.dados.nota) concluido(r.dados, fechado);
     await new Promise((ok) => setTimeout(ok, Math.max(0, esperaMs)));
     if (fechado) return;
     const caixaRes = tela.querySelector<HTMLElement>('.treino-resultado')!;
@@ -202,23 +218,22 @@ function abrirTelaDoTreino(
     if (!f?.ok || !f.nota) {
       caixaRes.innerHTML = html`<p>${f?.mensagem ?? f?.erro ?? 'Não deu para salvar o Treino. Tente de novo.'}</p><p><button type="button" class="botao" data-sair>Fechar</button></p>`.s;
     } else {
-      concluido(f);
       const contas = (k: ResultadoDoToque) => (f.toques ?? []).filter((x) => x === k).length;
       caixaRes.innerHTML = html`<p class="treino-nota nota-${f.nota.toLowerCase()}"><span class="estrela-nota" aria-hidden="true">★</span> ${NOME_DA_NOTA[f.nota]}</p>
         <p class="legenda">${contas('PERFEITO')} Perfeitos · ${contas('BOM')} Bons · ${contas('ERRO')} Erros</p>
         ${f.vale
           ? html`<p class="treino-ganho"><span>${nome}</span> ${virgula(f.antes ?? 0)} → <strong>${virgula(f.depois ?? 0)}</strong></p>
             <p class="treino-mais">+${virgula(f.ganho ?? 0)}</p>
-            <p class="legenda">${NOME_DA_NOTA[f.nota]} = ${Math.round(PARTE_DO_GANHO[f.nota] * 100)}% do ganho do dia${f.bonus ? ' · Bônus de Ouro 1,5x' : ''} · OVR novo aparece no site na próxima atualização</p>`
+            <p class="legenda">${NOME_DA_NOTA[f.nota]} = ${Math.round(PARTE_DO_GANHO[f.nota] * 100)}% do ganho do dia${f.bonus ? ' · Bônus de Ouro 1,5x' : ''}</p>`
           : html`<p class="legenda">Só prática: o Treino que vale hoje já foi feito.</p>`}
         <p class="treino-sequencia">${f.sequencia ?? 0} ${f.sequencia === 1 ? 'dia' : 'dias'} seguidos treinando</p>
         <p class="legenda">Ouro só com todos os toques Perfeitos.</p>
         <p class="treino-botoes"><button type="button" class="botao" data-denovo>Praticar de novo</button> <button type="button" class="botao" data-sair>Fechar</button></p>`.s;
       caixaRes.querySelector('[data-denovo]')!.addEventListener('click', () => {
-        fechar();
+        fechar(false);
         denovo();
       });
     }
-    caixaRes.querySelector('[data-sair]')!.addEventListener('click', fechar);
+    caixaRes.querySelector('[data-sair]')!.addEventListener('click', () => fechar());
   }
 }
