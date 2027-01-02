@@ -115,7 +115,7 @@ export function chancesDasRotas(temPontas: boolean, losango: boolean, tresZaguei
   return r;
 }
 
-/** As Posições dos 11 lugares: as da Formação ou, na T5, as da variação que a Escalação trouxe (ADR-0240). */
+/** As Posições dos 11 lugares: as da Formação ou, na T5, as da variação que a Escalação trouxe (ADR-0241). */
 function vagasDoOnze(entrada: EntradaPartidaT4, lado: Lado): PosicaoT4[] {
   const daFormacao = posicoesDaFormacaoT4(entrada.formacao[lado]);
   const escaladas = entrada[lado].jogadores.map((j) => j.posicao);
@@ -157,7 +157,7 @@ export function simularPartidaT4(entrada: EntradaPartidaT4): ResultadoPartidaT4 
   for (const lado of LADOS) {
     if (esc[lado].jogadores.length !== 11) throw new Error(`Escalação da T4 com ${esc[lado].jogadores.length} titulares (${lado})`);
   }
-  // Vaga flexível (ADR-0240): a Nota esperada e o flanco de cada lugar são os da variação.
+  // Vaga flexível (ADR-0241): a Nota esperada e o flanco de cada lugar são os da variação.
   const variou = (lado: Lado) => vagas[lado].join() !== posicoesDaFormacaoT4(entrada.formacao[lado]).join();
   const variacao: Record<Lado, string | undefined> = {
     mandante: variou('mandante') ? chaveDaVariacaoT5(entrada.formacao.mandante, vagas.mandante) : undefined,

@@ -1,5 +1,5 @@
 /**
- * Nota esperada nas variações das vagas flexíveis da T5 (ADR-0240), só o motor (sem voz). Joga cada
+ * Nota esperada nas variações das vagas flexíveis da T5 (ADR-0241), só o motor (sem voz). Joga cada
  * variação contra as Formações nas regras da T5 (com a Jogada em passos), Times de 55 a 80, e
  * acerta a expectativa até a Nota média de cada Posição ser a média dela nas sem variação.
  * Grava `src/expectativaDasVariacoes.ts`. Roda 4 Formações por vez, cada uma num processo.
@@ -104,7 +104,7 @@ writeFileSync(
   `import type { PosicaoT4 } from '@liga/shared';
 
 /**
- * A Nota esperada de cada Posição nas variações das vagas flexíveis da T5 (ADR-0240), no lugar de
+ * A Nota esperada de cada Posição nas variações das vagas flexíveis da T5 (ADR-0241), no lugar de
  * EXPECTATIVA_DA_FORMACAO_T5 + AJUSTE_DA_EXPECTATIVA_T5. Chave: \`chaveDaVariacaoT5\`.
  * Gerado por \`scripts/calibrar-variacoes-t5.ts\`: não edite à mão. Mudar exige subir VERSAO_SIM_T5.
  */

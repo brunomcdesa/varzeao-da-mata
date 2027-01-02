@@ -74,20 +74,25 @@ async function planosDasPartidas(b: Banco, ids: readonly number[]): Promise<Map<
   return r;
 }
 
+/** A Pressão (ADR-0208) entra na simulação só na Liga em pontos corridos (T5 em diante), fora de Amistoso. */
+export const pressaoNaPartida = (p: { temporada: number; fase: string; amistoso: boolean }): boolean =>
+  temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso;
+
 /**
  * Formação e Postura que valem em cada lado (ADR-0203), públicas a partir da Escalação. Iguais às
- * da simulação: sem escolha, Equilibrada e a Formação padrão (4-4-2 com 11 em campo).
+ * da simulação: sem escolha, Equilibrada e a Formação padrão (4-4-2 com 11 em campo). A Pressão
+ * (ADR-0240) só sai onde a simulação a usa (`pressaoNaPartida`).
  */
 export async function planosPublicosDasPartidas(
   b: Banco,
-  partidas: readonly { id: number; mandante: TimeId; visitante: TimeId; temporada: number }[],
-): Promise<Map<number, Record<'mandante' | 'visitante', { formacao: Formacao | FormacaoT4; postura: Postura }>>> {
+  partidas: readonly { id: number; mandante: TimeId; visitante: TimeId; temporada: number; fase: string; amistoso: boolean }[],
+): Promise<Map<number, Record<'mandante' | 'visitante', { formacao: Formacao | FormacaoT4; postura: Postura; pressao?: Pressao }>>> {
   const planos = await planosDasPartidas(b, partidas.map((p) => p.id));
   const de = (p: (typeof partidas)[number], t: TimeId) => {
     const pl = planos.get(p.id)?.get(t);
     const f = pl?.formacao;
     const formacao = onzeEmCampo(p.temporada) ? formacaoNaTemporada(f, p.temporada) : ehFormacao(f) ? f : FORMACAO_PADRAO;
-    return { formacao, postura: pl?.postura ?? 'EQUILIBRADA' };
+    return { formacao, postura: pl?.postura ?? 'EQUILIBRADA', ...(pressaoNaPartida(p) ? { pressao: pl?.pressao ?? PRESSAO_PADRAO } : {}) };
   };
   return new Map(partidas.map((p) => [p.id, { mandante: de(p, p.mandante), visitante: de(p, p.visitante) }]));
 }

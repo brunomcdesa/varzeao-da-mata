@@ -1,6 +1,6 @@
 # 0212 — Formações da T5: quatro novas do Mural de ideias e uma Jogada para cada uma
 
-- Status: aceito; as vagas do 3-4-3 e do 5-4-1 mudaram e entraram mais 6 Formações no ADR-0240 (Formações e T5 escolhidas pelo Bruno em 21/12/2026; "ajuste todas para entrar na
+- Status: aceito; as vagas do 3-4-3 e do 5-4-1 mudaram e entraram mais 6 Formações no ADR-0241 (Formações e T5 escolhidas pelo Bruno em 21/12/2026; "ajuste todas para entrar na
   T5 já certo" em 22/12/2026; prévia em vídeo aprovada em 22/12/2026)
 - Data: 2026-12-22 (era o ADR-0203 no branch; renumerado ao juntar com o master)
 

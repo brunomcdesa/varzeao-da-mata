@@ -63,7 +63,7 @@ describe('Escalação com onze em campo (T4, ADR-0148/0160)', () => {
     expect(j.ovr).toBeGreaterThanOrEqual(d.ovrAntes);
   });
 
-  it.each([[4, ['VOL', 'MEI', 'MEI'], 1], [5, ['VOL', 'VOL', 'MEI'], 0]] as const)('T%i: 4-3-3 com 2 volantes e 1 meia (vaga flexível da T5, ADR-0240)', async (numero, meio, fora) => {
+  it.each([[4, ['VOL', 'MEI', 'MEI'], 1], [5, ['VOL', 'VOL', 'MEI'], 0]] as const)('T%i: 4-3-3 com 2 volantes e 1 meia (vaga flexível da T5, ADR-0241)', async (numero, meio, fora) => {
     const { planosPublicosDasPartidas } = await import('../src/planoDoTime.js');
     await criarTemporada(banco, { numero, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
     for (const p of ['GOL', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'VOL', 'MEI', 'PON', 'PON', 'ATA'] as PosicaoT4[]) await inscrever('ONC', p);
@@ -81,7 +81,7 @@ describe('Escalação com onze em campo (T4, ADR-0148/0160)', () => {
     expect(esc.jogadores.filter((j) => j.posicaoDeOrigem)).toHaveLength(fora);
     expect(esc.formacao).toBe(numero === 5 ? '4-3-3' : undefined);
     // Quem não escolheu aparece no 4-4-2 da Temporada.
-    const pub = (await planosPublicosDasPartidas(banco, [{ id: p.id, mandante: 'ONC', visitante: 'CAP', temporada: numero }])).get(p.id)!;
+    const pub = (await planosPublicosDasPartidas(banco, [{ id: p.id, mandante: 'ONC', visitante: 'CAP', temporada: numero, fase: 'LIGA', amistoso: false }])).get(p.id)!;
     expect(pub.visitante.formacao).toBe(numero === 5 ? '4-4-2 (T5)' : '4-4-2');
   });
 

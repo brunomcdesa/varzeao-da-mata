@@ -982,11 +982,11 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
   // Beira do campo (ADR-0111): o Técnico congelado em cada Partida escalada da T3.
   const beiras = await beirasDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
   const uniformesDe = await uniformesDasPartidas(banco, todas.filter((p) => escalacoesDe.has(p.id)).map((p) => p.id));
-  // Formação e Postura (ADR-0203): públicas desde a Escalação, a partir da T2.
+  // Formação, Postura (ADR-0203) e Pressão (ADR-0240): públicas desde a Escalação.
   const planosDe = await planosPublicosDasPartidas(
     banco,
     todas
-      .map((p) => ({ id: p.id, mandante: p.mandante_id, visitante: p.visitante_id, temporada: numeroDa.get(p.temporada_id) ?? 0 }))
+      .map((p) => ({ id: p.id, mandante: p.mandante_id, visitante: p.visitante_id, temporada: numeroDa.get(p.temporada_id) ?? 0, fase: p.fase, amistoso: p.amistoso }))
       .filter((p) => escalacoesDe.has(p.id) && temRegrasT2(p.temporada)),
   );
   // ---- uma página por Partida escalada (de todas as Temporadas: o histórico aponta para elas) e,

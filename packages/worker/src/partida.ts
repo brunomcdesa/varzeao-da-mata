@@ -18,7 +18,7 @@ import { FUSO_BRASILIA } from './calendario.js';
 import { gruposDaTemporada, seriesDaTemporada } from './series.js';
 import { escalarPartida, type PartidaEscalada } from './escalacao.js';
 import { pagarPartida } from './moedas.js';
-import { capitaoEmCampo, gritosDaPartida, tecnicoDecidiuPostura } from './planoDoTime.js';
+import { capitaoEmCampo, gritosDaPartida, pressaoNaPartida, tecnicoDecidiuPostura } from './planoDoTime.js';
 import { beiraDaPartida, type BeiraDoCampo } from './beiraDoCampo.js';
 import { batedoresDaPartida, formacoesDaPartida, partidaTemRegrasT2, penduradosAntesDa, posturasDaPartida, pressoesDaPartida, tamanhoDosElencos } from './temporada2.js';
 
@@ -190,7 +190,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
           // Intervalo e Prorrogação (T6, ADR-0210).
           ...(temIntervalo(p.temporada) ? { intervalo: true as const } : {}),
           // Pressão sem a bola (T5, ADR-0208): só a Liga em pontos corridos; antes, todo mundo no Normal.
-          ...(temPontosCorridos(p.temporada) && p.fase === 'LIGA' && !p.amistoso ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
+          ...(pressaoNaPartida(p) ? { pressao: await pressoesDaPartida(b, partidaId, p.mandante_id, p.visitante_id) } : {}),
           // Jogada em passos (ADR-0214): toda Partida de onze da T5 em diante.
           ...(temJogadaEmPassos(p.temporada) ? { t5: true as const } : {}),
         }
