@@ -20,7 +20,7 @@ describe('Treino jogável no painel do dono (ADR-0159)', () => {
   });
 });
 
-describe('Treino recém-feito neste navegador (ADR-0241)', () => {
+describe('Treino recém-feito neste navegador (ADR-0242)', () => {
   const j = { posicao: 'ATA', ovr: 60, habilidades: { FIN: 68, PAS: 61.2, DRI: 64.5, DEF: 41, GOL: 20, CRU: 55, VEL: 66.3, MAR: 39.8 } } as unknown as JogadorPublico;
   const feito = { dia: '2027-01-10', habilidade: 'FIN', ganho: 0.8 } as const;
 

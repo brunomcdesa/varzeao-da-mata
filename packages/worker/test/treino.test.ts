@@ -278,7 +278,7 @@ describe('Hora do Treino e Carreira (ADR-0159)', () => {
   });
 });
 
-describe('Treino com jogo pendente (ADR-0241)', () => {
+describe('Treino com jogo pendente (ADR-0242)', () => {
   const treinar = async (id: string, habilidade: string, em: Date) => {
     const c = await comecarTreino(banco, id, habilidade, em, 11);
     if (!c.ok) throw new Error(c.mensagem);

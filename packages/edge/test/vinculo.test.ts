@@ -382,7 +382,7 @@ describe('Treino jogável pela borda (ADR-0159)', () => {
     ]);
   });
 
-  it('o Treino que vale republica o site; começar e praticar, não (ADR-0241)', async () => {
+  it('o Treino que vale republica o site; começar e praticar, não (ADR-0242)', async () => {
     const t = montar([]);
     const sessao = 't'.repeat(43);
     await vincular(t, sessao);

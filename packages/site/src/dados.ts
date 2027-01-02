@@ -175,7 +175,7 @@ export interface AjusteLocal {
   apelidoTrocadoEm?: string | null;
   especializacao?: NonNullable<JogadorPublico['especializacao']> | null;
   treino?: NonNullable<JogadorPublico['treino']> | null;
-  /** Treino que acabou de valer (ADR-0241): soma ao publicado até a publicação trazer esse dia. */
+  /** Treino que acabou de valer (ADR-0242): soma ao publicado até a publicação trazer esse dia. */
   treinoFeito?: TreinoFeito;
   em: number;
 }

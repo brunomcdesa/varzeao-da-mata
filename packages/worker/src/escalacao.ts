@@ -520,7 +520,7 @@ export async function escalarPartida(banco: Banco, partidaId: number, o: { craqu
     if (p.status !== 'PENDENTE') return lerEscalacao(b, partidaId, p.mandante_id, p.visitante_id);
 
     const { planos, montar } = await prepararEscalacao(b, partidaId, p, [p.mandante_id, p.visitante_id], o.craque ?? null);
-    // A hora de verdade, antes de ler os Jogadores: o Treino feito depois dela entra à parte (ADR-0241).
+    // A hora de verdade, antes de ler os Jogadores: o Treino feito depois dela entra à parte (ADR-0242).
     await b.query(`UPDATE partida SET escalada_em = clock_timestamp() WHERE id = $1`, [partidaId]);
     const mandante = await montar(p.mandante_id);
     const visitante = await montar(p.visitante_id);

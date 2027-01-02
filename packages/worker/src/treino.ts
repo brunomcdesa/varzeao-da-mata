@@ -157,7 +157,7 @@ export interface GanhoDeTreino {
   em: Date;
 }
 
-/** Treinos que valeram e terminaram depois de `desde`, por Jogador (ADR-0241). */
+/** Treinos que valeram e terminaram depois de `desde`, por Jogador (ADR-0242). */
 export async function ganhosDeTreinoDesde(b: Banco, desde: Date, jogadores?: readonly string[]): Promise<Map<string, GanhoDeTreino[]>> {
   const linhas = (
     await b.query<{ jogador_id: string; habilidade: HabilidadeT4; ganho: string; concluida_em: Date | string }>(

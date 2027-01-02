@@ -299,7 +299,7 @@ export async function rotasDoVinculo(
     if (!s) return json({ erro: 'Não vinculado' }, 401);
     const r = await treino(s.jogadorId, pedido);
     if (!r) return json({ erro: 'Treino indisponível agora' }, 503);
-    // O Treino que vale já está no banco: a coleta republica o site com a Habilidade nova (ADR-0241).
+    // O Treino que vale já está no banco: a coleta republica o site com a Habilidade nova (ADR-0242).
     const fim = r as { ok?: boolean; vale?: boolean };
     if (pedido.acao === 'CONCLUIR' && fim.ok && fim.vale) await disparar('coletar').catch(() => false);
     return json(r);

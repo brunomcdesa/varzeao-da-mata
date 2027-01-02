@@ -1,6 +1,6 @@
 import { HABILIDADE_MAX, ovrDasHabilidades, type HabilidadeT4, type JogadorPublico } from '@liga/shared';
 
-/** Treino que acabou de valer neste navegador (ADR-0241). */
+/** Treino que acabou de valer neste navegador (ADR-0242). */
 export interface TreinoFeito {
   dia: string;
   habilidade: HabilidadeT4;

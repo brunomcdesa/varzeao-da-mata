@@ -421,7 +421,7 @@ export async function exportarSite(banco: Banco, agora = new Date(), o: { vincul
     const j = porJogador.get(id);
     return j ? { jogadorId: j.id, username: j.username, apelido: j.apelido ?? null, time: j.time, posicao: j.posicao } : null;
   };
-  // Treino feito com jogo pendente (ADR-0241): entra por cima das Habilidades de antes da Partida.
+  // Treino feito com jogo pendente (ADR-0242): entra por cima das Habilidades de antes da Partida.
   const escaladaEm = new Map(todas.flatMap((p) => (p.escalada_em && !encerrada(p) ? [[p.id, new Date(p.escalada_em)] as const] : [])));
   const ganhosDe = escaladaEm.size ? await ganhosDeTreinoDesde(banco, new Date(Math.min(...[...escaladaEm.values()].map((d) => d.getTime())))) : new Map<string, never>();
   for (const j of jogadores) {

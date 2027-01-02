@@ -198,7 +198,7 @@ export async function simular(banco: Banco, partidaId: number, escalada: Partida
       : null;
     const resultado = entradaT4 ? (simularPartidaT4({ ...entradaT4, seed }) as unknown as ResultadoPartida) : simularPartida({ ...entrada, seed });
 
-    // Treino feito entre a Escalação e agora (ADR-0241): não muda a Partida, mas o ganho fica no
+    // Treino feito entre a Escalação e agora (ADR-0242): não muda a Partida, mas o ganho fica no
     // Jogador. Trava os Jogadores antes de ler, para um Treino terminando agora não se perder.
     const emCampo = resultado.desempenhos.flatMap((d) => (d.jogadorId === null ? [] : [d.jogadorId]));
     await b.query(`SELECT 1 FROM jogador_todos WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE`, [emCampo]);

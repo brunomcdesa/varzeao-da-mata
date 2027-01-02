@@ -64,7 +64,7 @@ export function ligarTreino(caixa: HTMLElement, j: JogadorPublico, sessao: strin
   if (!bloco) return;
   const estado = bloco.querySelector<HTMLElement>('[data-treino-estado]')!;
   const botao = bloco.querySelector<HTMLButtonElement>('[data-treino-comecar]')!;
-  // Depois do Treino que vale, a página é redesenhada com a Habilidade nova (ADR-0241), já fora da tela do mini-jogo.
+  // Depois do Treino que vale, a página é redesenhada com a Habilidade nova (ADR-0242), já fora da tela do mini-jogo.
   let mudou = false;
   const aoFechar = () => {
     if (!mudou) return;
