@@ -152,6 +152,14 @@ describe('Presença no Plano do Time (ADR-0216)', () => {
     expect(s).toMatch(/data-confirmou="4" hidden>/);
   });
 
+  it('na lista de fixar, mostra há quantos jogos cada um está sem atuar (ADR-0043)', () => {
+    const s = desenho({ ...p, elenco: p.elenco.map((x, k) => ({ ...x, ...(k < 3 ? { fora: k } : {}) })) }).split('data-tipo="FIXADOS"')[1]!;
+    expect(s).toMatch(/Ana<\/strong><small>Atacante · OVR 65<\/small>/);
+    expect(s).toMatch(/Beto<\/strong><small>Atacante · OVR 65 · 1 jogo sem atuar<\/small>/);
+    expect(s).toMatch(/Caio<\/strong><small>Zagueiro · OVR 65 · 2 jogos sem atuar<\/small>/);
+    expect(s).toMatch(/Duda<\/strong><small>Atacante · OVR 65<\/small>/);
+  });
+
   it('todo mundo do Time com Vínculo vê, não só o Técnico', () => {
     for (const papel of ['JOGADOR', 'CAPITAO'] as const) expect(desenho({ ...p, papel })).toContain('3 de 4 confirmaram');
   });

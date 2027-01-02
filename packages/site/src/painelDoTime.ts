@@ -20,6 +20,8 @@ export interface PessoaNoPainel {
   ovr: number;
   time?: TimeId;
   vinculo?: boolean;
+  /** Partidas Fora (ADR-0043): jogos seguidos do Time sem atuar. Ausente em resposta antiga guardada. */
+  fora?: number;
 }
 
 export interface PainelDoTime {
@@ -80,6 +82,8 @@ const travaDoFixado = (pl: NonNullable<PainelDoTime['plano']>, id: string): stri
   pl.novatos?.includes(id)
     ? ESTREIA_NA[pl.estreia ?? 'TEMPORADA']
     : pl.descanso?.includes(id) ? 'fixado no jogo anterior' : null;
+/** " · 2 jogos sem atuar": ajuda o Técnico a ver quem está parado (quem jogou o último não leva nada). */
+const semAtuar = (x: PessoaNoPainel): string => (x.fora ? ` · ${x.fora} ${x.fora === 1 ? 'jogo' : 'jogos'} sem atuar` : '');
 /** "Vagas na 4-3-3: 1 goleiro, 2 zagueiros…": fixar além disso deixa alguém no Banco. */
 function vagasDaFormacao(f: Formacao | FormacaoT4): Html | '' {
   if (!ehFormacaoT4(f)) return '';
@@ -242,7 +246,7 @@ function formulariosLegado(p: PainelDoTime, sugere: boolean): Html {
       <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
           const trava = travaDoFixado(pl, x.id);
-          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small>${jaConfirmou(pl, x.id)}</span></label>`;
+          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${semAtuar(x)}${trava ? ` · ${trava}` : ''}</small>${jaConfirmou(pl, x.id)}</span></label>`;
         }),
       )}</fieldset>
       <p><button type="submit" class="botao">${eu} os titulares</button></p>${estado()}
@@ -314,7 +318,7 @@ function formulariosDoPlano(p: PainelDoTime): Html {
       <fieldset class="opcoes-t2">${ordemDe(p.vagas).flatMap((pos) =>
         p.elenco.filter((x) => x.posicao === pos).map((x) => {
           const trava = travaDoFixado(pl, x.id);
-          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${trava ? ` · ${trava}` : ''}</small>${jaConfirmou(pl, x.id)}</span></label>`;
+          return html`<label class="opcao-t2${trava ? ' descansa' : ''}"><input type="checkbox" name="valor" value="${x.id}" ${fixados.has(x.id) && !trava ? 'checked' : ''} ${trava ? 'disabled' : ''} /><span><strong>${x.nome}</strong><small>${NOME_DA_POSICAO[pos]} · OVR ${x.ovr}${semAtuar(x)}${trava ? ` · ${trava}` : ''}</small>${jaConfirmou(pl, x.id)}</span></label>`;
         }),
       )}</fieldset>
       <p><button type="submit" class="botao">${eu} os titulares</button></p>${estado()}

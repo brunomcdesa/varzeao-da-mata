@@ -568,7 +568,7 @@ A confirmação, feita pelo site ou comentando CONFIRMO até o Corte, de que o J
 _Avoid_: check-in, convocação
 
 **Partidas Fora**:
-As Partidas seguidas do próprio Time em que o Jogador ficou fora da Escalação, contadas desde a última que jogou (ou desde a Inscrição). Quem chega a 2 Partidas Fora passa na frente no rodízio da Escalação, no mesmo nível da Presença. ADR-0043.
+As Partidas seguidas do próprio Time em que o Jogador ficou fora da Escalação, contadas desde a última que jogou (ou desde a Inscrição). Quem chega a 2 Partidas Fora passa na frente no rodízio da Escalação, no mesmo nível da Presença. ADR-0043. O Técnico vê o número ao fixar titulares ("2 jogos sem atuar").
 _Avoid_: banco, jejum, tempo parado
 
 **Especialização**:

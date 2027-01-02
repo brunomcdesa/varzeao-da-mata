@@ -170,6 +170,13 @@ export async function lerDisponiveis(banco: Banco, o: { time: TimeId; temporadaI
   ).rows;
 }
 
+/** Partidas Fora (ADR-0043) de cada Jogador do Time até a próxima Partida: a mesma conta do rodízio, para o painel. */
+export async function partidasFora(b: Banco, partida: { id: number; apito: Date }, time: TimeId): Promise<Map<string, number>> {
+  const temporadaId = (await b.query<{ id: number }>(`SELECT r.temporada_id AS id FROM partida p JOIN rodada r ON r.id = p.rodada_id WHERE p.id = $1`, [partida.id])).rows[0]!.id;
+  const corte = new Date(partida.apito.getTime() - CORTE_MINUTOS * 60_000);
+  return new Map((await lerDisponiveis(b, { time, temporadaId, corte }, corte)).map((d) => [d.id, Number(d.fora)]));
+}
+
 export async function montarEscalacao(
   banco: Banco,
   o: {

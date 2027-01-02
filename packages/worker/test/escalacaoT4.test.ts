@@ -195,6 +195,24 @@ describe('Plano do Time na T4 (ADR-0148)', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8].some((seed) => JSON.stringify(simularPartidaT4({ ...base, seed, tecnicoDecidiu: { [lado]: true } }).lances) !== JSON.stringify(simularPartidaT4({ ...base, seed }).lances))).toBe(true);
   });
 
+  it('o painel diz há quantos jogos cada Jogador está sem atuar: a mesma conta das Partidas Fora (ADR-0043)', async () => {
+    const { proximaPartidaDoTime } = await import('../src/temporada2.js');
+    const { painelDoTime } = await import('../src/painel.js');
+    await criarTemporada(banco, { numero: 4, primeiraRodada: '2027-01-04', seed: 8, series: { A: TIMES_FUNDADORES, B: TIMES_NOVOS } });
+    const [a, b] = [await inscrever('ONC', 'GOL'), await inscrever('ONC', 'GOL')];
+    let agora = new Date('2027-01-02T12:00:00Z');
+    const fora = async () => Object.fromEntries((await painelDoTime(banco, a, agora, new Set([a])))!.elenco.map((x) => [x.id, x.fora]));
+    expect(await fora()).toEqual({ [a]: 0, [b]: 0 });
+    // Dois jogos seguidos só com o primeiro goleiro em campo.
+    for (const esperado of [1, 2]) {
+      const prox = (await proximaPartidaDoTime(banco, 'ONC', agora))!;
+      await banco.query(`UPDATE partida SET status = 'SIMULADA' WHERE id = $1`, [prox.id]);
+      await banco.query(`INSERT INTO escalacao (partida_id, time_id, lugar, jogador_id, posicao, ovr_antes) VALUES ($1, 'ONC', 0, $2, 'GOL', 60)`, [prox.id, a]);
+      agora = prox.apito;
+      expect(await fora()).toEqual({ [a]: 0, [b]: esperado });
+    }
+  });
+
   it('a escalação provável do painel reflete a Presença na hora e bate com a Escalação de verdade (ADR-0216)', async () => {
     const { aplicarEscolha, proximaPartidaDoTime } = await import('../src/temporada2.js');
     const { aprovarTecnico } = await import('../src/tecnico.js');
