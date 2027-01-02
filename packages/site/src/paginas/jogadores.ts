@@ -351,6 +351,7 @@ export const paginaJogador: Pagina = async (main, [id]) => {
         <p class="ranking-frase">Técnico ${doTime(cuida.id)}${desde ? ` desde ${desde}` : ''}</p>
         <p>O Técnico cuida do Time: Formação, Postura, titulares fixados, Pedidos e Convites. Ele não joga: fica na beira do campo.</p>
         <p><a class="botao" href="#/time/${cuida.id}">Abrir o Time</a></p>
+        ${tp ? blocoDoDono() : ''}
         ${tp ? salaDeTrofeus(tp) : ''}
         ${tp?.jogos
           ? html`<section aria-labelledby="titulo-quando-jogava"><h2 id="titulo-quando-jogava" class="secao">Quando jogava <small>${NOME_DA_POSICAO[tp.posicao]} · OVR ${tp.ovr}</small></h2>${numeros(tp, tp)}</section>`
@@ -369,6 +370,8 @@ export const paginaJogador: Pagina = async (main, [id]) => {
           if (e) e.textContent = r.mensagem;
         });
       });
+      // ADR-0238: o Técnico se vincula pela página dele, como qualquer Jogador.
+      if (tp) return ligarMeuPersonagem(main, tp, todos, undefined, false, false, null, false, false, null, undefined, true);
       return;
     }
     main.innerHTML = html`<p class="placa vazio">Jogador não encontrado. <a href="#/jogadores">Buscar Jogadores</a>.</p>`.s;

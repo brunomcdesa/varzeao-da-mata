@@ -193,11 +193,14 @@ export async function corpo<T>(req: Request): Promise<Partial<T> | null> {
   }
 }
 
+/** Quem joga ou é Técnico (ADR-0122: os Técnicos ficam num arquivo à parte; ADR-0238). */
 async function jogadorPublico(env: EnvVinculo, id: string): Promise<{ id: string; username: string } | null> {
-  const obj = await env.PUBLICO.get('dados/jogadores.json');
-  if (!obj) return null;
-  const lista = (await obj.json()) as { id: string; username: string }[];
-  return lista.find((j) => j.id === id) ?? null;
+  for (const arquivo of ['dados/jogadores.json', 'dados/tecnicos.json']) {
+    const obj = await env.PUBLICO.get(arquivo);
+    const achado = obj ? ((await obj.json()) as { id: string; username: string }[]).find((j) => j.id === id) : undefined;
+    if (achado) return achado;
+  }
+  return null;
 }
 
 /**

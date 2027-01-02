@@ -213,8 +213,9 @@ export const blocoDoDono = () => (vinculoDisponivel() ? html`<section class="meu
 /**
  * `t2`: a Temporada atual tem as regras da Temporada 2 (ADRs 0020 a 0024). Sem ela, o painel
  * é exatamente o da T1: nada de Presença, Postura, Especialização, Treino ou Canto.
+ * `tecnico`: a página é de um Técnico (ADR-0238): só o Vínculo, sem Transferência nem Posição.
  */
-export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false, comBoneco = false, turno: 1 | 2 | null = null, trava?: LigaPublica['travaDaSupercopa']): () => void {
+export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: JogadorPublico[], ativos: readonly TimeId[] = TIMES, t2 = false, moedas = false, fechado: 'COPA' | 'SUPERCOPA' | null = null, treinoJogavel = false, comBoneco = false, turno: 1 | 2 | null = null, trava?: LigaPublica['travaDaSupercopa'], tecnico = false): () => void {
   const achada = raiz.querySelector<HTMLElement>('.meu-personagem');
   if (!achada) return () => {};
   const caixa: HTMLElement = achada;
@@ -227,6 +228,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     caixa.innerHTML = h.s;
   };
   // Chegou agora pelo Link de Vínculo: o painel abre com a confirmação.
+  const emUsoAoAbrir = jogadorVinculado() === j.id;
   const recemVinculado = ler<string>(CHAVE_RECEM) === j.id;
   if (recemVinculado) gravar(CHAVE_RECEM, null);
 
@@ -238,14 +240,14 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     if (contaAtiva()) {
       const c = contaGuardada();
       if (!c) {
-        void desenharEntrada(caixa, { volta: `#/jogador/${j.id}`, titulo: 'Este personagem é seu?', intro: `Entre na Liga e depois vincule o @${j.username} pela DM. É uma vez só: depois ele fica com você em qualquer aparelho.` });
+        void desenharEntrada(caixa, { volta: `#/jogador/${j.id}`, titulo: tecnico ? 'Este Técnico é você?' : 'Este personagem é seu?', intro: `Entre na Liga e depois vincule o @${j.username} pela DM. É uma vez só: depois ele fica com você em qualquer aparelho.` });
         return;
       }
       if (c.jogadores.some((x) => x.jogadorId === j.id)) {
-        mostrar(html`<h2 class="secao">Este Jogador está na sua conta</h2>
+        mostrar(html`<h2 class="secao">Este ${tecnico ? 'Técnico' : 'Jogador'} está na sua conta</h2>
           <p>O @${j.username} já está vinculado à sua Conta da Liga. Toque para usar ele neste aparelho.</p>
           ${erro ? html`<p class="erro">${erro}</p>` : ''}
-          <p><button type="button" class="botao" data-acao="usar">Usar este Jogador</button></p>`);
+          <p><button type="button" class="botao" data-acao="usar">Usar este ${tecnico ? 'Técnico' : 'Jogador'}</button></p>`);
         caixa.querySelector('[data-acao="usar"]')!.addEventListener('click', async (e) => {
           (e.currentTarget as HTMLButtonElement).disabled = true;
           const r = await usarJogador(j.id);
@@ -255,8 +257,8 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
         return;
       }
     }
-    mostrar(html`<h2 class="secao">Este personagem é seu?</h2>
-      <p>${conviteParaVincular(j.username, contaAtiva())}</p>
+    mostrar(html`<h2 class="secao">${tecnico ? 'Este Técnico é você?' : 'Este personagem é seu?'}</h2>
+      <p>${conviteParaVincular(j.username, contaAtiva(), tecnico)}</p>
       ${erro ? html`<p class="erro">${erro}</p>` : ''}
       <p><button type="button" class="botao" data-acao="vincular">Vincular pela DM</button></p>`);
     caixa.querySelector('[data-acao="vincular"]')!.addEventListener('click', async (e) => {
@@ -308,7 +310,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       gravar(CHAVE, { sessao: p.sessao, jogadorId: p.jogadorId, username: r.dados.username ?? j.username } satisfies Guardado);
       if (contaAtiva()) await atualizarConta();
       // Boas-vindas guiadas (ADR-0192): a primeira vez deste Jogador na Conta.
-      if (faltamBoasVindas(p.jogadorId)) return irParaBoasVindas(`#/jogador/${p.jogadorId}`);
+      if (!tecnico && faltamBoasVindas(p.jogadorId)) return irParaBoasVindas(`#/jogador/${p.jogadorId}`);
       return seguir();
     }
     if (r?.dados.expirado || Date.parse(p.expiraEm) < Date.now()) {
@@ -325,6 +327,7 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
     parar();
     const g = ler<Guardado>(CHAVE);
     if (!g) return convite();
+    if (tecnico) return painelDoTecnico(g);
     // Pedido antigo (de outra Temporada, por exemplo) não conta: o Time vem do jogadores.json.
     const estado: Pedido = pedidoValido((await api<Pedido>('transferencia/estado', { sessao: g.sessao }).catch(() => null))?.dados, new Date());
     painel(g, estado, mensagem);
@@ -335,6 +338,25 @@ export function ligarMeuPersonagem(raiz: HTMLElement, j: JogadorPublico, todos: 
       window.setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 2500);
     }
     if (estado.pedidoEm && !estado.processadoEm && tentativa < 40) timers.push(window.setTimeout(() => void seguir('', tentativa + 1), 10_000));
+  }
+
+  /** O Técnico não tem Transferência nem Posição: o que ele faz fica no Meu Time. */
+  function painelDoTecnico(g: Guardado) {
+    // Acabou de vincular: a página se redesenha com o que é só dele (Deixar o cargo).
+    if (!emUsoAoAbrir) return void window.dispatchEvent(new HashChangeEvent('hashchange'));
+    const naConta = contaAtiva() && contaGuardada();
+    mostrar(html`<h2 class="secao">Você é o Técnico</h2>
+      ${recemVinculado ? html`<p class="sucesso">Pronto! O seu Técnico está vinculado ${lugarDoVinculo(contaAtiva())}.</p>` : ''}
+      ${naConta
+        ? html`<p class="legenda">Na sua Conta da Liga como @${g.username}. <a href="#/conta">Trocar de Jogador</a></p>`
+        : html`<p class="legenda">Vinculado a este navegador como @${g.username}. <button type="button" class="link" data-acao="sair">Desvincular</button></p>
+          ${contaAtiva() ? html`<p class="legenda"><a href="#/entrar">Entre na Liga</a> para levar o seu Técnico a qualquer aparelho, sem mandar DM de novo.</p>` : ''}`}
+      <p><a class="botao" href="#/meu-time">Abrir o Meu Time</a></p>`);
+    caixa.querySelector('[data-acao="sair"]')?.addEventListener('click', async () => {
+      await api('vinculo/sair', { sessao: g.sessao }).catch(() => null);
+      gravar(CHAVE, null);
+      convite();
+    });
   }
 
   function painel(g: Guardado, estado: Pedido, mensagem = '', lugar: 'posicao' | 'transferencia' = 'transferencia', erro = false) {

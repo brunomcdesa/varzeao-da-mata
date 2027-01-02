@@ -48,6 +48,10 @@ describe('Conta da Liga no site (ADR-0190)', () => {
     expect(conviteParaVincular('ana', true)).not.toContain('navegador');
     expect(conviteParaVincular('ana', false)).toContain('Vincule o @ana a este navegador para');
   });
+  it('o convite do Técnico fala de cuidar do Time, não de transferência (ADR-0238)', () => {
+    expect(conviteParaVincular('ana', true, true)).toContain('à sua Conta da Liga para cuidar do Time por aqui');
+    expect(conviteParaVincular('ana', true, true)).not.toContain('transferência');
+  });
 });
 
 describe('convite na página de outro Jogador', () => {
